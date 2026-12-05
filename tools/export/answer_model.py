@@ -80,6 +80,8 @@ from .timing import CACHE_DIR, TimingCache
 COUNTED_FIELDS = frozenset({
     "md", "code", "output", "sample_input", "statement_md", "starter", "answer_md", "requirements",
     "hint", "source", "name", "definition_md", "term", "reference_md", "also_check", "aliases",
+    # schema 2.0.0, aio books only (plan aio-003 C): read by the aio adapter's D.10 leak guard.
+    "summary", "instructions", "notation_md",
 })
 # The named tie checks (`AnswerModel._tie_findings`): each holds its fields to the repo sources or to
 # a counted field, so a value cannot carry text the sources do not. Keys, ids, paths, enums, titles
@@ -122,6 +124,9 @@ FIELD_TIES = {
     "division": "divisions",
     "title": "titles", "subtitle": "titles", "label": "titles",
     "program": "predict program", "functions": "assert functions", "distractors": "glossary cards",
+    # schema 2.0.0, aio books only (plan aio-003 C): enums, ids and paths.
+    "content_model": "schema", "set": "schema", "difficulty": "schema", "unlock": "schema",
+    "entries": "ids", "images": "paths",
 }
 TREE_TIES = {"release": "release", "pdfs": "release", "settings": "settings"}  # book.json config
 CARD_TIED = frozenset({"definition_md", "term"})  # a concept card repeats its glossary record

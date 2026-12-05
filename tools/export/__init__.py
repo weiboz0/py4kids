@@ -4,4 +4,4 @@
 The bundle schema lives in `schema/bundle.schema.json`; its `$id` ends in SCHEMA_VERSION.
 """
 
-SCHEMA_VERSION = "1.1.0"  # 1.1.0: check.cpu_ms, answer_figures (plan 104 C)
+SCHEMA_VERSION = "2.0.0"  # 2.0.0: aio books (plan aio-003 C); 1.1.0: check.cpu_ms, answer_figures (plan 104 C)

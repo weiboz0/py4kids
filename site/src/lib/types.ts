@@ -1,6 +1,6 @@
 /**
  * Types for the plan-101 site bundle, hand-written to
- * `tools/export/schema/bundle.schema.json` (schema_version 1.1.0; design 012 D3, D11).
+ * `tools/export/schema/bundle.schema.json` (schema_version 2.0.0; design 012 D3, D11).
  *
  * The schema is the authority: the loader validates every file against it with Ajv, and
  * `site/test/schema-keys.test.ts` proves every key the site's code reads is declared there.
@@ -211,7 +211,7 @@ export interface GlossaryTerm {
 export type PdfEdition = 'student-print' | 'student' | 'answer-key' | 'teacher';
 
 export interface BookFile {
-  schema_version: '1.1.0';
+  schema_version: '2.0.0';
   book: {
     id: string;
     title: string;
@@ -230,7 +230,7 @@ export interface BookFile {
 }
 
 export interface EntryFile {
-  schema_version: '1.1.0';
+  schema_version: '2.0.0';
   entry: { id: EntryId; kind: EntryKind; title: string };
   lesson: { blocks: Block[] } | null;
   intro: SideBlock[];
