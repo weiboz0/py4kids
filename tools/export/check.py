@@ -10,7 +10,8 @@ this order:
    (`statement_tie_findings`: an authored `also_check` or `requirements` entry not in the item's
    statement, or `also_check` on a self-check item; plan 102 Phase 0);
 5. concept-override `FAIL:`s (unregistered `metadata.concepts` ids on lesson cells and items);
-6. the answer-model findings (`answer_model_findings`, plan 101 Phase F);
+6. the answer-model findings (`answer_model_findings`, plan 101 Phase F); skipped for an aio
+   book, whose export runs the D.10 leak guard instead (plan aio-003 H.5);
 7. classification coverage: with `classification: confirmed`, a `FAIL:` per item without a
    `check-*` tag; then one `INFO:` line with the confirmed/total count and the kinds;
 8. a `FAIL:` per real-lesson probe `error` or `timeout`, naming the cell key;
@@ -27,7 +28,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from tools.books import site_config, site_config_errors
+from tools.books import content_model, site_config, site_config_errors
 
 from .bundle import ExportError, dumps, export_book
 from .ids import continuity_findings
@@ -106,7 +107,10 @@ def _compute(root: Path, book: str, out_dir: Path) -> list[str]:
     findings += report["tag_findings"]
     findings += report["metadata_findings"]
     findings += report["concept_findings"]
-    findings += answer_model_findings(root, book, out_dir)
+    if content_model(root, book) != "aio":
+        # An aio book: the adapter's structural answer rule and its D.10 leak scan take this role
+        # (plan aio-003 H.5); answer_model's `entries()` path is py4kids-only.
+        findings += answer_model_findings(root, book, out_dir)
     findings += _classification_findings(book, site_config(root, book).classification, report)
     for key, probe in sorted(report["probes"].items()):
         if probe["status"] in ("error", "timeout"):

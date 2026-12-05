@@ -21,6 +21,10 @@ no code, are counted as exempt), classification, self-check reasons, derived
 formats, fixture notes, one-token numeric `expected-output` outputs to confirm
 (`single_token_outputs`), distractor fallbacks, the statement-tie `FAIL:`s (`metadata_findings`)) goes to `build/site-report/<book>.json`, never into
 the bundle; `site-check` turns it into findings.
+
+A `content_model: aio` book branches right after the `site` gate to `tools/aio/site_export.py`
+(design 014 D7; plan aio-003 D), before any py4kids-only reader, and shares only the tail
+(`_finish`): the content hash, schema validation, duplicate keys, the D.10 leak guard, the write.
 """
 
 from __future__ import annotations
@@ -41,6 +45,7 @@ from tools.books import (
     book_path,
     book_subtitle,
     book_title,
+    content_model,
     output_pdf_name,
     publication_config,
 )
@@ -211,6 +216,8 @@ def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
     root, out_dir = Path(root), Path(out_dir)
     if not book_flag(root, book, "site"):
         raise ValueError(f"{book} is not a site book (books.yaml site: true)")
+    if content_model(root, book) == "aio":
+        return _export_aio(root, book, out_dir, release)
     timings = TimingCache(root, book, measure=measure)
     base = book_path(root, book)
     registry = book_registry(root, book)
@@ -351,11 +358,41 @@ def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
         "pdfs": pdf_links(book, release),
     }
 
+    files = {bundle_path: source.read_bytes() for bundle_path, source in copies.items()}
+    return _finish(root, book, out_dir, release, book_doc, documents, files, keys, report,
+                   before_write=lambda _contents: timings.save())
+
+
+def _export_aio(root: Path, book: str, out_dir: Path, release: str) -> ExportResult:
+    """An aio book (design 014 D7; plan aio-003 D): `tools/aio/site_export.py` builds the entries and
+    book fields; the tail is shared. The D.10 leak guard runs on the final contents before the write."""
+    from tools.aio.site_export import AioExportError, export_aio
+
+    try:
+        made = export_aio(root, book)
+    except AioExportError as error:
+        raise ExportError(error.findings) from error
+
+    def guard(contents: dict[str, bytes]) -> None:
+        try:
+            made.guard.check(contents)
+        except AioExportError as error:
+            raise ExportError(error.findings) from error
+
+    return _finish(root, book, out_dir, release, made.book_doc, made.documents, made.files,
+                   made.keys, made.report, before_write=guard)
+
+
+def _finish(root: Path, book: str, out_dir: Path, release: str, book_doc: dict,
+            documents: dict[str, dict], files: dict[str, bytes], keys: list[str], report: dict,
+            before_write) -> ExportResult:
+    """The shared tail: content hash, schema validation, duplicate keys, `before_write`, the write
+    and the report."""
     contents: dict[str, bytes] = {"book.json": dumps(book_doc).encode("utf-8")}
     for relative, document in documents.items():
         contents[relative] = dumps(document).encode("utf-8")
-    for bundle_path, source in copies.items():
-        contents[bundle_path] = source.read_bytes()
+    for bundle_path, data in files.items():
+        contents[bundle_path] = data
     content_hash = _content_hash(contents)
     book_doc["release"] = {"tag": release, "content_hash": content_hash}
     contents["book.json"] = dumps(book_doc).encode("utf-8")
@@ -366,7 +403,7 @@ def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
     problems += duplicate_key_findings(keys)
     if problems:
         raise ExportError(problems)
-    timings.save()
+    before_write(contents)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "book.json").unlink(missing_ok=True)
