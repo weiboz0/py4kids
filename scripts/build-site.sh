@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Build the learning website (design 012 part B; plan 103):
-#   1. export every `site: true` book (books.yaml flags; no id is pinned) to site/content/<book>/
+#   1. export every `site: true` book (books.yaml flags; no id is pinned) to site/content/<book>/,
+#      each under `uv run --group <dependency_group>` when books.yaml gives the book one (design
+#      014 D7; plan aio-003 E.5): an aio book's export executes its lessons (tools/aio/site_outputs.py,
+#      cached in build/aio-outputs/), so a site build needs the `aio` group and the provisioned
+#      reference cache (scripts/aio/aio-provision-cache.sh; scripts/aio/fetch-reference.sh is not needed)
 #   2. install the site's pinned dependencies (frozen lockfile) and run `astro build` to site/dist/
 #   3. index the built pages with Pagefind (`pnpm -C site search-index`; self-hosted under /pagefind/)
 #   4. run the slide audit (`pnpm -C site slide-audit`; <book>/site.yaml slides: limits)
@@ -39,18 +43,26 @@ echo "build-site: node $(node --version), pnpm $("${SITE_PNPM[@]}" --version)"
 
 # 1. Export. The content directory is generated and gitignored: it is rebuilt from scratch so a
 # book that loses its flag leaves nothing behind.
-books="$(uv run python - <<'PY'
+# One "<id> <dependency_group or ->" line per site book.
+site_books="$(uv run python - <<'PY'
 import yaml
 
 catalog = yaml.safe_load(open("books.yaml", encoding="utf-8"))
-print(" ".join(book["id"] for book in catalog["books"] if book.get("site") is True))
+for book in catalog["books"]:
+    if book.get("site") is True:
+        print(book["id"], book.get("dependency_group") or "-")
 PY
 )"
-[[ -n "$books" ]] || { echo "FAIL: build-site: no book in books.yaml has site: true" >&2; exit 1; }
+[[ -n "$site_books" ]] || { echo "FAIL: build-site: no book in books.yaml has site: true" >&2; exit 1; }
+books="$(cut -d' ' -f1 <<< "$site_books" | tr '\n' ' ')"
 rm -rf site/content
-for book in $books; do
-  uv run py4kids-tools --book "$book" export "${release[@]}"
-done
+while read -r book group; do
+  if [[ "$group" == "-" ]]; then
+    uv run py4kids-tools --book "$book" export "${release[@]}"
+  else
+    uv run --group "$group" py4kids-tools --book "$book" export "${release[@]}"
+  fi
+done <<< "$site_books"
 
 # 2. Build (Astro telemetry off: the build makes no call home).
 export ASTRO_TELEMETRY_DISABLED=1
