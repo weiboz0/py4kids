@@ -1,6 +1,10 @@
 # Plan aio-003 — The website: both aio books on the learning site (read-only code)
 
-**v2** (2026-12-05) folds plan-review round 1:
+**v3** (2026-12-05) folds plan-review round 2:
+- [sol] REJECT: 2 BLOCKER + 2 MUST.
+- [fable] REJECT: 4 MUST + 4 NIT.
+
+**v2** folded plan-review round 1:
 - [self] APPROVE WITH NITS: 1 MUST + 2 NIT.
 - [sol] REJECT: 1 BLOCKER + 5 MUST + 1 NIT.
 - [fable] REJECT: 1 BLOCKER + 8 MUST + 4 NIT.
@@ -124,7 +128,7 @@ Schema changes, each with a test (H.1):
      - the existing py4kids pattern;
      - the aio-ml unit `^[0-9]{2}-[A-Z][0-9]+(-[a-z0-9]+)+$`;
      - the aio-dl unit `^B2-0[0-9]{2}(-[a-z0-9]+)+$`;
-     - a mock test `^r[0-9]-[0-9]{3}$`.
+     - a mock test `^r[0-9]+-[0-9]{3}$` (the registry's `_MOCKTEST_ID`, `tools/aio/books.py:724`).
    - **`book.entries[].file`'s own pattern** (`bundle.schema.json:1005`) is widened to match (`entries/<entry_id>.json`).
    - Every real aio unit and mock-test folder is accepted. `unit-01-x` is still accepted. `r1-01`, `b2-019-x` and `entries/r1-01.json` are rejected.
 2. **Kinds:**
@@ -176,25 +180,36 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
      - `<details>` blocks via `publish.parse_details`, with the summary as `summary`;
      - `ANSWER_HEADING` sections via `publish.answer_regions`, summary "Answers";
      - `ANSWER_PARAGRAPH` paragraphs, summary "Answers".
-   - Code cells → `code` blocks with `runnable: false`. `output` comes from text outputs (stream, `text/plain`) and `images` from `image/png`. Outputs come from the stored cell outputs when the cell has any, otherwise from the Phase E cache.
+   - Code cells → `code` blocks with `runnable: false`. `output` comes from text outputs (stream, `text/plain`) and `images` from `image/png`.
+   - **Outputs are chosen per notebook:** if every code cell has stored outputs, they are used. Otherwise every cell's output comes from the Phase E run, so stored and fresh outputs never mix. Eight aio-ml lessons are mixed today.
    - `probe` is `null` and `prelude` is empty.
 3. **Review:** `review.ipynb` → `entry.review`, built as in D.2, answer units included.
 4. **Practice items:** one per manifest `practice:` row, in manifest order.
    - Key: `book/<unit>/<pNN>/<first statement cell id>`. Fields: `runnable: false`, `set`, `type` and `difficulty` from the row, and `concepts` from the row.
-   - `statement_md` is the statement notebook rendered as markdown: given code fenced, `# YOUR CODE HERE` slots kept as written, and the first cell's `**Type:** … · **Difficulty:** …` metadata line dropped, because the site shows set, type and difficulty as a label.
+   - `statement_md` is the statement notebook rendered as markdown: given code fenced, `# YOUR CODE HERE` slots kept as written, and the first cell's metadata paragraph dropped, because the site shows set, type and difficulty as a label.
+     The metadata paragraph is the one opening with `**Type:**` (aio-ml) or `**Set:**` (aio-dl).
    - `starter` is the concatenated answer-slot code. The site shows it in an editable scratch editor, kept in local progress, without Run.
    - **`check`:**
      - **Set A MC** (`mc`, `mc-normal-form`, `mc-multipart`):
-       - Gets `answer` when the solution notebook yields a letter key. The key is the last simple assignment of a one-letter `"A"`–`"E"` string literal to `answer_pNN*`, `ANSWER` or `answer`. This is the same literal rule as `tools/aio/checks/answerkey.py:53` `_answer_literal`, extended to those names.
+       - Gets `answer` when the solution notebook yields a letter key. Two sources are tried in order:
+         1. the last simple assignment of a one-letter `"A"`–`"E"` string literal to `answer_pNN*`, `ANSWER` or `answer` (the literal rule of `tools/aio/checks/answerkey.py:53` `_answer_literal`, extended to those names);
+         2. failing that, the last `assert <one of those names> == "<letter>"` comparison. This recovers C2-p01, C2-p02, B2-023-p03 and B2-024-p03, whose keys are computed.
        - `mc-multipart` (C1-p01) hashes Part A's letter; Part B, which is free text, becomes a checklist line in `also_check`.
-       - `answer_format` is `{case: insensitive, hint: "One letter, A–E"}`. `mc-normal-form` Set A keys are letters as well (e.g. C10-p23, C12-p05).
-       - A Set A MC item with no extractable letter (known: B2-020-p02, B2-021-p01) becomes self-check. The report lists these, and H.1 pins the list.
+       - `answer_format` is `{case: insensitive, hint: "One letter, A–E"}`. aio-ml's `mc-normal-form` Set A keys are letters (e.g. C10-p23, C12-p05).
+       - A Set A MC item with no letter key becomes self-check. Three are known: aio-dl's B2-020-p02 and B2-021-p01 (integer normal forms) and B2-021-p04 (a Fraction).
+         H.1 pins exactly these three and fails if the computed list differs.
      - **Every other item** → `self-check` with `unlock: "checklist"`.
-       - Requirements come from the statement's prompt paragraphs that open with bold `**Task …**`, `**Part …**`, `**Compute …**` or `**Program …**`. One requirement per prompt, from its bold lead.
-       - Bold leads `**Type:**`, `**Set**`, `**Concepts:**`, `**Banned …**`, `**Qualified …**`, `**Time …**`, `**Remediation …**`, `**Data …**` and `**Your answer.**` are excluded.
-       - With no prompt, the one requirement is "I worked the problem and wrote down my answer" (Set A) or "I worked the problem and can justify each step" (Sets B/C).
+       - Requirements come from the statement in order of preference, one requirement per prompt (its bold lead plus first sentence, or the bullet text):
+         1. Prompt paragraphs opening with bold `**Task …**`, `**Part …**`, `**Compute …**`, `**Program …**`, `**Claim …**`, `**Scenario …**`, `**Reasoning …**`, or an enumerator such as `**(a)**` or `**(1)**`.
+         2. Otherwise, the bullet list under a paragraph ending in "must:".
+         3. Otherwise, the single generic requirement: "I worked the problem and wrote down my answer" (Set A) or "I worked the problem and can justify each step" (Sets B/C).
+       - Bold leads `**Type:**`, `**Set:**`, `**Concepts:**`, `**Banned …**`, `**Qualified …**`, `**Time …**`, `**Minutes …**`, `**Remediation …**`, `**Data …**` and `**Your answer.**` are never requirements.
+       - The report pins, per book, how many items take each of the three routes.
    - **Answer gate:** `answer_visibility: after-attempt` and `answer_md` only when `selected(row)`.
-     `answer_md` is the solution content the Student Edition prints for that row. It is produced by the publisher's selected-answers path, refactored into a function that returns markdown and shared by both, never re-derived.
+     `answer_md` is the solution content the Student Edition prints for that row, never re-derived.
+     The adapter instantiates `Publisher(book, config, "student")` and runs the row through the publisher's existing selected-answer emitter into a scratch `Chapter`, then takes the text.
+     **No existing publisher line changes.**
+     If implementation finds one must change, Phase H adds a `pdftotext` diff of all 12 aio editions against `main`, and every diff must be empty.
      Every other item gets `answer_visibility: none`, no `answer_md` and no hash. The solution notebook is not opened.
 5. **Mock tests:**
    - `entry.mocktest` comes from `test.md` front matter: `total_points`, `instructions`, and `days` from `duration_minutes` (one day) or `days` + `day_duration_minutes` (r2-001).
@@ -216,18 +231,20 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
    - Concept cards reuse `tools/export/cards.py` `concept_cards`, placed in the record's first resolved unit.
 8. **Notation:** `back-matter/notation.md` → `book.notation_md`. `reference_md` is `""`.
 9. **Ledger:** `site/ids/aio-ml.json` and `site/ids/aio-dl.json` are written by `py4kids-tools --book <id> export --update-ledger` (`tools/cli.py:159-160`) and committed. site-check's `continuity_findings` guards them from then on.
-10. **The leak guard (scan), run before the write.** It is an `ExportError` if any shipped string (every JSON string value and every text file under `files/`) contains any of the following.
-    For every Set B/C practice item, and every mock-test problem:
-    - the source of any code cell of its solution notebook that is absent from its statement notebook (whitespace-normalised, any length, cells of at least one non-comment line);
-    - any markdown paragraph of that solution notebook absent from the statement, at least 40 characters long after normalisation;
-    - its answer assignment (`answer_pNN… = <literal>`, `ANSWER = <literal>`) as written.
+10. **The leak guard (scan), run before the write.** It guards against an *export-path* fault: hidden text reaching a bundle through the adapter.
+    (A hidden answer written into a source statement is a content defect, caught by the aio hygiene and answer-key checks and by the content gate.)
+    - **The shipped-source corpus** is every source the adapter may legitimately draw from. That is: every lesson, overview and review notebook, every practice statement, every `selected(row)` solution, and each mock test's `test.md`, `theory/*.md` and `problems/*.ipynb`, plus the glossary and notation.
+    - **The hidden signatures** are the hidden-only spans: those found in no file of that corpus (whitespace-normalised), taken from:
+      - every code cell of a Set B/C solution notebook and of `mocktests/*/solutions/*.ipynb` (at least one non-comment line);
+      - every markdown paragraph of those notebooks of at least 40 characters;
+      - the answer lines of `solutions/answers.md` (`answerkey.py:28` `MARKER_RE`);
+      - the `rubric.md` and `answers.md` lines with at least three alphabetic words that are not LaTeX commands, skipping lines inside `\[…\]`/`$$` blocks and table rules;
+      - every answer assignment (`answer_pNN… = <literal>`, `ANSWER = <literal>`) as written;
+      - every manifest `answer_key` value of at least three characters.
 
-    For every mock test:
-    - every non-blank, non-heading line of `rubric.md` and `solutions/answers.md`, whitespace-normalised, of at least 12 characters;
-    - each manifest `answer_key` value as a whole token inside that problem's own item fields;
-    - any JSON key named `answer_key`, `answer_tolerance` or `spec`.
-
-    Short values (a letter, an integer) cannot be scanned book-wide. Those are covered by the structural rules above and by H.3's per-item field assertions.
+      Shared scaffolding, such as the seed cell, the C5 book-folder boilerplate, display-math lines that the statements also print, and MC choice labels, is in the corpus, so it is never a signature.
+    - It is an `ExportError` if any shipped string (every JSON string value and every text file under `files/`) contains a hidden signature, or if any JSON key is named `answer_key`, `answer_tolerance` or `spec`.
+    - One-letter and short keys cannot be scanned. They are covered structurally: `mock_rows` is the only manifest reader, hidden sources are opened only behind `selected(row)`, and H.3 asserts on per-item fields.
 
 ### Phase E — export-time output cache (Opus subagent)
 `tools/aio/site_outputs.py` implements D7's export-time outputs. D.2 calls it for a lesson or review notebook that has a code cell with no stored outputs.
@@ -261,7 +278,8 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
 5. **Group routing:** `scripts/build-site.sh` step 1 reads each site book's `dependency_group` and runs `uv run --group <group> py4kids-tools --book <id> export`, or runs without `--group` when the book has none.
    - ci-local step 4's aio `site-check` already runs through `book_run`'s group.
    - The `build-site.sh` header and `deploy/README.md` state that a site build now needs the `aio` group and a provisioned cache (`scripts/aio/fetch-reference.sh` is not needed; `scripts/aio/aio-provision-cache.sh` is). `scripts/build-release.sh` inherits this.
-6. **Budget** (D9): with a warm `build/aio-outputs/`, the aio exports add at most **5 CI-minutes** to steps 4 and 6 together.
+6. **Budget** (D9; CI is local, since the repo has no hosted CI, so "CI-minutes" are local wall-clock minutes): with a warm `build/aio-outputs/`, the aio exports add at most **5 CI-minutes** to steps 4 and 6 together.
+   The cold cost is dominated by aio-dl's torch lessons: 30 notebooks, whose 84 code cells have no stored outputs.
    The cold cost is recorded. If it exceeds **30 CI-minutes**, the report says so and Phase H.7 must show the warm path is what an ordinary local run hits.
    The cache persists under `build/` between local runs, like the timing and findings caches.
 
@@ -311,7 +329,7 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
      - a one-day and a two-day mock test.
 
      Tests cover parts flattening, slide breaks at part boundaries, `isRunnable` false, the `unlock: "checklist"` rule, the reveal collapsed by default, the labels, and the three new views' data functions.
-   - **Playwright (real content):** `e2e/helpers/site.ts` gains the aio books' lesson ids. A new `e2e/aio.spec.ts`:
+   - **Playwright (real content):** `site/e2e/helpers/site.ts` gains the aio books' lesson ids. A new `e2e/aio.spec.ts`:
      - reads an `aio-ml` lesson part;
      - steps slides across a part boundary;
      - reloads and resumes;
@@ -348,7 +366,7 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
    - the `content_model` branch never calling `publication_config`/`book_registry`/`entries()`.
 
    On the real books:
-   - every Set A MC item has an `answer` check, except the pinned list;
+   - every Set A MC item has an `answer` check, except exactly the three pinned (B2-020-p02, B2-021-p01, B2-021-p04);
    - r1-001 has nine problems totalling 300 points;
    - r2-001 has two days.
 2. **Output-cache tests** (the D7 / §4 list), each on a synthetic lesson:
@@ -358,14 +376,18 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
    - a matplotlib lesson and a lesson reading a cached file under `reference/cache/` stay cacheable;
    - the repo notebook is byte-identical after export.
 3. **Leak-guard tests:**
-   - **Negative, one per route,** each on a synthetic book where planting the leak must fail the export:
-     - Set B solution code in a statement;
-     - Set B solution prose in a statement;
+   - **Negative, one per route, by fault injection into the export path.** Each test monkeypatches the adapter, on a synthetic book, to append the hidden text to a shipped field, and the export must fail. One test each for:
+     - a Set B solution code cell into a statement;
+     - Set B solution prose into an item;
      - a Set B `answer_pNN = "C"` assignment;
-     - a rubric line in `test.md`;
-     - an `answers.md` line in a theory statement;
-     - a manifest `answer_key` in its theory statement;
-     - an `answer_key` JSON key.
+     - a rubric prose line into the mock-test intro;
+     - an `answers.md` marker line into a theory statement;
+     - a numeric manifest `answer_key` into its item;
+     - an `answer_key` JSON key into an item;
+     - a Set B solution's `answer_md` emitted as if selected.
+   - **Positive tests:**
+     - a seed cell shared by a Set A and a Set B solution does not fail the export;
+     - the guard passes on real r1-001 and r2-001, despite display-math lines and table rules shared with the statements.
    - **On the real exported bundles:**
      - every Set B/C practice item and every mocktest item has `answer_visibility: none`, no `answer_md` and no `answer` check;
      - no string under `files/` comes from `solutions/`, `rubric.md` or `data/`;
@@ -420,6 +442,23 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
   11. NIT: mis-citations → fixed (D.1, E.1, D.4 multipart).
   12. NIT: `answer_format` → stated (D.4).
   13. NIT: plain "can't run" lines → F.5, F.6.
+
+### Round 2 (v2, commit 3eab6e4a)
+- **[self] APPROVE WITH NITS.** The round-1 folds hold. The leak-scan findings below are right: the v2 scan keyed signatures on the solution's own statement, not on what the book legitimately ships.
+- **[sol] REJECT.**
+  1. BLOCKER: D.10 rejects legitimate content (an MC letter in published choices; a seed setup shared with a lesson) → signatures are hidden-only spans absent from the whole shipped-source corpus, and letter keys are not scanned (v3 D.10).
+  2. BLOCKER: negative tests planted in statements contradict the scan → fault injection into the export path, plus positive tests (H.3).
+  3. MUST: the MC fallback list is incomplete (7 items) → a second key source (`assert name == "X"`) and exactly three pinned (D.4, H.1).
+  4. MUST: the publisher fidelity proof covers one edition → no existing publisher line changes; otherwise a `pdftotext` diff of all 12 editions (D.4).
+- **[fable] REJECT.**
+  1. MUST: practice-scan false positives (58 code, 2 prose) → hidden-only corpus + positive seed test (D.10, H.3).
+  2. MUST: mock-scan false positives (7) → `MARKER_RE` + prose-line rule, display math and table rules skipped, real r1-001/r2-001 positive (D.10, H.3).
+  3. MUST: MC key sources → the assert source; three pinned (D.4, H.1).
+  4. MUST: the requirement markers covered 9% → enumerator/Claim/Scenario/Reasoning leads, "must:" bullets, per-book route counts pinned (D.4).
+  5. NIT: the aio-dl metadata line → `**Set:**` (D.4).
+  6. NIT: mixed outputs → a per-notebook policy (D.2).
+  7. NIT: citations and the mock id regex → fixed (C.1, F.8).
+  8. NIT: local CI-minutes; the aio-dl cold cost → E.6.
 
 ## Content Review
 
