@@ -1,0 +1,5 @@
+# Learning-website export settings (design 012; design 014 D7; plan aio-003). Read by tools.books.site_config.
+# classification: `proposed` until aio-004/005 confirm every item's check-* tag (design 014 §4).
+# fixture_budget_kb: the per-pair contest-fixture budget; read only by judge books, inert here.
+classification: proposed
+fixture_budget_kb: 130
