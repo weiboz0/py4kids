@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.books import books_with_flag, site_config
+from tools.books import books_with_flag, py4kids_books, site_config
 from tools.export import answers
 from tools.export.classify import _check_tags, _site_entries, confirmed_kind
 from tools.export.items import Item, entry_content
@@ -81,7 +81,9 @@ def classification_findings(root: Path, books) -> list[str]:
 
 
 def test_site_books_are_the_four():
-    assert sorted(books_with_flag(ROOT, "site")) == sorted(BOOKS)
+    """The four py4kids-model site books; an aio site book (design 014 D7) stays `proposed`."""
+    site = books_with_flag(ROOT, "site")
+    assert sorted(book for book in site if book in py4kids_books(ROOT)) == sorted(BOOKS)
 
 
 @pytest.mark.parametrize("book", BOOKS)
