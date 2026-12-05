@@ -140,6 +140,15 @@ export function codeCss(): string {
 
 const mathCache = new Map<string, string>();
 
+/**
+ * Display math made keyboard-reachable: `math[display=block]` scrolls sideways when wide
+ * (content.css), and a scrollable region must take focus (axe `scrollable-region-focusable`). Used
+ * on the aio books' pages (plan aio-003), whose long display formulas overflow a phone.
+ */
+export function focusableMath(html: string): string {
+  return html.replace(/<math([^>]*?) display="block"(?![^>]*tabindex)/g, '<math$1 display="block" tabindex="0"');
+}
+
 /** KaTeX MathML for `tex`; a formula KaTeX cannot parse shows as its source in code. */
 export function renderMath(tex: string, display: boolean): string {
   const id = `${display ? 'D' : 'I'}${tex}`;

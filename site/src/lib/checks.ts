@@ -6,8 +6,8 @@
  *   (`check-model.ts` `ClientCheck`): a salted hash and the answer format, the shipped asserts
  *   (for the runner only), or the fixture cases' file URLs. Never `answer_md`, never a predict
  *   item's `program`, never a fixture's expected output (only its URL).
- * - `/<book>/<entry>/practice/answer/<anchor>.json`: only for an odd unit exercise
- *   (`answer_visibility: after-attempt`), `answer_md` rendered (`{=latex}` dropped) with its
+ * - `/<book>/<entry>/practice/answer/<anchor>.json`: only for an odd unit exercise or an aio Set A
+ *   practice item (`answer_visibility: after-attempt`), `answer_md` rendered (`{=latex}` dropped) with its
  *   turtle drawings; fetched only after a genuine attempt, so it is never in the DOM before one.
  * - `/<book>/<entry>/run.json` (every lesson): each runnable block's code, prelude and files.
  * - `/<book>/files/<entry>/...`: the bundle's files (lesson assets, fixture pairs), fetched one
@@ -28,7 +28,8 @@ import {
   type LessonRun,
   type RunBlock,
 } from './check-model';
-import { renderMarkdown } from './markdown';
+import { lessonBlocks } from './lesson-blocks';
+import { focusableMath, renderMarkdown } from './markdown';
 import { turtleSvg } from './turtle';
 import type { AnswerFormat, Block, BundlePath, Item } from './types';
 
@@ -66,9 +67,14 @@ export function clientFile(book: string, path: BundlePath): ClientFile {
   return { path: parts.slice(2).join('/'), url: fileUrl(book, path) };
 }
 
-/** Does an item ship its answer (an odd unit exercise)? Only these get an answer projection. */
+/**
+ * Does an item ship its answer (an odd unit exercise, or an aio Set A practice item)? Only these
+ * get an answer projection. The schema allows `after-attempt` on no other kind or set.
+ */
 export const shipsAnswer = (item: Item): boolean =>
-  item.kind === 'unit' && item.answer_visibility === 'after-attempt' && item.answer_md !== undefined;
+  (item.kind === 'unit' || (item.kind === 'practice' && item.set === 'A')) &&
+  item.answer_visibility === 'after-attempt' &&
+  item.answer_md !== undefined;
 
 // ---------------------------------------------------------------------------------------------
 // Asserts
@@ -175,13 +181,13 @@ export function checkProjection(book: string, item: Item): ClientCheck {
   }
 }
 
-/** An odd unit item's answer, rendered; null for every other item. */
+/** An odd unit item's (or an aio Set A item's) answer, rendered; null for every other item. */
 export function answerProjection(item: Item): ClientAnswer | null {
   if (!shipsAnswer(item)) return null;
   const label = item.title ? `${item.label}: ${item.title}` : item.label;
   return {
     key: item.key,
-    html: renderMarkdown(item.answer_md!),
+    html: item.kind === 'practice' ? focusableMath(renderMarkdown(item.answer_md!)) : renderMarkdown(item.answer_md!),
     figures: (item.answer_figures ?? [])
       .filter((figure) => figure.segments.length > 0)
       .map((figure) => ({
@@ -197,15 +203,17 @@ export function answerProjection(item: Item): ClientAnswer | null {
 /** The block types a reader can run (a starter is scaffolding, not a program). */
 export const RUNNABLE = new Set<Block['type']>(['code', 'tryit', 'error-demo', 'hang-demo', 'turtle-figure', 'program']);
 
-export const isRunnable = (block: Block): boolean => RUNNABLE.has(block.type) && (block.code ?? '').trim() !== '';
+/** A block a reader can run: a runnable type with code, and not read-only (`runnable: false`, aio). */
+export const isRunnable = (block: Block): boolean =>
+  block.runnable !== false && RUNNABLE.has(block.type) && (block.code ?? '').trim() !== '';
 
 /** Replay the block's prelude first when its session is new. */
 export const needsPrelude = (block: Block): boolean => (block.needs_prelude || block.probe === 'prelude') && block.prelude.length > 0;
 
 /** The lesson's run data: every runnable block, and every block a prelude names. */
 export function lessonRunProjection(book: LoadedBook, entry: LoadedEntry): LessonRun | null {
-  const blocks = entry.data.lesson?.blocks;
-  if (!blocks) return null;
+  if (entry.data.lesson === null) return null;
+  const blocks = lessonBlocks(entry.data.lesson);
   const byKey = new Map(blocks.map((b) => [b.key, b]));
   const out: Record<string, RunBlock> = {};
   const add = (block: Block) => {
@@ -254,7 +262,12 @@ export function bundleFiles(book: LoadedBook): BundlePath[] {
   const paths = new Set<string>();
   for (const entry of book.entries) {
     for (const path of entry.data.files) paths.add(path);
-    for (const block of entry.data.lesson?.blocks ?? []) for (const path of block.files) paths.add(path);
+    const blocks = [...lessonBlocks(entry.data.lesson), ...(entry.data.review?.blocks ?? [])];
+    for (const block of blocks) {
+      for (const path of block.files) paths.add(path);
+      // Export-time output images (aio), shown by the reading and review views.
+      for (const path of block.images ?? []) paths.add(path);
+    }
     for (const item of entry.data.items) {
       for (const path of item.files) paths.add(path);
       const check = item.check;

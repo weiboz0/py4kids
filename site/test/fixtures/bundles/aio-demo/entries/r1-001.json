@@ -1,0 +1,92 @@
+{
+ "cards": [],
+ "entry": {
+  "id": "r1-001",
+  "kind": "mocktest",
+  "title": "Mock Test r1-001"
+ },
+ "files": [],
+ "intro": [
+  {
+   "concepts": [],
+   "files": [],
+   "key": "aio-demo/r1-001/test/body",
+   "md": "Work alone. Show your reasoning.",
+   "needs_prelude": false,
+   "prelude": [],
+   "probe": null,
+   "tags": [],
+   "type": "prose"
+  }
+ ],
+ "items": [
+  {
+   "answer_visibility": "none",
+   "before": [],
+   "check": {
+    "confirmed": false,
+    "kind": "self-check",
+    "requirements": [
+     "Part 1",
+     "Part 2"
+    ],
+    "turtle": false,
+    "unlock": "checklist"
+   },
+   "concepts": [],
+   "division": [],
+   "files": [],
+   "key": "aio-demo/r1-001/p01/theory",
+   "kind": "mocktest",
+   "label": "Problem 1",
+   "number": 1,
+   "points": 10,
+   "runnable": false,
+   "starter": "",
+   "statement_md": "**Problem 1.** Answer each part.",
+   "stretch": false,
+   "title": "Problem 1"
+  },
+  {
+   "answer_visibility": "none",
+   "before": [],
+   "check": {
+    "confirmed": false,
+    "kind": "self-check",
+    "requirements": [
+     "Part 1"
+    ],
+    "turtle": false,
+    "unlock": "checklist"
+   },
+   "concepts": [],
+   "division": [],
+   "files": [],
+   "key": "aio-demo/r1-001/p02/theory",
+   "kind": "mocktest",
+   "label": "Problem 2",
+   "number": 2,
+   "points": 20,
+   "runnable": false,
+   "starter": "",
+   "statement_md": "**Problem 2.** Answer each part.",
+   "stretch": false,
+   "title": "Problem 2"
+  }
+ ],
+ "lesson": null,
+ "mocktest": {
+  "days": [
+   {
+    "day": 1,
+    "duration_minutes": 180
+   }
+  ],
+  "instructions": [
+   "Answer every part."
+  ],
+  "total_points": 30
+ },
+ "outro": [],
+ "schema_version": "2.0.0"
+}

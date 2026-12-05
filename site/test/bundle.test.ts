@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BundleError, loadBook, loadBooks } from '../src/lib/bundle';
+import { lessonBlocks } from '../src/lib/lesson-blocks';
 
 const FIXTURES = join(import.meta.dirname, 'fixtures', 'bundles');
 const temps: string[] = [];
@@ -31,7 +32,7 @@ describe('loadBook', () => {
     expect(book.id).toBe('demo');
     expect(book.book.book.title).toBe('Demo Book');
     expect(book.entries.map((e) => e.record.id)).toEqual(['unit-01-demo', 'checkpoint-01-demo']);
-    expect(book.entries[0]?.data.lesson?.blocks).toHaveLength(3);
+    expect(lessonBlocks(book.entries[0]?.data.lesson)).toHaveLength(3);
     expect(book.entries[1]?.data.lesson).toBeNull();
   });
 
@@ -83,9 +84,10 @@ describe('loadBooks', () => {
     edit(join(dir, 'zeta', 'book.json'), (d) => { d.book.id = 'zeta'; });
     const yaml = join(dir, 'books.yaml');
     writeFileSync(yaml, 'books:\n- id: zeta\n- id: demo\n');
-    expect(loadBooks({ contentDir: dir, booksYaml: yaml }).map((b) => b.id)).toEqual(['zeta', 'demo']);
+    // A book books.yaml does not list (the aio fixture here) sorts last, by id.
+    expect(loadBooks({ contentDir: dir, booksYaml: yaml }).map((b) => b.id)).toEqual(['zeta', 'demo', 'aio-demo']);
     writeFileSync(yaml, 'books: []\n');
-    expect(loadBooks({ contentDir: dir, booksYaml: yaml }).map((b) => b.id)).toEqual(['demo', 'zeta']);
+    expect(loadBooks({ contentDir: dir, booksYaml: yaml }).map((b) => b.id)).toEqual(['aio-demo', 'demo', 'zeta']);
   });
 
   it('fails clearly when there is no bundle', () => {

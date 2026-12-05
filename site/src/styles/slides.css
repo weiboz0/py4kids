@@ -284,3 +284,20 @@ body:has(.deck) main {
   opacity: 0.5;
   cursor: default;
 }
+
+/* aio lessons (plan aio-003 F.2): a part's title slide, and a code slide's output images. */
+.slide-part-title {
+  margin: auto 0;
+  font-size: 2rem;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.slide-images .output-image {
+  display: block;
+  max-width: 100%;
+  max-height: 50vh;
+  height: auto;
+  margin: 0.5rem 0 0;
+  background: #fff;
+}

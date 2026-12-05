@@ -21,6 +21,7 @@ import {
 } from '../src/lib/slides';
 import type { Block, BlockType } from '../src/lib/types';
 import { makeEvent } from '../src/lib/progress';
+import { lessonBlocks } from '../src/lib/lesson-blocks';
 
 let n = 0;
 function block(type: BlockType, body: string, extra: Partial<Block> = {}): Block {
@@ -304,6 +305,10 @@ const EXPECTED: Record<string, { band: number; unitWords: number; tables: number
   'python-concepts': { band: 0, unitWords: 0, tables: 0, code: 0 },
   'usaco-bronze': { band: 1, unitWords: 0, tables: 0, code: 4 },
   acsl: { band: 12, unitWords: 0, tables: 1, code: 7 },
+  // Plan aio-003: lessons in titled parts (title slides carry no findings); every finding is
+  // allow-listed in the book's site.yaml (Phase G).
+  'aio-ml': { band: 82, unitWords: 2, tables: 0, code: 2 },
+  'aio-dl': { band: 66, unitWords: 1, tables: 0, code: 14 },
 };
 
 describe.skipIf(books === null)('the real books', () => {
@@ -340,7 +345,7 @@ describe.skipIf(books === null)('the real books', () => {
   it('build a deck for every lesson, with no empty slide', () => {
     for (const book of books!) {
       const decks = slideDecks(book);
-      expect(decks.length).toBe(book.entries.filter((e) => (e.data.lesson?.blocks.length ?? 0) > 0).length);
+      expect(decks.length).toBe(book.entries.filter((e) => lessonBlocks(e.data.lesson).length > 0).length);
       for (const deck of decks) for (const slide of deck.slides) expect(slide.parts.length).toBeGreaterThan(0);
     }
   });

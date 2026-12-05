@@ -1,0 +1,29 @@
+---
+/**
+ * A unit's review page `/<book>/<entry>/review/` (plan aio-003 F.6): the review notebook's blocks,
+ * code read-only with its output, and its answer units ("Self-quiz answers") as collapsed reveals.
+ * Linked from the unit's reading view. All bundle data comes through reviewView
+ * (site/src/lib/entry.ts).
+ */
+import type { GetStaticPaths } from 'astro';
+import Base from '../../../../layouts/Base.astro';
+import { getBook, getBooks } from '../../../../lib/bundle';
+import { READ_ONLY_LINE, REPORT_LABEL, reviewPaths, reviewView } from '../../../../lib/entry';
+
+export const getStaticPaths = (() =>
+  reviewPaths(getBooks()).map((p) => ({ params: { book: p.book, entry: p.entry } }))) satisfies GetStaticPaths;
+
+const { book: bookId, entry: entryId } = Astro.params as { book: string; entry: string };
+const book = getBook(bookId);
+const view = reviewView(book, entryId);
+---
+<Base title={`${view.title}: ${view.unitTitle}`} book={book}>
+  <p class="crumbs"><a href={view.bookHref} data-pagefind-meta="book" data-pagefind-filter="book">{view.bookTitle}</a> › <a href={view.readingHref}>{view.unitTitle}</a></p>
+  <h1 class="entry-title" data-pagefind-meta="title">{view.title}: {view.unitTitle}</h1>
+  {view.readOnlyCode && <p class="read-only-note" data-read-only>{READ_ONLY_LINE}</p>}
+  <article class="lesson review" data-pagefind-body data-review>
+    {view.blocks.map((html) => <Fragment set:html={html} />)}
+  </article>
+  <p><a href={view.readingHref}>Back to {view.unitTitle}</a></p>
+  <p class="report"><a href={view.reportHref}>{REPORT_LABEL}</a></p>
+</Base>

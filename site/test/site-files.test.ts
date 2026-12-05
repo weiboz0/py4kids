@@ -68,15 +68,15 @@ describe('the slide audit covers every site book', () => {
   });
 
   const hasReal = existsSync(CONTENT);
-  it.skipIf(!hasReal)('lists all four real site books, each with its counts', () => {
+  it.skipIf(!hasReal)('lists all six real site books, each with its counts', () => {
     const expected = siteBookIds(repo);
-    expect(expected).toEqual(['python-projects', 'python-concepts', 'usaco-bronze', 'acsl']);
+    expect(expected).toEqual(['python-projects', 'python-concepts', 'usaco-bronze', 'acsl', 'aio-ml', 'aio-dl']);
     const run = runAudit(repo, loadBooks({ contentDir: CONTENT }), expected);
     expect(run.books.map((b) => b.book)).toEqual(expected);
     for (const id of expected) {
       expect(run.lines.some((l) => l.startsWith(`slide-audit: ${id}: `) && / slides; \d+ failing, \d+ allow-listed;/.test(l)), id).toBe(true);
     }
     expect(run.passed).toBe(true);
-    expect(run.lines.at(-1)).toBe(`slide-audit: OK: 4 book(s): ${run.books.map((b) => `${b.book} (${b.slides} slides)`).join(', ')}`);
+    expect(run.lines.at(-1)).toBe(`slide-audit: OK: 6 book(s): ${run.books.map((b) => `${b.book} (${b.slides} slides)`).join(', ')}`);
   });
 });

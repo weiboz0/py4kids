@@ -570,3 +570,85 @@ math[display='block'] {
   color: var(--accent);
   cursor: pointer;
 }
+
+/* aio books (plan aio-003 F): lesson part headings, read-only code, output images, answer
+   reveals, practice labels and the mock-test view. */
+.lesson-part-title {
+  margin: 2.5rem 0 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--border);
+}
+
+.read-only-note,
+.mocktest-note {
+  margin: 0.75rem 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.io-images {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.output-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.block-answer-reveal {
+  margin: 1rem 0;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.block-answer-reveal > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.block-answer-reveal > summary:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.block-answer-reveal[open] > summary {
+  margin-bottom: 0.5rem;
+}
+
+.practice-item > h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.2rem;
+  line-height: 1.3;
+}
+
+.mocktest-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0.75rem 0;
+}
+
+.mocktest-facts > div {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.mocktest-facts dt {
+  font-weight: 700;
+}
+
+.mocktest-facts dd {
+  margin: 0;
+}
+
+.mocktest-day > h2 {
+  margin-top: 2rem;
+}

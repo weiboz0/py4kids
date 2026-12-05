@@ -11,6 +11,7 @@ import { loadBooks, repoRoot } from '../src/lib/bundle';
 import { itemRoutes, shipsAnswer, splitAsserts } from '../src/lib/checks';
 import { CSP, parseHeaders } from './helpers/headers';
 import { pagefindDir } from '../scripts/offline-manifest';
+import { lessonBlocks } from '../src/lib/lesson-blocks';
 
 const DIST = join(import.meta.dirname, '..', 'dist');
 const built = existsSync(join(DIST, 'index.html'));
@@ -211,7 +212,7 @@ describe.skipIf(!built)('site/dist', () => {
 
   it.skipIf(books.length === 0)('draws every turtle figure as an inline SVG image with a name', () => {
     const expected = books.flatMap((b) =>
-      b.entries.flatMap((e) => (e.data.lesson?.blocks ?? []).filter((x) => x.type === 'turtle-figure' && x.figure?.length)),
+      b.entries.flatMap((e) => lessonBlocks(e.data.lesson).filter((x) => x.type === 'turtle-figure' && x.figure?.length)),
     ).length;
     const isSlides = (f: string) => /[\\/]slides[\\/]index\.html$/.test(f);
     // The reading views draw each figure once; the slide decks draw them again with turtle.ts.

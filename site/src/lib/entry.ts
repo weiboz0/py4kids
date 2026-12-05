@@ -11,17 +11,18 @@
 
 import type { LoadedBook, LoadedEntry } from './bundle';
 import { bookHref } from './catalog';
-import { escapeHtml, highlightCode, renderInline, renderMarkdown, renderOutput } from './markdown';
+import { escapeHtml, focusableMath, highlightCode, renderInline, renderMarkdown, renderOutput } from './markdown';
 import { ISSUES_URL, REPORT_LABEL, reportHref } from './report';
 import { turtleSvg } from './turtle';
 import { practiceHeading } from './page-context';
 import { deckProjection } from './cards';
-import { bookPage, glossaryView, referenceView } from './book-page';
+import { bookPage, glossaryView, notationView, referenceView } from './book-page';
 import { slideDecks } from './slide-view';
-import { buildSlides } from './slides';
-import { answerProjection, answerUrl, checkUrl, isRunnable, itemAnchors, itemRoutes, runUrl, shipsAnswer } from './checks';
+import { buildLessonSlides } from './slides';
+import { answerProjection, answerUrl, checkUrl, fileUrl, isRunnable, itemAnchors, itemRoutes, runUrl, shipsAnswer } from './checks';
 import { eventKindOf, type CheckKind, type EventKind } from './check-model';
 import { groupLabels, saysChallenge } from './pager';
+import { lessonBlocks, lessonParts } from './lesson-blocks';
 import type { Block, Check, EntryKind, Item } from './types';
 
 export { ISSUES_URL, REPORT_LABEL, reportHref };
@@ -29,6 +30,14 @@ export { ISSUES_URL, REPORT_LABEL, reportHref };
 export const entryHref = (book: string, entry: string) => `${bookHref(book)}${entry}/`;
 export const practiceHref = (book: string, entry: string) => `${entryHref(book, entry)}practice/`;
 export const slidesHref = (book: string, entry: string) => `${entryHref(book, entry)}slides/`;
+export const reviewHref = (book: string, entry: string) => `${entryHref(book, entry)}review/`;
+
+/** Design 012 D4's plain line on read-only code (aio-003: the runner loads no packages yet). */
+export const READ_ONLY_LINE = "This course's code runs in your own Python (Jupyter); this site can't run or check it yet.";
+/** The mock-test view's line: nothing hidden ships (aio-003 Global constraints). */
+export const MOCKTEST_LINE = 'Data files and solutions are not provided online.';
+/** The alt text of an export-time output image. */
+export const OUTPUT_IMAGE_ALT = 'Output of the code above';
 
 // ---------------------------------------------------------------------------------------------
 // Blocks
@@ -47,6 +56,7 @@ export const BLOCK_LABELS: Record<Block['type'], string | null> = {
   'turtle-figure': null,
   program: 'Program',
   starter: 'Starter',
+  'answer-reveal': null,
 };
 
 const PANEL_TYPES = new Set<Block['type']>(['opener', 'goals', 'recap', 'notice', 'tryit', 'error-demo', 'hang-demo', 'program', 'starter']);
@@ -63,15 +73,36 @@ export function lastHeading(md: string): string | undefined {
 export interface RenderOptions {
   /** A lesson block a reader can run: the run island (src/scripts/lesson-run.ts) adds Run. */
   runnable?: boolean;
+  /** The book id, for the URLs of a block's output images (aio). */
+  book?: string;
+  /** Make display math keyboard-reachable (`focusableMath`; aio books). */
+  focusMath?: boolean;
+}
+
+/** Is the book an aio book (`book.content_model: aio`)? */
+export const isAioBook = (book: LoadedBook): boolean => book.book.book.content_model === 'aio';
+
+/**
+ * An answer unit (aio): a native `<details>`, collapsed, labelled by its summary. The element comes
+ * from the block type; the Markdown itself still renders with `html: false`.
+ */
+function renderReveal(block: Block, options: RenderOptions): string {
+  const md = renderMarkdown(block.md ?? '');
+  return (
+    `<details class="block block-answer-reveal" data-key="${escapeHtml(block.key)}">\n` +
+    `<summary>${escapeHtml(block.summary ?? 'Answers')}</summary>\n` +
+    `<div class="reveal-body">\n${options.focusMath ? focusableMath(md) : md}\n</div>\n</details>`
+  );
 }
 
 /** One block as HTML. `heading` names the nearest heading above it (for a figure's label). */
 export function renderBlock(block: Block, heading: string, options: RenderOptions = {}): string {
   const type = block.type;
+  if (type === 'answer-reveal') return renderReveal(block, options);
   const label = BLOCK_LABELS[type];
   const parts: string[] = [];
   if (label) parts.push(`<p class="panel-label">${escapeHtml(label)}</p>`);
-  if (block.md !== undefined) parts.push(renderMarkdown(block.md));
+  if (block.md !== undefined) parts.push(options.focusMath ? focusableMath(renderMarkdown(block.md)) : renderMarkdown(block.md));
   if (block.code !== undefined) parts.push(highlightCode(block.code, 'python'));
   if (block.sample_input !== undefined && block.sample_input !== '') {
     parts.push(`<div class="io"><p class="io-label">Sample input</p>${renderOutput(block.sample_input)}</div>`);
@@ -84,8 +115,15 @@ export function renderBlock(block: Block, heading: string, options: RenderOption
   if (type === 'turtle-figure' && block.figure && block.figure.length > 0) {
     parts.push(`<figure class="turtle">${turtleSvg(block.figure, `Drawing for ${heading}`)}</figure>`);
   }
+  const images = block.images ?? [];
+  if (images.length > 0 && options.book !== undefined) {
+    const book = options.book;
+    const imgs = images.map((path) => `<img class="output-image" src="${escapeHtml(fileUrl(book, path))}" alt="${OUTPUT_IMAGE_ALT}" loading="lazy">`);
+    parts.push(`<div class="io io-images">${imgs.join('')}</div>`);
+  }
   const classes = ['block', `block-${type}`];
   if (PANEL_TYPES.has(type)) classes.push('panel', `panel-${type}`);
+  if (block.runnable === false) classes.push('block-read-only');
   const run = options.runnable && isRunnable(block) ? ` data-run${block.stdin ? ' data-stdin' : ''}` : '';
   return `<div class="${classes.join(' ')}" data-key="${escapeHtml(block.key)}"${run}>\n${parts.join('\n')}\n</div>`;
 }
@@ -146,9 +184,16 @@ export interface ReadingView {
   entryId: string;
   kind: EntryKind;
   title: string;
-  /** A lesson's blocks, or (for a checkpoint or project, which has none) its intro. */
+  /**
+   * A lesson's blocks, or (for a checkpoint or project, which has none) its intro. A lesson in
+   * titled parts (aio) has a heading before each part's blocks.
+   */
   blocks: string[];
   hasLesson: boolean;
+  /** Any lesson code is read-only (aio): the page says so once (design 012 D4). */
+  readOnlyCode: boolean;
+  /** `/<book>/<entry>/review/` when the unit has a review (aio). */
+  reviewHref: string | null;
   /** The lesson's run data (`run.json`) when it has a runnable block; null otherwise. */
   runHref: string | null;
   /** `/<book>/<entry>/slides/` when the lesson has slides (exactly the slide player's routes). */
@@ -165,7 +210,17 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
   const data = entry.data;
   const title = entry.record.title;
   const lesson = data.lesson;
+  const parts = lessonParts(lesson);
+  const all = lessonBlocks(lesson);
   const itemCount = data.items.length;
+  const options = { runnable: lesson !== null, book: book.id, focusMath: isAioBook(book) };
+  const blocks =
+    lesson === null
+      ? renderBlocks(data.intro, title, options)
+      : parts.flatMap((part, i) => {
+          const html = renderBlocks(part.blocks, part.title ?? title, options);
+          return part.title === null ? html : [partHeading(part.title, i), ...html];
+        });
   return {
     bookId: book.id,
     bookTitle: book.book.book.title,
@@ -173,15 +228,65 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
     entryId,
     kind: entry.record.kind,
     title,
-    blocks: renderBlocks(lesson ? lesson.blocks : data.intro, title, { runnable: lesson !== null }),
+    blocks,
     hasLesson: lesson !== null,
-    runHref: lesson !== null && lesson.blocks.some(isRunnable) ? runUrl(book.id, entryId) : null,
+    readOnlyCode: all.some((b) => b.runnable === false && b.code !== undefined),
+    reviewHref: data.review !== undefined ? reviewHref(book.id, entryId) : null,
+    runHref: lesson !== null && all.some(isRunnable) ? runUrl(book.id, entryId) : null,
     // Exactly the entries `slideDecks` builds a deck for (the slide route set).
-    slidesHref: lesson !== null && buildSlides(lesson.blocks).length > 0 ? slidesHref(book.id, entryId) : null,
+    slidesHref: lesson !== null && buildLessonSlides(parts).length > 0 ? slidesHref(book.id, entryId) : null,
     practiceHref: itemCount > 0 ? practiceHref(book.id, entryId) : null,
     practiceCount: itemCount,
     ...neighbours(book, entryId),
     reportHref: reportHref(`${book.id}/${entryId}`, book.book.release.content_hash),
+  };
+}
+
+/** A lesson part's heading in the reading view (aio). */
+function partHeading(title: string, index: number): string {
+  return `<h2 class="lesson-part-title" id="part-${index + 1}">${escapeHtml(title)}</h2>`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The review page (aio)
+
+export interface ReviewView {
+  bookId: string;
+  bookTitle: string;
+  bookHref: string;
+  entryId: string;
+  /** The unit's title. */
+  unitTitle: string;
+  readingHref: string;
+  /** The review's own title ("Unit Review"). */
+  title: string;
+  blocks: string[];
+  readOnlyCode: boolean;
+  reportHref: string;
+}
+
+/** Every review page's route parameters: units with a review (aio). */
+export function reviewPaths(books: LoadedBook[]): { book: string; entry: string }[] {
+  return books.flatMap((b) =>
+    b.entries.filter((e) => e.data.review !== undefined).map((e) => ({ book: b.id, entry: e.record.id })),
+  );
+}
+
+export function reviewView(book: LoadedBook, entryId: string): ReviewView {
+  const entry = findEntry(book, entryId);
+  const review = entry.data.review;
+  if (review === undefined) throw new Error(`${book.id}/${entryId} has no review`);
+  return {
+    bookId: book.id,
+    bookTitle: book.book.book.title,
+    bookHref: bookHref(book.id),
+    entryId,
+    unitTitle: entry.record.title,
+    readingHref: entryHref(book.id, entryId),
+    title: review.title,
+    blocks: renderBlocks(review.blocks, review.title, { runnable: false, book: book.id, focusMath: true }),
+    readOnlyCode: review.blocks.some((b) => b.runnable === false && b.code !== undefined),
+    reportHref: reportHref(`${book.id}/${entryId}/review`, book.book.release.content_hash),
   };
 }
 
@@ -241,6 +346,18 @@ export interface PracticeItem {
   /** The D11 event kind its checks write. */
   eventKind: EventKind;
   reportHref: string;
+  /** An aio practice item's label: "Set B · proof · core"; null for every other item. */
+  practiceLabel: string | null;
+  /** A mock-test problem's points ("50 points"); null for every other item. */
+  points: string | null;
+  /** A mock-test problem's day; null otherwise. */
+  day: number | null;
+  /** `runnable: false` (aio): no Run or Check of code; the page says so (design 012 D4). */
+  readOnly: boolean;
+  /** A read-only item's scratch editor (its starter; kept on this device, never run). */
+  scratch: boolean;
+  /** A self-check whose answer unlocks on the checklist alone (`unlock: checklist`). */
+  unlock: 'checklist' | null;
 }
 
 export interface PracticeView {
@@ -306,14 +423,17 @@ const divisionName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
 const EDITOR_KINDS = new Set<CheckKind>(['fixtures', 'asserts', 'expected-output', 'self-check']);
 
-function practiceItem(book: string, entry: string, item: Item, anchor: string, contentHash: string): PracticeItem {
+function practiceItem(book: string, entry: string, item: Item, anchor: string, contentHash: string, aio = false): PracticeItem {
   const check = item.check;
   const requirements = (texts: string[], prefix: string) =>
     texts.map((text, index) => ({ id: `${anchor}-${prefix}-${index}`, index, html: renderInline(text) }));
   const selfCheck = check.kind === 'self-check' ? requirements(check.requirements, 'req') : null;
   const also = item.also_check;
   const alsoCheck = check.kind !== 'self-check' && also !== undefined && also.length > 0 ? requirements(also, 'also') : null;
-  const editor = EDITOR_KINDS.has(check.kind);
+  const readOnly = item.runnable === false;
+  // A read-only item has no Run: its starter opens in a scratch editor instead (when it has one).
+  const editor = !readOnly && EDITOR_KINDS.has(check.kind);
+  const scratch = readOnly && item.starter.trim() !== '';
   const typedFormat = check.kind === 'answer' || check.kind === 'predict' ? check.answer_format : null;
   // Narrow by kind, never with `in`: the schema-key test records every probe.
   const hint =
@@ -328,18 +448,18 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     stretch: item.stretch,
     stretchTag: item.stretch,
     divisions: item.division.map(divisionName),
-    before: renderBlocks(item.before, item.label),
+    before: renderBlocks(item.before, item.label, { focusMath: aio }),
     group: null,
     groupStart: false,
-    statement: renderMarkdown(item.statement_md),
-    starter: editor || item.starter.trim() === '' ? null : highlightCode(item.starter, 'python'),
+    statement: aio ? focusableMath(renderMarkdown(item.statement_md)) : renderMarkdown(item.statement_md),
+    starter: editor || scratch || item.starter.trim() === '' ? null : highlightCode(item.starter, 'python'),
     checkLine: renderInline(checkLine(check)),
     formatHint: hint || null,
     selfCheck,
     alsoCheck,
     checkKind: check.kind,
     editor,
-    starterCode: editor ? item.starter : '',
+    starterCode: editor || scratch ? item.starter : '',
     typed: typedFormat !== null,
     exact: typedFormat?.whitespace === 'exact',
     turtle: check.turtle,
@@ -347,10 +467,25 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     answerHref: shipsAnswer(item) ? answerUrl(book, entry, anchor) : null,
     eventKind: eventKindOf(item.kind),
     reportHref: reportHref(item.key, contentHash),
+    practiceLabel: practiceLabel(item),
+    points: item.kind === 'mocktest' && item.points !== undefined ? plural(item.points, 'point') : null,
+    day: item.kind === 'mocktest' ? (item.day ?? null) : null,
+    readOnly,
+    scratch,
+    unlock: check.kind === 'self-check' && check.unlock === 'checklist' ? 'checklist' : null,
   };
 }
 
+/** An aio practice item's label from its set, type and difficulty: "Set B · proof · core". */
+export function practiceLabel(item: Item): string | null {
+  if (item.kind !== 'practice') return null;
+  return [item.set !== undefined ? `Set ${item.set}` : null, item.type ?? null, item.difficulty ?? null]
+    .filter((part) => part !== null && part !== '')
+    .join(' · ') || null;
+}
+
 export function practiceView(book: LoadedBook, entryId: string): PracticeView {
+  const aio = isAioBook(book);
   const entry = findEntry(book, entryId);
   const data = entry.data;
   const kind = entry.record.kind;
@@ -361,7 +496,7 @@ export function practiceView(book: LoadedBook, entryId: string): PracticeView {
     lastHeading,
   );
   const items = data.items.map((item, i) => {
-    const view = practiceItem(book.id, entryId, item, anchors[i]!, contentHash);
+    const view = practiceItem(book.id, entryId, item, anchors[i]!, contentHash, aio);
     const { label, start } = groups[i]!;
     return { ...view, group: label, groupStart: start, stretchTag: view.stretch && !saysChallenge(label) };
   });
@@ -374,10 +509,87 @@ export function practiceView(book: LoadedBook, entryId: string): PracticeView {
     title: entry.record.title,
     heading: practiceHeading(kind),
     readingHref: entryHref(book.id, entryId),
-    intro: renderBlocks(data.intro, entry.record.title),
+    intro: renderBlocks(data.intro, entry.record.title, { focusMath: aio }),
     items,
-    outro: renderBlocks(data.outro, entry.record.title),
+    outro: renderBlocks(data.outro, entry.record.title, { focusMath: aio }),
     jump: jumpEntries(items),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The mock-test view (aio)
+
+export interface MocktestDayView {
+  day: number;
+  /** "Day 1 (240 minutes)"; null for a one-day test, which has no day headings. */
+  heading: string | null;
+  items: PracticeItem[];
+}
+
+export interface MocktestView {
+  bookId: string;
+  bookTitle: string;
+  bookHref: string;
+  entryId: string;
+  title: string;
+  /** "300 points". */
+  totalPoints: string;
+  /** "180 minutes" or "2 days, 240 minutes each". */
+  time: string;
+  /** The front matter's instructions, rendered inline. */
+  instructions: string[];
+  /** The test's own introduction (the `test.md` body), rendered. */
+  intro: string[];
+  /** The problems, by day (one group for a one-day test). */
+  days: MocktestDayView[];
+  problemCount: number;
+  reportHref: string;
+}
+
+/**
+ * A mock test's page: points, time and instructions, then every problem (statement, points and
+ * its self-check list) grouped by day. No reveal: a mock-test item never ships an answer.
+ */
+export function mocktestView(book: LoadedBook, entryId: string): MocktestView {
+  const entry = findEntry(book, entryId);
+  const info = entry.data.mocktest;
+  if (entry.record.kind !== 'mocktest' || info === undefined) throw new Error(`${book.id}/${entryId} is not a mock test`);
+  const practice = practiceView(book, entryId);
+  const days = info.days;
+  const minutes = (n: number) => plural(n, 'minute');
+  const same = days.every((d) => d.duration_minutes === days[0]!.duration_minutes);
+  const time =
+    days.length === 1
+      ? minutes(days[0]!.duration_minutes)
+      : same
+        ? `${days.length} days, ${minutes(days[0]!.duration_minutes)} each`
+        : `${days.length} days (${days.map((d) => minutes(d.duration_minutes)).join(', ')})`;
+  let groups: MocktestDayView[];
+  if (days.length === 1) {
+    groups = [{ day: days[0]!.day, heading: null, items: practice.items }];
+  } else {
+    groups = days.map((d) => ({
+      day: d.day,
+      heading: `Day ${d.day} (${minutes(d.duration_minutes)})`,
+      items: practice.items.filter((item) => item.day === d.day),
+    }));
+    const placed = new Set(groups.flatMap((g) => g.items.map((item) => item.key)));
+    const rest = practice.items.filter((item) => !placed.has(item.key));
+    if (rest.length > 0) groups.push({ day: 0, heading: 'Other problems', items: rest });
+  }
+  return {
+    bookId: book.id,
+    bookTitle: book.book.book.title,
+    bookHref: bookHref(book.id),
+    entryId,
+    title: entry.record.title,
+    totalPoints: plural(info.total_points, 'point'),
+    time,
+    instructions: info.instructions.map((text) => renderInline(text)),
+    intro: practice.intro,
+    days: groups,
+    problemCount: practice.items.length,
+    reportHref: reportHref(`${book.id}/${entryId}`, book.book.release.content_hash),
   };
 }
 
@@ -392,6 +604,7 @@ export function practiceView(book: LoadedBook, entryId: string): PracticeView {
  */
 export function warmPipeline(books: LoadedBook[]): void {
   for (const path of entryPaths(books)) readingView(bookOf(books, path.book), path.entry);
+  for (const path of reviewPaths(books)) reviewView(bookOf(books, path.book), path.entry);
   for (const path of practicePaths(books)) practiceView(bookOf(books, path.book), path.entry);
   for (const route of itemRoutes(books)) answerProjection(route.item);
   for (const book of books) {
@@ -400,6 +613,7 @@ export function warmPipeline(books: LoadedBook[]): void {
     referenceView(book);
     deckProjection(book);
     slideDecks(book);
+    notationView(book);
   }
 }
 

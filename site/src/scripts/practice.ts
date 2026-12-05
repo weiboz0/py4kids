@@ -9,7 +9,11 @@
  *   are shown; hidden cases report pass/fail only; asserts report per assert, never their source;
  * - every Check writes a D11 `exercise` / `checkpoint` / `project` event with `detail.cases`, and
  *   the code or typed answer goes only to the on-device attempt store;
- * - an odd unit exercise (`data-answer-href`) shows its answer only after a genuine attempt;
+ * - an odd unit exercise or aio Set A item (`data-answer-href`) shows its answer only after a
+ *   genuine attempt; a self-check with `data-unlock="checklist"` (a read-only aio item, which has no
+ *   Run) unlocks on its checklist alone;
+ * - a read-only item's scratch editor (`textarea[data-scratch]`) is kept on this device
+ *   (localStorage `py4kids-scratch:<item key>`), never run or sent anywhere;
  * - plan 106: a Check or typed answer dispatches `py4kids:check-start` when it starts and the
  *   terminal `py4kids:check` (with `saved`) from every way it ends (src/lib/dom-events.ts); when its
  *   event could not be written, the result area says so.
@@ -60,6 +64,7 @@ interface ItemContext {
   kind: CheckKind;
   checkHref: string;
   answerHref: string | null;
+  unlock: 'checklist' | undefined;
   eventKind: EventKind;
   result: HTMLElement;
   editor: CodeEditor | null;
@@ -118,7 +123,7 @@ function historyOf(attempts: Attempt[], checklistDone: boolean): AttemptHistory 
 
 async function maybeReveal(ctx: ItemContext): Promise<void> {
   if (ctx.revealed || !ctx.answerHref) return;
-  if (!answerUnlocked({ gated: true, kind: ctx.kind }, ctx.history)) return;
+  if (!answerUnlocked({ gated: true, kind: ctx.kind, unlock: ctx.unlock }, ctx.history)) return;
   ctx.revealed = true;
   const slot = ctx.section.querySelector<HTMLElement>('[data-answer-slot]');
   if (!slot) return;
@@ -507,6 +512,7 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
     kind: section.dataset.checkKind as CheckKind,
     checkHref: section.dataset.checkHref!,
     answerHref: section.dataset.answerHref ?? null,
+    unlock: section.dataset.unlock === 'checklist' ? 'checklist' : undefined,
     eventKind: (section.dataset.eventKind ?? 'exercise') as EventKind,
     result: section.querySelector<HTMLElement>('[data-result]')!,
     editor: null,
@@ -548,6 +554,9 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
     section.querySelector('[data-stop]')?.addEventListener('click', () => onStop(ctx));
   }
 
+  const scratch = section.querySelector<HTMLTextAreaElement>('textarea[data-scratch]');
+  if (scratch) keepScratch(scratch, key);
+
   const form = section.querySelector<HTMLFormElement>('form[data-answer-form]');
   const answer = form?.querySelector<HTMLTextAreaElement>('textarea[data-answer]');
   if (form && answer) {
@@ -569,6 +578,29 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
     });
   }
   await maybeReveal(ctx);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The scratch editor (read-only items)
+
+const SCRATCH_PREFIX = 'py4kids-scratch:';
+
+/** Restore a scratch editor's last text and keep every change, on this device only. */
+function keepScratch(field: HTMLTextAreaElement, key: string): void {
+  textareaEditor(field);
+  try {
+    const saved = localStorage.getItem(SCRATCH_PREFIX + key);
+    if (saved !== null) field.value = saved;
+  } catch (error) {
+    warn(error);
+  }
+  field.addEventListener('input', () => {
+    try {
+      localStorage.setItem(SCRATCH_PREFIX + key, field.value);
+    } catch (error) {
+      warn(error);
+    }
+  });
 }
 
 async function main(): Promise<void> {

@@ -5,11 +5,12 @@
 import type { APIRoute, GetStaticPaths } from 'astro';
 import { getBooks, type LoadedBook, type LoadedEntry } from '../../../lib/bundle';
 import { isRunnable, lessonRunProjection } from '../../../lib/checks';
+import { lessonBlocks } from '../../../lib/lesson-blocks';
 
 export const getStaticPaths = (() =>
   getBooks().flatMap((book) =>
     book.entries
-      .filter((entry) => entry.data.lesson?.blocks.some(isRunnable))
+      .filter((entry) => lessonBlocks(entry.data.lesson).some(isRunnable))
       .map((entry) => ({ params: { book: book.id, entry: entry.record.id }, props: { book, entry } })),
   )) satisfies GetStaticPaths;
 

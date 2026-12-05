@@ -1,0 +1,151 @@
+---
+/**
+ * One practice item's section (plan 103 Phase B; plan 104 Phase B), shared by the practice page
+ * and the mock-test view (plan aio-003 F.6): heading, tags, statement, starter, "How this is
+ * checked", the controls by check kind (editor with Run and Check, or an answer box), the
+ * self-check and also-check lists, the answer slot and the report link. The check island
+ * (src/scripts/practice.ts) reads the section's data attributes.
+ *
+ * aio items (plan aio-003 F.5) add the set/type/difficulty label or the points, and a read-only
+ * item (`readOnly`) has no Run or Check of code: it says so (design 012 D4) and, when it has a
+ * starter, shows it in a scratch editor kept on this device. A self-check item whose answer
+ * unlocks on its checklist alone carries `data-unlock="checklist"`.
+ * All bundle data comes through the PracticeItem view model (site/src/lib/entry.ts).
+ */
+import type { PracticeItem } from '../lib/entry';
+import { READ_ONLY_LINE, REPORT_LABEL } from '../lib/entry';
+
+interface Props {
+  item: PracticeItem;
+  /** The heading level: 2 on the practice page, 3 under a mock test's day heading. */
+  level?: 2 | 3;
+}
+
+const { item, level = 2 } = Astro.props;
+const Heading = level === 3 ? 'h3' : 'h2';
+---
+<section
+  class="practice-item"
+  id={item.anchor}
+  data-item-key={item.key}
+  data-check-kind={item.checkKind}
+  data-check-href={item.checkHref}
+  data-answer-href={item.answerHref ?? undefined}
+  data-event-kind={item.eventKind}
+  data-unlock={item.unlock ?? undefined}
+  aria-labelledby={`${item.anchor}-h`}
+>
+  {item.group && !item.groupStart && <p class="step-kicker">{item.group}</p>}
+  <Heading id={`${item.anchor}-h`}>{item.title && item.title !== item.label ? `${item.label}: ${item.title}` : item.label}</Heading>
+  {(item.stretchTag || item.divisions.length > 0 || item.practiceLabel || item.points) && (
+    <ul class="item-tags" aria-label="Tags">
+      {item.practiceLabel && <li class="tag tag-practice" data-practice-label>{item.practiceLabel}</li>}
+      {item.points && <li class="tag tag-points" data-points>{item.points}</li>}
+      {item.stretchTag && <li class="tag tag-stretch">Challenge</li>}
+      {item.divisions.map((d) => <li class="tag tag-division">Division: {d}</li>)}
+    </ul>
+  )}
+  <div class="statement"><Fragment set:html={item.statement} /></div>
+  {item.starter && (
+    <div class="starter">
+      <p class="starter-label">Starter (read-only)</p>
+      <Fragment set:html={item.starter} />
+    </div>
+  )}
+  {item.readOnly && <p class="read-only-note" data-read-only>{READ_ONLY_LINE}</p>}
+  <p class="how-checked"><strong>How this is checked:</strong> <Fragment set:html={item.checkLine} /></p>
+  {item.formatHint && <p class="format-hint" id={`${item.anchor}-hint`}>Answer format: {item.formatHint}</p>}
+  {item.editor && (
+    <div class="work" data-work>
+      <label class="work-label" for={`${item.anchor}-code`}>Your code</label>
+      <textarea
+        id={`${item.anchor}-code`}
+        class="code-input"
+        data-code
+        rows="10"
+        spellcheck="false"
+        autocapitalize="off"
+        autocomplete="off"
+      >{item.starterCode}</textarea>
+      <div class="work-actions">
+        <button type="button" class="button" data-run-item>{item.checkKind === 'fixtures' ? 'Run on the sample' : 'Run'}</button>
+        {item.checkKind !== 'self-check' && <button type="button" class="button button-primary" data-check-item>Check</button>}
+        <button type="button" class="button" data-stop hidden>Stop</button>
+      </div>
+    </div>
+  )}
+  {item.scratch && (
+    <div class="work work-scratch" data-scratch-work>
+      <label class="work-label" for={`${item.anchor}-scratch`}>Scratch space (kept on this device; not run or checked)</label>
+      <textarea
+        id={`${item.anchor}-scratch`}
+        class="code-input"
+        data-scratch
+        data-item-key={item.key}
+        rows="8"
+        spellcheck="false"
+        autocapitalize="off"
+        autocomplete="off"
+      >{item.starterCode}</textarea>
+    </div>
+  )}
+  {item.typed && (
+    <form class="answer-form" data-answer-form>
+      <label class="work-label" for={`${item.anchor}-answer`}>Your answer</label>
+      <textarea
+        id={`${item.anchor}-answer`}
+        class={item.exact ? 'answer-input answer-exact' : 'answer-input'}
+        data-answer
+        data-exact={item.exact ? '' : undefined}
+        rows={item.exact ? 4 : 2}
+        spellcheck="false"
+        autocapitalize="off"
+        autocomplete="off"
+        aria-describedby={item.formatHint ? `${item.anchor}-hint${item.exact ? ` ${item.anchor}-exact` : ''}` : undefined}
+      ></textarea>
+      {item.exact && (
+        <p class="format-hint" id={`${item.anchor}-exact`}>
+          Spaces and tabs count in this answer: Tab types a tab. To leave the box, press Escape, then Tab.
+        </p>
+      )}
+      <button type="submit" class="button button-primary">Check</button>
+    </form>
+  )}
+  <div class="check-result" data-result aria-live="polite"></div>
+  {item.selfCheck && (
+    <p class="cannot-check" data-cannot-check>
+      {item.readOnly
+        ? 'The site cannot check this one. Work it out in your own Python or on paper, then tick each item below when your work does it.'
+        : 'The site cannot check this one. Run your program, then tick each item below when your work does it.'}
+    </p>
+  )}
+  {item.selfCheck && (
+    <fieldset class="self-check" data-self-check data-item-key={item.key}>
+      <legend>Check your work</legend>
+      <ul>
+        {item.selfCheck.map((req) => (
+          <li>
+            <input type="checkbox" id={req.id} data-item-key={item.key} data-requirement={req.index} />
+            <label for={req.id}><Fragment set:html={req.html} /></label>
+          </li>
+        ))}
+      </ul>
+    </fieldset>
+  )}
+  {item.alsoCheck && (
+    <fieldset class="self-check also-check" data-also-check data-item-key={item.key}>
+      <legend>Also check yourself</legend>
+      <p class="also-note">The automatic check cannot see these, so tick each one when your work does it.</p>
+      <ul>
+        {item.alsoCheck.map((req) => (
+          <li>
+            <input type="checkbox" id={req.id} data-item-key={item.key} data-requirement={req.index} />
+            <label for={req.id}><Fragment set:html={req.html} /></label>
+          </li>
+        ))}
+      </ul>
+    </fieldset>
+  )}
+  {item.answerHref && <div class="item-answer" data-answer-slot hidden></div>}
+  <p class="report"><a href={item.reportHref}>{REPORT_LABEL}</a></p>
+</section>

@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import type { LoadedBook } from './bundle';
+import { lessonParts } from './lesson-blocks.ts';
 import { auditBook, DEFAULT_LIMITS, type AllowEntry, type BookAudit, type SlideConfig } from './slides.ts';
 
 import { auditPasses, formatAudit } from './slides.ts';
@@ -59,7 +60,7 @@ export function slideConfig(repo: string, book: string): SlideConfig {
 export function auditLoadedBook(repo: string, book: LoadedBook): { audit: BookAudit; config: SlideConfig } {
   const config = slideConfig(repo, book.id);
   const entries = book.entries.flatMap((e) =>
-    e.data.lesson === null ? [] : [{ id: e.record.id, blocks: e.data.lesson.blocks }]);
+    e.data.lesson === null ? [] : [{ id: e.record.id, parts: lessonParts(e.data.lesson) }]);
   return { audit: auditBook(book.id, entries, config), config };
 }
 

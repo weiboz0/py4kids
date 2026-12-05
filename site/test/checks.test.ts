@@ -237,7 +237,7 @@ describe('check projections', () => {
     expect(answerProjection(item({ ...odd, answer_figures: undefined }))!.figures).toEqual([]);
   });
 
-  it.skipIf(books.length === 0)('on the real bundles: an answer projection exactly for after-attempt unit items, none leaking into checks', () => {
+  it.skipIf(books.length === 0)('on the real bundles: an answer projection exactly for after-attempt unit (and aio Set A practice) items, none leaking into checks', () => {
     let answers = 0;
     let figures = 0;
     for (const r of itemRoutes(books)) {
@@ -251,7 +251,8 @@ describe('check projections', () => {
       expect(text).not.toMatch(/"(?:answer_md|source|program|out_file)"/);
       if (r.item.answer_md && r.item.answer_md.trim().length > 20) expect(text.includes(r.item.answer_md), r.item.key).toBe(false);
       const answer = answerProjection(r.item);
-      expect(answer !== null, r.item.key).toBe(r.item.kind === 'unit' && r.item.answer_visibility === 'after-attempt');
+      const ships = (r.item.kind === 'unit' || (r.item.kind === 'practice' && r.item.set === 'A')) && r.item.answer_visibility === 'after-attempt';
+      expect(answer !== null, r.item.key).toBe(ships);
       if (answer) {
         answers++;
         expect(answer.html).not.toContain('{=latex}');
@@ -363,7 +364,9 @@ describe('the practice view', () => {
         view.items.forEach((it, i) => {
           const source = entry.data.items[i]!;
           expect(it.alsoCheck?.length ?? 0).toBe(source.check.kind === 'self-check' ? 0 : (source.also_check?.length ?? 0));
-          expect(it.editor).toBe(['fixtures', 'asserts', 'expected-output', 'self-check'].includes(source.check.kind));
+          // A read-only item (aio, `runnable: false`) has no Run, so no code editor (its starter is a scratch editor).
+          expect(it.editor).toBe(source.runnable !== false && ['fixtures', 'asserts', 'expected-output', 'self-check'].includes(source.check.kind));
+          expect(it.scratch).toBe(source.runnable === false && source.starter.trim() !== '');
           expect(it.typed).toBe(['answer', 'predict'].includes(source.check.kind));
         });
       }
