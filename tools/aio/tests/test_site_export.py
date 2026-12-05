@@ -139,11 +139,6 @@ def test_outputs_never_mix(repo, tmp_path, monkeypatch):
     assert outputs == ["FRESH\n", "FRESH\n"]
 
 
-def test_phase_e_stub_is_explicit(tmp_path):
-    with pytest.raises(NotImplementedError, match="Phase E"):
-        site_outputs.notebook_outputs(tmp_path, BOOK, tmp_path / "x.ipynb")
-
-
 def test_practice_items_and_answer_gate(repo, tmp_path):
     out = export(repo, tmp_path)
     items = items_by_label(load(out, "entries/01-F1-alpha.json"))
