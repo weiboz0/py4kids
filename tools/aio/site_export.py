@@ -75,8 +75,12 @@ SLOT = re.compile(r"YOUR CODE HERE", re.IGNORECASE)
 # D.4 requirement routes: bold prompt leads (route 1), "must:" bullets (route 2), else generic.
 PROMPT_LEAD = re.compile(
     r"^\*\*(?:(?:Task|Part|Compute|Program|Claim|Scenario|Reasoning)\b|\(\w+\))")
+# Metadata is never a requirement: the listed leads, and the `**<Program|Compute …>:**` colon form
+# of aio-dl's first-cell metadata (`**Program layer:**`, `**Compute:**`); a prompt such as
+# `**Program.**` or `**Compute the …**` still counts (plan aio-003 D.4, coordinator decision).
 NEVER_LEAD = re.compile(
-    r"^\*\*(?:Type|Set|Concepts|Banned|Qualified|Time|Minutes|Remediation|Data|Your answer)\b")
+    r"^\*\*(?:(?:Type|Set|Concepts|Banned|Qualified|Time|Minutes|Remediation|Data|Your answer)\b"
+    r"|(?:Program|Compute)[^*]*:\*\*)")
 BULLET = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
 BOLD_LEAD = re.compile(r"^\*\*(.+?)\*\*\s*(.*)\Z", re.DOTALL)
 SENTENCE = re.compile(r"^(.+?[.!?:])(?=\s|$)")

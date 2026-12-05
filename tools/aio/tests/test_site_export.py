@@ -474,6 +474,10 @@ def test_requirement_routes():
     assert requirements(["**Type:** proof", "Plain prose."], "A") == (
         3, ["I worked the problem and wrote down my answer"])
     assert requirements([], "C")[0] == 3
+    metadata = "**Program layer:** Round 2 extension  \n**Compute:** `compute.policy: cpu`"
+    assert requirements([metadata], "B") == (3, ["I worked the problem and can justify each step"])
+    assert requirements(["**Program.** Write it.", "**Compute the mean.** Print it."], "B") == (
+        1, ["Program. Write it.", "Compute the mean. Print it."])
 
 
 def test_resolve_label():
@@ -529,7 +533,9 @@ def _entries(out: Path) -> list[dict]:
 
 def test_real_requirement_routes(real):
     assert real["aio-ml"][0].report["routes"] == {"1": 175, "2": 4, "3": 218}
-    assert real["aio-dl"][0].report["routes"] == {"1": 118, "2": 0, "3": 0}
+    # aio-dl's 118/0/0 in plan D.4 counted the `**Program layer:**` metadata as a prompt; metadata
+    # never yields a requirement (coordinator decision, a recorded plan deviation).
+    assert real["aio-dl"][0].report["routes"] == {"1": 2, "2": 0, "3": 116}
 
 
 def test_real_mc_answer_checks(real):
