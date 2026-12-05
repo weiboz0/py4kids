@@ -1,6 +1,12 @@
 # Plan aio-003 — The website: both aio books on the learning site (read-only code)
 
-**v1** (2026-12-05), the first draft.
+**v2** (2026-12-05) folds plan-review round 1:
+- [self] APPROVE WITH NITS: 1 MUST + 2 NIT.
+- [sol] REJECT: 1 BLOCKER + 5 MUST + 1 NIT.
+- [fable] REJECT: 1 BLOCKER + 8 MUST + 4 NIT.
+
+**v1** was the first draft.
+
 **Design:** `docs/designs/014-aio-books.md` (v4.2) §2 D7 and the §4 roadmap row **aio-003**, as split by the author on 2026-12-05 (below).
 **Precondition:** aio-001 (PR #172) and aio-002 (PR #173, `5ef4e797`) merged; `ci-local.sh --all-books` green on `main` with the reference corpus provisioned.
 **Autopilot** per AGENTS.md.
@@ -13,257 +19,407 @@ Design 014 D7 assumed the site's runner "runs numpy, pandas, scikit-learn, scipy
 It does not: `runner/src/worker.ts:98-125` boots Pyodide, writes its harness and seals the network, and never calls `loadPackage` or micropip.
 Making those packages run means self-hosting their wheels inside the offline cache and the 25 MiB per-file deploy limit, then loading them before `seal()`.
 Asked how to handle this, the author chose **"Split it out"**:
-- **aio-003 (this plan):** both books on the site with **every aio code block read-only** (`runnable: false`), shown with its output; Set A answers revealed after an attempt; multiple-choice items auto-checked; everything else self-checked.
-- **aio-003b (new roadmap row):** runner package loading, the per-block runnable classification of D7 ("a block whose cumulative namespace imports an unsupported package is `runnable: false`"), and assert-based checking (`check-asserts`).
+- **aio-003 (this plan):** both books on the site with **every aio code block and item read-only** (`runnable: false`), each code block shown with its output.
+  Set A answers are revealed after an attempt; Set A multiple-choice items are auto-checked; every other item is self-checked.
+- **aio-003b (new roadmap row):**
+  - runner package loading;
+  - the per-block runnable classification of D7 ("a block whose cumulative namespace imports an unsupported package is `runnable: false`");
+  - runnable practice items with assert-based checking (`check-asserts`);
+  - downloadable data files.
 
 Phase A records the split in design 014.
 
 ## Goal
-`bash scripts/build-site.sh` exports and builds both aio books beside the four py4kids site books.
-A student can:
+`bash scripts/build-site.sh` exports and builds both aio books beside the four py4kids site books. A student can:
 - read every unit's lessons as parts, in the reading view and in slides;
 - see each lesson code block read-only with its output, including torch blocks and matplotlib figures;
-- attempt a practice item, have a Set A multiple-choice answer checked, and see a Set A answer after an attempt;
+- open in-lesson and review answers (the Student Edition's `<details>`/answer sections) behind a collapsed reveal;
+- attempt a practice item: a Set A multiple-choice answer is checked, a Set A answer is shown after an attempt, and Set B/C items never show one;
 - open a unit's review page, the notation page and the glossary;
-- read and attempt a mock test.
+- read and attempt a mock test (`r1-001`, one day; `r2-001`, two days).
 
-**No Set B or Set C answer, no mock-test solution and no rubric reaches any bundle.**
+**No Set B or Set C answer, no mock-test answer, solution or rubric, and no `answer_key`/`answer_tolerance`/`spec` reaches any bundle.**
 The py4kids books' bundles are unchanged apart from the schema version.
 `ci-local.sh --all-books` is green.
 
 ## Global constraints
-- **The repo is PUBLIC; answers stay private.** A bundle ships only what the aio Student Edition prints:
-  - lessons, the unit overview, review notebooks, practice statements, and Set A answers (`publication.yaml` `student_answers: {set: A}`);
-  - for mock tests, `test.md`, `theory/*.md` and the `problems/*.ipynb` statements, never `solutions/**`.
-  - **`rubric.md` is never shipped.**
-    D7 says mock tests show "the rubric", but `aio-ml/mocktests/r1-001/rubric.md` states the answers ("10 for C; 0 otherwise", "concludes σ=1/13").
-    The mock-test view therefore shows each problem's points from `manifest.yaml`, and Phase A corrects D7.
-- **The answer gate is one rule, read from config.** An aio item's answer ships only when its `set` is in `publication.yaml` `student_answers.set`, the same selector the aio Student Edition uses (`tools/aio/publish.py:582`).
-  A multiple-choice answer hash is an answer: an MC item outside Set A is self-checked, because a hash over five letters is trivially reversible.
-- **py4kids bundles unchanged.** The schema becomes 2.0.0 (closed enums change, D7), and every new field is optional or aio-only.
-  py4kids books emit no `parts`, no `runnable`, no `set`, `type` or `difficulty`, and no `review`.
-  Phase H diffs the four py4kids bundles against `main`.
-- **Isolation.** The aio adapter lives in `tools/aio/` and is reached from `tools/export/bundle.py` by a `content_model` branch, taken before any py4kids-only reader (`book_registry`, `entries()`, `publication_config`).
-  Export-time execution runs under `uv run --group aio`. The group-free `pytest -q` stays group-free, and the aio tests live in `tools/aio/tests/`.
+- **The repo is PUBLIC; the bundle boundary is the aio Student Edition.**
+  A bundle ships only what the aio Student Edition (`tools/aio/publish.py:67-72`, a released edition per aio-002's release rule) prints. That covers:
+  - lessons, unit overviews and review notebooks, **including their answer units**. These are `<details>` blocks, `ANSWER_HEADING` sections such as "Self-quiz answers", and `ANSWER_PARAGRAPH` paragraphs (`publish.py:97-108`). The Student Edition prints them in its answer appendix (`details: appendix`), so the site shows them behind a collapsed reveal, never inline;
+  - practice statements;
+  - Set A practice answers (`publication.yaml` `student_answers: {set: A}`, `publish.py:581-585`).
+
+  For mock tests it ships only the student-facing statement text: the `test.md` body and front-matter `instructions`, `theory/*.md`, and the `problems/*.ipynb` statements.
+  It never ships `solutions/**`, `rubric.md` or `data/**`, and from `manifest.yaml` only allow-listed fields (D.5).
+- **`rubric.md` is never shipped.**
+  D7 says mock tests show "the rubric", but `aio-ml/mocktests/r1-001/rubric.md` states the answers ("10 for C; 0 otherwise", "concludes σ=1/13").
+  Each mock-test manifest problem row also carries `answer_key` and `answer_tolerance` (and an item-design `spec:`).
+  The mock-test view therefore shows only each problem's points, and Phase A corrects D7.
+- **The answer gate is one rule, read from config.**
+  An aio practice item's answer, or answer hash, ships only when `publish.Publisher.selected(row)` is true, using the same selector and code as the Student Edition.
+  An MC hash is an answer: a hash over five letters is trivially reversible. So an MC item outside Set A is self-checked with no hash.
+- **Leak safety is structural first, scanned second.**
+  - The adapter opens a hidden source (`*_solution.ipynb`, `mocktests/*/solutions/**`, `rubric.md`) only in two places:
+    - the Set A answer path (D.4), behind `selected(row)`;
+    - the leak guard (D.10), which reads them to scan for leaks.
+  - Mock-test manifests are read through one allow-list function.
+  - The D.10 scan backs this up, and H.3 has a negative test per route.
+- **py4kids bundles unchanged.**
+  - The schema becomes 2.0.0 (closed enums change, D7). Every new field is optional, and is emitted only for aio books.
+  - `book.content_model` is optional, and absent means `py4kids`. py4kids exports omit it.
+  - py4kids books emit no `parts`, `runnable`, `images`, `set`/`type`/`difficulty`/`points`/`day`, `review` or `mocktest`.
+  - Phase H.4 diffs the four py4kids bundles against `main` after normalising only the version strings and the hash they move.
+- **Isolation.**
+  - The aio adapter lives in `tools/aio/`. `tools/export/bundle.py` reaches it by a `content_model` branch taken before any py4kids-only reader (`book_registry`, `entries()`, `_settings`/`publication_config`).
+  - Export-time execution runs under `uv run --group aio`.
+  - The group-free `pytest -q` stays group-free, and the aio tests live in `tools/aio/tests/`.
 - **No content edits** beyond Phase B's ids. `../usaaio` is never written.
 - **Dispatch** (AGENTS.md):
-  - Phases C–F are tooling and site code, done by Opus subagents, each briefed with this plan and design D7.
-  - C and D form one subagent (they share the schema); E is a second and F a third, run after C/D land.
+  - Phases C–F are tooling and site code, written by Opus subagents briefed with this plan and design D7. C and D are one subagent (they share the schema), E is a second, and F a third, run after C/D land.
   - Phases A, B, G and H run inline.
 
 ## Phases
 
 ### Phase A — design 014 amendment (inline)
 Design 014 → **v4.3**, with a revision-history line citing this plan and the author's 2026-12-05 decision:
-1. **§4:** the aio-003 row reads as this plan's Goal (read-only code).
-   A new **aio-003b** row covers runner package loading (self-hosted wheels, offline cache, 25 MiB check), the per-block runnable classification, and `check-asserts` for portable Set A items. Its verification is: a numpy block runs offline, a torch block stays read-only, and an assert-checked Set A item passes and fails.
-2. **D7 "Runnable vs. read-only code":** it records that the runner loads no packages today. Until aio-003b, every aio code block is `runnable: false`.
-3. **D7 "Mock tests":** the view shows each problem's points from the manifest, and `rubric.md` is never shipped because it states the answers.
-4. **D7 "Checking":** in aio-003, an MC item in Set A gets `check-answer`, and every other item gets `check-self`. `check-asserts` moves to aio-003b.
+1. **§4:** the aio-003 row reads as this plan's Goal.
+   A new **aio-003b** row covers runner package loading (self-hosted wheels, the offline cache, the 25 MiB check), the per-block runnable classification, runnable items with `check-asserts`, and data downloads.
+   Its verification: a numpy block runs offline, a torch block stays read-only, an assert-checked Set A item passes and fails, and the size checks pass.
+2. **D7 "Runnable vs. read-only code":** the runner loads no packages today. Until aio-003b, every aio block and item is `runnable: false`.
+3. **D7 "Mock tests":** the view shows points per problem (grouped by day for a two-day test). `rubric.md`, `solutions/**`, and the manifest's `answer_key`/`answer_tolerance`/`spec` are never shipped, because they state the answers.
+4. **D7 "Checking":**
+   - In aio-003, a Set A MC item with an extractable letter key gets `check-answer`, and every other item gets `check-self`. `check-asserts` moves to aio-003b.
+   - A read-only self-check item unlocks its answer on the checklist alone.
+5. **D7 "Answer gating":** the guard is the aio adapter's structural rule plus its D.10 scan, not py4kids' `student_answer_sources` (which never sees an aio book).
+   In-lesson and review answer units ship behind a reveal, as the Student Edition prints them in its appendix.
 
 ### Phase B — cell-id backfill (inline, scripted)
-Bundle keys are `book/entry/notebook/cell_id` (`tools/export/ids.py:30`), and design 012 requires every exported cell to carry a stable id.
-75 student-facing aio notebooks still lack ids on some cells (nbformat 4.4). By folder:
+Bundle keys are `book/entry/notebook/cell_id` (`tools/export/ids.py:30`), and every exported cell needs a stable id.
+All student notebooks are already `nbformat_minor: 5`, but **71** student-facing aio notebooks have cells without an `id`:
 
 | Folder | aio-ml | aio-dl |
 |---|---|---|
 | `practice/` statements | 30 | 24 |
 | `lessons/` | 7 | 6 |
-| `review.ipynb` | 2 | 2 |
-| `lesson.ipynb` | 2 | 2 |
+| `review.ipynb` | 1 | 1 |
+| `lesson.ipynb` | 1 | 1 |
 
-1. A scratch script (not committed) gives each id-less cell `id = sha256("<book-relative path>\0<cell index>")[:8]`, re-drawing on a collision within the notebook, and sets `nbformat_minor` to at least 5.
-   Existing ids are kept.
-   It touches only `units/*/{lesson,review}.ipynb`, `units/*/lessons/*.ipynb`, `units/*/practice/p*.ipynb` (not `*_solution.ipynb`) and `mocktests/*/problems/*.ipynb`.
-   Solution notebooks are never exported, so they are left alone.
-2. **Proof of a mechanical change:** a check script compares each touched notebook with its `main` version after deleting `id` keys and normalising `nbformat_minor`. They must be equal. The report records the file count and the check's output.
-3. The aio notebook execution and hygiene checks pass unchanged (they run in the Phase H `--all-books` run).
+1. A scratch script (not committed) gives each id-less cell `id = sha256("<book-relative path>\0<cell index>")[:8]`, re-drawing on a collision within the notebook.
+   It keeps existing ids.
+   It touches only `units/*/{lesson,review}.ipynb`, `units/*/lessons/*.ipynb`, `units/*/practice/p*.ipynb` (never `*_solution.ipynb`) and `mocktests/*/problems/*.ipynb`.
+2. **Proof the change is mechanical:** a check script compares each touched notebook with its `main` version after deleting `id` keys; they are equal.
+   The report records the file count (71) and the check's output.
+3. The aio notebook execution and hygiene checks pass unchanged, in the Phase H `--all-books` run.
 
 ### Phase C — bundle schema 2.0.0 (Opus subagent, with D)
-`SCHEMA_VERSION` becomes `2.0.0` in `tools/export/__init__.py:7`, in the schema `$id`, in its two `const`s, in `site/src/lib/bundle.ts:19` `SCHEMA_ID`, and in the `'1.1.0'` literals in `types.ts`/`check-model.ts`.
-The closed enums widen as follows:
-1. **Entry ids** (`bundle.schema.json` `entry_id`): `anyOf` the existing py4kids pattern, the aio-ml unit `^[0-9]{2}-[A-Z][0-9]+(-[a-z0-9]+)+$`, the aio-dl unit `^B2-0[0-9]{2}(-[a-z0-9]+)+$`, and a mock test `^r[0-9]-[0-9]{3}$`.
-   Each unit pattern is checked against every real aio unit folder.
+`SCHEMA_VERSION` → `2.0.0` in:
+- `tools/export/__init__.py:7`;
+- the schema `$id` and its two `const`s;
+- `site/src/lib/bundle.ts:19` `SCHEMA_ID`;
+- the `'1.1.0'` literals in `types.ts`/`check-model.ts`.
+
+Schema changes, each with a test (H.1):
+1. **Entry ids:**
+   - `$defs.entry_id` becomes `anyOf` four patterns:
+     - the existing py4kids pattern;
+     - the aio-ml unit `^[0-9]{2}-[A-Z][0-9]+(-[a-z0-9]+)+$`;
+     - the aio-dl unit `^B2-0[0-9]{2}(-[a-z0-9]+)+$`;
+     - a mock test `^r[0-9]-[0-9]{3}$`.
+   - **`book.entries[].file`'s own pattern** (`bundle.schema.json:1005`) is widened to match (`entries/<entry_id>.json`).
+   - Every real aio unit and mock-test folder is accepted. `unit-01-x` is still accepted. `r1-01`, `b2-019-x` and `entries/r1-01.json` are rejected.
 2. **Kinds:**
-   - `entry_kind` gains `mocktest`;
-   - `item.kind` gains `practice` (an aio unit practice item) and `mocktest`;
-   - `book.json` `book` gains a required `content_model` (`py4kids` | `aio`).
-3. **Lesson parts:** `lesson` becomes `oneOf` `{blocks}` (py4kids, unchanged) or `{parts: [{title, blocks}]}` with at least one part (aio).
-4. **Blocks:** new optional fields.
-   - `runnable: bool`.
-   - `images: [bundle_path]` holds export-time PNG outputs, served from `files/<entry>/_outputs/<sha256>.png`.
+   - `entry_kind` gains `mocktest`.
+   - `item.kind` gains `practice` (an aio unit practice item) and `mocktest`.
+   - `book.json` `book` gains an **optional** `content_model` (`py4kids` | `aio`), emitted only for aio.
+3. **The reveal rule** (`bundle.schema.json:733-757`, which today requires `after-attempt` items to be odd-numbered `unit` items) becomes per kind:
+   - `unit`: unchanged (odd number);
+   - `practice`: allowed only with `set: A`;
+   - `challenge`/`checkpoint`/`project`: unchanged;
+   - `mocktest`: forbidden.
+
+   `answer_md` stays required with `after-attempt`. An `answer` check on a `practice` item requires `set: A`.
+4. **Lesson parts:** `lesson` becomes `oneOf` `{blocks}` (py4kids, unchanged) or `{parts: [{title, blocks}]}` with at least one part (aio).
+5. **Blocks:**
+   - New optional fields:
+     - `runnable: bool`;
+     - `images: [bundle_path]` (export-time PNG outputs at `files/<entry>/_outputs/<sha256>.png`);
+     - `summary: string`.
+   - A new block type `answer-reveal`, with required `md` and `summary`, for an answer unit shown collapsed.
    - `output` keeps its meaning: the text outputs.
-5. **Items:** new optional `set` (`A`|`B`|`C`), `type` (the manifest type string), `difficulty` (`intro`|`core`|`advanced`) and `points` (mock-test problems).
-   All four are required when `kind` is `practice` (`points` for `mocktest`) and forbidden otherwise.
-6. **Entry:** new optional `review: {title, blocks}` (an aio unit's `review.ipynb`) and `mocktest: {duration_minutes, total_points, instructions_md}`, each on its kind only.
-7. **Book:**
-   - new optional `notation_md`;
-   - glossary records gain optional `entries: [entry_id]`, which aio records use instead of `units` (`units` becomes `[]` for them).
+6. **Items:** new optional fields.
+   - `set` (`A`|`B`|`C`), `type` (the manifest type string) and `difficulty` (`intro`|`core`|`advanced`): required when `kind` is `practice`.
+   - `points` (integer): required when `kind` is `mocktest`.
+   - `day` (integer): optional, `mocktest` only.
+   - `runnable: bool`: when false, the site shows no Run.
+   - Each field is forbidden on other kinds.
+7. **Self-check:** `check_self` gains optional `unlock: "checklist"`, meaning the answer unlocks on the checklist alone, with no run required. It is emitted on every aio self-check item.
+8. **Entry:**
+   - `review: {title, blocks}`, unit only.
+   - `mocktest: {total_points, instructions: [string], days: [{day, duration_minutes}]}`, mocktest only. A one-day test has one `days` row.
+   - The `sections` points table is omitted: section names are internal.
+9. **Book:**
+   - optional `notation_md`;
+   - glossary records gain optional `entries: [entry_id]`, which aio records use (their `units` is `[]`).
 
 ### Phase D — the aio adapter (Opus subagent, with C)
 `tools/aio/site_export.py` produces an aio book's entry documents and book fields.
-`tools/export/bundle.py` `export_book` branches on `content_model` straight after the `site` gate.
-The branch reuses the shared tail: schema validation, `duplicate_key_findings`, the content hash, the write and the report.
-`_settings`, `book_registry` and `entries()` are never called for an aio book.
+`tools/export/bundle.py` `export_book` branches on `content_model` right after the `site` gate.
+The branch shares the tail: schema validation, `duplicate_key_findings`, the content hash, the write and the report.
 1. **Entries:**
-   - **Units:** `publication.yaml` `chapters` order, ids = unit folder names.
-   - **Mock tests:** `publication.yaml` `mocktests` if listed (aio-dl), otherwise the `mocktests/r{aio_round}-*` folders (aio-ml), matching the aio publisher's rule (`tools/aio/books.py:557`).
-   - Book entry `number` = the unit's position, and `null` for a mock test.
-2. **Lesson parts:** part 1 is `lesson.ipynb` (the overview, title from its `# ` heading); then `lessons/NN-*.ipynb` in name order, each titled from its first `# ` heading.
-   - Markdown cells → `prose` blocks. The `<!-- api-card -->` cell → a `notice` block.
-   - Code cells → `code` blocks with `runnable: false`, `output` from text outputs (stream, `text/plain`), and `images` from `image/png`.
-   - Outputs come from the stored cell outputs when the cell has any, otherwise from the Phase E cache.
-   - `probe` is `null`, and `prelude` is empty.
-3. **Review:** `review.ipynb` → `entry.review`, built the same way as a lesson part.
+   - units in `publication.yaml` `chapters` order;
+   - then the mock tests in `publication.yaml` `mocktests` order (both books list theirs; `publication_config` validates the list against the live folders, `tools/aio/books.py:944-955`);
+   - ids are folder names, and the book entry `number` is the unit's position, or `null` for a mock test.
+2. **Lesson parts:**
+   - Part 1 is `lesson.ipynb`, the overview, titled from its `# ` heading. Then come `lessons/NN-*.ipynb` in name order, each titled from its first `# ` heading.
+   - Markdown cells → `prose` blocks; the `<!-- api-card -->` cell → a `notice` block.
+   - **Answer units** become `answer-reveal` blocks, split out of their cells with the publisher's own parsers so the site and the editions agree on what an answer is:
+     - `<details>` blocks via `publish.parse_details`, with the summary as `summary`;
+     - `ANSWER_HEADING` sections via `publish.answer_regions`, summary "Answers";
+     - `ANSWER_PARAGRAPH` paragraphs, summary "Answers".
+   - Code cells → `code` blocks with `runnable: false`. `output` comes from text outputs (stream, `text/plain`) and `images` from `image/png`. Outputs come from the stored cell outputs when the cell has any, otherwise from the Phase E cache.
+   - `probe` is `null` and `prelude` is empty.
+3. **Review:** `review.ipynb` → `entry.review`, built as in D.2, answer units included.
 4. **Practice items:** one per manifest `practice:` row, in manifest order.
-   - Key `book/<unit>/<pNN>/<first statement cell id>`.
-   - `statement_md` is the statement notebook rendered as markdown, with given code fenced and `# YOUR CODE HERE` slots kept as written.
-   - `starter` is the concatenated answer-slot code.
-   - `concepts` come from the row.
-   - `check`:
-     - `mc`/`mc-normal-form`/`mc-multipart` in Set A → `answer`. The hash is over the solution's `answer_pNN` value, or every part's value for multipart, and is normalised as the py4kids answer check does.
-     - Everything else → `self-check`, with requirements taken from the statement's `**Task …**` prompts. If there are none, the one requirement is "I worked the problem and checked my answer against the solution" (Set A) or "I worked the problem and can justify each step" (Sets B/C).
-   - **Answer gate:** `answer_visibility: after-attempt` and `answer_md` only when `set ∈ student_answers.set`.
-     `answer_md` comes from the same Set A source the aio Student Edition prints, reused from `tools/aio/publish*.py` (the answer-region parser of `publish_audit.py`) and not re-derived.
-     Every other item gets `answer_visibility: none` and no answer fields.
+   - Key: `book/<unit>/<pNN>/<first statement cell id>`. Fields: `runnable: false`, `set`, `type` and `difficulty` from the row, and `concepts` from the row.
+   - `statement_md` is the statement notebook rendered as markdown: given code fenced, `# YOUR CODE HERE` slots kept as written, and the first cell's `**Type:** … · **Difficulty:** …` metadata line dropped, because the site shows set, type and difficulty as a label.
+   - `starter` is the concatenated answer-slot code. The site shows it in an editable scratch editor, kept in local progress, without Run.
+   - **`check`:**
+     - **Set A MC** (`mc`, `mc-normal-form`, `mc-multipart`):
+       - Gets `answer` when the solution notebook yields a letter key. The key is the last simple assignment of a one-letter `"A"`–`"E"` string literal to `answer_pNN*`, `ANSWER` or `answer`. This is the same literal rule as `tools/aio/checks/answerkey.py:53` `_answer_literal`, extended to those names.
+       - `mc-multipart` (C1-p01) hashes Part A's letter; Part B, which is free text, becomes a checklist line in `also_check`.
+       - `answer_format` is `{case: insensitive, hint: "One letter, A–E"}`. `mc-normal-form` Set A keys are letters as well (e.g. C10-p23, C12-p05).
+       - A Set A MC item with no extractable letter (known: B2-020-p02, B2-021-p01) becomes self-check. The report lists these, and H.1 pins the list.
+     - **Every other item** → `self-check` with `unlock: "checklist"`.
+       - Requirements come from the statement's prompt paragraphs that open with bold `**Task …**`, `**Part …**`, `**Compute …**` or `**Program …**`. One requirement per prompt, from its bold lead.
+       - Bold leads `**Type:**`, `**Set**`, `**Concepts:**`, `**Banned …**`, `**Qualified …**`, `**Time …**`, `**Remediation …**`, `**Data …**` and `**Your answer.**` are excluded.
+       - With no prompt, the one requirement is "I worked the problem and wrote down my answer" (Set A) or "I worked the problem and can justify each step" (Sets B/C).
+   - **Answer gate:** `answer_visibility: after-attempt` and `answer_md` only when `selected(row)`.
+     `answer_md` is the solution content the Student Edition prints for that row. It is produced by the publisher's selected-answers path, refactored into a function that returns markdown and shared by both, never re-derived.
+     Every other item gets `answer_visibility: none`, no `answer_md` and no hash. The solution notebook is not opened.
 5. **Mock tests:**
-   - `entry.mocktest` comes from `test.md` front matter.
-   - `intro` holds the `test.md` body as prose.
-   - Items, kind `mocktest`, follow manifest problem order. A theory problem's `statement_md` comes from `theory/pNN.md`, and a notebook problem's from `problems/pNN.ipynb` as in D.4.
-   - `points` is summed over the problem's manifest sub-part rows.
-   - `check` is `self-check` and `answer_visibility` is `none`.
-   - `solutions/**`, `rubric.md` and `data/**` are never read by the adapter.
-6. **Concepts:** the syllabus canonical block's `concepts:` (id, cluster) is the registry.
-   Each concept's first teaching unit comes from the manifests' `concepts_taught`, in chapter order.
-   Item `concepts` are the manifest row's, and every one must be in the registry, or it is a FAIL.
-7. **Glossary:** a new parser for the aio entry form: `**term** — definition *(LABEL)*` then `<!-- concept: id -->`.
-   - aio-ml labels are unit codes (`C1`, `F1`), resolved to the unit folder whose second segment is the code.
+   - `entry.mocktest` comes from `test.md` front matter: `total_points`, `instructions`, and `days` from `duration_minutes` (one day) or `days` + `day_duration_minutes` (r2-001).
+   - `intro` is the `test.md` body as prose.
+   - **One item per problem `pNN`**, in `pNN` order, kind `mocktest`. Each sums its manifest sub-part rows' `points` once (r1-001: nine problems, 300 points).
+     - The statement comes from `theory/pNN.md` or `problems/pNN.ipynb` (rendered as in D.4).
+     - `day` comes from the rows' `day`, when present.
+     - `check` is `self-check` (`unlock: "checklist"`), with one requirement per sub-part ("Part N"). `answer_visibility` is `none`.
+   - The manifest is read only through `mock_rows(manifest)`, which returns the allow-listed `id`, `points`, `type`, `files`, `day`, `difficulty` and `concepts`. `answer_key`, `answer_tolerance` and `spec` never leave it.
+   - `solutions/**`, `rubric.md` and `data/**` are never opened by the export path.
+6. **Concepts:**
+   - The syllabus canonical block's `concepts:` (id, cluster) is the registry.
+   - Each concept's first teaching unit comes from the manifests' `concepts_taught`, in chapter order.
+   - Item `concepts` are the row's. Each must be in the registry or be a qualified `aio-ml:` import, otherwise FAIL.
+7. **Glossary:** a new parser for `**term** — definition *(LABEL)*` followed by `<!-- concept: id -->`.
+   - aio-ml labels are unit codes (`C1`, `F1`), resolved to the folder whose second segment is the code.
    - aio-dl labels (`B2-019`) resolve to the folder with that prefix.
    - An unresolved label, or a record without a concept comment, is a FAIL.
-   - Concept cards reuse `tools/export/cards.py` `concept_cards`, placed in the entry of the record's first resolved unit.
+   - Concept cards reuse `tools/export/cards.py` `concept_cards`, placed in the record's first resolved unit.
 8. **Notation:** `back-matter/notation.md` → `book.notation_md`. `reference_md` is `""`.
-9. **Ledger:** `site/ids/aio-ml.json` and `site/ids/aio-dl.json` are created by the first export, as for the py4kids books (`ids.py:71-93`), and committed.
-10. **The leak guard:** before the write, `site_export` asserts:
-    - no shipped string contains any code cell source that occurs only in a solution notebook of a Set B/C item or of a mock test (`*_solution.ipynb`, `solutions/*`);
-    - no shipped string contains a line of any `rubric.md` or `solutions/answers.md`, ignoring blank lines, headings and lines of fewer than 20 characters.
+9. **Ledger:** `site/ids/aio-ml.json` and `site/ids/aio-dl.json` are written by `py4kids-tools --book <id> export --update-ledger` (`tools/cli.py:159-160`) and committed. site-check's `continuity_findings` guards them from then on.
+10. **The leak guard (scan), run before the write.** It is an `ExportError` if any shipped string (every JSON string value and every text file under `files/`) contains any of the following.
+    For every Set B/C practice item, and every mock-test problem:
+    - the source of any code cell of its solution notebook that is absent from its statement notebook (whitespace-normalised, any length, cells of at least one non-comment line);
+    - any markdown paragraph of that solution notebook absent from the statement, at least 40 characters long after normalisation;
+    - its answer assignment (`answer_pNN… = <literal>`, `ANSWER = <literal>`) as written.
 
-    A hit is an `ExportError`.
+    For every mock test:
+    - every non-blank, non-heading line of `rubric.md` and `solutions/answers.md`, whitespace-normalised, of at least 12 characters;
+    - each manifest `answer_key` value as a whole token inside that problem's own item fields;
+    - any JSON key named `answer_key`, `answer_tolerance` or `spec`.
+
+    Short values (a letter, an integer) cannot be scanned book-wide. Those are covered by the structural rules above and by H.3's per-item field assertions.
 
 ### Phase E — export-time output cache (Opus subagent)
-`tools/aio/site_outputs.py` implements D7's export-time outputs exactly. It is called by D.2 for a lesson or review notebook that has a code cell with no stored outputs.
-1. **Key:** sha256 over
+`tools/aio/site_outputs.py` implements D7's export-time outputs. D.2 calls it for a lesson or review notebook that has a code cell with no stored outputs.
+1. **Key:** sha256 over:
    - the notebook bytes;
    - the `uv.lock` bytes;
-   - every git-tracked file under the lesson's unit directory and the book's `curriculum/` and `data/`, each as (path, bytes) in sorted order;
-   - the recorded SHA-256 of every provisioned artifact (D8) the unit consumes, taken from `scripts/aio-provision-cache.sh`'s manifest.
-
-   Entries live at `build/aio-outputs/<book>/<key>.json` (git-ignored under `build/`).
-2. **Execution** reuses the aio notebook executor, with its timeouts.
-   It runs nbclient under the `aio` group with the cwd at the notebook directory and the `AIO_REFERENCE_CACHE` environment as for aio exec.
-   The notebook in the repo is never written.
+   - every git-tracked file under the unit directory and the book's `curriculum/` and `data/`, as sorted (path, bytes);
+   - the SHA-256 of every provisioned artifact (D8) the unit consumes, from `scripts/aio/aio-provision-cache.sh`'s manifest.
+   **Before any cache lookup** each consumed artifact's on-disk digest is computed and compared with the manifest. A mismatch or a missing file fails the export, naming `scripts/aio/aio-provision-cache.sh`.
+   Entries live at `build/aio-outputs/<book>/<key>.json`, git-ignored under `build/`.
+2. **Executor:** a new nbclient executor. It is not a reuse: ci-local step 3 runs `jupyter execute`, which writes no outputs.
+   It matches step 3's environment (`scripts/ci-local.sh:358-366`):
+   - **cwd = the book root**, with `AIO_BOOK_ROOT` set;
+   - the `aio` group's kernel;
+   - a per-cell timeout of 1200 s (as `tools/aio/verify_*_mutations.py`).
+   It works on an in-memory copy, and the repo notebook is never written.
 3. **Recorder:**
    - A first injected cell, run before the notebook's own cells and stripped from the outputs, installs `sys.addaudithook`.
-   - It records read-mode `open` events whose resolved path is outside the allowed roots, and every `subprocess.Popen`, `os.system`, `os.exec*`, `os.spawn*` and `os.posix_spawn` event.
-   - **Allowed roots:** the hashed set of E.1, the interpreter prefix and site-packages, `reference/cache/`, `build/aio-outputs/`, `$TMPDIR`, `~/.cache` and matplotlib's config dir.
+     It records read-mode `open` events whose resolved path lies outside the allowed roots, and every `subprocess.Popen`, `os.system`, `os.exec*`, `os.spawn*` and `os.posix_spawn` event.
+   - **Allowed roots**, resolved against the cwd:
+     - the hashed set of E.1;
+     - the interpreter prefix and site-packages;
+     - `reference/cache/`;
+     - `build/aio-outputs/`;
+     - `$TMPDIR`;
+     - `~/.cache`;
+     - matplotlib's config dir.
    - A final injected cell dumps the telemetry.
    - The lesson is recorded **uncacheable**, and re-executed on every export, on any outside read, any process launch, or missing or unparsable telemetry.
-4. **Failure:** a lesson that fails to execute fails the export with its error. A missing provisioned artifact fails with the message naming `scripts/aio/aio-provision-cache.sh`.
-5. **`scripts/build-site.sh`:** step 1 reads each site book's `dependency_group` and runs `uv run --group <group> py4kids-tools --book <id> export`, or without `--group` when the book has none.
-   This is D7's group routing. ci-local step 4's `site-check` already runs through `book_run`'s group.
+4. **Failure:** a lesson that fails to execute fails the export with its error.
+5. **Group routing:** `scripts/build-site.sh` step 1 reads each site book's `dependency_group` and runs `uv run --group <group> py4kids-tools --book <id> export`, or runs without `--group` when the book has none.
+   - ci-local step 4's aio `site-check` already runs through `book_run`'s group.
+   - The `build-site.sh` header and `deploy/README.md` state that a site build now needs the `aio` group and a provisioned cache (`scripts/aio/fetch-reference.sh` is not needed; `scripts/aio/aio-provision-cache.sh` is). `scripts/build-release.sh` inherits this.
+6. **Budget** (D9): with a warm `build/aio-outputs/`, the aio exports add at most **5 CI-minutes** to steps 4 and 6 together.
+   The cold cost is recorded. If it exceeds **30 CI-minutes**, the report says so and Phase H.7 must show the warm path is what an ordinary local run hits.
+   The cache persists under `build/` between local runs, like the timing and findings caches.
 
 ### Phase F — the site (Opus subagent)
 1. **Types:**
-   - `site/src/lib/types.ts` mirrors Phase C exactly: `EntryKind` gains `mocktest`, `Item.kind` gains `practice`/`mocktest`, and the new optional fields are added.
-   - `site/test/schema-keys.test.ts` stays green, so the schema keys land in the same commit as the code that reads them.
+   - `site/src/lib/types.ts` mirrors Phase C: `EntryKind` gains `mocktest`, `Item.kind` gains `practice`/`mocktest`, and the new optional fields and the `answer-reveal` block type are added.
+   - `site/test/schema-keys.test.ts` stays green, with the schema keys landing in the same commit as their readers.
    - `check-model.ts` `ItemKind` follows. `eventKindOf` maps `practice` and `mocktest` to the `exercise` event kind, so **the progress-event and progress-export schemas are unchanged**.
-2. **Parts:** a lesson without `parts` is one untitled part. One helper (`lessonParts(lesson)`) is the only reader of `lesson.blocks`/`lesson.parts`.
-   Its consumers are:
-   - `entry.ts` (reading view: a part heading per titled part);
-   - `checks.ts` run projection and file collection;
+2. **Parts:** a lesson without `parts` is one untitled part. One helper, `lessonParts(lesson)`, is the only reader of `lesson.blocks`/`lesson.parts`. Its callers:
+   - `entry.ts` reading view (a heading per titled part);
+   - the `checks.ts` run projection and file collection;
    - `lesson-blocks.ts`;
-   - `slide-view.ts` and `slide-config.ts`, which feed the slide audit;
+   - `slide-view.ts` and `slide-config.ts` (and so the slide audit);
    - `book-page.ts`.
 
-   **Slides break at every part boundary.** A part's first slide is its title.
-   Resume and progress keys stay block keys, so nothing about them changes.
-3. **Read-only blocks:** `checks.ts` `isRunnable` returns false when `block.runnable === false`, so no Run button appears.
-   The block shows its code, its `output` and its `images` (lazy `<img>`, with alt text "Output of the code above").
-4. **Items:**
-   - The practice page labels each item with its set, type and difficulty ("Set B · proof · core").
-   - `answer` and `self-check` items use the existing check UI.
-   - `answer_visibility: none` shows no reveal control (as today).
-5. **New views:**
-   - **Mock test:** `[book]/[entry]/` for a `mocktest` entry shows duration, total points and instructions, then the problems with their points, each attemptable as self-check. It has no answer reveal.
+   **Slides break at every part boundary**, and a part's first slide is its title.
+   Resume and progress keys stay block keys.
+3. **Read-only blocks:** `checks.ts` `isRunnable` is false when `block.runnable === false`, so there is no Run button.
+   The block shows code, `output` and `images`. Each image is a lazy `<img>` with alt "Output of the code above".
+4. **`answer-reveal` blocks** render as a native `<details>` element, collapsed, with the summary as its label.
+   The site's markdown renderer stays `html: false` (`markdown.ts:5`); the element comes from the block type, not from raw HTML.
+5. **Items:**
+   - The practice page labels each aio item with its set, type and difficulty ("Set B · proof · core").
+   - An item with `runnable: false` shows its statement and a scratch editor holding `starter`, with no Run.
+   - It also carries the plain line design 012 D4 requires: "This course's code runs in your own Python (Jupyter); this site can't run or check it yet."
+   - `check-model.ts`: a self-check with `unlock: "checklist"` unlocks on `checklistDone` alone, with no `runs > 0`.
+   - `answer` items check as today. `answer_visibility: none` shows no reveal control.
+6. **New views:**
+   - **Mock test:** `[book]/[entry]/` for a `mocktest` entry shows total points and instructions, then the problems grouped by day (one day: no day headings), each with its points and attemptable as self-check.
+     It shows no reveal, and the line "Data files and solutions are not provided online."
    - **Review:** `[book]/[entry]/review/`, linked from the unit page when `review` is present.
    - **Notation:** `[book]/notation/`, linked from the book page when `notation_md` is non-empty.
-6. **Labels and counts:**
-   - `book-page.ts` `KIND_LABELS`/`PRACTICE_LABELS` gain `mocktest` ("Mock test" / "Problems"), and the counts and `[book]/index.astro` count text include mock tests.
+7. **Labels and counts:**
+   - `book-page.ts` `KIND_LABELS`/`PRACTICE_LABELS` gain `mocktest` ("Mock test" / "Problems").
+   - The counts and `[book]/index.astro` count text include mock tests.
    - `page-context.ts` labels gain `mocktest`.
-   - `catalog.ts` `unitCount` is unchanged, since aio units are kind `unit`.
    - Glossary unit links use `entries` when present.
-7. **Tests:**
-   - **Vitest:** a hand-written aio fixture bundle beside `site/test/fixtures/bundles/demo/` (two parts, a read-only block with output and image, a Set A MC item, a Set B self-check item, a review, a mock test). Tests cover parts flattening, slide breaks at part boundaries, `isRunnable` with `runnable: false`, the labels, and the three new views' data functions.
-   - **Playwright (real content):** `e2e/helpers/site.ts` gains the aio books' lesson ids. A new `e2e/aio.spec.ts` covers:
-     - read an `aio-ml` lesson part;
-     - step slides across a part boundary;
-     - reload and resume;
-     - attempt a Set A MC item (wrong, then right) and reveal its answer;
-     - a Set B item shows no reveal;
-     - an `aio-dl` torch block shows its output and no Run button;
-     - open `r1-001` and see points with no solution;
-     - open a review page and the notation page.
-   - The existing every-book e2e loops (offline, a11y) include the aio books.
+8. **Tests:**
+   - **Vitest:** a hand-written aio fixture bundle beside `site/test/fixtures/bundles/demo/`. It holds:
+     - two parts;
+     - a read-only block with output and an image;
+     - an `answer-reveal` block;
+     - a Set A MC item;
+     - a Set A self-check item;
+     - a Set B self-check item;
+     - a review;
+     - a one-day and a two-day mock test.
+
+     Tests cover parts flattening, slide breaks at part boundaries, `isRunnable` false, the `unlock: "checklist"` rule, the reveal collapsed by default, the labels, and the three new views' data functions.
+   - **Playwright (real content):** `e2e/helpers/site.ts` gains the aio books' lesson ids. A new `e2e/aio.spec.ts`:
+     - reads an `aio-ml` lesson part;
+     - steps slides across a part boundary;
+     - reloads and resumes;
+     - checks a Set A MC item (wrong, then right) and reveals its answer;
+     - ticks a Set A self-check item's list and reveals its answer;
+     - checks that a Set B item shows no reveal;
+     - checks that an `aio-dl` torch block shows its output and no Run button;
+     - checks that a review page's "Self-quiz answers" is collapsed until opened;
+     - opens `r1-001` and `r2-001` (two days) and sees points, with no solution;
+     - opens the notation page.
+
+     The existing every-book e2e loops (offline, a11y) include the aio books.
 
 ### Phase G — registry and site config (inline)
 1. `books.yaml`: `site: true` on `aio-ml` and `aio-dl`. The header comment says an aio book is exported by `tools/aio/site_export.py` (design 014 D7).
 2. `aio-ml/site.yaml` and `aio-dl/site.yaml`:
    - `classification: proposed` (aio-004/005 confirm);
-   - `fixture_budget_kb: 130`, which is read only by judge books, so it is inert here;
+   - `fixture_budget_kb: 130` (read only by judge books; inert here);
    - `slides:` limits.
-   Any oversized block is first counted by the slide audit. Each one is either split by the existing `slide-break` route (no source change, so allow-listed with a reason) or allow-listed, and the report lists the count.
+
+   The slide audit counts any oversized block, and each one is allow-listed with a reason (no source changes). The report gives the count.
 3. `tests/test_books.py:241-244`: the site list gains the aio books. Lines 246-254 already expect `proposed`.
-4. `tools/aio/tests/`: the adapter, cache and leak-guard tests of Phase H.1 land with their phases. Their fixtures are small synthetic aio books.
+4. `tools/aio/tests/`: the adapter, cache and leak-guard tests of Phase H land with their phases, on small synthetic aio books.
 
 ### Phase H — verification (named)
-1. **Schema and consumer tests**, one per new part:
-   - entry-id patterns (every real aio folder accepted; `unit-01-x` still accepted; `r1-01`, `b2-019-x` rejected);
+1. **Schema and consumer tests,** one per Phase C part:
+   - entry ids and the `entries[].file` pattern;
    - the `mocktest` kind;
-   - parts `oneOf`;
-   - `runnable`/`images`;
-   - set/type/difficulty/points required-iff-kind;
-   - `review`/`mocktest` per kind;
-   - `notation_md`;
-   - aio glossary resolution on both real glossaries, with an unresolved-label FAIL;
-   - the `content_model` branch never calling `publication_config`.
-2. **Output-cache tests** (D7 / §4 row), each on a synthetic lesson:
-   - changing a provisioned artifact checksum, `uv.lock`, or a tracked file under the unit's `data/` invalidates the key;
+   - the per-kind reveal rule (Set A practice `after-attempt` accepted; Set B and mocktest rejected; py4kids odd-unit rule unchanged);
+   - parts `oneOf`, `runnable`/`images`, `answer-reveal`;
+   - the set/type/difficulty/points/day rules;
+   - `unlock`, `review`/`mocktest` per kind, `notation_md`;
+   - aio glossary resolution on both real glossaries, plus an unresolved-label FAIL;
+   - the `content_model` branch never calling `publication_config`/`book_registry`/`entries()`.
+
+   On the real books:
+   - every Set A MC item has an `answer` check, except the pinned list;
+   - r1-001 has nine problems totalling 300 points;
+   - r2-001 has two days.
+2. **Output-cache tests** (the D7 / §4 list), each on a synthetic lesson:
+   - changing a provisioned artifact's manifest checksum, `uv.lock`, or a tracked file under the unit's `data/` invalidates the key;
+   - a corrupted artifact with an unchanged manifest fails before lookup;
    - a read outside the hashed set, a `subprocess.run`, or a missing telemetry dump marks the lesson uncacheable;
-   - a matplotlib lesson and a lesson reading a cached GloVe file under `reference/cache/` stay cacheable;
+   - a matplotlib lesson and a lesson reading a cached file under `reference/cache/` stay cacheable;
    - the repo notebook is byte-identical after export.
 3. **Leak-guard tests:**
-   - a synthetic book whose Set B solution code is planted in a statement fails the export;
-   - so does one with a rubric line planted in `test.md`;
-   - on the real exported bundles, every Set B/C and mock-test item has `answer_visibility: none` and no `answer_md`, and no file under `files/` comes from `solutions/`, `rubric.md` or `data/`;
-   - the D.10 guard runs on the real books and passes.
-4. **py4kids bundles unchanged:** each of the four py4kids site books is exported on `main` and on this branch. After replacing `schema_version`, the release `content_hash` and the schema `$id` string, the trees are byte-identical, and the report records the diff command and its empty output.
+   - **Negative, one per route,** each on a synthetic book where planting the leak must fail the export:
+     - Set B solution code in a statement;
+     - Set B solution prose in a statement;
+     - a Set B `answer_pNN = "C"` assignment;
+     - a rubric line in `test.md`;
+     - an `answers.md` line in a theory statement;
+     - a manifest `answer_key` in its theory statement;
+     - an `answer_key` JSON key.
+   - **On the real exported bundles:**
+     - every Set B/C practice item and every mocktest item has `answer_visibility: none`, no `answer_md` and no `answer` check;
+     - no string under `files/` comes from `solutions/`, `rubric.md` or `data/`;
+     - no item of a mock test contains that test's own `answer_key` values as whole tokens;
+     - the D.10 guard passes.
+4. **py4kids bundles unchanged:**
+   - Each of the four py4kids site books is exported on `main` and on this branch.
+   - The diff normalises only `schema_version`, the schema `$id`/`SCHEMA_ID` string and the release `content_hash` (which moves with the version string). After that the trees are byte-identical.
+   - The report records the command and its empty diff.
 5. **site-check:** passes for all six site books (aio books in `proposed` mode) in the `--all-books` run.
 6. **Site:**
-   - `pnpm -C site test`, `pnpm -C runner test`, `pnpm -C site e2e` and `pnpm -C site e2e:solvers` pass inside ci-local step 6, including `e2e/aio.spec.ts`;
+   - inside ci-local step 6: `pnpm -C site test`, `pnpm -C runner test`, `pnpm -C site e2e` and `pnpm -C site e2e:solvers` pass, including `e2e/aio.spec.ts`;
    - the slide audit passes;
-   - `deploy/release.mjs`'s 25 MiB check passes.
-   - The report records dist size by book.
-7. **`TMPDIR=/dev/shm bash scripts/ci-local.sh --all-books`** is green with the reference corpus provisioned, so `overlap --require-corpus` runs because Phase B touches aio notebooks (design D4).
-   The report records the step-6 wall time with and without a warm `build/aio-outputs/`, and the uncacheable-lesson list.
+   - `deploy/release.mjs`'s 25 MiB check passes;
+   - the report records the dist size by book.
+7. **`TMPDIR=/dev/shm bash scripts/ci-local.sh --all-books`** is green with the reference corpus provisioned, so `overlap --require-corpus` runs (Phase B touches aio notebooks; design D4).
+   The report records the aio export time in steps 4 and 6, cold and warm, against the E.6 budget, and the list of uncacheable lessons.
 8. `pre-merge-guard.sh --pr` OK. `git ls-files` shows no `build/` path and no `output/` PDF.
 
 ## Out of scope
-- Runner packages, runnable aio code, `check-asserts`: **aio-003b**.
+- Runner packages, runnable aio code or items, `check-asserts`, data-file downloads: **aio-003b**.
 - Classification confirmation (`classification: confirmed`): aio-004/005.
-- Shipping mock-test or practice data files for download (aio-003b, with runnable code).
-- Any content change beyond Phase B's ids, and any change to the aio editions or to `../usaaio`.
+- Any content change beyond Phase B's ids; any change to the aio editions (the publisher's selected-answers refactor in D.4 must leave every edition byte-identical, checked by H.7's step-5 render plus a text diff of one Student Edition) or to `../usaaio`.
 - Phase H is this plan's verification. No unit, mock test or checkpoint ships.
 
 ## Plan Review
+
+### Round 1 (v1, commit f2eba77b)
+- **[self] APPROVE WITH NITS.**
+  - MUST: a required `book.content_model` contradicts "py4kids unchanged" → optional, aio-only (v2 C.2).
+  - NIT: say review answer units ship → Global constraints + D.2.
+  - NIT: measure step-4 export cost → E.6/H.7.
+- **[sol] REJECT** (first dispatch failed: the Codex CLI was not on `PATH`, since it is installed under nvm node v20; re-dispatched with that path).
+  1. BLOCKER: the leak guard can't establish the boundary; lesson/review answer regions → structural rule + `answer-reveal` via the publisher's parsers + widened D.10 scan + per-route negative tests (v2 Global constraints, D.2, D.10, H.3).
+  2. MUST: the schema's odd-`unit` reveal conditional → per-kind reveal rule (C.3).
+  3. MUST: the `entries[].file` pattern → widened (C.1).
+  4. MUST: `content_model` required → optional (C.2).
+  5. MUST: a stale artifact behind an unchanged manifest → on-disk digest verified before lookup, plus a test (E.1, H.2).
+  6. MUST: mock-test item granularity → one item per `pNN`, points summed once (D.5, H.1).
+  7. NIT: the ledger needs `--update-ledger`; the executor is not reusable → D.9, E.2.
+- **[fable] REJECT.**
+  1. BLOCKER: manifest `answer_key`/`answer_tolerance`/`spec` → the allow-listed `mock_rows`, D.10 key and token scans, negative tests (D.5, D.10, H.3).
+  2. MUST: the MC key source is wrong for aio-dl → the `answer_pNN*`/`ANSWER`/`answer` literal rule, self-check fallback, pinned list (D.4, H.1).
+  3. MUST: `<details>` escaped by `html: false` → `answer-reveal` block + native `<details>` (C.5, D.2, F.4).
+  4. MUST: self-check needs a run → `Item.runnable`, `unlock: "checklist"` (C.6-7, F.5).
+  5. MUST: requirement markers and the circular fallback → enumerated markers, reworded fallback (D.4).
+  6. MUST: `content_model` (as [sol] 4).
+  7. MUST: r2-001's two days → `days`, item `day`, grouped view (C.8, D.5, F.6).
+  8. MUST: executor cwd/env → book root, `AIO_BOOK_ROOT`, 1200 s (E.2).
+  9. MUST: CI cost unbudgeted → E.6 budget; build-site/deploy docs (E.5).
+  10. NIT: Phase B counts → 71, already minor 5 (B).
+  11. NIT: mis-citations → fixed (D.1, E.1, D.4 multipart).
+  12. NIT: `answer_format` → stated (D.4).
+  13. NIT: plain "can't run" lines → F.5, F.6.
 
 ## Content Review
 
