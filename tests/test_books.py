@@ -356,11 +356,15 @@ def test_real_slide_allow_lists():
     allowed = {book: site_config(REPO, book).slides.allow for book in books_with_flag(REPO, "site")}
     assert {book: len(entries) for book, entries in allowed.items()} == {
         "python-projects": 2, "python-concepts": 0, "usaco-bronze": 4, "acsl": 8,
-        "aio-ml": 0, "aio-dl": 0,
+        "aio-ml": 4, "aio-dl": 15,
     }
     for book, entries in allowed.items():
         for entry in entries:
-            assert entry.key.startswith(f"{book}/") and "/lesson/" in entry.key
+            assert entry.key.startswith(f"{book}/")
+            if content_model(REPO, book) == "py4kids":
+                assert "/lesson/" in entry.key
+            else:  # an aio lesson part's key: <book>/<unit>/<lesson stem>/<cell id> (plan aio-003)
+                assert len(entry.key.split("/")) == 4
             assert len(entry.reason) > 40
 
 
