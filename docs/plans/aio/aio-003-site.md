@@ -1,6 +1,7 @@
 # Plan aio-003 — The website: both aio books on the learning site (read-only code)
 
-**v3.1** (2026-12-05) folds round 3 ([sol] REJECT: 1 MUST + 1 NIT; [fable] REJECT: 2 MUST + 3 NIT).
+**v3.2** (2026-12-05) folds the round-4 [fable] NITs. **Plan gate CLOSED (consensus).**
+**v3.1** folded round 3 ([sol] REJECT: 1 MUST + 1 NIT; [fable] REJECT: 2 MUST + 3 NIT).
 **v3** folded plan-review round 2:
 - [sol] REJECT: 2 BLOCKER + 2 MUST.
 - [fable] REJECT: 4 MUST + 4 NIT.
@@ -205,7 +206,8 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
          2. Otherwise, the bullet list under a paragraph ending in "must:".
          3. Otherwise, the single generic requirement: "I worked the problem and wrote down my answer" (Set A) or "I worked the problem and can justify each step" (Sets B/C).
        - Bold leads `**Type:**`, `**Set:**`, `**Concepts:**`, `**Banned …**`, `**Qualified …**`, `**Time …**`, `**Minutes …**`, `**Remediation …**`, `**Data …**` and `**Your answer.**` are never requirements.
-       - Measured on v3 (pinned in H.1 as a regression check): aio-ml routes 1/2/3 = 175/4/218, aio-dl 118/0/0.
+       - Measured on v3 over the non-MC rows (pinned in H.1 as a regression check): aio-ml routes 1/2/3 = 175/4/218, aio-dl 118/0/0.
+         The three keyless Set A MC items are counted separately in the report.
          aio-ml's route-3 items have no recurring bold lead, so the generic requirement is the honest result.
    - **Answer gate:** `answer_visibility: after-attempt` and `answer_md` only when `selected(row)`.
      `answer_md` is the solution content the Student Edition prints for that row, never re-derived.
@@ -246,7 +248,8 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
 
       Shared scaffolding, such as the seed cell, the C5 book-folder boilerplate, display-math lines that the statements also print, and MC choice labels, is in the corpus, so it is never a signature.
     - It is an `ExportError` if any shipped **text-bearing** string contains a hidden signature, or if any JSON key is named `answer_key`, `answer_tolerance` or `spec`.
-      Text-bearing strings are the fields `tools/export/answer_model.py:81` lists, plus `md`, `code`, `output`, `summary`, `statement_md`, `starter`, `answer_md`, `instructions` and every text file under `files/`.
+      Text-bearing strings are the fields `tools/export/answer_model.py:81` lists, plus `md`, `code`, `output`, `summary`, `statement_md`, `starter`, `answer_md`, `instructions`, `notation_md`, `glossary` text and every text file under `files/`.
+      `title`, `subtitle` and `label` are title-tied (`answer_model.py` `FIELD_TIES`) and are deliberately not scanned.
       Opaque strings are not scanned: `sha256:` hashes (`answer_model.py:172`), `key`s and `content_hash`, which carry random hex in which a numeric key could occur by chance.
       A signature without whitespace (a numeric key, a marker value) matches only as a whole token.
     - One-letter and short keys cannot be scanned. They are covered structurally: `mock_rows` is the only manifest reader, hidden sources are opened only behind `selected(row)`, and H.3 asserts on per-item fields.
@@ -405,6 +408,8 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
    - The diff normalises only `schema_version`, the schema `$id`/`SCHEMA_ID` string and the release `content_hash` (which moves with the version string). After that the trees are byte-identical.
    - The report records the command and its empty diff.
 5. **site-check:** passes for all six site books (aio books in `proposed` mode) in the `--all-books` run.
+   For an aio book, `tools/export/check.py:102-110` runs `continuity_findings` (the D.9 ledger) and `_classification_findings` (inert in `proposed`).
+   It skips `answer_model_findings`, whose `entries()` path is py4kids-only and whose role the D.4 structural rule and the D.10 scan take; a test pins the skip.
 6. **Site:**
    - inside ci-local step 6: `pnpm -C site test`, `pnpm -C runner test`, `pnpm -C site e2e` and `pnpm -C site e2e:solvers` pass, including `e2e/aio.spec.ts`;
    - the slide audit passes;
@@ -478,6 +483,14 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
   3. NIT: route counts → stated and pinned (D.4, H.1).
   4. NIT: the cold-cost claim was inverted → both books' counts (E.6).
   5. NIT: name `_solution_emitter` → named (D.4).
+
+### Round 4 (v3.1, commit 4dc78b95): CONSENSUS
+- **[self] APPROVE.**
+- **[sol] APPROVE.** No findings. Codex independently confirmed the 101/714 and 36/84 cold-cost counts.
+- **[fable] APPROVE WITH NITS.** Every round-3 finding was confirmed resolved; the MC sweep gives 63 literal + 3 assert + 1 conjunct + 3 none.
+  1. NIT: `notation_md` was unscanned → added; the title-tied fields are stated (v3.2 D.10).
+  2. NIT: the route-pin denominator → non-MC rows, with the keyless three counted separately (D.4).
+  3. NIT: the site-check sub-checks on an aio book → stated, with a pinned skip of `answer_model_findings` (H.5).
 
 ## Content Review
 
