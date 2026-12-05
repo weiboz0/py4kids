@@ -1,6 +1,7 @@
 # Plan aio-003 — The website: both aio books on the learning site (read-only code)
 
-**v3** (2026-12-05) folds plan-review round 2:
+**v3.1** (2026-12-05) folds round 3 ([sol] REJECT: 1 MUST + 1 NIT; [fable] REJECT: 2 MUST + 3 NIT).
+**v3** folded plan-review round 2:
 - [sol] REJECT: 2 BLOCKER + 2 MUST.
 - [fable] REJECT: 4 MUST + 4 NIT.
 
@@ -193,7 +194,7 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
      - **Set A MC** (`mc`, `mc-normal-form`, `mc-multipart`):
        - Gets `answer` when the solution notebook yields a letter key. Two sources are tried in order:
          1. the last simple assignment of a one-letter `"A"`–`"E"` string literal to `answer_pNN*`, `ANSWER` or `answer` (the literal rule of `tools/aio/checks/answerkey.py:53` `_answer_literal`, extended to those names);
-         2. failing that, the last `assert <one of those names> == "<letter>"` comparison. This recovers C2-p01, C2-p02, B2-023-p03 and B2-024-p03, whose keys are computed.
+         2. failing that, the last `assert` whose test is, or contains as a conjunct of a top-level `and`, the comparison `<one of those names> == "<letter>"`. This recovers C2-p01, C2-p02, B2-023-p03 and B2-024-p03, whose keys are computed.
        - `mc-multipart` (C1-p01) hashes Part A's letter; Part B, which is free text, becomes a checklist line in `also_check`.
        - `answer_format` is `{case: insensitive, hint: "One letter, A–E"}`. aio-ml's `mc-normal-form` Set A keys are letters (e.g. C10-p23, C12-p05).
        - A Set A MC item with no letter key becomes self-check. Three are known: aio-dl's B2-020-p02 and B2-021-p01 (integer normal forms) and B2-021-p04 (a Fraction).
@@ -204,10 +205,11 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
          2. Otherwise, the bullet list under a paragraph ending in "must:".
          3. Otherwise, the single generic requirement: "I worked the problem and wrote down my answer" (Set A) or "I worked the problem and can justify each step" (Sets B/C).
        - Bold leads `**Type:**`, `**Set:**`, `**Concepts:**`, `**Banned …**`, `**Qualified …**`, `**Time …**`, `**Minutes …**`, `**Remediation …**`, `**Data …**` and `**Your answer.**` are never requirements.
-       - The report pins, per book, how many items take each of the three routes.
+       - Measured on v3 (pinned in H.1 as a regression check): aio-ml routes 1/2/3 = 175/4/218, aio-dl 118/0/0.
+         aio-ml's route-3 items have no recurring bold lead, so the generic requirement is the honest result.
    - **Answer gate:** `answer_visibility: after-attempt` and `answer_md` only when `selected(row)`.
      `answer_md` is the solution content the Student Edition prints for that row, never re-derived.
-     The adapter instantiates `Publisher(book, config, "student")` and runs the row through the publisher's existing selected-answer emitter into a scratch `Chapter`, then takes the text.
+     The adapter instantiates `Publisher(repo_root, book, config, "student")` (`tools/aio/publish.py:558`) and runs the row through the existing `Publisher._solution_emitter(solution, unit, level=3)` (`publish.py:884-887`) into a scratch `Chapter`, then takes `Chapter.text()` (`publish.py:415-437`).
      **No existing publisher line changes.**
      If implementation finds one must change, Phase H adds a `pdftotext` diff of all 12 aio editions against `main`, and every diff must be empty.
      Every other item gets `answer_visibility: none`, no `answer_md` and no hash. The solution notebook is not opened.
@@ -243,7 +245,10 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
       - every manifest `answer_key` value of at least three characters.
 
       Shared scaffolding, such as the seed cell, the C5 book-folder boilerplate, display-math lines that the statements also print, and MC choice labels, is in the corpus, so it is never a signature.
-    - It is an `ExportError` if any shipped string (every JSON string value and every text file under `files/`) contains a hidden signature, or if any JSON key is named `answer_key`, `answer_tolerance` or `spec`.
+    - It is an `ExportError` if any shipped **text-bearing** string contains a hidden signature, or if any JSON key is named `answer_key`, `answer_tolerance` or `spec`.
+      Text-bearing strings are the fields `tools/export/answer_model.py:81` lists, plus `md`, `code`, `output`, `summary`, `statement_md`, `starter`, `answer_md`, `instructions` and every text file under `files/`.
+      Opaque strings are not scanned: `sha256:` hashes (`answer_model.py:172`), `key`s and `content_hash`, which carry random hex in which a numeric key could occur by chance.
+      A signature without whitespace (a numeric key, a marker value) matches only as a whole token.
     - One-letter and short keys cannot be scanned. They are covered structurally: `mock_rows` is the only manifest reader, hidden sources are opened only behind `selected(row)`, and H.3 asserts on per-item fields.
 
 ### Phase E — export-time output cache (Opus subagent)
@@ -279,7 +284,7 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
    - ci-local step 4's aio `site-check` already runs through `book_run`'s group.
    - The `build-site.sh` header and `deploy/README.md` state that a site build now needs the `aio` group and a provisioned cache (`scripts/aio/fetch-reference.sh` is not needed; `scripts/aio/aio-provision-cache.sh` is). `scripts/build-release.sh` inherits this.
 6. **Budget** (D9; CI is local, since the repo has no hosted CI, so "CI-minutes" are local wall-clock minutes): with a warm `build/aio-outputs/`, the aio exports add at most **5 CI-minutes** to steps 4 and 6 together.
-   The cold cost is dominated by aio-dl's torch lessons: 30 notebooks, whose 84 code cells have no stored outputs.
+   The cold cost covers every notebook, because none has all its code cells stored: aio-ml 101 notebooks (714 code cells; sklearn, GloVe and torch in C7/C8/C10) and aio-dl 36 notebooks (84 code cells, mostly torch). It is measured in the report.
    The cold cost is recorded. If it exceeds **30 CI-minutes**, the report says so and Phase H.7 must show the warm path is what an ordinary local run hits.
    The cache persists under `build/` between local runs, like the timing and findings caches.
 
@@ -366,6 +371,7 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
    - the `content_model` branch never calling `publication_config`/`book_registry`/`entries()`.
 
    On the real books:
+   - the requirement-route counts equal D.4's measured numbers;
    - every Set A MC item has an `answer` check, except exactly the three pinned (B2-020-p02, B2-021-p01, B2-021-p04);
    - r1-001 has nine problems totalling 300 points;
    - r2-001 has two days.
@@ -386,6 +392,7 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
      - an `answer_key` JSON key into an item;
      - a Set B solution's `answer_md` emitted as if selected.
    - **Positive tests:**
+     - an answer hash or key whose hex happens to contain a numeric `answer_key`'s digits does not fail the export;
      - a seed cell shared by a Set A and a Set B solution does not fail the export;
      - the guard passes on real r1-001 and r2-001, despite display-math lines and table rules shared with the statements.
    - **On the real exported bundles:**
@@ -459,6 +466,18 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
   6. NIT: mixed outputs → a per-notebook policy (D.2).
   7. NIT: citations and the mock id regex → fixed (C.1, F.8).
   8. NIT: local CI-minutes; the aio-dl cold cost → E.6.
+
+### Round 3 (v3, commit 9ce808dc)
+- **[self] APPROVE WITH NITS.** I re-ran the MC key rule with conjunctions accepted, over all 70 Set A MC items: the fallbacks are exactly B2-020-p02, B2-021-p01 and B2-021-p04.
+- **[sol] REJECT.**
+  1. MUST: B2-024-p03's `assert valid == ["B"] and ANSWER == "B"` is missed → source 2 accepts the comparison as a top-level `and` conjunct (v3.1 D.4); the three-item pin is verified.
+  2. NIT: the constructor signature → `Publisher(repo_root, …)` (D.4).
+- **[fable] REJECT.**
+  1. MUST: as [sol] 1.
+  2. MUST: hidden numeric keys could false-match the random hex of hashes, keys and `content_hash` → only text-bearing fields are scanned, whitespace-free signatures match as whole tokens, plus a positive test (D.10, H.3).
+  3. NIT: route counts → stated and pinned (D.4, H.1).
+  4. NIT: the cold-cost claim was inverted → both books' counts (E.6).
+  5. NIT: name `_solution_emitter` → named (D.4).
 
 ## Content Review
 
