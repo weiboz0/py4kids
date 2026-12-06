@@ -372,7 +372,7 @@ export function renderInline(text: string): string {
   return shared.renderInline(stripComments(text));
 }
 
-/** Stored program output, shown as-is (escaped) in a plain block. */
+/** Stored program output, shown as-is (escaped) in a plain block, focusable so a wide one scrolls by keyboard. */
 export function renderOutput(text: string): string {
-  return `<pre class="output-text"><code>${escapeHtml(text.replace(/\n$/, ''))}</code></pre>`;
+  return `<pre class="output-text" tabindex="0"><code>${escapeHtml(text.replace(/\n$/, ''))}</code></pre>`;
 }

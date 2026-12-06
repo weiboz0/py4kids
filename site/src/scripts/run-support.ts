@@ -112,6 +112,7 @@ export function textBlock(label: string, text: string, className = ''): HTMLElem
   const box = el('div', `io ${className}`.trim());
   box.append(el('p', 'io-label', label));
   const pre = el('pre', 'output-text');
+  pre.tabIndex = 0;
   pre.append(el('code', undefined, text));
   box.append(pre);
   return box;

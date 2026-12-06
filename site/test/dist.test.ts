@@ -135,7 +135,7 @@ describe.skipIf(!built)('site/dist', () => {
   const routes = itemRoutes(loaded);
   const releaseHash = new Map(loaded.map((b) => [b.id, b.book.release.content_hash]));
 
-  it.skipIf(routes.length === 0)('writes a check projection for every item, and an answer projection for exactly the odd unit exercises', () => {
+  it.skipIf(routes.length === 0)('writes a check projection for every item, and an answer projection for exactly the odd unit exercises and the aio Set A items', () => {
     const answers = new Set(
       all.filter((f) => /[\\/]practice[\\/]answer[\\/][^\\/]+\.json$/.test(f)).map((f) => rel(f).split(sep).join('/')),
     );
@@ -145,7 +145,9 @@ describe.skipIf(!built)('site/dist', () => {
       expect(check.key).toBe(r.item.key);
       expect(check.kind).toBe(r.item.check.kind);
       if (shipsAnswer(r.item)) {
-        expect(r.item.kind).toBe('unit');
+        // An aio book ships its Set A answers after an attempt (plan aio-003 Global constraints); Set B and C never.
+        if (r.item.kind === 'practice') expect(r.item.set, r.item.key).toBe('A');
+        else expect(r.item.kind).toBe('unit');
         expect(r.item.answer_visibility).toBe('after-attempt');
         expected.add(`${r.book}/${r.entry}/practice/answer/${r.anchor}.json`);
       }
@@ -370,7 +372,8 @@ describe.skipIf(!built)('site/dist', () => {
     const urls = new Set(fragments().map((f) => f.url));
     for (const book of books) {
       expect(urls.has(`/${book.id}/glossary/`), book.id).toBe(true);
-      expect(urls.has(`/${book.id}/reference/`), book.id).toBe(true);
+      // An aio book has no reference page (reference_md is ""; plan aio-003 D.8).
+      expect(urls.has(`/${book.id}/reference/`), book.id).toBe(book.book.reference_md.trim() !== '');
       expect(urls.has(`/${book.id}/${book.entries[0]!.record.id}/`), book.id).toBe(true);
     }
     for (const unindexed of ['/', '/about/', '/privacy/', '/terms/', '/search/']) expect(urls.has(unindexed), unindexed).toBe(false);
