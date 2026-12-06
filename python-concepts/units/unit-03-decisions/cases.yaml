@@ -1,0 +1,279 @@
+# Unit 3 test cases (design 015 D1-D3; plan cases-001 Phase E).
+# Each entry: the declared givens in starter order and exactly 10 distinct cases; case 1 is the
+# worked sample. Cases cover every branch and every numeric boundary in the statement.
+complete: true
+exercises:
+  1:   # Target Message: score >= 10 (boundary 10/9; below target prints nothing)
+    given: [score]
+    cases:
+      - {score: 12}
+      - {score: 10}
+      - {score: 9}
+      - {score: 11}
+      - {score: 0}
+      - {score: 1}
+      - {score: 50}
+      - {score: 8}
+      - {score: 25}
+      - {score: 7}
+  2:   # Even or Odd: non-negative integer, remainder by 2 (0 is even)
+    given: [number]
+    cases:
+      - {number: 17}
+      - {number: 0}
+      - {number: 1}
+      - {number: 2}
+      - {number: 10}
+      - {number: 99}
+      - {number: 100}
+      - {number: 7}
+      - {number: 44}
+      - {number: 3}
+  3:   # Inclusive Range: 0 <= x <= 10 (boundaries -1/0 and 10/11)
+    given: [x]
+    cases:
+      - {x: 10}
+      - {x: 0}
+      - {x: -1}
+      - {x: 11}
+      - {x: 5}
+      - {x: 1}
+      - {x: 9}
+      - {x: -10}
+      - {x: 100}
+      - {x: 3}
+  4:   # Weekend Label: Saturday or Sunday or holiday -> Day off; else Weekday
+    given: [day, is_holiday]
+    cases:
+      - {day: Sunday, is_holiday: false}
+      - {day: Saturday, is_holiday: false}
+      - {day: Monday, is_holiday: false}
+      - {day: Friday, is_holiday: false}
+      - {day: Wednesday, is_holiday: true}
+      - {day: Monday, is_holiday: true}
+      - {day: Saturday, is_holiday: true}
+      - {day: Sunday, is_holiday: true}
+      - {day: Tuesday, is_holiday: false}
+      - {day: Thursday, is_holiday: true}
+  5:   # Medal Ladder: thresholds 90/80/70, each boundary on both sides
+    given: [score]
+    cases:
+      - {score: 95}
+      - {score: 90}
+      - {score: 89}
+      - {score: 80}
+      - {score: 79}
+      - {score: 70}
+      - {score: 69}
+      - {score: 0}
+      - {score: 100}
+      - {score: 85}
+  6:   # Repair the Exact-Score Check: == 90 -> Exact score!; else Not exact (89/91 neighbours)
+    given: [score]
+    cases:
+      - {score: 90}
+      - {score: 89}
+      - {score: 91}
+      - {score: 0}
+      - {score: 100}
+      - {score: 45}
+      - {score: 9}
+      - {score: 900}
+      - {score: -90}
+      - {score: 95}
+  7:   # Permission and Score: no permission; permission with score >= 7 (boundary 7/6) or lower
+    given: [has_permission, score]
+    cases:
+      - {has_permission: true, score: 5}
+      - {has_permission: true, score: 7}
+      - {has_permission: true, score: 6}
+      - {has_permission: true, score: 10}
+      - {has_permission: false, score: 5}
+      - {has_permission: false, score: 7}
+      - {has_permission: false, score: 10}
+      - {has_permission: true, score: 0}
+      - {has_permission: false, score: 0}
+      - {has_permission: true, score: 8}
+  8:   # Temperature Check: int(text) <= 32 (boundary 32/33), negatives as text
+    given: [temperature_text]
+    cases:
+      - {temperature_text: "30"}
+      - {temperature_text: "32"}
+      - {temperature_text: "33"}
+      - {temperature_text: "0"}
+      - {temperature_text: "-5"}
+      - {temperature_text: "100"}
+      - {temperature_text: "31"}
+      - {temperature_text: "50"}
+      - {temperature_text: "-40"}
+      - {temperature_text: "212"}
+  9:   # FizzBuzz: multiples of 15, of 3 only, of 5 only, and neither
+    given: [n]
+    cases:
+      - {n: 75}
+      - {n: 15}
+      - {n: 30}
+      - {n: 3}
+      - {n: 9}
+      - {n: 5}
+      - {n: 10}
+      - {n: 7}
+      - {n: 1}
+      - {n: 98}
+  10:  # Largest of Three: each position largest, ties, negatives
+    given: [a, b, c]
+    cases:
+      - {a: 14, b: 31, c: 22}
+      - {a: 31, b: 14, c: 22}
+      - {a: 14, b: 22, c: 31}
+      - {a: 5, b: 5, c: 5}
+      - {a: 9, b: 9, c: 1}
+      - {a: 1, b: 9, c: 9}
+      - {a: 9, b: 1, c: 9}
+      - {a: -3, b: -7, c: -1}
+      - {a: 0, b: -1, c: -2}
+      - {a: 100, b: 50, c: 75}
+  11:  # Order Three Numbers: all six orderings (every swap), ties, negatives
+    given: [a, b, c]
+    cases:
+      - {a: 19, b: 4, c: 11}
+      - {a: 1, b: 2, c: 3}
+      - {a: 3, b: 2, c: 1}
+      - {a: 2, b: 1, c: 3}
+      - {a: 1, b: 3, c: 2}
+      - {a: 3, b: 1, c: 2}
+      - {a: 2, b: 3, c: 1}
+      - {a: 5, b: 5, c: 1}
+      - {a: 7, b: 7, c: 7}
+      - {a: -4, b: 0, c: -9}
+  12:  # Rock-Paper-Scissors Judge: all 9 move pairs (3 ties, 3 wins each side), names varied
+    given: [player1, player2, player1_name, player2_name]
+    cases:
+      - {player1: rock, player2: scissors, player1_name: Maya, player2_name: Leo}
+      - {player1: rock, player2: paper, player1_name: Maya, player2_name: Leo}
+      - {player1: paper, player2: rock, player1_name: Ana, player2_name: Ben}
+      - {player1: paper, player2: scissors, player1_name: Ana, player2_name: Ben}
+      - {player1: scissors, player2: paper, player1_name: Kai, player2_name: Zoe}
+      - {player1: scissors, player2: rock, player1_name: Kai, player2_name: Zoe}
+      - {player1: rock, player2: rock, player1_name: Sam, player2_name: Ivy}
+      - {player1: paper, player2: paper, player1_name: Sam, player2_name: Ivy}
+      - {player1: scissors, player2: scissors, player1_name: Noor, player2_name: Eli}
+      - {player1: rock, player2: scissors, player1_name: Leo, player2_name: Maya}
+  13:  # Quadrant Finder: origin, both axes, all four quadrants
+    given: [x, y]
+    cases:
+      - {x: -3, y: 5}
+      - {x: 0, y: 0}
+      - {x: 0, y: 4}
+      - {x: 0, y: -2}
+      - {x: 6, y: 0}
+      - {x: -5, y: 0}
+      - {x: 2, y: 3}
+      - {x: -1, y: -1}
+      - {x: 4, y: -7}
+      - {x: 1, y: 1}
+  14:  # Valid Triangle: each inequality failing alone, the degenerate (equal-sum) boundary, valid
+    given: [a, b, c]
+    cases:
+      - {a: 2, b: 5, c: 9}
+      - {a: 3, b: 4, c: 5}
+      - {a: 5, b: 5, c: 5}
+      - {a: 1, b: 2, c: 3}
+      - {a: 1, b: 9, c: 3}
+      - {a: 9, b: 2, c: 3}
+      - {a: 2, b: 3, c: 4}
+      - {a: 5, b: 5, c: 9}
+      - {a: 7, b: 10, c: 5}
+      - {a: 4, b: 4, c: 8}
+  15:  # Traffic Light Art: three states; yellow status boundary seconds_left 3/2
+    given: [state, seconds_left]
+    cases:
+      - {state: yellow, seconds_left: 5}
+      - {state: yellow, seconds_left: 3}
+      - {state: yellow, seconds_left: 2}
+      - {state: yellow, seconds_left: 1}
+      - {state: yellow, seconds_left: 0}
+      - {state: red, seconds_left: 30}
+      - {state: red, seconds_left: 2}
+      - {state: green, seconds_left: 20}
+      - {state: green, seconds_left: 1}
+      - {state: yellow, seconds_left: 10}
+  16:  # Mood Face: thresholds 80 and 50, each boundary on both sides
+    given: [score]
+    cases:
+      - {score: 72}
+      - {score: 80}
+      - {score: 79}
+      - {score: 50}
+      - {score: 49}
+      - {score: 100}
+      - {score: 0}
+      - {score: 95}
+      - {score: 60}
+      - {score: 30}
+  17:  # Triangle Logic Puzzle: equilateral, each pair equal (isosceles), scalene
+    given: [side_a, side_b, side_c]
+    cases:
+      - {side_a: 6, side_b: 6, side_c: 6}
+      - {side_a: 3, side_b: 4, side_c: 5}
+      - {side_a: 5, side_b: 5, side_c: 8}
+      - {side_a: 5, side_b: 8, side_c: 5}
+      - {side_a: 8, side_b: 5, side_c: 5}
+      - {side_a: 2, side_b: 3, side_c: 4}
+      - {side_a: 7, side_b: 7, side_c: 7}
+      - {side_a: 1, side_b: 2, side_c: 2}
+      - {side_a: 10, side_b: 4, side_c: 10}
+      - {side_a: 6, side_b: 7, side_c: 8}
+  18:  # Leap-Year Logic Puzzle: century not /400, /400, /4 non-century, not /4
+    given: [year]
+    cases:
+      - {year: 1900}
+      - {year: 2000}
+      - {year: 2024}
+      - {year: 2023}
+      - {year: 2100}
+      - {year: 2400}
+      - {year: 1996}
+      - {year: 1999}
+      - {year: 1600}
+      - {year: 2019}
+  19:  # Closed Sign: not open (any hour); open with hour boundaries 8/9 and 16/17, 0 and 23
+    given: [is_open, hour]
+    cases:
+      - {is_open: false, hour: 10}
+      - {is_open: true, hour: 10}
+      - {is_open: true, hour: 9}
+      - {is_open: true, hour: 8}
+      - {is_open: true, hour: 16}
+      - {is_open: true, hour: 17}
+      - {is_open: true, hour: 0}
+      - {is_open: true, hour: 23}
+      - {is_open: false, hour: 8}
+      - {is_open: false, hour: 17}
+  20:  # Ticket Price: age boundaries 12/13 and 17/18, weekday vs Saturday/Sunday in both nested branches
+    given: [age, day]
+    cases:
+      - {age: 15, day: Thursday}
+      - {age: 12, day: Saturday}
+      - {age: 13, day: Monday}
+      - {age: 17, day: Sunday}
+      - {age: 13, day: Saturday}
+      - {age: 18, day: Friday}
+      - {age: 18, day: Sunday}
+      - {age: 40, day: Saturday}
+      - {age: 5, day: Monday}
+      - {age: 17, day: Wednesday}
+  21:  # Valid Clock Time: hour boundaries -1/0 and 23/24, minute boundaries -1/0 and 59/60
+    given: [hour, minute]
+    cases:
+      - {hour: 23, minute: 60}
+      - {hour: 24, minute: 0}
+      - {hour: -1, minute: 30}
+      - {hour: 0, minute: 0}
+      - {hour: 23, minute: 59}
+      - {hour: 12, minute: -1}
+      - {hour: 0, minute: 60}
+      - {hour: 24, minute: 60}
+      - {hour: 7, minute: 30}
+      - {hour: 12, minute: 59}
+try-its: {}
