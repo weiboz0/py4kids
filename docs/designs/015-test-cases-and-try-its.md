@@ -1,7 +1,7 @@
 # Design 015 — Concept-first lesson pages: clear sections and a TOC, ten test cases per exercise, in-class Try-its, a local mastery map
 
-**Status:** DRAFT v1 (2026-12-06), for the author's review, then the 3-way design-review gate.
-**First book:** `python-concepts` (*Python, Concept by Concept*). `python-projects` follows with a later plan; contest and aio books are out of scope.
+**Status:** DRAFT v2 (2026-12-06): the author's answers are folded in (§1a). Next: the 3-way design-review gate, then autopilot.
+**First book:** `python-concepts` (*Python, Concept by Concept*), for the content parts (D1–D5). `python-projects` follows in a later design round. The page formatting and TOC (D7, D8) apply to every site book.
 
 ## 1. Purpose and agreed understanding
 
@@ -17,6 +17,27 @@ The author wants the fix on the website (design 012). The author's direction, in
 6. "also provide toc at the right or left vertically for navigation"
 
 (Quotes are lightly corrected for spelling only.)
+
+### 1a. The author's answers (2026-12-06, before going away)
+
+The author asked that every requirement be settled before autonomous building ("I won't be around to answer questions").
+The answers are binding on the plans:
+
+| Question | Answer |
+|---|---|
+| Exercises with no inputs (fixed picture or message, debug) | **Rewrite them to take inputs** (a given block), so they get 10 cases too. `check-predict` and `check-self` stay single (D1). |
+| How many Try-its | **At least one per concept a unit introduces** (about 62 across the book, 4–6 per unit) (D4). |
+| What a failed case shows | **The case's given values, pass/fail, and what the student's code printed.** The expected output stays hidden, except case 1 (the worked sample) (D3). |
+| How far autopilot goes | **Everything, all units:** the design gate, then every plan of §4 through merge, each with its own gates and CI. |
+| Which books get the formatting and TOC | **All site books** (D7, D8). |
+| TOC side | **Left** (D8). |
+| When a unit counts as done | **Every core (non-stretch) exercise has a best score ≥ 80%.** "In progress" once anything is attempted. Challenges never block "done" (D5). |
+| Try-its in the printed editions | **Yes, boxed:** the Student Edition prints the Try-it, and the Teacher Edition adds its solution. Cases stay site-only (D4). |
+
+Defaults not put to the author (conservative, recorded here so reviewers can test them):
+- Notebooks keep working offline unchanged in shape. The 10-case Check is a site feature; a notebook runs case 1.
+- A debug exercise gets its given block on the broken program, and its cases test the repaired program.
+- Case sets are authored by an Opus subagent and reviewed in the content gate. Expected outputs are always computed from the reference solution.
 
 What exists today (measured on `main` at `68c74183`):
 - **345 exercises** in 13 units:
@@ -37,12 +58,13 @@ What exists today (measured on `main` at `68c74183`):
   - **Case-able:**
     - an exercise whose starter opens with a given-values block (D2);
     - an exercise checked by asserts on a function the student defines (each case is one call).
-  - **Not case-able:**
-    - an exercise with no input at all (a fixed picture or message);
-    - a debug ("repair this") exercise whose broken program is fixed;
-    - `check-predict` and `check-self`.
+  - **Not case-able:** only `check-predict` and `check-self`. They keep a single check and score 0% or 100%.
+  - **Rewritten to be case-able (author's answer, §1a):**
+    - every other exercise without inputs (a fixed picture or message, or a debug program) is rewritten to take a given block, keeping its task and its taught-before-assessed closure;
+    - a picture exercise takes its sizes, counts or colours as given values;
+    - a debug exercise takes the values its broken program uses.
 
-    These keep a single check and score 0% or 100%. A plan may convert one to case-able by giving it inputs, which is a content change through the gates.
+    A rewritten exercise keeps its number and title. Its statement's worked sample becomes case 1. The rewrites are content changes, through the gates.
   - Case 1 is always the worked sample already printed in the statement, so the student's first run shows a known answer.
 - **D2 — The given-values block is data, separate from the student's code.**
   - A starter's *given block* is its leading run of simple assignments of literals (`name = <int|float|str|bool|list|dict literal>`), ending at the first other line.
@@ -62,7 +84,8 @@ What exists today (measured on `main` at `68c74183`):
   - **No expected output is ever written by hand.** The export runs the reference solution (the existing `tools/export/answers.py` machinery, fixed seed, run twice for stability) on each case and stores:
     - for an `expected-output` exercise, a hash per case;
     - for an asserts exercise, the case's `assert <call> == <value>` with the solution's value (assert sources already ship for asserts items).
-  - Case values are visible to the student; expected outputs of cases 2–10 are not, except through the result rows ("expected 1 line, got 2" style messages that reveal no answer text).
+  - **What a result row shows (author's answer):** the case's given values or call, pass/fail, and what the student's code printed or returned. The expected output of cases 2–10 is never shown. Case 1's is already in the statement.
+    A failed asserts case shows the call and the student's value, never the expected value.
   - Rules checked by CI (`tools/`):
     - exactly 10 cases per case-able exercise, distinct, and the solution runs clean on all of them;
     - the cases cover each branch of the reference solution (line coverage of the solution body across the 10 runs, every line hit), so a case set cannot be ten copies of one path;
@@ -71,7 +94,7 @@ What exists today (measured on `main` at `68c74183`):
   - A **Try-it** is a short exercise placed **inside `lesson.ipynb`, immediately after the teaching ladder of a concept**, for instant practice the moment the concept is taught.
     - It may duplicate or vary an existing exercise (same task, different conditions or inputs).
     - It is case-able by default (D1, 10 cases), small (one to eight lines of student code), and uses only what has been taught up to that cell. Prereq closure is checked at the cell, by the existing cell-aware scanner.
-  - **Rule:** every concept in a unit's `introduces:` has at least one Try-it after the section that teaches it. A section may carry more.
+  - **Rule (author's answer):** every concept in a unit's `introduces:` has at least one Try-it, right after the section that teaches it (about 62 in the book). A section may carry more.
   - **Notebook form:**
     - a markdown cell tagged `try-it` (heading `#### Try it: <title>`), the statement and its worked sample, then one starter code cell;
     - solutions live in a new `lesson-solutions.ipynb` (never in the student-facing lesson: content conventions);
@@ -81,7 +104,7 @@ What exists today (measured on `main` at `68c74183`):
     - an inline editor with Run and Check in the lesson's reading view;
     - the result rows and the percentage appear in place;
     - the slide view shows a Try-it as one slide with its statement (the class does it together; the editor stays in the reading view).
-  - **Editions:** the Student Edition prints a Try-it as a boxed exercise, and the Teacher Edition adds its solution, as exercises are printed today.
+  - **Editions (author's answer):** the Student Edition prints a Try-it as a boxed exercise where it sits in the lesson, and the Teacher Edition adds its solution, as exercises are printed today. Cases are site-only.
   - Try-its are practice, not assessment: they never gate progress and are excluded from checkpoints.
 - **D5 — The mastery map counts exercises, on the device only.**
   - A concept's mastery combines:
@@ -89,7 +112,10 @@ What exists today (measured on `main` at `68c74183`):
     - the **best score** the student has reached on each exercise and Try-it tagged with that concept, so 7/10 counts 0.7.
   - The weighting stays design 012 D8's 1/k split across an item's concepts.
   - Each concept row links to where it is **introduced** (unit and lesson section), where it is **practised** (units from manifests' `practices:`), and its exercises and Try-its. This answers the author's "where is X taught".
-  - Each unit shows done / in progress / not started, from the same scores.
+  - Each unit shows done / in progress / not started, from the same scores (author's answer):
+    - **done** when every core (non-stretch) exercise has a best score of at least 80%;
+    - **in progress** once any exercise or Try-it of the unit is attempted;
+    - challenges never block done.
   - **All state stays in the browser's existing store** (IndexedDB, `progress.ts`).
     - No account, no server, and no network request beyond the static, same-origin `mastery.json`.
     - The existing export/import buttons carry the scores like other progress.
@@ -115,7 +141,7 @@ What exists today (measured on `main` at `68c74183`):
   - The slide view is unchanged apart from showing the concept chip on a section's first slide.
 - **D8 — A vertical table of contents.**
   Author (2026-12-06): "also provide toc at the right or left vertically for navigation."
-  - On wide screens (≥ 1100 px), a lesson page gets a sticky vertical TOC on the **left**, beside the reading column. Each entry is an in-page anchor link.
+  - On wide screens (≥ 1100 px), a lesson page gets a sticky vertical TOC on the **left** (author's answer), beside the reading column, on every site book. Each entry is an in-page anchor link.
     - It lists the lessons, the concept sections under each, and the Try-its, which carry their best score once attempted (D5).
     - It highlights the section in view (scroll spy, an `IntersectionObserver`; no scroll-position polling).
     - Lessons collapse to their concept sections.
@@ -155,8 +181,8 @@ What exists today (measured on `main` at `68c74183`):
 | Plan | Scope | Verification |
 |---|---|---|
 | **site-ux-001** Concept-first pages | D7 sections, cards, step badges and panels; D8 TOC with scroll spy (lesson and practice pages, all py4kids books, since it needs no content change) | site and e2e tests of D7/D8; axe; slide audit unchanged |
-| **cases-001** Mechanism | D2/D3 tooling, schema minor bump, the site's Given panel, the multi-case Check and percentage, the redefinition detector, D5's map and links; **one pilot unit** (unit 3, Decisions) gets its `cases.yaml` | the §3 tooling and site tests; py4kids bundles unchanged without `cases.yaml` |
-| **cases-002…** Case sets | `cases.yaml` for the remaining 12 units, a few units per plan (content: Opus subagent; case-answer computation is automatic) | D3 CI rules; content gate |
+| **cases-001** Mechanism | D2/D3 tooling, schema minor bump, the site's Given panel, the multi-case Check and percentage, the redefinition detector, D5's map, links and done rule; **one pilot unit** (unit 3, Decisions) gets its `cases.yaml` and its no-input rewrites | the §3 tooling and site tests; py4kids bundles unchanged without `cases.yaml` |
+| **cases-002…** Case sets | `cases.yaml` for the remaining 12 units, a few units per plan, **including the rewrites of their no-input exercises** (D1) (content: Opus subagent; case-answer computation is automatic) | D3 CI rules; content gate; rewritten exercises' solutions run clean |
 | **tryit-001** Try-it mechanism + pilot | D4 tooling (tag, `lesson-solutions.ipynb`, cell-level prereq), site inline editor, editions; Try-its for unit 3 | tooling, site and edition tests; content gate |
 | **tryit-002…** Try-its | the remaining 12 units, a few per plan (statements and solutions in separate Opus sessions, per AGENTS.md) | content gate, blind solving |
 | later | the same for `python-projects` | — |
@@ -165,7 +191,7 @@ What exists today (measured on `main` at `68c74183`):
 
 - Server-side tracking, accounts, a teacher dashboard or any class-wide view (the repo is public and student data never leaves the device; a teacher view would need its own design and the author's trust decision).
 - Running `input()` programs with typed cases (design 003 keeps `input()` forms as shown text).
-- Changing the contest books' fixtures judge or the aio books.
+- Changing the contest books' fixtures judge, or the aio books' content (they get only D7/D8's layout).
 - Grading: percentages are for the student's own feedback and the mastery map, not marks.
 
 ## Design Review
