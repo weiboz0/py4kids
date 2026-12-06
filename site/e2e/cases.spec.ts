@@ -1,7 +1,7 @@
 /**
  * The multi-case Check in a real browser (plan cases-001 Phase F.3, design 015 D2-D3), on unit 3's
  * *Medal Ladder*: the locked Given panel and an editor that holds only the body, 10/10 for a
- * correct ladder and 1/10 for `print("Gold")`, a redefined `score` reported and not scored, a
+ * correct ladder and, for `print("Gold")`, exactly the cases that expect Gold, a redefined `score` reported and not scored, a
  * timed-out case that leaves the other nine scored, and a stopped Check that records fewer than
  * 10 case results (never scored).
  *
@@ -30,16 +30,26 @@ function medalLadder(): Found | null {
   );
 }
 
-/** The reference ladder: the odd item's shipped answer, without its given line and its asserts. */
-function referenceBody(found: Found): string {
-  const fence = /```(?:python)?\n([\s\S]*?)```/.exec(found.item.answer_md ?? '');
-  if (!fence) throw new Error(`no answer code for ${found.item.key}`);
-  const names = found.item.given!.names;
-  return fence[1]!
-    .split('\n')
-    .filter((line) => !names.some((n) => new RegExp(`^${n}\\s*=(?!=)`).test(line)) && !/^assert\b/.test(line))
-    .join('\n');
+/** The reference ladder for *Medal Ladder*'s statement (the body below the Given panel). */
+const LADDER = [
+  'if score >= 90:',
+  '    line_1 = "Gold"',
+  'elif score >= 80:',
+  '    line_1 = "Silver"',
+  'elif score >= 70:',
+  '    line_1 = "Bronze"',
+  'else:',
+  '    line_1 = "Practice round"',
+  'print(line_1)',
+  '',
+].join('\n');
+
+/** How many of the item's cases expect `Gold` (score >= 90): what `print("Gold")` must score. */
+function goldCases(f: Found): number {
+  return (f.item.cases ?? []).filter((c) => Number(c.given?.score) >= 90).length;
 }
+
+const verdict = (passed: number) => `${passed}/10 cases passed (${passed * 10}%).`;
 
 const found = medalLadder();
 
@@ -83,25 +93,27 @@ test.describe('Medal Ladder (unit 3, Exercise 5): ten test cases', () => {
     await expect(item.locator('.how-checked')).toContainText('10 cases');
   });
 
-  test('a correct ladder scores 10/10 and print("Gold") 1/10, one row per case', async ({ page }) => {
+  test('a correct ladder scores 10/10 and print("Gold") only its Gold cases, one row per case', async ({ page }) => {
     const item = await open(page, found!);
-    await setCode(page, item, referenceBody(found!));
+    await setCode(page, item, LADDER);
     expect(await check(item)).toBe('10/10 cases passed (100%).');
     const rows = await caseRows(item);
     expect(rows).toHaveLength(10);
     for (const row of rows) expect(row).toMatch(/^Case \d+: score = -?\d+ — ✓$/);
 
     await setCode(page, item, 'print("Gold")\n');
-    expect(await check(item)).toBe('1/10 cases passed (10%).');
+    const gold = goldCases(found!);
+    expect(gold).toBeGreaterThan(0);
+    expect(await check(item)).toBe(verdict(gold));
     const after = await caseRows(item);
-    expect(after.filter((r) => r.endsWith('✓'))).toHaveLength(1);
-    expect(after.filter((r) => r.includes('✗ — your code printed: Gold'))).toHaveLength(9);
+    expect(after.filter((r) => r.endsWith('✓'))).toHaveLength(gold);
+    expect(after.filter((r) => r.includes('✗ — your code printed: Gold'))).toHaveLength(10 - gold);
   });
 
   test('re-assigning score is reported, not scored', async ({ page }) => {
     const item = await open(page, found!);
     const before = (await stores(page)).events?.length ?? 0;
-    await setCode(page, item, `score = 95\n${referenceBody(found!)}`);
+    await setCode(page, item, `score = 95\n${LADDER}`);
     expect(await check(item)).toContain('sets `score` itself');
     expect((await stores(page)).events?.length ?? 0).toBe(before);
   });
@@ -110,7 +122,7 @@ test.describe('Medal Ladder (unit 3, Exercise 5): ten test cases', () => {
     test.setTimeout(180_000);
     const item = await open(page, found!);
     const second = found!.item.cases!.find((c) => c.n === 2)!.given!.score!;
-    await setCode(page, item, `if score == ${second}:\n    while True:\n        pass\n${referenceBody(found!)}`);
+    await setCode(page, item, `if score == ${second}:\n    while True:\n        pass\n${LADDER}`);
     expect(await check(item, 170_000)).toBe('9/10 cases passed (90%).');
     const rows = await caseRows(item);
     expect(rows[1]).toMatch(/^Case 2: .* — ✗ — your code ran out of time$/);
@@ -119,7 +131,7 @@ test.describe('Medal Ladder (unit 3, Exercise 5): ten test cases', () => {
   test('Stop records no score: the event has fewer than 10 case results', async ({ page }) => {
     test.setTimeout(180_000);
     const item = await open(page, found!);
-    await setCode(page, item, `import time\ntime.sleep(2)\n${referenceBody(found!)}`);
+    await setCode(page, item, `import time\ntime.sleep(2)\n${LADDER}`);
     await item.locator('[data-check-item]').click();
     await expect(item.locator('[data-result] .case-pass').first()).toBeVisible({ timeout: 120_000 });
     await item.locator('[data-stop]').click();
@@ -187,10 +199,10 @@ test.describe('Medal Ladder progress after a Check', () => {
   test('the strip, the map and the practice list move after a Check and survive a reload', async ({ page }) => {
     const item = await open(page, found!);
     await setCode(page, item, 'print("Gold")\n');
-    expect(await check(item)).toBe('1/10 cases passed (10%).');
+    expect(await check(item)).toBe(verdict(goldCases(found!)));
     await expect(jumpStatus(page, found!)).toHaveAttribute('data-state', 'percent');
-    await expect(jumpStatus(page, found!)).toContainText('10%');
-    await setCode(page, item, referenceBody(found!));
+    await expect(jumpStatus(page, found!)).toContainText(`${goldCases(found!) * 10}%`);
+    await setCode(page, item, LADDER);
     expect(await check(item)).toBe('10/10 cases passed (100%).');
     await expect(jumpStatus(page, found!)).toHaveAttribute('data-state', 'passed');
     const event = ((await stores(page)).events ?? []).filter((e) => e.item_key === found!.item.key).at(-1) as { revision?: string };
