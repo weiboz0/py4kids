@@ -1,6 +1,7 @@
 # Design 015 — Concept-first lesson pages: clear sections and a TOC, ten test cases per exercise, in-class Try-its, a local mastery map
 
-**Status:** DRAFT v4 (2026-12-06).
+**Status:** DRAFT v5 (2026-12-06).
+- v5 folds design-gate round 2 ([codex] REJECT: 1 BLOCKER, 3 MUST; [opus] REJECT: 1 BLOCKER, 4 MUST, 4 NIT).
 - v4 folds design-gate round 1 ([codex] gpt-6.2-sol REJECT: 1 BLOCKER, 5 MUST; [opus] REJECT: 2 BLOCKER, 7 MUST, 2 NIT) and the author's new requirement 7.
 - v3 folded a pre-gate Codex review (gpt-6-sol, REJECT: 1 BLOCKER, 5 MUST).
 - v2 folded the author's answers (§1a).
@@ -54,7 +55,7 @@ What exists today (measured on `main` at `68c74183`):
 - The site already has an on-device **mastery map** (`site/src/lib/mastery.ts`) driven only by quiz-card Leitner boxes.
   Exercise results are stored on the device (the progress store, `site/src/lib/progress.ts`) but never reach the map.
   Nothing leaves the browser except a student-initiated progress export.
-- Lessons teach each concept as a graduated ladder (Minimal → One twist → Realistic, books 1 design 003) in 196 teaching sections.
+- Lessons teach each concept as a graduated ladder (Minimal → One twist → Realistic, books 1 design 003) in 190 teaching sections (203 `###` headings, less 13 "You will learn").
   There is no practice inside the lesson: the student practices only in `exercises.ipynb`, after the whole unit.
 
 
@@ -71,6 +72,7 @@ What exists today (measured on `main` at `68c74183`):
        - the exercise takes given values, for example a picture's sizes, counts or colours;
        - about 11 exercises: unit-01 6, 14, 17, 18; unit-02 18; unit-05 2, 3, 4, 7, 27, 28 (measured at `f5e07114`).
     2. *Debug* ("repair this"): the broken program's values become given values, and the cases test the repaired program.
+       Where the only leading literal is a loop counter and the real bound sits inside the loop condition (unit-04 2, 20, 21, 23), the bound becomes the given value.
     3. *Small domain:*
        - when the givens admit fewer than 10 distinct valid cases, the exercise gains another given value so that 10 distinct cases exist;
        - examples: unit-03 Exercise 19, a single bool; *Weekend Label*, 7 day names.
@@ -80,6 +82,7 @@ What exists today (measured on `main` at `68c74183`):
 - **D2 — Givens are declared data, separate from the student's code.**
   - **Declared, not inferred.** Each given-values exercise's `cases.yaml` entry names its givens, for example `given: [score]`.
     - The givens are the starter's leading assignments to exactly those names. The starter is split line by line, so a debug starter that does not parse still splits.
+    - In the solution, the declared names must be the **first** assignments of its leading run, in the starter's order. Accumulators may follow them (unit-04 3: `last_amount, amount, total`) and stay part of the task.
     - The values must be Python literals (`ast.literal_eval`), including negative numbers, tuples and nested lists or dicts.
     - Accumulator setup such as `total = 0`, or a broken program's own variables, is never a given unless it is declared.
     - Today 111 starters parse with a leading run of literal assignments, and 5 debug starters fail `ast.parse` (unit-01 6, 20; unit-03 6; unit-04 22, 23). Declaring givens removes the guesswork for both groups.
@@ -94,17 +97,29 @@ What exists today (measured on `main` at `68c74183`):
     - If the student's code assigns a given name before reading it, every case would see the student's value. For example, `score = 95` typed again.
     - Check reports this ("your code sets `score` itself; remove that line so each case can supply it") instead of scoring.
     - An assignment whose right side reads the name first (`n = n // 10`) is a read, not a redefinition.
+    - CI also runs the detector on every reference task region, so no reference solution redefines its own givens.
 - **D3 — Cases, how answers are computed, and how a case runs.**
   - **Where cases live:** a per-unit `cases.yaml` beside `exercises.ipynb`. It is keyed by exercise number, and by Try-it id under `try-its:`. Each entry has one of two forms:
     - **given-values:** `given: [names]` and 10 value sets;
     - **expression:** 10 cases, each an optional `setup` (a few lines of reference-authored, visible code) and an `expr` (a Python expression), evaluated after the student's code.
       - This form covers function calls (`rectangle_perimeter(8, 5)`), methods (`Rect(3, 4).area()`), several functions, and state checks after a mutation (`setup: inventory = {...}; add_item(inventory, "pen")`, `expr: inventory`).
       - It also covers module globals (`expr: total`) and object identity as a predicate (`setup: pts = [...]`, `expr: closest_point(pts, (0, 0)) is pts[2]`).
+    - **stdin:** 10 cases, each a list of input lines, fed non-interactively to `input()`, the way the contest judge already feeds fixtures.
+      - `input`'s prompt text is not part of the observed output.
+      - Allowed only for entries whose concepts include `input`. This is how the `input` concept is practised without a person typing; interactive typing stays a non-goal (§5).
     - An entry may also list `files:` (name and text) that each case starts with, for the unit-12 file exercises.
-  - **What is observed and hashed:** the case's normalised stdout, plus, for an expression case, the canonical form of the expression's value. Canonical form means:
+    - A given-values or stdin entry may add **`observe:`**, an expression evaluated after the program. Its canonical value joins the observation, so output and final state are checked together (unit-04 *Repair the Last Number* checks `printed` and the final `i`).
+      The turtle concepts observe `turtle_segments()`, the drawing recorded by `runner/py/fake_turtle.py`, which `tools/export/answers.py` already supports.
+  - **What is observed and hashed:**
+    - **given-values and stdin:** the program's normalised stdout, plus the `observe:` value when present;
+    - **expression:** only the stdout produced while `setup` and `expr` run, plus the canonical form of `expr`'s value.
+      - The student's own top-level code runs first. Its output, such as the sample calls 130 of the 162 function starters ask for, or a statement-required `print`, is captured and shown, but never hashed.
+      - So a correct student who also prints the samples scores 100%.
+
+    Canonical form means:
     - `repr`;
     - floats rounded to 9 significant digits, recursively;
-    - dict and set entries sorted;
+    - dict and set entries sorted by the canonical form of their keys (mixed-type keys never raise);
     - an object without a value-based `repr` canonicalises as an error, so a case must observe it through a predicate or an attribute.
 
     The **same Python function** (one module in `runner/py/`, imported by the exporter) does this normalisation in the export and in the browser, so the two can never disagree.
@@ -132,17 +147,25 @@ What exists today (measured on `main` at `68c74183`):
     2. the transformed solution runs clean on all 10;
     3. every declared given name is read in the solution's task region;
     4. the 10 expected results are **not all identical**;
-    5. **coverage:** the 10 runs together execute every line of the measured region, which is the task region for a given-values entry and the function or method bodies for an expression entry. Lines are traced with `sys.settrace`. A line that is genuinely unreachable from valid inputs may be listed under `unreachable:` with a reason, which the content gate must accept.
+    5. **coverage:** the 10 runs together execute every executable line of the measured region: the task region for a given-values or stdin entry, the function or method bodies for an expression entry. "Executable line" means a line in the compiled code objects' line tables (`co_lines`), so `else:`, comments and blank lines are never counted. Lines are traced with `sys.settrace`. A line that is genuinely unreachable from valid inputs may be listed under `unreachable:` with a reason, which the content gate must accept.
 
     Boundary values for numeric thresholds are a reviewer duty, not a CI rule.
 - **D4 — In-class Try-its.**
   - A **Try-it** is a short exercise placed **inside `lesson.ipynb`, right after the section that teaches a concept**, for instant practice the moment the concept is taught.
     - It may duplicate or vary an existing exercise (same task, different conditions or inputs).
     - It is case-able (D1–D3, 10 cases) and small: one to eight lines of student code.
-    - It never reads `input()` (§5).
+    - Each Try-it declares its `concept:` (one id) in `cases.yaml`. CI checks the rule below against these declarations.
+    - It uses the stdin form only when its concept is `input` (D3); otherwise it reads no input.
+    - **Concept-specific forms:**
+      - `input`: the stdin form;
+      - `error-messages`: a repair Try-it, whose broken program is given and whose cases test the repaired one;
+      - `import-statement`, `turtle-basics`, `turtle-drawing`: given sizes or counts, observing `turtle_segments()`;
+      - `run-program` and `comment`: no observable result exists, so their Try-it is a single `check-self` (the only Try-it exception).
+    - **Starters run clean.** `lesson.ipynb` is executed by CI, so a Try-it starter must parse and run. A repair Try-it's starter whose error is the point carries the existing `error-demo` tag, as today's demos do.
   - **Rule** (the author's answer): every concept in a unit's `introduces:` gets at least one Try-it, after its teaching section. That is 62 in the book.
   - **Teaching markers (the ledger).**
-    - Each teaching section's opening markdown cell carries cell metadata `teaches: [concept-id, ...]`.
+    - Each teaching section's opening markdown cell, the cell that **begins** with its `###` heading, carries cell metadata `teaches: [concept-id, ...]`.
+    - Today 28 of the 203 `###` headings sit mid-cell, after the previous section's trailing text. site-ux-001 splits those cells at the heading. The text is unchanged and only the cell boundary moves; this is a declared content change, through its content gate. After the split, every `###` heading opens a cell.
     - CI requires every `introduces:` id to be taught **exactly once**, in a section after the unit's opening hook and its "You will learn" block.
     - Concept detection is only a cross-check, and it warns. It cannot be the source: 19 of the 62 introduced concepts are never detected in their own unit, and the project hook is where detection first sees unit 3's concepts.
     - The markers are added in site-ux-001 (D7 uses them) and reviewed in its content gate.
@@ -169,11 +192,16 @@ What exists today (measured on `main` at `68c74183`):
   - **Formula.** A concept's mastery is a weighted mean over everything attributed to it:
     - **cards:** weight `1/k` for a card attributed to k concepts (design 012 D8); score 1 if its Leitner box is at least 3, else 0;
     - **exercises and Try-its:** weight `1/k` over the item's k concepts; score = the best score on the item's **current revision** (0–1); a `check-self` marked done scores 1;
-    - **mastery** = Σ weight × score / Σ weight, over the attributed cards and items. A concept with nothing attempted shows "not started" rather than 0%.
+    - **mastery** = Σ weight × score / Σ weight, over **all** the concept's attributed cards and items. An unreviewed card and an unattempted item count as 0, so the bar shows progress through the concept's practice, not only accuracy.
+    - A concept with nothing attempted shows "not started" instead of a 0% bar.
 
-    `mastery.json` gains each item's concepts and revision, alongside the cards'.
+    **Projection:** `mastery.json` gains each item's concepts and covers **every** concept that a unit introduces or practises.
+    - There is no `MIN_ATTRIBUTED` threshold and no `mode` filter (today, `mastery.ts` drops 22 of the 62 introduced concepts that way).
+    - A concept with no attributed evidence at all shows "no practice yet" and a link to its teaching section.
   - **Revisions.**
-    - Each item carries `check_revision`, a hash of its check projection. Adding cases changes it.
+    - Every item's revision is a hash of its check projection, computed by the site at build time. Every item has one, including single-check items and units not yet converted, so no bundle field is needed.
+    - Attempts record that revision. Adding cases changes it.
+    - **Attempts recorded before revisions existed** (no revision in the event) count for an item that has no `cases`, whose check did not change, and never for an item that has `cases`.
     - Best scores are stored per revision, and only the current revision counts toward mastery and done.
     - A pass on an earlier single-sample check is kept in history and shown as "passed an earlier version". It is not counted, so it never stands in for the 10-case evidence.
     - Import keeps the same rule.
@@ -186,8 +214,13 @@ What exists today (measured on `main` at `68c74183`):
   - **All state stays in the browser's existing IndexedDB store** (`progress.ts`):
     - no account, no server, and no request beyond the static, same-origin `mastery.json`;
     - the existing export and import carry scores and revisions.
-- **D6 — Schema, in two steps.**
-  - **cases-001 → 2.1.0 (additive).** It adds optional item fields: `given`, `cases` (the typed projection of D3) and `check_revision`. This follows the 1.1.0 `cpu_ms` precedent, where new optional fields were a minor version.
+- **D6 — Schema, in three steps.**
+  - **site-ux-001 → 2.1.0 (additive).** It adds:
+    - entry metadata: `concepts: {introduces, practices}`;
+    - a lesson block's optional `teaches`.
+
+    These are what the title strip and the chips need. This follows the 1.1.0 `cpu_ms` precedent, where new optional fields were a minor version.
+  - **cases-001 → 2.2.0 (additive).** It adds the optional item fields `given` and `cases` (the typed projection of D3).
   - **tryit-001 → 3.0.0 (breaking).** It adds the `try-it` item kind to the closed `kind` enum, as plan aio-003 treated its enum change (2.0.0).
   - **Each step updates every producer and reader:**
     - the schema, `tools/export/__init__.py`'s schema id and `tools/export/check.py`;
@@ -196,6 +229,10 @@ What exists today (measured on `main` at `68c74183`):
     - the runner harness;
     - the aio adapter, which emits no cases or Try-its.
   - **Progress store:** the IndexedDB version bumps, with an upgrade that keeps every record; per-case results and per-revision bests are new stores. A pre-upgrade export still imports.
+  - **Progress events:** `tools/export/schema/progress-event.schema.json` (`py4kids/progress-event/1.0.0`) has a closed top level, a closed `detail` and a closed `kind` enum, and `progress-io.ts` validates every imported event.
+    - cases-001 bumps it to **1.1.0**, adding `revision` and the per-case results to `detail`.
+    - Try-its record as the existing item-attempt kind with their item key, so tryit-001 needs no new event kind.
+    - `validateEvent` and `EventDetail` (`progress.ts`) are updated in the same plan, and a legacy-import test imports 1.0.0 events.
   - Without `cases.yaml`, every bundle exports byte-identically apart from the version string, checked as in plan aio-003 H.4.
 - **D7 — Make each concept and teaching point visibly separate.**
   Author (2026-12-06): "make the topic more obvious in the website page. currently it is hard to separate concept or teaching points."
@@ -204,6 +241,7 @@ What exists today (measured on `main` at `68c74183`):
     - The ladder labels are plain bold text.
     - Only *Notice* gets a panel.
   - The reading view instead groups blocks at build time, by these rules:
+    - **Opening:** the blocks before the first band (the hook and `### You will learn`) form an untitled opening section, styled as the unit's introduction, with no card chrome.
     - **Lesson band:**
       - a `## Lesson N` heading, with `:`, `—`, `–` or `-` after the number (python-concepts and python-projects use `:`; usaco-bronze and acsl use `—`), becomes a full-width band;
       - other `##` headings (`Final build`, `Project`) become bands with their own titles;
@@ -216,7 +254,7 @@ What exists today (measured on `main` at `68c74183`):
       - aio parts show their manifest concepts.
     - **Teaching steps:** the ladder labels (**Minimal:**, **One twist:**, **Realistic:**, **Real input:**) become step badges with a vertical connector.
     - **Panels:** Notice, error demo and Try-it get distinct panels with their own label and colour token, in light and dark themes.
-  - No content changes, apart from python-concepts' `teaches:` markers.
+  - No content changes, apart from python-concepts' `teaches:` markers and the 28 cell splits (D4).
   - **Structure report.**
     - The build writes a structure report for all six site books: per lesson, its bands, cards and chips, or "flat" with the reason.
     - site-ux-001's post-execution report includes it.
@@ -250,11 +288,14 @@ What exists today (measured on `main` at `68c74183`):
     - a global-state expression;
     - a file exercise that writes then reads;
     - a failing or timed-out case followed by a passing one;
+    - a correct function solution that also prints its sample calls scores 100% (its own output is shown, not hashed);
+    - a stdin case for `input`, an `observe:` case, and a turtle `turtle_segments()` case;
   - identical normalisation in the exporter and the browser (one module);
   - the D3 CI rules: count, distinct, clean runs, givens read, not all identical, coverage with `unreachable:`;
   - the typed case projection and the provenance-scoped leak check, which must pass on *Medal Ladder* and fail on an injected hidden case answer;
   - the `teaches:` marker rule (exactly once, after the opener) and the ordered Try-it closure, including a misplaced Try-it that must fail;
-  - schema 2.1.0 and 3.0.0 readers, the IndexedDB upgrade, revision-bound bests and legacy import.
+  - schema 2.1.0, 2.2.0 and 3.0.0 readers, progress-event 1.1.0, the IndexedDB upgrade, site-computed revisions, and the legacy-import rule;
+  - the cell-split check (every `###` opens a cell) and the per-Try-it `concept:` rule.
 - **Site tests:**
   - a 10-case Check reports `n/10`;
   - `print("Gold")` on *Medal Ladder* scores 10%, and a correct solution 100%;
@@ -275,8 +316,8 @@ Autopilot runs every row through merge (the author's answer), in order. Each row
 
 | Plan | Scope | Verification |
 |---|---|---|
-| **site-ux-001** Concept-first pages | D7 bands, cards, chips, step badges and panels; D8 TOC; the python-concepts `teaches:` markers (62, exactly once) and their reader and CI rule; the unit-title concept progress strip and map links of D5, on today's card-only mastery. **All six site books.** | the D7 structure report for six books; sampled e2e per book; axe and CSP; marker rule; slide audit unchanged |
-| **cases-001** Cases mechanism + pilot | D2/D3 tooling, schema **2.1.0** and all its readers, the Given panel, the multi-case Check and percentage, isolation, the redefinition detector, D5's formula with exercise scores, revisions and the done rule; **pilot:** unit 3's `cases.yaml` and its rewrites, plus one unit-05 no-input rewrite to prove that path | §3 tooling and site tests; bundles unchanged without `cases.yaml` |
+| **site-ux-001** Concept-first pages | D7 opening, bands, cards, chips, step badges and panels; D8 TOC; the 28 python-concepts cell splits and the `teaches:` markers (62, exactly once), with their reader and CI rule; schema **2.1.0** and its readers; the unit-title concept strip and map links of D5, covering every concept with no threshold, on card-only evidence until cases-001. **All six site books.** | the D7 structure report for six books; sampled e2e per book; axe and CSP; marker rule; slide audit unchanged |
+| **cases-001** Cases mechanism + pilot | D2/D3 tooling (given-values, expression, stdin, `observe:`), schema **2.2.0** and all its readers, progress-event **1.1.0**, the Given panel, the multi-case Check and percentage, isolation, the redefinition detector, D5's formula with exercise scores, revisions and the done rule; **pilot:** unit 3's `cases.yaml` and its rewrites, plus one unit-05 no-input rewrite to prove that path | §3 tooling and site tests; bundles unchanged without `cases.yaml` |
 | **cases-002…** Case sets | the other 12 units' `cases.yaml` and their D1 rewrites (listed per plan), three or four units per plan; case sets and rewrites by an Opus subagent, answers computed automatically | D3 CI rules; content gate |
 | **tryit-001** Try-it mechanism + pilot | the `try-it` kind (schema **3.0.0** and all its readers), `lesson-solutions.ipynb` in the execution and hygiene checks, the ordered closure check, the inline editor, the slide and edition rendering; unit 3's Try-its | tooling, site and edition tests; content gate, blind solving |
 | **tryit-002…** Try-its | the other 12 units' Try-its (62 in total with unit 3's), three or four units per plan; statements and solutions in separate Opus sessions (AGENTS.md) | content gate, blind solving |
@@ -286,7 +327,7 @@ Volume: about 288 case-able exercises after the rewrites, so about 2,880 cases, 
 ## 5. Non-goals
 
 - Server-side tracking, accounts, a teacher dashboard or any class-wide view (the repo is public and student data never leaves the device; a teacher view would need its own design and the author's trust decision).
-- Running `input()` programs with typed cases (design 003 keeps `input()` forms as shown text).
+- Interactive `input()` that a person types into (design 003 keeps the `input()` forms as shown text). Non-interactive stdin cases are allowed only for the `input` concept (D3).
 - Changing the contest books' fixtures judge, or the aio books' content (they get only D7/D8's layout).
 - Grading: percentages are for the student's own feedback and the mastery map, not marks.
 
@@ -323,3 +364,23 @@ Volume: about 288 case-able exercises after the rewrites, so about 2,880 cases, 
 9. `[FIXED]` MUST: D7 misread usaco-bronze (`## Lesson N —`, teaching under `##`) and python-projects. → D7 lesson-heading rule accepts `—`; a band without `###` gets one card; python-projects' coarse structure accepted in the report.
 10. `[FIXED]` NIT: the pilot did not exercise a true no-input rewrite. → cases-001 adds one unit-05 rewrite.
 11. `[FIXED]` NIT: `n = n // 10`, negative and tuple literals, `lesson-solutions.ipynb` hygiene. → D2 and D4.
+
+### Round 2 — [codex] gpt-6.2-sol (2026-12-06), on v4 `751f3c44`
+- **Verdict**: REJECT (1 BLOCKER, 3 MUST). Round 1: 14 of 17 closed; [codex] 1, 5 and 6 reopened as findings 4, 2 and 3.
+1. `[FIXED]` BLOCKER: `input` is an introduced concept, but Try-its could not read input. → D3 stdin form (non-interactive, `input` concept only); D4 concept-specific forms; §5 reworded.
+2. `[FIXED]` MUST: site-ux-001 had no bundle contract for markers and concept rows, and mastery's threshold hid rows. → D6 step 2.1.0 in site-ux-001; D5 projection covers every concept with no threshold.
+3. `[FIXED]` MUST: revision identity was undefined for single-check and unconverted items. → D5: the site computes every item's revision from its check projection; a legacy-attempt rule.
+4. `[FIXED]` MUST: given-values cases could not also observe state. → D3 `observe:`.
+
+### Round 2 — [opus] Opus 5.5 (2026-12-06), on v4 `751f3c44`
+- **Verdict**: REJECT (1 BLOCKER, 4 MUST, 4 NIT).
+1. `[FIXED]` BLOCKER: expression cases hashed the student's own sample prints, so correct students scored 0/10. → D3: only the stdout of `setup`/`expr` is hashed; the student's top-level output is shown, not hashed; a §3 test.
+2. `[FIXED]` MUST: the Try-it rule was uncheckable and contradicted `input`, `run-program`, `comment`, `error-messages` and the turtle concepts. → D4: a per-Try-it `concept:`, concept-specific forms, and `check-self` for `run-program`/`comment` only.
+3. `[FIXED]` MUST: 28 of 203 `###` headings sit mid-cell. → D4: site-ux-001 splits those cells (a declared content change); every `###` then opens a cell.
+4. `[FIXED]` MUST: the progress-event schema is closed. → D6: progress-event 1.1.0, Try-its as item attempts, validator updates, a legacy-import test.
+5. `[FIXED]` MUST: 22 of 62 introduced concepts are missing from `mastery.json`. → D5: no threshold; every concept shown; unattempted evidence counts 0, with "not started" and "no practice yet" states.
+6. `[FIXED]` NIT: given-name wording. → D2: the declared names come first in the leading run, in the starter's order.
+7. `[FIXED]` NIT: loop-counter debug exercises. → D1 case 2 lists unit-04 2, 20, 21, 23.
+8. `[FIXED]` NIT: canonical key sort, executable lines, the detector on references. → D3 and D2.
+9. `[FIXED]` NIT: Try-it starters must run clean; pre-band blocks; the 196 count. → D4 starters (`error-demo` tag); D7 opening section; §1 corrected to 190.
+
