@@ -12,8 +12,8 @@ gates, autopilot through merge) tailored for course-content development.
 ## CRITICAL RULES (never skip)
 
 - **Autopilot is the DEFAULT operating mode.** For design, plans, and fixes, run the full
-  lifecycle autonomously through merge — design → 3-way plan-review gate → phase-by-phase
-  implementation → verification (`scripts/ci-local.sh`) → 3-way content-review gate →
+  lifecycle autonomously through merge — design → 2-way plan-review gate → phase-by-phase
+  implementation → verification (`scripts/ci-local.sh`) → 2-way content-review gate →
   post-execution report → PR → `scripts/pre-merge-guard.sh --pr` → squash-merge — without
   per-step approval. **Pause only for:**
   - **Genuine judgment forks** (scope / curriculum-direction / trust decisions) via `AskUserQuestion`.
@@ -29,8 +29,8 @@ gates, autopilot through merge) tailored for course-content development.
   - The user can redirect at any time. Gates are conducted by autopilot, never skipped by it.
 - **Branch BEFORE drafting a plan.** `git checkout -b feature/plan-NNN-description` first;
   the plan file and all review verdicts live on that branch. Never commit directly to `main`.
-- **Run the 3-way plan-review gate before any implementation** (see `## Plan-review gate`).
-- **Run the 3-way content-review gate before opening a PR** (see `docs/content-review-gate.md`).
+- **Run the 2-way plan-review gate before any implementation** (see `## Plan-review gate`).
+- **Run the 2-way content-review gate before opening a PR** (see `docs/content-review-gate.md`).
 - **Self-containedness is law.** The **default** student baseline is ZERO programming experience plus
   typical middle-school math. **A book MAY declare its own baseline in its design doc** — its audience,
   its assumed mathematics, and permission to use named external libraries (e.g. design 011 for `recsys`);
@@ -110,25 +110,33 @@ that changes aio content; a skip in such a plan is gate-blocking.
   unit/project/checkpoint-ID collisions from parallel sessions.
 - Commit messages: what changed and why. Batch related small fixes into one logical commit.
 
-## Plan-review gate (mandatory — 3-way)
+## Plan-review gate (mandatory — 2-way)
 
 | # | Reviewer | Dispatch | Model |
 |---|----------|----------|-------|
-| 1 | Self-review | active session inline; record in `## Plan Review` | active session model |
-| 2 | Sol reviewer | `codex:codex-rescue` subagent, fresh and read-only (request `--model gpt-6-sol`; if it is rejected or unavailable, fall back to `--model gpt-5.6-sol`) | GPT-6-sol (fallback GPT-5.6-sol) |
-| 3 | Fable reviewer | fresh, read-only Fable 5 subagent (`Agent`, general-purpose) | Fable 5 |
+| 1 | Codex | `codex exec -s read-only -m gpt-6.2-sol` (fresh, read-only; Node v20 on `PATH`, see below) | gpt-6.2-sol |
+| 2 | Independent Opus | `Agent` general-purpose, fresh context, read-only, `model: opus` | Opus 5.5 |
 
-Dispatch 2–3 in parallel with the inline self-review (one message).
-Consensus is full blocking: all three APPROVE / APPROVE WITH NITS, no open blockers.
-Verdicts use tags `[self]` / `[sol]` / `[fable]`.
-(The GLM reviewer was removed from the review rolls by user directive on 2026-10-05, after a persistent
-opencode-companion invocation failure; the gate is 3-way.)
+Dispatch both in parallel (one message). Design reviews use the same gate.
+Consensus is full blocking: both APPROVE / APPROVE WITH NITS, no open blockers.
+Verdicts use tags `[codex]` / `[opus]`; each verdict line names the model it ran on.
+The author still self-reviews before dispatch and folds what it finds, but that is not a gate verdict.
+
+**GPT model is pinned per job** (user directive, 2026-12-06, adopting the oddslab roster):
+`gpt-6.2-sol` for plan and design review, audits and errata diagnosis; `gpt-6.1-terra` for the
+content-review gate (this repo's code-review equivalent). Always pass `-m` explicitly: an omitted
+model silently runs on the default, which the verdict text does not reveal.
+The Codex CLI on this machine runs under Node v20: `export PATH=$HOME/.nvm/versions/node/v20.20.1/bin:$PATH`
+before `codex exec`. If the `codex:codex-rescue` subagent is used as the wrapper, its prompt must
+give the same PATH and model.
+(History: GLM removed 2026-10-05; on 2026-12-06 the user moved the gates from 3-way
+[self]/[sol]/[fable] to this 2-way roster.)
 Reviewers MUST REJECT a plan shipping units/projects/checkpoints without a named
 verification phase (docs-only and tooling-only plans state the exemption in `## Out of scope`).
 
-## Content-review gate (mandatory — 3-way, pre-PR)
+## Content-review gate (mandatory — 2-way, pre-PR)
 
-Same roster and tags as the plan-review gate.
+Same roster and tags as the plan-review gate, with Codex on `gpt-6.1-terra`.
 Duties and format: `docs/content-review-gate.md`.
 Findings use `[OPEN]` / `[FIXED]` / `[WONTFIX]` in the plan file's `## Content Review`;
 all `[OPEN]` resolve before merge.
@@ -140,7 +148,7 @@ all `[OPEN]` resolve before merge.
 | Planning, review orchestration, curriculum architecture | Active session inline |
 | Lesson content + exercise/checkpoint STATEMENTS | Opus subagent (`Agent`, `model: opus`) |
 | SOLUTIONS to exercises + checkpoints | Opus subagent (`Agent`, `model: opus`) — SEPARATE fresh session, never reads statements' outlines; cross-model verification lives in the gates |
-| Blind independent solving (content gate) | Gate roster (all three reviewers solve blind) |
+| Blind independent solving (content gate) | Gate roster (both reviewers solve blind) |
 | Tooling code (`tools/`, `scripts/`) | Opus subagent (`Agent`, `model: opus`) |
 | Teacher notes | Active session inline (pedagogy judgment) |
 | Trivially-scoped edits | Inline |
@@ -148,7 +156,7 @@ all `[OPEN]` resolve before merge.
 ## Errata
 
 Post-merge content bugs (wrong answer, broken exercise): 2-way diagnosis
-(Claude inline + Codex on GPT-6-sol, fallback GPT-5.6-sol, read-only) → fix plan → gates → merge, plus an
+(Claude inline + Codex `codex exec -s read-only -m gpt-6.2-sol`) → fix plan → gates → merge, plus an
 `ERRATA.md` entry in the affected unit/project/checkpoint directory. Typos skip diagnosis.
 
 ## Session Handoff

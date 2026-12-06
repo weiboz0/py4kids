@@ -1,20 +1,19 @@
 # Content-Review Gate
 
 The pre-PR quality gate for course content
-(the tailored equivalent of a code-review gate). 3-way, full-blocking consensus.
+(the tailored equivalent of a code-review gate). 2-way, full-blocking consensus.
 
 ## Roster
 
 | # | Reviewer | Dispatch | Model |
 |---|----------|----------|-------|
-| 1 | Self-review | active session inline | active session model |
-| 2 | Sol reviewer | `codex:codex-rescue` subagent, fresh and read-only (request `--model gpt-5.6-sol`) | GPT-5.6-sol |
-| 3 | Fable reviewer | fresh, read-only Fable 5 subagent (`Agent`, general-purpose) | Fable 5 |
+| 1 | Codex | `codex exec -s read-only -m gpt-6.1-terra` (fresh, read-only; Node v20 on `PATH`, AGENTS.md) | gpt-6.1-terra |
+| 2 | Independent Opus | `Agent` general-purpose, fresh context, read-only, `model: opus` | Opus 5.5 |
 
-(The GLM reviewer was removed from the review rolls by user directive on 2026-10-05 after a persistent
-opencode-companion invocation failure; the gate is 3-way.)
+(GLM removed 2026-10-05; on 2026-12-06 the user moved this gate from 3-way [self]/[sol]/[fable]
+to this 2-way roster, adopting the oddslab model pins. Always pass the model explicitly.)
 
-Dispatch 2–3 in parallel with the inline self-review.
+Dispatch both in parallel. The author self-reviews before dispatch, but that is not a verdict.
 Tooling code changes (`tools/`, `scripts/`) in the same plan get conventional code review
 by the same roster in the same round.
 
@@ -59,9 +58,9 @@ Findings append to the plan file's `## Content Review`, one review round per rev
     1. `[OPEN]` Finding with file/section reference. Priority: Must Fix / Should Fix / Nice to Have.
 
 Authors respond inline with `→ Response:` and retag `[FIXED]` / `[WONTFIX]` (with reason).
-Source tags: `[self]` / `[sol]` / `[fable]`.
+Source tags: `[codex]` / `[opus]`.
 
 ## Acceptance
 
-All three reviewers APPROVE or APPROVE WITH NITS and every `[OPEN]` item is resolved.
+Both reviewers APPROVE or APPROVE WITH NITS and every `[OPEN]` item is resolved.
 One REJECT blocks. Iterate fix → re-review to consensus.

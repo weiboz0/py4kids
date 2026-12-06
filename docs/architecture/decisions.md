@@ -19,6 +19,11 @@ usaaio's dated rotation language is not carried over; this repo starts post-cuto
 **Superseded 2026-10-05 (user directive):** the GLM reviewer is removed from the review rolls after a
 persistent opencode-companion invocation-layer failure. Both gates are now **3-way**: `[self]` / `[sol]` /
 `[fable]`, full-blocking consensus. Re-add GLM only on a further user directive once the companion is reliable.
+**Superseded 2026-12-06 (user directive, adopting the oddslab roster):** both gates are **2-way**:
+`[codex]` (`codex exec -s read-only`, `gpt-6.2-sol` for plan/design review, audits and errata diagnosis;
+`gpt-6.1-terra` for the content-review gate) and `[opus]` (a fresh, read-only Opus 5.5 subagent).
+Self-review is no longer a gate verdict (the author still self-reviews before dispatch); Fable is dropped.
+The model is always passed explicitly.
 
 ## D-004 (2026-09-05) — Fresh minimal tooling, usaaio shape
 Gate scripts and tools are written fresh for py4kids rather than ported verbatim;
