@@ -116,11 +116,14 @@ export function resolveConcept(ref: ConceptRef, book: LoadedBook, books: readonl
   return { id: ref, bookId, localId, name, owner };
 }
 
-const entryLabel = (book: LoadedBook, entryId: EntryId): string => {
+export const entryLabel = (book: LoadedBook, entryId: EntryId): string => {
   const record = book.book.entries.find((r) => r.id === entryId);
   if (!record) return entryId;
   const kind = { unit: 'Unit', checkpoint: 'Checkpoint', project: 'Project', mocktest: 'Mock test' }[record.kind];
-  return record.number === null ? record.title : `${kind} ${record.number}: ${record.title}`;
+  if (record.number === null) return record.title;
+  // A title that already names its kind and number ("Unit 1 — Reading the Input", "Checkpoint 01: …") is used as is.
+  if (new RegExp(`^${kind}\\s+0*${record.number}\\b`, 'i').test(record.title)) return record.title;
+  return `${kind} ${record.number}: ${record.title}`;
 };
 
 const entryHref = (bookId: string, entryId: EntryId) => `${bookHref(bookId)}${entryId}/`;

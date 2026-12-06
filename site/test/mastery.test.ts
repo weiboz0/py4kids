@@ -108,12 +108,12 @@ describe('the map without a threshold', () => {
       { id: 'checkpoint-01', kind: 'checkpoint', concepts: { introduces: [], practices: ['c1'] }, items: [item(`${B}/checkpoint-01/q/e1`, ['c1'])] },
     ]);
     const c1 = masteryMap(units).groups[0]!.concepts.find((c) => c.id === 'c1')!;
-    expect(c1.introduced).toEqual({ href: '/pc/unit-01/', label: 'Unit 1: Unit 1' });
+    expect(c1.introduced).toEqual({ href: '/pc/unit-01/', label: 'Unit 1' });
     expect(c1.practisedIn.map((p) => p.href)).toEqual(['/pc/unit-02/', '/pc/checkpoint-01/']);
     // Unit exercises only: one link per unit, to its practice page, with the count.
     expect(c1.exercises).toEqual([
-      { practice: { href: '/pc/unit-01/practice/', label: 'Unit 1: Unit 1' }, count: 1 },
-      { practice: { href: '/pc/unit-02/practice/', label: 'Unit 2: Unit 2' }, count: 2 },
+      { practice: { href: '/pc/unit-01/practice/', label: 'Unit 1' }, count: 1 },
+      { practice: { href: '/pc/unit-02/practice/', label: 'Unit 2' }, count: 2 },
     ]);
   });
 });
@@ -310,7 +310,7 @@ describe('unitStrip', () => {
   it('resolves a qualified aio id against aio-ml, linking its introducing unit', () => {
     const row = strip().get('aio-ml:numpy-arrays')!;
     expect(row).toMatchObject({ bookId: 'aio-ml', localId: 'numpy-arrays', name: 'NumPy arrays' });
-    expect(row.anchor).toEqual({ href: '/aio-ml/01-numpy/', label: 'Unit 1: Unit 1' });
+    expect(row.anchor).toEqual({ href: '/aio-ml/01-numpy/', label: 'Unit 1' });
   });
 
   it('names a qualified id of a book that is not loaded by its id, with no link', () => {
@@ -326,7 +326,7 @@ describe('unitStrip', () => {
     it('links a concept marked on a card to that card’s section', () => {
       expect(strip().get('if-statement')!.anchor).toEqual({
         href: `/${PC}/unit-03/#${band.cards[0]!.id}`,
-        label: 'Unit 3: Unit 3',
+        label: 'Unit 3',
         teachesKey: card1.key,
       });
       expect(strip().get('else')!.anchor!.href).toBe(`/${PC}/unit-03/#${band.cards[1]!.id}`);
@@ -337,8 +337,8 @@ describe('unitStrip', () => {
     });
 
     it('falls back to the introducing unit’s page without a marker', () => {
-      expect(strip().get('elif')!.anchor).toEqual({ href: `/${PC}/unit-03/`, label: 'Unit 3: Unit 3' });
-      expect(strip().get('comparison')!.anchor).toEqual({ href: `/${PC}/unit-02/`, label: 'Unit 2: Unit 2' });
+      expect(strip().get('elif')!.anchor).toEqual({ href: `/${PC}/unit-03/`, label: 'Unit 3' });
+      expect(strip().get('comparison')!.anchor).toEqual({ href: `/${PC}/unit-02/`, label: 'Unit 2' });
     });
 
     it('falls back to the glossary, then to no link', () => {
@@ -350,7 +350,7 @@ describe('unitStrip', () => {
       const flat = fakeBook(PC, pcConcepts, [
         { id: 'unit-01', blocks: [prose(`${PC}/unit-01/lesson/x`, 'No headings here.', ['variable'])], concepts: { introduces: ['variable'], practices: [] } },
       ]);
-      expect(unitStrip(flat, 'unit-01')[0]!.anchor).toEqual({ href: `/${PC}/unit-01/`, label: 'Unit 1: Unit 1', teachesKey: `${PC}/unit-01/lesson/x` });
+      expect(unitStrip(flat, 'unit-01')[0]!.anchor).toEqual({ href: `/${PC}/unit-01/`, label: 'Unit 1', teachesKey: `${PC}/unit-01/lesson/x` });
     });
   });
 
@@ -390,5 +390,23 @@ describe.skipIf(!existsSync(CONTENT))('real bundles', () => {
         }
       }
     }
+  });
+});
+
+describe('entryLabel (content review [opus] R1)', () => {
+  const titled = (title: string, kind: 'unit' | 'checkpoint' = 'unit', number = 1) => {
+    const book = fakeBook('demo', [], [{ id: 'e1', items: [] }]);
+    book.book.entries[0] = { ...book.book.entries[0]!, title, kind, number };
+    return book;
+  };
+  it('prefixes a plain title with its kind and number', () => {
+    expect(mastery.entryLabel(titled('Decisions', 'unit', 3), 'e1')).toBe('Unit 3: Decisions');
+  });
+  it('keeps a title that already names its kind and number', () => {
+    expect(mastery.entryLabel(titled('Unit 1 — Reading the Input'), 'e1')).toBe('Unit 1 — Reading the Input');
+    expect(mastery.entryLabel(titled('Checkpoint 01: Foundations', 'checkpoint', 1), 'e1')).toBe('Checkpoint 01: Foundations');
+  });
+  it('does not mistake Unit 10 for Unit 1', () => {
+    expect(mastery.entryLabel(titled('Unit 10 — Graphs', 'unit', 1), 'e1')).toBe('Unit 1: Unit 10 — Graphs');
   });
 });
