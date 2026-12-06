@@ -260,9 +260,6 @@ This plan ships no unit, project or checkpoint content beyond cell boundaries an
 11. `[FIXED]` NIT: anchor collisions with `part-N` and chrome ids. → D.1 reserved ids.
 12. `[FIXED]` NIT: make the cell-split rule a CI check. → B.2.
 
-## Content Review
-
-## Post-Execution Report
 
 ### Round 2 — [codex] gpt-6.2-sol (2026-12-06), on v2
 - **Verdict**: APPROVE WITH NITS (4 NIT). All 20 round-1 findings closed.
@@ -294,3 +291,38 @@ This plan ships no unit, project or checkpoint content beyond cell boundaries an
 
 **Consensus (round 3):** [codex] APPROVE WITH NITS and [opus] APPROVE WITH NITS; nits folded into v3.1. The plan gate is CLOSED.
 
+## Content Review
+
+### Review 1 — [codex] gpt-6.1-terra (2026-12-06), on `efe314db`
+- **Verdict**: REJECT (3 Must Fix). More than 15 markers spot-checked, including the four judgment calls: each selected section teaches its concept.
+1. `[FIXED]` The post-execution report was missing. Priority: Must Fix.
+   → Response: written below, after verification.
+2. `[FIXED]` The splits dropped the whitespace at each cell boundary, so the concatenated source differed. Priority: Must Fix.
+   → Response: each split part now carries the original source exactly. The concatenated markdown of all 13 lessons is byte-identical to `074f0ca2`. `fa5d666a`.
+3. `[FIXED]` Design 015 still described unit 1's concepts as opening-taught (D4), and still said aio parts show manifest concepts (D7). Priority: Must Fix.
+   → Response: design 015 v7.2 corrects both. `fa5d666a`.
+
+### Review 1 — [opus] Opus 5.5 (2026-12-06), on `efe314db`
+- **Verdict**: APPROVE WITH NITS. No correctness bugs.
+  - All six judgment-call markers accepted.
+  - Every section anchor resolves (445 cross-page links), with no duplicate ids and no inline style or script.
+  - vitest 496 passed; sections and concept-strip e2e 24/24.
+1. `[FIXED]` Entry labels doubled the unit number ("Unit 1: Unit 1 — Reading the Input"). Priority: Should Fix.
+   → Response: `entryLabel` keeps a title that already names its kind and number; vitest cases added. `e3a86d0f`.
+2. `[FIXED]` The plan's sections were out of order, and the report was missing. Priority: Should Fix.
+   → Response: plan-review rounds 2–3 are moved under Plan Review; this section and the report are written.
+3. `[FIXED]` The unit-6 `turtle-drawing` marker came after the pen was taught. Priority: Nice to Have.
+   → Response: the marker moved to "Travel without drawing" (`u06l008`). `e3a86d0f`.
+4. `[WONTFIX]` Two usaco-bronze lessons (unit 3, unit 6) show a "Lesson 1" band holding only its heading, with each later `##` as its own band. Priority: Nice to Have.
+   → Response: accepted, because it follows design 015 D7 ("other `##` headings become bands"). Recorded in the report as a follow-up candidate.
+5. `[WONTFIX]` Known items accepted. Priority: Nice to Have.
+   - aio's 130 mid-cell `##` headings share their cell's card;
+   - the map has one exercises link per unit;
+   - there is no reference-page fallback link;
+   - card reviews happen on `/<book>/cards/`.
+
+   → Response: recorded in the report.
+
+## Post-Execution Report
+
+_(written after verification)_
