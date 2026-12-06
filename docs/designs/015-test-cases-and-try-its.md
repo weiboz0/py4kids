@@ -1,6 +1,6 @@
 # Design 015 — Concept-first lesson pages: clear sections and a TOC, ten test cases per exercise, in-class Try-its, a local mastery map
 
-**Status:** APPROVED v7.1 (2026-12-06). Design-gate consensus in round 5: [codex] gpt-6.2-sol APPROVE WITH NITS and [opus] APPROVE WITH NITS, with the nits folded into v7.1. Autopilot is authorised by the author (§1a: "Everything, all units"; "go ahead with autopilot").
+**Status:** APPROVED v7.2 (2026-12-06; v7.2 corrects the D4 opening-taught example and the D7 aio-chip sentence to match plan site-ux-001's measurements). Design-gate consensus in round 5: [codex] gpt-6.2-sol APPROVE WITH NITS and [opus] APPROVE WITH NITS, with the nits folded into v7.1. Autopilot is authorised by the author (§1a: "Everything, all units"; "go ahead with autopilot").
 - v7.1 folds the round-5 nits.
 - v7 folds design-gate round 4 ([codex] APPROVE WITH NITS: 3 NIT; [opus] REJECT: 1 MUST, 5 NIT).
 - v6 folds design-gate round 3 ([codex] REJECT: 2 MUST, 2 NIT; [opus] REJECT: 3 MUST, 7 NIT).
@@ -199,7 +199,7 @@ What exists today (measured on `main` at `68c74183`):
   - **Rule** (the author's answer): every concept in a unit's `introduces:` gets at least one Try-it, after its teaching section. That is 62 in the book.
   - **Teaching markers (the ledger).**
     - Each teaching section's opening markdown cell, the cell that **begins** with its `###` heading, carries cell metadata `teaches: [concept-id, ...]`.
-    - **A concept taught in a lesson's opening**, before its first `###` (for example unit 1's `run-program`, `variable` and `string-concat`), takes its marker on the `## Lesson N` heading cell. The band then shows that concept's chip, and the Try-it sits in the opening, before the band's first `###`.
+    - **A concept taught in a lesson's opening**, before its first `###` (for example unit 13's `methods`, taught in Lesson 2's opening with the `area` example; unit 1's `run-program`, `variable` and `string-concat` sit under their own `###` headings once site-ux-001 splits their cells), takes its marker on the `## Lesson N` heading cell. The band then shows that concept's chip, and the Try-it sits in the opening, before the band's first `###`.
     - Today 28 of the 203 `###` headings sit mid-cell, after the previous section's trailing text. site-ux-001 splits those cells at the heading. The text is unchanged and only the cell boundary moves; this is a declared content change, through its content gate. After the split, every `###` heading opens a cell.
       The exporter already splits those cells into `#2` blocks (for example `python-concepts/unit-03-decisions/lesson/u03l005#2`). Their keys disappear after the split, so site-ux-001 maps each one in `site/ids/python-concepts-retired.yaml`, as `tools/export/ids.py` requires.
     - CI requires every `introduces:` id to be taught **exactly once**, in a section after the unit's opening hook and its "You will learn" block.
@@ -298,7 +298,7 @@ What exists today (measured on `main` at `68c74183`):
       - A band with no `###` heading (for example, usaco-bronze's lessons, which teach under `##`) gets a single card holding the band's blocks.
     - **Concept label and chips:** a card whose opening cell carries a D4 `teaches:` marker shows a "Concept" label and chips with the registry names. Other cards (`You will learn`, `Recap`) are plain.
       - Markers exist only for python-concepts in this design. The other py4kids books get bands and cards without chips.
-      - aio parts show their manifest concepts.
+      - aio manifests carry only unit-level concepts (`concepts_taught`, `concepts_used`), so aio part bands carry no chips; an aio unit's concepts appear once, in the strip under its title (clarified by plan site-ux-001).
     - **Teaching steps:** the ladder labels (**Minimal:**, **One twist:**, **Realistic:**, **Real input:**) become step badges with a vertical connector.
     - **Panels:** Notice, error demo and Try-it get distinct panels with their own label and colour token, in light and dark themes.
   - No content changes, apart from python-concepts' `teaches:` markers and the 28 cell splits (D4).
