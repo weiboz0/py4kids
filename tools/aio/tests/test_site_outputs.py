@@ -179,6 +179,18 @@ def test_reading_a_hashed_data_file_and_a_cached_artifact_stays_cacheable(repo):
     assert "1,2" in text(outputs[0]) and "cached artifact" in text(outputs[1])
 
 
+def test_an_unmanifested_file_under_the_reference_cache_is_uncacheable(repo):
+    """sol content review: `reference/cache/` is not an allowed directory, only its consumed artifacts."""
+    stray = repo / "aio-ml" / "reference" / "cache" / "demo" / "stray.txt"
+    stray.write_text("not in the manifest\n", encoding="utf-8")
+    lesson = write_lesson(repo, UNIT, "import os\nprint(open(os.environ['AIO_BOOK_ROOT'] + "
+                                      "'/reference/cache/demo/stray.txt').read())")
+    git_add(repo)
+    outputs, record = run(repo, lesson)
+    assert "not in the manifest" in text(outputs[0])
+    assert record["status"] == "uncacheable"
+    assert any("stray.txt" in reason for reason in record["reasons"])
+
 def test_matplotlib_lesson_stays_cacheable(repo):
     lesson = write_lesson(repo, UNIT, "import matplotlib.pyplot as plt\nplt.plot([1, 2, 3])\nplt.show()")
     git_add(repo)

@@ -1025,7 +1025,24 @@
      "then": {
       "required": [
        "points"
-      ]
+      ],
+      "not": {
+       "required": [
+        "check"
+       ],
+       "properties": {
+        "check": {
+         "required": [
+          "kind"
+         ],
+         "properties": {
+          "kind": {
+           "const": "answer"
+          }
+         }
+        }
+       }
+      }
      },
      "else": {
       "not": {

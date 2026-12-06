@@ -714,7 +714,7 @@ class AioSiteExporter:
                         self._markdown_blocks(blocks, text, cut_start, cut_end, cell["tags"], key,
                                               f"{source_rel} cell {index}")
                     elif kind == "code" and text.strip():
-                        blocks.append(self._code_block(entry_id, key(), cell, cell_outputs, corpus))
+                        blocks.append(self._code_block(entry_id, key(), cell, cell_outputs))
                     continue
                 state = pending.get(number)
                 if state is None:
@@ -782,15 +782,13 @@ class AioSiteExporter:
             block["md"] = plain
             blocks.append(block)
 
-    def _code_block(self, entry_id: str, key: str, cell: dict, outputs: list[dict],
-                    corpus: list[str]) -> dict:
+    def _code_block(self, entry_id: str, key: str, cell: dict, outputs: list[dict]) -> dict:
         block = _block(key, "code", cell["tags"])
         block["code"] = cell["source"]
         block["runnable"] = False
         text, images = _output_text(outputs)
         if text:
-            block["output"] = text
-            corpus.append(text)
+            block["output"] = text  # never shipped-source corpus: an output is scanned, not exempt
         paths = []
         for data in images:
             path = f"files/{entry_id}/_outputs/{hashlib.sha256(data).hexdigest()}.png"

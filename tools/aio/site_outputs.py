@@ -258,7 +258,11 @@ def _matplotlib_config_dir() -> str:
 
 
 def allowed_roots(repo_root: Path, book_root: str) -> list[str]:
-    """Directories a cacheable run may read from (E.3), realpath'd, each ending in a separator."""
+    """Directories a cacheable run may read from (E.3), realpath'd, each ending in a separator.
+
+    `reference/cache/` is not one: only the manifest artifacts a unit consumes are read there,
+    as hashed files, so an unmanifested file in it is an outside read (uncacheable).
+    """
     paths = {sys.prefix, sys.base_prefix, sys.exec_prefix, sys.base_exec_prefix}
     for name in ("stdlib", "platstdlib", "purelib", "platlib"):
         value = sysconfig.get_paths().get(name)
@@ -268,8 +272,6 @@ def allowed_roots(repo_root: Path, book_root: str) -> list[str]:
 
     paths.update(site.getsitepackages())
     paths.add(site.getusersitepackages())
-    book_dir = repo_root / book_root
-    paths.add(str(book_dir / "reference" / "cache"))
     paths.add(str(outputs_dir(repo_root)))
     paths.add(tempfile.gettempdir())
     paths.add(os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"))
@@ -452,6 +454,7 @@ def notebook_outputs(repo_root: Path, book: str, notebook_path: Path) -> list[li
     files = [os.path.realpath(repo_root / name) for name in tracked]
     files += [os.path.realpath(notebook), os.path.realpath(repo_root / "uv.lock")]
     consumed = {os.path.realpath(repo_root / row["path"]) for row in artifacts}
+    files += sorted(consumed)  # keyed by their manifest sha256, verified before lookup
     undeclared = [os.path.realpath(repo_root / row["path"]) for row in _artifacts(repo_root)
                   if os.path.realpath(repo_root / row["path"]) not in consumed]
     recorder = _recorder_source(files, allowed_roots(repo_root, book_root), undeclared)

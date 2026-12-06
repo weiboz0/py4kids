@@ -409,6 +409,33 @@ def test_leak_mock_solution_code(repo, tmp_path, monkeypatch):
     assert any("p02_solution.ipynb" in f for f in _leaks(repo, tmp_path))
 
 
+def test_leak_solution_text_through_a_lesson_output(repo, tmp_path, monkeypatch):
+    """sol content review: an export-time output is scanned, never added to the exempt corpus."""
+    def fresh(repo_root, book, path):
+        return [[{"output_type": "stream", "name": "stdout", "text": HIDDEN_PROSE + "\n"}]
+                for cell in json.loads(Path(path).read_text())["cells"] if cell["cell_type"] == "code"]
+
+    monkeypatch.setattr(site_outputs, "notebook_outputs", fresh)
+    session = repo / "aio-ml" / "units" / "01-F1-alpha" / "lessons" / "01-first.ipynb"
+    data = json.loads(session.read_text())
+    data["cells"][4]["outputs"] = []
+    session.write_text(json.dumps(data))
+    assert any("p03_solution.ipynb" in f and "01-first" not in f.split(" carries")[1]
+               for f in _leaks(repo, tmp_path))
+
+
+def test_a_mock_item_never_carries_an_answer_check(repo, tmp_path, monkeypatch):
+    """sol content review: the schema refuses an `answer` check (a reversible hash) on a mock item."""
+    def change(_self, item, *_args):
+        if item["key"].endswith("/p01/theory"):
+            item["check"] = {"kind": "answer", "hash": answer_hash(item["key"], "C", case="insensitive"),
+                             "answer_format": dict(site_export.MC_FORMAT), "turtle": False,
+                             "confirmed": False}
+    _inject(monkeypatch, "_mock_item", change)
+    with pytest.raises(ExportError) as error:
+        export(repo, tmp_path)
+    assert any("r1-001" in f for f in error.value.findings), error.value.findings
+
 # --- the leak guard: positives -----------------------------------------------------------------------
 
 
