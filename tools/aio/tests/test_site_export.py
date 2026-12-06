@@ -445,6 +445,18 @@ def test_leak_through_text_the_statement_drops(repo, tmp_path, monkeypatch):
     session.write_text(json.dumps(lesson))
     assert any("p03_solution.ipynb" in f for f in _leaks(repo, tmp_path))
 
+def test_leak_into_a_parsed_glossary_record(repo, tmp_path, monkeypatch):
+    """sol content review, round 3: the glossary corpus is its own parse of the source, so hidden
+    text added to the shipped records after parsing is caught, not exempted."""
+    real_cards = site_export.concept_cards
+
+    def cards(registry, glossary, **kwargs):
+        glossary[0]["definition_md"] += " " + HIDDEN_PROSE
+        return real_cards(registry, glossary, **kwargs)
+
+    monkeypatch.setattr(site_export, "concept_cards", cards)
+    assert any("p03_solution.ipynb" in f and "book.json" in f for f in _leaks(repo, tmp_path))
+
 def test_a_mock_item_never_carries_an_answer_check(repo, tmp_path, monkeypatch):
     """sol content review: the schema refuses an `answer` check (a reversible hash) on a mock item."""
     def change(_self, item, *_args):

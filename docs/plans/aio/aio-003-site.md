@@ -540,4 +540,16 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
 4. `[FIXED]` `answer_md` now has links rewritten, while D.4 says the text is never re-derived. Priority: Nice to Have.
    → Response: recorded as a deliberate deviation in the Post-Execution Report (links only; the text is otherwise the Student Edition's).
 
+### Review 3 — [fable] (2026-12-05)
+- **Verdict**: APPROVE. No findings.
+  - The guard passes on both real books and is not vacuous: aio-ml has 2190 hidden-only signatures of 2829 hidden spans; aio-dl has 1252 of 1483.
+  - The corpus feeds match what ships, the mock labels are fixed and the leak status is clean.
+
+### Review 3 — [sol] (2026-12-05)
+- **Verdict**: REJECT (GPT-6). The other 14d3206d feeds and `mock_requirements` are sound.
+1. `[FIXED]` The glossary corpus feed read the parsed records that later ship, so a change to those records could exempt itself. Priority: Must Fix.
+   → Response: the feed is now its own `parse_glossary` of the source, never the shipped records. New test `test_leak_into_a_parsed_glossary_record` mutates a shipped record after parsing; the export fails.
+   - The test also passes on the previous code: that feed built its corpus string immediately after parsing, before any later use of the records, so the route was not live.
+   - The change makes the independence explicit, and the test pins it.
+
 ## Post-Execution Report

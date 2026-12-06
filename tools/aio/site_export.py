@@ -1065,8 +1065,10 @@ class AioSiteExporter:
         glossary_path = self.root / "back-matter" / "glossary.md"
         glossary_text = glossary_path.read_text(encoding="utf-8") if glossary_path.is_file() else ""
         glossary = parse_glossary(glossary_text, folders, self.book_id)
+        # The corpus is its own parse of the source, never the records that ship (sol content
+        # review, round 3): a later change to `glossary` cannot exempt itself.
         self.guard.ship(self.rel(glossary_path) if glossary_path.is_file() else "glossary",
-                        "\n".join(_strings(glossary)))  # the parsed records, as they ship
+                        "\n".join(_strings(parse_glossary(glossary_text, folders, self.book_id))))
         registry = [{"id": str(c["id"]), "category": str(c.get("cluster", ""))} for c in self.concepts]
         missing = sorted({record["concept"] for record in glossary} - self.concept_ids)
         if missing:
