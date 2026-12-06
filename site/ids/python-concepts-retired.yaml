@@ -1,0 +1,31 @@
+# Keys retired by plan site-ux-001 Phase A: a lesson cell holding a mid-cell `###` heading was
+# split at the heading, so its second exported part (`#2`) is now its own cell (`<id>h`).
+# Progress stored under the old key follows it to the new one (tools/export/ids.py).
+python-concepts/unit-01-output-and-variables/lesson/1e6c7320c653#2: python-concepts/unit-01-output-and-variables/lesson/1e6c7320c653h
+python-concepts/unit-01-output-and-variables/lesson/efed73ad65fa#2: python-concepts/unit-01-output-and-variables/lesson/efed73ad65fah
+python-concepts/unit-01-output-and-variables/lesson/2b06e4f9370e#2: python-concepts/unit-01-output-and-variables/lesson/2b06e4f9370eh
+python-concepts/unit-02-numbers-and-arithmetic/lesson/u02l003#2: python-concepts/unit-02-numbers-and-arithmetic/lesson/u02l003h
+python-concepts/unit-02-numbers-and-arithmetic/lesson/u02l017#2: python-concepts/unit-02-numbers-and-arithmetic/lesson/u02l017h
+python-concepts/unit-02-numbers-and-arithmetic/lesson/u02l035#2: python-concepts/unit-02-numbers-and-arithmetic/lesson/u02l035h
+python-concepts/unit-03-decisions/lesson/u03l005#2: python-concepts/unit-03-decisions/lesson/u03l005h
+python-concepts/unit-03-decisions/lesson/u03l021#2: python-concepts/unit-03-decisions/lesson/u03l021h
+python-concepts/unit-03-decisions/lesson/u03l035#2: python-concepts/unit-03-decisions/lesson/u03l035h
+python-concepts/unit-04-loops-and-counting/lesson/u04l003#2: python-concepts/unit-04-loops-and-counting/lesson/u04l003h
+python-concepts/unit-04-loops-and-counting/lesson/u04l026#2: python-concepts/unit-04-loops-and-counting/lesson/u04l026h
+python-concepts/unit-04-loops-and-counting/lesson/u04l041#2: python-concepts/unit-04-loops-and-counting/lesson/u04l041h
+python-concepts/unit-05-for-and-range/lesson/u05l003#2: python-concepts/unit-05-for-and-range/lesson/u05l003h
+python-concepts/unit-05-for-and-range/lesson/u05l014#2: python-concepts/unit-05-for-and-range/lesson/u05l014h
+python-concepts/unit-05-for-and-range/lesson/u05l025#2: python-concepts/unit-05-for-and-range/lesson/u05l025h
+python-concepts/unit-09-strings/lesson/u09l002#2: python-concepts/unit-09-strings/lesson/u09l002h
+python-concepts/unit-09-strings/lesson/u09l011#2: python-concepts/unit-09-strings/lesson/u09l011h
+python-concepts/unit-09-strings/lesson/u09l023#2: python-concepts/unit-09-strings/lesson/u09l023h
+python-concepts/unit-10-lists/lesson/u10l002#2: python-concepts/unit-10-lists/lesson/u10l002h
+python-concepts/unit-10-lists/lesson/u10l076#2: python-concepts/unit-10-lists/lesson/u10l076h
+python-concepts/unit-11-dictionaries/lesson/u11l002#2: python-concepts/unit-11-dictionaries/lesson/u11l002h
+python-concepts/unit-11-dictionaries/lesson/u11l007#2: python-concepts/unit-11-dictionaries/lesson/u11l007h
+python-concepts/unit-13-objects/lesson/u13l002#2: python-concepts/unit-13-objects/lesson/u13l002h
+python-concepts/unit-13-objects/lesson/u13l030#2: python-concepts/unit-13-objects/lesson/u13l030h
+python-concepts/unit-13-objects/lesson/u13l041#2: python-concepts/unit-13-objects/lesson/u13l041h
+python-concepts/unit-13-objects/lesson/u13l043#2: python-concepts/unit-13-objects/lesson/u13l043h
+python-concepts/unit-13-objects/lesson/u13l045#2: python-concepts/unit-13-objects/lesson/u13l045h
+python-concepts/unit-13-objects/lesson/u13l047#2: python-concepts/unit-13-objects/lesson/u13l047h
