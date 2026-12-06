@@ -8,7 +8,8 @@ import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { gunzipSync } from 'node:zlib';
 import { loadBooks, repoRoot } from '../src/lib/bundle';
-import { itemRoutes, shipsAnswer, splitAsserts } from '../src/lib/checks';
+import { hasCases, itemRoutes, shipsAnswer, splitAsserts } from '../src/lib/checks';
+import { CASE_KEYS, CASES_CHECK_KEYS } from '../src/lib/check-model';
 import { CSP, parseHeaders } from './helpers/headers';
 import { pagefindDir } from '../scripts/offline-manifest';
 import { lessonBlocks } from '../src/lib/lesson-blocks';
@@ -143,7 +144,8 @@ describe.skipIf(!built)('site/dist', () => {
     for (const r of routes) {
       const check = JSON.parse(read(join(DIST, r.book, r.entry, 'practice', 'check', `${r.anchor}.json`))) as { key: string; kind: string };
       expect(check.key).toBe(r.item.key);
-      expect(check.kind).toBe(r.item.check.kind);
+      // An item with test cases (plan cases-001) projects the cases kind; every other its own check.
+      expect(check.kind).toBe(hasCases(r.item) ? 'cases' : r.item.check.kind);
       if (shipsAnswer(r.item)) {
         // An aio book ships its Set A answers after an attempt (plan aio-003 Global constraints); Set B and C never.
         if (r.item.kind === 'practice') expect(r.item.set, r.item.key).toBe('A');
@@ -154,6 +156,24 @@ describe.skipIf(!built)('site/dist', () => {
     }
     expect(expected.size).toBeGreaterThan(0);
     expect([...answers].sort()).toEqual([...expected].sort());
+  });
+
+  const casedRoutes = routes.filter((r) => hasCases(r.item));
+  it.skipIf(casedRoutes.length === 0)('projects an item with test cases as exactly its cases\' inputs and hashes (cases-001, design 015 D3)', () => {
+    for (const r of casedRoutes) {
+      const check = JSON.parse(read(join(DIST, r.book, r.entry, 'practice', 'check', `${r.anchor}.json`))) as Record<string, unknown>;
+      expect(Object.keys(check).sort(), r.item.key).toEqual([...CASES_CHECK_KEYS].sort());
+      const cases = check.cases as Record<string, unknown>[];
+      expect(cases.length).toBe(r.item.cases!.length);
+      for (const c of cases) {
+        for (const key of Object.keys(c)) expect(CASE_KEYS as readonly string[], `${r.item.key} case key ${key}`).toContain(key);
+        expect(c.hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+      }
+      // Never the item's single check: its asserts or its sample hash.
+      const text = JSON.stringify(check);
+      if (r.item.check.kind === 'expected-output' || r.item.check.kind === 'answer') expect(text).not.toContain(r.item.check.hash);
+      if (r.item.check.kind === 'asserts') expect(text).not.toContain('assert ');
+    }
   });
 
   it.skipIf(routes.length === 0)('renders no hash, no assert source and no answer in a practice page', () => {

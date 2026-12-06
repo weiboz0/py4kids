@@ -31,8 +31,9 @@ test.describe.configure({ mode: 'parallel' });
 const SITE = new URL(BASE_URL).origin;
 const RUNNER = new URL(RUNNER_URL).origin;
 
-/** A valid run request (what the site would send). */
+/** A valid run request (what the site would send: envelope version 3, plan cases-001). */
 const runRequest = (id: string, code = 'print("ran")') => ({
+  v: 3,
   type: 'run',
   id,
   session: `s-${id}`.slice(0, 64),
@@ -168,8 +169,8 @@ test('the site drops a reply from a wrong origin, from another runner-origin win
     w.pending = result;
     return id;
   });
-  // A current (version 2, plan 105) envelope, so only the binding can drop it.
-  const forged = { v: 2, type: 'result', id, session: 'u-iso', stdout: 'FORGED\n', stderr: '', results: [], timing: { boot_ms: 0, run_ms: 0, restart_ms: 0 }, status: 'ok', interrupts: 'sab', session_new: false, truncated: false, segments: [] };
+  // A current (version 3, plan cases-001) envelope, so only the binding can drop it.
+  const forged = { v: 3, type: 'result', id, session: 'u-iso', stdout: 'FORGED\n', stderr: '', results: [], timing: { boot_ms: 0, run_ms: 0, restart_ms: 0 }, status: 'ok', interrupts: 'sab', session_new: false, truncated: false, segments: [] };
 
   // From the real runner window: an unknown id, then an invalid envelope with the pending id.
   const frame = runnerFrame(page);

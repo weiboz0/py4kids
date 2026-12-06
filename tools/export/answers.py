@@ -24,6 +24,7 @@ import ast
 import builtins
 import functools
 import hashlib
+import json
 import re
 import resource
 import shutil
@@ -57,7 +58,7 @@ from tools.publish import (
 from tools.turtle_figure import turtle_segments
 from tools.turtle_real import real_programs
 
-from .normalise import WHITESPACE_MODES, answer_hash, normalise
+from .normalise import WHITESPACE_MODES, answer_hash, case_hash, normalise
 from .probe import sandbox_env
 from .timing import TimingCache
 
@@ -1068,3 +1069,324 @@ def check_texts(root: Path, book: str) -> list[tuple[str, str, str]]:
                 solutions = f"{_rel(root, entry_dir / 'solutions.ipynb')}#asserts:{item.key}"
                 out.append((item.key, solutions, asserts_check(item)[0]))
     return out
+
+
+# --- test cases (design 015 D1-D3; plan cases-001 Phase B) --------------------------------------
+
+RUNNER_PY = REPO_ROOT / "runner" / "py"
+CASE_FILENAME = "<case>"
+# The case driver: runs one case of one program in a fresh process, in a case-local working
+# directory, exactly as the browser harness composes it (D3): the case seed, the given block or
+# the `input` override, the turtle binding, the program, then (expression) `setup` and `expr` with
+# stdout captured apart, or (given-values, stdin) the `observe:` expression. It records the lines
+# of the program that ran (`sys.settrace`, for the coverage rule) and writes its result as JSON.
+_CASE_DRIVER = r'''
+import builtins, importlib.util, io, json, os, sys, traceback
+
+spec = json.loads(open(sys.argv[1], encoding="utf-8").read())
+
+
+def load(name, path):
+    found = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(found)
+    found.loader.exec_module(module)
+    return module
+
+
+case_norm = load("py4kids_case_norm", spec["case_norm"])
+fake_turtle = load("fake_turtle", spec["fake_turtle"])
+fake_turtle.reset()
+if spec["install_turtle"]:
+    sys.modules["turtle"] = fake_turtle
+sys.path.insert(0, os.getcwd())
+namespace = {"__name__": "__main__", "__builtins__": builtins}
+namespace.update(case_norm.turtle_binding(fake_turtle))
+if spec["stdin"] is not None:
+    namespace["input"] = case_norm.input_override(spec["stdin"])
+lines = set()
+
+
+def tracer(frame, event, arg):
+    if frame.f_code.co_filename != spec["filename"]:
+        return None
+    if event == "line":
+        lines.add(frame.f_lineno)
+    return tracer
+
+
+result = {"status": "ok", "stdout": "", "own_stdout": "", "observed": False, "canonical": None,
+          "error": ""}
+observed_out, own_out = io.StringIO(), io.StringIO()
+real_stdout = sys.stdout
+try:
+    exec(compile(spec["prelude"], "<prelude>", "exec"), namespace)
+    sys.stdout = own_out if spec["expr"] is not None else observed_out
+    sys.settrace(tracer)
+    try:
+        exec(compile(spec["program"], spec["filename"], "exec"), namespace)
+    finally:
+        sys.settrace(None)
+    sys.stdout = observed_out
+    if spec["expr"] is not None:
+        sys.settrace(tracer)
+        try:
+            if spec["setup"] is not None:
+                exec(compile(spec["setup"], "<setup>", "exec"), namespace)
+            value = eval(compile(spec["expr"], "<expr>", "eval"), namespace)
+        finally:
+            sys.settrace(None)
+        result.update(observed=True, canonical=case_norm.canonical(value))
+    elif spec["observe"] is not None:
+        value = eval(compile(spec["observe"], "<observe>", "eval"), namespace)
+        result.update(observed=True, canonical=case_norm.canonical(value))
+except BaseException as error:  # every failure is the case's own result
+    sys.settrace(None)
+    stop = isinstance(error, SystemExit) and error.code in (None, 0)
+    if not stop:
+        result["status"] = "error"
+        result["error"] = "".join(traceback.format_exception_only(type(error), error)).strip()
+finally:
+    sys.stdout = real_stdout
+result["stdout"] = observed_out.getvalue()
+result["own_stdout"] = own_out.getvalue()
+result["lines"] = sorted(lines)
+with open(sys.argv[2], "w", encoding="utf-8") as handle:
+    json.dump(result, handle)
+'''
+
+
+@dataclass(frozen=True)
+class CaseRun:
+    """One case of an entry, run on the reference solution (twice, hash seeds 0 and 1).
+
+    `status` is `ok`, `error` or `timeout` (`error` also when the two runs disagree, with
+    `detail` saying so). `stdout` is the observed output (the program's for given-values and stdin;
+    `setup` and `expr`'s for an expression case); `own_stdout` is an expression case's definitions'
+    own output, never observed. `lines` are the lines of `program` that ran.
+    """
+
+    n: int
+    status: str
+    stdout: str
+    own_stdout: str
+    observed: bool
+    canonical: str | None
+    detail: str
+    program: str
+    lines: frozenset[int]
+
+
+def _case_norm():
+    from tools import cases
+
+    return cases._case_norm
+
+
+def case_solution(item: Item) -> str:
+    """The reference solution the cases run: the solution cells' code, or for a turtle exercise
+    whose solution cell runs `assets/solutions_exN*.py` (the course's turtle path), that asset."""
+    code = _solution_code(item)
+    if (item.entry_kind == "unit" and item.mode == "exercise" and item.number is not None
+            and re.search(r"\brun_path\s*\(\s*[\"']assets/solutions_ex", code)):
+        assets = solution_assets(item.entry_dir, item.number)
+        if len(assets) == 1:
+            return assets[0].read_text(encoding="utf-8")
+        raise ValueError(f"FAIL: {item.key}: cases: a turtle solution needs exactly one "
+                         f"assets/solutions_ex{item.number}*.py, found {len(assets)}")
+    return code
+
+
+def decode_given(value: object) -> object:
+    """A given value from `cases.yaml`: YAML has no tuple, so a string `"py: <literal>"` is the
+    Python literal `<literal>` (`"py: (1, 2)"`); every other value is itself."""
+    from tools.cases import decode_given as decode
+
+    return decode(value)
+
+
+def case_program(item: Item, entry, case) -> str:
+    """The program a case runs on the reference solution (D3), every line number kept:
+
+    - given-values: the solution with its leading givens set to the case's values and every
+      top-level assert removed;
+    - expression: the solution's definitions only (`setup` and `expr` run after it);
+    - stdin: the solution with every top-level assert removed.
+    """
+    norm = _case_norm()
+    solution = case_solution(item)
+    try:
+        if entry.form == "given-values":
+            values = {name: decode_given(case[name]) for name in entry.given}
+            return norm.replace_given(norm.strip_top_level_asserts(solution), entry.given, values)
+        if entry.form == "expression":
+            return norm.definitions_only(solution)
+        return norm.strip_top_level_asserts(solution)
+    except norm.CaseError as error:
+        raise ValueError(f"FAIL: {item.key}: cases: {error}") from error
+
+
+def item_file_map(item: Item) -> dict[str, Path]:
+    """The item's files as the browser mounts them: entry-relative path -> repo file."""
+    out = {}
+    for path in item.files:
+        parts = path.split("/")
+        if parts[0] == "files" and len(parts) >= 3:
+            relative = "/".join(parts[2:])
+            out[relative] = Path(item.entry_dir) / relative
+    return out
+
+
+@functools.cache
+def _case_run_once(program: str, files: tuple[tuple[str, str], ...],
+                   mounts: tuple[tuple[str, str], ...], n: int, stdin: tuple[str, ...] | None,
+                   setup: str | None, expr: str | None, observe: str | None, hash_seed: int,
+                   timeout_s: float) -> dict:
+    """One run of one case in a fresh temporary directory holding only `mounts` (the item's
+    files, entry-relative path -> repo path) and `files` (the case's own files, path -> text)."""
+    norm = _case_norm()
+    env = sandbox_env()
+    env["PYTHONHASHSEED"] = str(hash_seed)
+    with tempfile.TemporaryDirectory(prefix="py4kids-case-") as tmp:
+        work = Path(tmp) / "work"
+        work.mkdir()
+        for relative, source in mounts:
+            target = work / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+        for relative, text in files:
+            target = work / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+        driver = Path(tmp) / "_case_driver.py"
+        driver.write_text(_CASE_DRIVER, encoding="utf-8")
+        spec_path, result_path = Path(tmp) / "spec.json", Path(tmp) / "result.json"
+        install = any(imports_turtle(text) for text in (program, setup or "") if text)
+        spec_path.write_text(json.dumps({
+            "case_norm": str(RUNNER_PY / "case_norm.py"),
+            "fake_turtle": str(RUNNER_PY / "fake_turtle.py"),
+            "install_turtle": install, "prelude": norm.case_prelude(n), "program": program,
+            "filename": CASE_FILENAME, "stdin": list(stdin) if stdin is not None else None,
+            "setup": setup, "expr": expr, "observe": observe,
+        }), encoding="utf-8")
+        try:
+            completed = subprocess.run([sys.executable, str(driver), str(spec_path),
+                                        str(result_path)], cwd=work, env=env,
+                                       stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                       timeout=timeout_s, check=False)
+        except subprocess.TimeoutExpired:
+            return {"status": "timeout", "stdout": "", "own_stdout": "", "observed": False,
+                    "canonical": None, "error": f"timed out after {timeout_s:g}s", "lines": []}
+        if not result_path.is_file():
+            detail = (completed.stderr.strip().splitlines() or ["the case driver failed"])[-1]
+            return {"status": "error", "stdout": "", "own_stdout": "", "observed": False,
+                    "canonical": None, "error": detail, "lines": []}
+        return json.loads(result_path.read_text(encoding="utf-8"))
+
+
+def case_runs(item: Item, entry, timeout_s: float = RUN_TIMEOUT_S) -> list[CaseRun]:
+    """Every case of `entry` (a `tools.cases.CaseEntry`) run on the item's reference solution
+    under D3's transformation (`case_program`), each in isolation (a fresh temporary directory
+    holding only the item's files and the entry's `files:`, the case seed, the turtle binding,
+    `RUN_TIMEOUT_S`), twice with hash seeds 0 and 1; the two runs must agree."""
+    mounts = tuple(sorted((rel, str(path)) for rel, path in item_file_map(item).items()))
+    files = tuple(sorted(entry.files.items()))
+    out = []
+    for n, case in enumerate(entry.cases, start=1):
+        program = case_program(item, entry, case)
+        stdin = tuple(case) if entry.form == "stdin" else None
+        setup = case.get("setup") if entry.form == "expression" else None
+        expr = case["expr"] if entry.form == "expression" else None
+        observe = entry.observe if entry.form != "expression" else None
+        runs = [_case_run_once(program, files, mounts, n, stdin, setup, expr, observe, seed,
+                               timeout_s) for seed in (0, 1)]
+        first, second = runs
+        status, detail = first["status"], first.get("error", "")
+        keys = ("status", "stdout", "observed", "canonical")
+        if status == "ok" and any(first[k] != second[k] for k in keys):
+            status, detail = "error", "the case's result differs between two runs"
+        out.append(CaseRun(n, status, first["stdout"], first["own_stdout"], first["observed"],
+                           first["canonical"], detail, program, frozenset(first["lines"])))
+    return out
+
+
+def case_format(check: dict) -> dict:
+    """The format a case's stdout is normalised with: the item's `answer_format` when its check
+    carries one, else `{case: sensitive}` (whitespace collapsed, no aliases)."""
+    return check.get("answer_format") or {"case": "sensitive"}
+
+
+def case_observation(run: CaseRun, fmt: dict) -> str:
+    """The framed observation of a case (the stdout normalised with `fmt`, then length-framed)."""
+    norm = _case_norm()
+    stdout = normalise(run.stdout, case=fmt.get("case", "sensitive"),
+                       whitespace=fmt.get("whitespace", "collapse"), aliases=fmt.get("aliases"))
+    return norm.frame_observation(stdout, run.observed, run.canonical)
+
+
+def case_inputs(entry, n: int, case) -> dict:
+    """A bundle case without its hash: `n`, the inputs of its form, `files` and `observe`."""
+    norm = _case_norm()
+    data: dict = {"n": n}
+    if entry.form == "given-values":
+        data["given"] = {name: norm._literal_repr(name, decode_given(case[name]))
+                         for name in entry.given}
+    elif entry.form == "expression":
+        if case.get("setup") is not None:
+            data["setup"] = case["setup"]
+        data["expr"] = case["expr"]
+    else:
+        data["stdin"] = list(case)
+    if entry.files:
+        data["files"] = dict(entry.files)
+    if entry.observe is not None and entry.form != "expression":
+        data["observe"] = entry.observe
+    return data
+
+
+def item_given(item: Item, entry) -> dict | None:
+    """The bundle's `given` of a given-values item: `{names, block, body}` from its starter."""
+    if entry.form != "given-values":
+        return None
+    norm = _case_norm()
+    try:
+        block, body = norm.split_given(item.starter, entry.given)
+    except norm.CaseError as error:
+        raise ValueError(f"FAIL: {item.key}: cases: the starter's givens: {error}") from error
+    return {"names": list(entry.given), "block": block, "body": body}
+
+
+@dataclass(frozen=True)
+class CaseExport:
+    given: dict | None
+    cases: list[dict]
+    runs: list[CaseRun]
+    observations: list[str]
+
+
+def case_entry(root: Path, book: str, item: Item):
+    """The item's `cases.yaml` entry (a `tools.cases.CaseEntry`), or None: only unit exercises of
+    a `test_cases` book have one. A malformed `cases.yaml` raises `ValueError` (its findings)."""
+    from tools.cases import FLAG, unit_cases
+
+    if item.entry_kind != "unit" or item.mode != "exercise" or not book_flag(root, book, FLAG):
+        return None
+    parsed, findings = unit_cases(item.entry_dir)
+    if findings:
+        raise ValueError("\n".join(findings))
+    return None if parsed is None else parsed.exercises.get(item.number)
+
+
+def case_export(item: Item, entry, check: dict) -> CaseExport:
+    """The bundle's `given` and `cases` of an item with a `cases.yaml` entry. Raises `ValueError`
+    (`FAIL:`) when a case does not run clean and stable on the reference solution."""
+    runs = case_runs(item, entry)
+    fmt = case_format(check)
+    cases, observations = [], []
+    for run, case in zip(runs, entry.cases, strict=True):
+        if run.status != "ok":
+            raise ValueError(f"FAIL: {item.key}: case {run.n}: the reference solution gives "
+                             f"{run.status}: {run.detail}")
+        framed = case_observation(run, fmt)
+        observations.append(framed)
+        cases.append({**case_inputs(entry, run.n, case), "hash": case_hash(item.key, run.n, framed)})
+    return CaseExport(item_given(item, entry), cases, runs, observations)

@@ -2,10 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://py4kids.local/runner/reply.schema.json",
   "title": "Runner reply (runner -> site)",
-  "description": "Design 012 D7, plans 104 and 105: the only messages the site accepts from the runner. Validated on both sides (runner/src/envelope.ts is the hand-written twin; runner/test/envelope.test.ts proves they agree). Version 2 (plan 105) carries \"v\": 2; the runner answers in the request's own version. version-mismatch is version-independent.",
+  "description": "Design 012 D7, plans 104, 105 and cases-001: the only messages the site accepts from the runner. Validated on both sides (runner/src/envelope.ts is the hand-written twin; runner/test/envelope.test.ts proves they agree). Every reply but version-mismatch carries \"v\" (3, or 2 for a version-2 request); the runner answers in the request's own version. A version-3 result may carry observation, student_stdout and redefines; a version-2 result never does. version-mismatch is version-independent.",
   "oneOf": [
     {
-      "$ref": "#/$defs/result"
+      "$ref": "#/$defs/result_v2"
+    },
+    {
+      "$ref": "#/$defs/result_v3"
     },
     {
       "$ref": "#/$defs/ready"
@@ -94,11 +97,272 @@
       ],
       "additionalProperties": false
     },
-    "result": {
+    "ready": {
       "type": "object",
+      "description": "The answer to ping: Python is booted.",
       "properties": {
         "v": {
           "$ref": "#/$defs/v"
+        },
+        "type": {
+          "const": "ready"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "python": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "pyodide": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "isolated": {
+          "type": "boolean",
+          "description": "crossOriginIsolated in the runner page and its worker."
+        },
+        "boot_ms": {
+          "$ref": "#/$defs/ms"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "python",
+        "pyodide",
+        "isolated",
+        "boot_ms"
+      ],
+      "additionalProperties": false
+    },
+    "restarted": {
+      "type": "object",
+      "description": "The answer to reset: the lesson worker was restarted, so every lesson session is empty.",
+      "properties": {
+        "v": {
+          "$ref": "#/$defs/v"
+        },
+        "type": {
+          "const": "restarted"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "boot_ms": {
+          "$ref": "#/$defs/ms"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "boot_ms"
+      ],
+      "additionalProperties": false
+    },
+    "v": {
+      "enum": [
+        2,
+        3
+      ],
+      "description": "The envelope version: 3 (plan cases-001) or 2 (plan 105, accepted as N-1)."
+    },
+    "hex64": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "precache_progress": {
+      "type": "object",
+      "description": "Version 2 and later: bytes now in the runner's caches for a precache, of total.",
+      "properties": {
+        "v": {
+          "$ref": "#/$defs/v"
+        },
+        "type": {
+          "const": "precache-progress"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "bytes": {
+          "$ref": "#/$defs/ms"
+        },
+        "total": {
+          "$ref": "#/$defs/ms"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "bytes",
+        "total"
+      ],
+      "additionalProperties": false
+    },
+    "precached": {
+      "type": "object",
+      "description": "Version 2 and later: the answer to precache. persisted is the runner's own navigator.storage.persist() result (informational: the site's own result is what counts).",
+      "properties": {
+        "v": {
+          "$ref": "#/$defs/v"
+        },
+        "type": {
+          "const": "precached"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "bytes": {
+          "$ref": "#/$defs/ms"
+        },
+        "persisted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "ok",
+        "bytes",
+        "persisted"
+      ],
+      "additionalProperties": false
+    },
+    "runner_activated": {
+      "type": "object",
+      "description": "Version 2 and later: the update handshake's step 2 is done: the runner's service worker for release_id controls the runner page.",
+      "properties": {
+        "v": {
+          "$ref": "#/$defs/v"
+        },
+        "type": {
+          "const": "runner-activated"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "release_id": {
+          "$ref": "#/$defs/hex64"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "release_id"
+      ],
+      "additionalProperties": false
+    },
+    "version_mismatch": {
+      "type": "object",
+      "description": "Any version: the request's v is newer than this runner speaks; supported lists the versions it accepts. The site asks for a reload.",
+      "properties": {
+        "type": {
+          "const": "version-mismatch"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "supported": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "supported"
+      ],
+      "additionalProperties": false
+    },
+    "state": {
+      "type": "object",
+      "description": "Version 2 and later: the answer to get-state. active, waiting: the release of the runner's active and waiting service workers (null: none); installing: a worker is still installing (a new release's Pyodide may take a while); record: the runner's confirmed record for the book asked about, or null when it has none (its storage may have been cleared).",
+      "properties": {
+        "v": {
+          "$ref": "#/$defs/v"
+        },
+        "type": {
+          "const": "state"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "active": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/hex64"
+            }
+          ]
+        },
+        "waiting": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/hex64"
+            }
+          ]
+        },
+        "installing": {
+          "type": "boolean"
+        },
+        "record": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "content_hash": {
+                  "$ref": "#/$defs/hex64"
+                },
+                "release_id": {
+                  "$ref": "#/$defs/hex64"
+                }
+              },
+              "required": [
+                "content_hash",
+                "release_id"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "active",
+        "waiting",
+        "installing",
+        "record"
+      ],
+      "additionalProperties": false
+    },
+    "result_v2": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 2
         },
         "type": {
           "const": "result"
@@ -175,6 +439,7 @@
         }
       },
       "required": [
+        "v",
         "type",
         "id",
         "session",
@@ -188,263 +453,164 @@
         "truncated",
         "segments"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "A version-2 result."
     },
-    "ready": {
+    "result_v3": {
       "type": "object",
-      "description": "The answer to ping: Python is booted.",
       "properties": {
         "v": {
-          "$ref": "#/$defs/v"
+          "const": 3
         },
         "type": {
-          "const": "ready"
+          "const": "result"
         },
         "id": {
           "$ref": "#/$defs/id"
         },
-        "python": {
-          "type": "string",
-          "maxLength": 200
-        },
-        "pyodide": {
-          "type": "string",
-          "maxLength": 50
-        },
-        "isolated": {
-          "type": "boolean",
-          "description": "crossOriginIsolated in the runner page and its worker."
-        },
-        "boot_ms": {
-          "$ref": "#/$defs/ms"
-        }
-      },
-      "required": [
-        "type",
-        "id",
-        "python",
-        "pyodide",
-        "isolated",
-        "boot_ms"
-      ],
-      "additionalProperties": false
-    },
-    "restarted": {
-      "type": "object",
-      "description": "The answer to reset: the lesson worker was restarted, so every lesson session is empty.",
-      "properties": {
-        "v": {
-          "$ref": "#/$defs/v"
-        },
-        "type": {
-          "const": "restarted"
-        },
-        "id": {
+        "session": {
           "$ref": "#/$defs/id"
         },
-        "boot_ms": {
-          "$ref": "#/$defs/ms"
-        }
-      },
-      "required": [
-        "type",
-        "id",
-        "boot_ms"
-      ],
-      "additionalProperties": false
-    },
-    "v": {
-      "const": 2,
-      "description": "The envelope version (plan 105): 2; absent on a version-1 (plan 104) message."
-    },
-    "hex64": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
-    },
-    "precache_progress": {
-      "type": "object",
-      "description": "Version 2: bytes now in the runner's caches for a precache, of total.",
-      "properties": {
-        "v": {
-          "$ref": "#/$defs/v"
+        "stdout": {
+          "type": "string"
         },
-        "type": {
-          "const": "precache-progress"
+        "stderr": {
+          "type": "string"
         },
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "bytes": {
-          "$ref": "#/$defs/ms"
-        },
-        "total": {
-          "$ref": "#/$defs/ms"
-        }
-      },
-      "required": [
-        "v",
-        "type",
-        "id",
-        "bytes",
-        "total"
-      ],
-      "additionalProperties": false
-    },
-    "precached": {
-      "type": "object",
-      "description": "Version 2: the answer to precache. persisted is the runner's own navigator.storage.persist() result (informational: the site's own result is what counts).",
-      "properties": {
-        "v": {
-          "$ref": "#/$defs/v"
-        },
-        "type": {
-          "const": "precached"
-        },
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "ok": {
-          "type": "boolean"
-        },
-        "bytes": {
-          "$ref": "#/$defs/ms"
-        },
-        "persisted": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "v",
-        "type",
-        "id",
-        "ok",
-        "bytes",
-        "persisted"
-      ],
-      "additionalProperties": false
-    },
-    "runner_activated": {
-      "type": "object",
-      "description": "Version 2: the update handshake's step 2 is done: the runner's service worker for release_id controls the runner page.",
-      "properties": {
-        "v": {
-          "$ref": "#/$defs/v"
-        },
-        "type": {
-          "const": "runner-activated"
-        },
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "release_id": {
-          "$ref": "#/$defs/hex64"
-        }
-      },
-      "required": [
-        "v",
-        "type",
-        "id",
-        "release_id"
-      ],
-      "additionalProperties": false
-    },
-    "version_mismatch": {
-      "type": "object",
-      "description": "Any version: the request's v is newer than this runner speaks; supported lists the versions it accepts. The site asks for a reload.",
-      "properties": {
-        "type": {
-          "const": "version-mismatch"
-        },
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "supported": {
+        "results": {
           "type": "array",
           "items": {
-            "type": "integer",
-            "minimum": 1
+            "$ref": "#/$defs/case"
           },
-          "minItems": 1,
-          "maxItems": 16
-        }
-      },
-      "required": [
-        "type",
-        "id",
-        "supported"
-      ],
-      "additionalProperties": false
-    },
-    "state": {
-      "type": "object",
-      "description": "Version 2: the answer to get-state. active, waiting: the release of the runner's active and waiting service workers (null: none); installing: a worker is still installing (a new release's Pyodide may take a while); record: the runner's confirmed record for the book asked about, or null when it has none (its storage may have been cleared).",
-      "properties": {
-        "v": {
-          "$ref": "#/$defs/v"
+          "maxItems": 300
         },
-        "type": {
-          "const": "state"
-        },
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "active": {
-          "oneOf": [
-            {
-              "type": "null"
+        "timing": {
+          "type": "object",
+          "properties": {
+            "boot_ms": {
+              "$ref": "#/$defs/ms"
             },
-            {
-              "$ref": "#/$defs/hex64"
-            }
-          ]
-        },
-        "waiting": {
-          "oneOf": [
-            {
-              "type": "null"
+            "run_ms": {
+              "$ref": "#/$defs/ms"
             },
-            {
-              "$ref": "#/$defs/hex64"
+            "restart_ms": {
+              "$ref": "#/$defs/ms"
             }
-          ]
+          },
+          "required": [
+            "boot_ms",
+            "run_ms",
+            "restart_ms"
+          ],
+          "additionalProperties": false
         },
-        "installing": {
-          "type": "boolean"
+        "status": {
+          "enum": [
+            "ok",
+            "error",
+            "timeout",
+            "interrupted"
+          ],
+          "description": "timeout: the budget ran out; interrupted: the Stop button."
         },
-        "record": {
-          "oneOf": [
-            {
-              "type": "null"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "content_hash": {
-                  "$ref": "#/$defs/hex64"
-                },
-                "release_id": {
-                  "$ref": "#/$defs/hex64"
-                }
-              },
-              "required": [
-                "content_hash",
-                "release_id"
-              ],
-              "additionalProperties": false
-            }
-          ]
+        "interrupts": {
+          "enum": [
+            "sab",
+            "restart"
+          ],
+          "description": "sab: the worker survived (SharedArrayBuffer interrupts work); restart: the worker was terminated and restarted (a lesson session is lost)."
+        },
+        "session_new": {
+          "type": "boolean",
+          "description": "The session had no state before this run (first run, or after a restart): replay the prelude."
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "stdout or stderr hit the size cap."
+        },
+        "segments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/segment"
+          },
+          "maxItems": 10000
+        },
+        "observation": {
+          "$ref": "#/$defs/observation"
+        },
+        "student_stdout": {
+          "type": "string",
+          "description": "An expression case: what the student's own top-level code printed (shown, never hashed)."
+        },
+        "redefines": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "description": "The declared givens the student's code sets before reading them; nothing was run."
         }
       },
       "required": [
         "v",
         "type",
         "id",
-        "active",
-        "waiting",
-        "installing",
-        "record"
+        "session",
+        "stdout",
+        "stderr",
+        "results",
+        "timing",
+        "status",
+        "interrupts",
+        "session_new",
+        "truncated",
+        "segments"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "A version-3 result: a case check's raw observation, an expression case's student_stdout, and redefines."
+    },
+    "observation": {
+      "description": "A case's raw observation (design 015 D3): the observed stdout, and the canonical text of the observed value when there is one.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "stdout": {
+              "type": "string"
+            },
+            "observed": {
+              "const": false
+            }
+          },
+          "required": [
+            "stdout",
+            "observed"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "stdout": {
+              "type": "string"
+            },
+            "observed": {
+              "const": true
+            },
+            "canonical": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "stdout",
+            "observed",
+            "canonical"
+          ],
+          "additionalProperties": false
+        }
+      ]
     }
   }
 }

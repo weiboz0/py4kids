@@ -13,7 +13,14 @@ every ``run``; it returns the result fields as JSON. It runs under plain CPython
   (lesson sessions keep it between runs, like a notebook kernel);
 - grades a ``fixture`` check with ``outputs_match`` (ported verbatim from ``tools/judge.py``,
   with its "no output" and failed-run rules), an ``asserts`` check one assert at a time (never
-  returning assert source), and a ``turtle`` check with the three-part rule.
+  returning assert source), and a ``turtle`` check with the three-part rule;
+- runs a ``case`` check (plan cases-001, design 015 D2-D3) through the shared ``case_norm``
+  module: the case's files, ``fake_turtle.reset()`` and its prelude (seed, Given block or
+  ``input`` override, ``turtle_segments`` binding), the redefinition detector (``redefines``, and
+  nothing runs), the student's code, an expression case's ``setup`` and ``expr`` with their
+  stdout captured apart, and the raw observation (stdout, ``observed``, ``canonical``). The site
+  normalises, frames and hashes it; nothing here knows the expected result. A run that carries a
+  ``case`` with any other check (the Given panel's Run) gets the prelude only.
 
 Process-state isolation is the runner page's job (a fresh worker per check and per fixture case),
 not this module's.
@@ -32,6 +39,7 @@ import sys
 import traceback
 import types
 
+import case_norm
 import fake_turtle
 
 OUTPUT_CAP = 1_000_000
@@ -124,11 +132,9 @@ class Harness:
         os.makedirs(cwd, exist_ok=True)
         return self.sessions[session], cwd, new
 
-    def run(self, request: dict) -> dict:
-        code: str = request["code"]
-        check = request["check"]
-        module, cwd, session_new = self._session(request["session"], fresh=check is not None)
-        for file in request["files"]:
+    @staticmethod
+    def _write_files(cwd: str, files: list[dict]) -> None:
+        for file in files:
             path = _safe_join(cwd, file["path"])
             os.makedirs(os.path.dirname(path), exist_ok=True)
             if file["encoding"] == "base64":
@@ -137,6 +143,17 @@ class Harness:
             else:
                 with open(path, "w", encoding="utf-8") as handle:
                     handle.write(file["data"])
+
+    def run(self, request: dict) -> dict:
+        code: str = request["code"]
+        check = request["check"]
+        case = request.get("case")
+        if check is not None and check["kind"] == "case":
+            return self._run_case(request, case or {})
+        module, cwd, session_new = self._session(request["session"], fresh=check is not None)
+        self._write_files(cwd, request["files"])
+        if case:
+            self._write_files(cwd, case.get("files", []))
 
         # The turtle port: installed for every run whose source imports turtle; a fresh drawing
         # for every run while it is installed.
@@ -149,7 +166,11 @@ class Harness:
         self.cells += 1
         filename = "main.py" if check is not None else f"<cell {self.cells}>"
         out, err = _Capture(), _Capture()
-        status = self._execute(module, code, filename, request["stdin"], cwd, out, err)
+        # The Given panel's Run: the case's prelude (its Given block) first, in its own file, so
+        # the student's line numbers match the editor.
+        status = self._prelude(module, case, cwd, out, err) if case else "ok"
+        if status == "ok":
+            status = self._execute(module, code, filename, request["stdin"], cwd, out, err)
 
         results: list[dict] = []
         if check is not None:
@@ -168,13 +189,6 @@ class Harness:
                     )
                 results.extend(fake_turtle.turtle_rule(fake_turtle.state(), code))
 
-        segments = []
-        if turtle_active or sys.modules.get("turtle") is fake_turtle:
-            segments = [
-                {"x1": x1, "y1": y1, "x2": x2, "y2": y2, "color": str(c)[:100], "width": float(w)}
-                for x1, y1, x2, y2, c, w in fake_turtle.segments()[:SEGMENT_CAP]
-                if _finite(x1, y1, x2, y2) and isinstance(w, (int, float))
-            ]
         return {
             "stdout": out.getvalue(),
             "stderr": err.getvalue(),
@@ -182,16 +196,151 @@ class Harness:
             "results": results,
             "session_new": session_new,
             "truncated": out.truncated or err.truncated,
-            "segments": segments,
+            "segments": self._segments(turtle_active),
         }
+
+    @staticmethod
+    def _segments(turtle_active: bool) -> list[dict]:
+        if not (turtle_active or sys.modules.get("turtle") is fake_turtle):
+            return []
+        return [
+            {"x1": x1, "y1": y1, "x2": x2, "y2": y2, "color": str(c)[:100], "width": float(w)}
+            for x1, y1, x2, y2, c, w in fake_turtle.segments()[:SEGMENT_CAP]
+            if _finite(x1, y1, x2, y2) and isinstance(w, (int, float))
+        ]
+
+    # --- test cases (plan cases-001) ------------------------------------------------------------
+
+    def _prelude(self, module, case: dict, cwd: str, out, err) -> str:
+        """A case's prelude in ``module``: the seed, then the Given block or the ``input``
+        override, then the ``turtle_segments`` binding. The Given block runs as its own file
+        (``<given>``), so the student's line numbers are the editor's."""
+        source = case_norm.case_prelude(case["n"]) if "n" in case else ""
+        block = case.get("given_block") or ""
+        if block:
+            source += block if block.endswith("\n") else block + "\n"
+        if "stdin_lines" in case:
+            try:
+                module.__dict__["input"] = case_norm.input_override(case["stdin_lines"])
+            except case_norm.CaseError as error:
+                err.write(f"{error}\n")
+                return "error"
+        module.__dict__.update(case_norm.turtle_binding(fake_turtle))
+        if not source:
+            return "ok"
+        return self._execute(module, source, "<given>", "", cwd, out, err)
+
+    def _run_case(self, request: dict, case: dict) -> dict:
+        """One test case in a fresh session (design 015 D3): returns the raw observation."""
+        code: str = request["code"]
+        module, cwd, session_new = self._session(request["session"], fresh=True)
+        self._write_files(cwd, request["files"])
+        self._write_files(cwd, case.get("files", []))
+        reply = {
+            "stdout": "",
+            "stderr": "",
+            "status": "ok",
+            "results": [],
+            "session_new": session_new,
+            "truncated": False,
+            "segments": [],
+        }
+        # D2: a student's code that sets a given before reading it would see its own value in
+        # every case; it is reported, and nothing runs.
+        names = case.get("given_names") or []
+        if names:
+            redefined = case_norm.redefines(code, names)
+            if redefined:
+                return {**reply, "redefines": redefined}
+
+        # The recording turtle is module-level: a fresh drawing for every case.
+        if fake_turtle.imports_turtle(code) or fake_turtle.imports_turtle(case.get("setup") or ""):
+            sys.modules["turtle"] = fake_turtle
+        turtle_active = sys.modules.get("turtle") is fake_turtle
+        fake_turtle.reset()
+
+        self.cells += 1
+        out, err = _Capture(), _Capture()
+        status = self._prelude(module, case, cwd, out, err)
+        if status == "ok":
+            status = self._execute(module, code, "main.py", "", cwd, out, err)
+
+        observation = None
+        stdout = out.getvalue()
+        student_stdout = None
+        if status == "ok" and "expr" in case:
+            # An expression case: only what setup and expr print is observed; the student's own
+            # top-level output is shown, never hashed.
+            student_stdout = stdout
+            observed_out = _Capture()
+            status, canonical = self._evaluate(
+                module, case.get("setup") or "", case["expr"], cwd, observed_out, err
+            )
+            stdout = student_stdout + observed_out.getvalue()
+            if status == "ok":
+                observation = {"stdout": observed_out.getvalue(), "observed": True, "canonical": canonical}
+            truncated = observed_out.truncated
+        elif status == "ok" and case.get("observe") is not None:
+            # given-values or stdin with observe: the program's stdout, and the observed value.
+            status, canonical = self._evaluate(module, "", case["observe"], cwd, out, err, label="<observe>")
+            stdout = out.getvalue()
+            if status == "ok":
+                observation = {"stdout": stdout, "observed": True, "canonical": canonical}
+            truncated = False
+        else:
+            if status == "ok":
+                observation = {"stdout": stdout, "observed": False}
+            truncated = False
+
+        reply.update(
+            stdout=stdout,
+            stderr=err.getvalue(),
+            status=status,
+            truncated=out.truncated or err.truncated or truncated,
+            segments=self._segments(turtle_active),
+        )
+        if observation is not None:
+            reply["observation"] = observation
+        if student_stdout is not None:
+            reply["student_stdout"] = student_stdout
+        return reply
+
+    def _evaluate(self, module, setup: str, expr: str, cwd: str, out, err, label: str = "<expr>"):
+        """Run ``setup``, then evaluate ``expr`` in ``module``; ``(status, canonical text)``.
+
+        The canonical text is ``case_norm.canonical`` of the value, computed here so a value
+        without a value-based repr fails this case with its message.
+        """
+        names = {"<setup>", label, "main.py", "<given>"}
+        _register("<setup>", setup)
+        _register(label, expr)
+
+        def action():
+            if setup:
+                exec(compile(setup, "<setup>", "exec"), module.__dict__)  # noqa: S102 - authored setup
+            value = eval(compile(expr, label, "eval"), module.__dict__)
+            return case_norm.canonical(value)
+
+        return self._guarded(module, action, names, "", cwd, out, err, exit_ok=False)
 
     def _execute(self, module, code, filename, stdin, cwd, out, err) -> str:
         """Run ``code`` as ``__main__``; the status is ``ok``, ``error`` or ``interrupted``."""
-        saved = (sys.stdin, sys.stdout, sys.stderr, sys.modules.get("__main__"), os.getcwd())
-        lines = code.splitlines(keepends=True)
-        linecache.cache[filename] = (len(code), None, lines, filename)
+        _register(filename, code)
         module.__dict__["__file__"] = os.path.join(cwd, "main.py")
+
+        def action():
+            compiled = compile(code, filename, "exec")
+            exec(compiled, module.__dict__)  # noqa: S102 - running student code is the point
+
+        # The student's frames: their own file, and a case's Given block before it.
+        return self._guarded(module, action, {filename, "main.py", "<given>"}, stdin, cwd, out, err)[0]
+
+    def _guarded(self, module, action, filenames, stdin, cwd, out, err, exit_ok=True):
+        """Call ``action`` as ``__main__`` with the run's streams and directory; returns
+        ``(status, its value)``, the status ``ok``, ``error`` or ``interrupted``."""
+        saved = (sys.stdin, sys.stdout, sys.stderr, sys.modules.get("__main__"), os.getcwd())
         status = "ok"
+        value = None
         try:
             sys.stdin, sys.stdout, sys.stderr = io.StringIO(stdin), out, err
             sys.modules["__main__"] = module
@@ -199,23 +348,24 @@ class Harness:
             if cwd not in sys.path:
                 sys.path.insert(0, cwd)
             try:
-                compiled = compile(code, filename, "exec")
-                exec(compiled, module.__dict__)  # noqa: S102 - running student code is the point
+                value = action()
             except SystemExit as stop:
                 # As CPython: None or 0 is success; an int is the exit status; anything else is
-                # printed to stderr with status 1.
-                if stop.code is None or stop.code == 0:
+                # printed to stderr with status 1. An expression that exits returned nothing.
+                if exit_ok and (stop.code is None or stop.code == 0):
                     status = "ok"
                 else:
                     status = "error"
-                    if not isinstance(stop.code, int):
+                    if not exit_ok:
+                        err.write("SystemExit: the program stopped before giving a value\n")
+                    elif not isinstance(stop.code, int):
                         err.write(f"{stop.code}\n")
             except KeyboardInterrupt:
                 status = "interrupted"
                 err.write("KeyboardInterrupt\n")
             except BaseException as exc:  # noqa: BLE001 - every student error is reported
                 status = "error"
-                err.write(_student_traceback(exc, {filename}))
+                err.write(_student_traceback(exc, filenames))
         except KeyboardInterrupt:
             status = "interrupted"
         finally:
@@ -229,7 +379,7 @@ class Harness:
                 os.chdir(saved[4])
             except OSError:
                 pass
-        return status
+        return status, value
 
     @staticmethod
     def _grade_case(status: str, stdout: str, stderr: str, check: dict) -> dict:
@@ -273,6 +423,11 @@ class Harness:
                 except OSError:
                     pass
         return verdicts
+
+
+def _register(filename: str, source: str) -> None:
+    """Make ``source`` the text tracebacks show for ``filename``."""
+    linecache.cache[filename] = (len(source), None, source.splitlines(keepends=True), filename)
 
 
 def _finite(*values) -> bool:

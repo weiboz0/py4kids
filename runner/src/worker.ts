@@ -1,6 +1,7 @@
 /**
  * The runner's Web Worker (plan 104 "Architecture"): boots the self-hosted Pyodide, loads the
- * Python harness (runner/py/harness.py, with the fake_turtle port) and executes `run` jobs.
+ * Python harness (runner/py/harness.py, with the fake_turtle port and the test-case module
+ * case_norm.py, plan cases-001) and executes `run` jobs.
  *
  * It only ever talks to the runner page that created it (same origin, a dedicated worker); the
  * page owns the budget timer and the SharedArrayBuffer interrupt (it hands the buffer over at
@@ -14,7 +15,8 @@
 import type { loadPyodide as LoadPyodide, PyodideInterface } from 'pyodide';
 import HARNESS from '../py/harness.py';
 import FAKE_TURTLE from '../py/fake_turtle.py';
-import type { Check, RunFile } from './envelope';
+import CASE_NORM from '../py/case_norm.py';
+import type { Check, Observation, RunCase, RunFile } from './envelope';
 
 // Build-time constants (scripts/build.ts).
 declare const PYODIDE_INDEX: string;
@@ -33,6 +35,8 @@ export interface Job {
   stdin: string;
   files: RunFile[];
   check: Check | null;
+  /** Version 3: the run's test case (its prelude and observation), or null. */
+  case: RunCase | null;
 }
 
 /** The worker -> page messages. */
@@ -51,6 +55,12 @@ export interface HarnessOut {
   session_new: boolean;
   truncated: boolean;
   segments: { x1: number; y1: number; x2: number; y2: number; color: string; width: number }[];
+  /** A `case` check: the raw observation (absent when the program did not finish cleanly). */
+  observation?: Observation;
+  /** An expression case: the student's own top-level output. */
+  student_stdout?: string;
+  /** A case with `given_names`: the givens the student's code sets before reading them. */
+  redefines?: string[];
 }
 
 const LIB = '/home/pyodide/py4kids-runner';
@@ -110,6 +120,9 @@ async function boot(interrupt: Int32Array | null): Promise<void> {
     pyodide.FS.mkdirTree(LIB);
     pyodide.FS.writeFile(`${LIB}/harness.py`, HARNESS);
     pyodide.FS.writeFile(`${LIB}/fake_turtle.py`, FAKE_TURTLE);
+    // The test-case module (plan cases-001): harness.py imports it at module level, before LIB
+    // leaves sys.path.
+    pyodide.FS.writeFile(`${LIB}/case_norm.py`, CASE_NORM);
     // Import the harness, then take its directory off sys.path (a student's own module named
     // `harness` must not be shadowed by it).
     const python = pyodide.runPython(

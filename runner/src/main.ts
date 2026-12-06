@@ -15,14 +15,18 @@
  *   if the worker has not answered 1 s later (the student caught KeyboardInterrupt), or the page
  *   is not cross-origin isolated, it terminates the worker and restarts. Every result reports
  *   `interrupts: "sab"` (the worker survived) or `"restart"`.
- * - **Envelope versions (plan 105).** Requests of version 2 and of version 1 (N−1, plan 104's,
- *   without `v`) are both served, and each is answered in its own version; a request newer than
- *   this runner gets `version-mismatch`.
+ * - **Envelope versions (plans 105, cases-001).** Requests of version 3 and of version 2 (N−1)
+ *   are both served, and each is answered in its own version (a version-2 reply never carries the
+ *   version-3 fields); a request newer than this runner gets `version-mismatch`. Version 1 (plan
+ *   104's, without `v`) is no longer accepted.
+ * - **Test cases (plan cases-001).** A `case` check is a check: it runs in a fresh worker
+ *   (`runCheck`) with its case fields in the job, and answers its raw observation. A run that
+ *   carries `case` with any other check (the Given panel's Run) keeps that check's semantics.
  * - **Offline (plan 105 Phase B).** `precache` is forwarded to this origin's service worker
  *   (pwa-page.ts); `prepare-activate` is the runner's step of the update handshake; `get-state`
  *   reports this origin's own confirmed record for a book and its workers' releases.
  */
-import { ACCEPTED_VERSIONS, ENVELOPE_VERSION, parseReply, parseRequest, versionOf, type ResultReply, type Reply, type RunRequest, type Request } from './envelope';
+import { ACCEPTED_VERSIONS, ENVELOPE_VERSION, parseReply, parseRequest, versioned, versionOf, type ResultReply, type Reply, type RunRequest, type Request, type Unversioned } from './envelope';
 import { activate, persist, precache, requestCleanup, runnerState, startPwa } from './pwa-page';
 import type { FromWorker, HarnessOut, Job, ToWorker } from './worker';
 
@@ -158,8 +162,11 @@ function emptyOut(stderr: string): HarnessOut {
   return { stdout: '', stderr, status: 'interrupted', results: [], session_new: false, truncated: false, segments: [] };
 }
 
-function result(req: RunRequest, out: HarnessOut, fields: Pick<ResultReply, 'status' | 'interrupts' | 'timing'>): ResultReply {
-  return {
+/** A result without its version: `handle` adds the request's own `v`. */
+type UnversionedResult = Omit<ResultReply, 'v'>;
+
+function result(req: RunRequest, out: HarnessOut, fields: Pick<ResultReply, 'status' | 'interrupts' | 'timing'>): UnversionedResult {
+  const reply: UnversionedResult = {
     type: 'result',
     id: req.id,
     session: req.session,
@@ -171,13 +178,18 @@ function result(req: RunRequest, out: HarnessOut, fields: Pick<ResultReply, 'sta
     segments: out.segments,
     ...fields,
   };
+  // Version 3: a case's raw observation, an expression case's own output, redefined givens.
+  if (out.observation !== undefined) reply.observation = out.observation;
+  if (out.student_stdout !== undefined) reply.student_stdout = out.student_stdout;
+  if (out.redefines !== undefined) reply.redefines = out.redefines;
+  return reply;
 }
 
 /**
  * Run `req` on `w` within its budget. `onKilled` is called if the worker had to be terminated
  * (the caller restarts what it needs).
  */
-async function execute(w: PyWorker, req: RunRequest, onKilled: () => void): Promise<ResultReply> {
+async function execute(w: PyWorker, req: RunRequest, onKilled: () => void): Promise<UnversionedResult> {
   const waitStart = performance.now();
   try {
     await w.booted;
@@ -191,16 +203,16 @@ async function execute(w: PyWorker, req: RunRequest, onKilled: () => void): Prom
     });
   }
   const boot_ms = performance.now() - waitStart;
-  const job: Job = { session: req.session, code: req.code, stdin: req.stdin, files: req.files, check: req.check };
+  const job: Job = { session: req.session, code: req.code, stdin: req.stdin, files: req.files, check: req.check, case: req.case ?? null };
 
-  return new Promise<ResultReply>((resolve) => {
+  return new Promise<UnversionedResult>((resolve) => {
     const started = performance.now();
     let reason: 'timeout' | 'interrupted' | null = null;
     let budgetTimer: ReturnType<typeof setTimeout> | undefined;
     let graceTimer: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
 
-    const settle = (reply: ResultReply) => {
+    const settle = (reply: UnversionedResult) => {
       if (settled) return;
       settled = true;
       clearTimeout(budgetTimer);
@@ -254,6 +266,8 @@ async function execute(w: PyWorker, req: RunRequest, onKilled: () => void): Prom
         status = reason;
         if (req.check?.kind === 'fixture') out.results = [{ name: 'case', pass: false, detail: reason === 'timeout' ? 'time limit' : 'stopped' }];
         else out.results = [];
+        // A case that ran past its budget observed nothing that counts.
+        delete out.observation;
         if (reason === 'timeout' && !/time limit/.test(out.stderr)) out.stderr += 'time limit\n';
       }
       settle(result(req, out, { status, interrupts: 'sab', timing: { boot_ms, run_ms: performance.now() - started, restart_ms: 0 } }));
@@ -261,7 +275,7 @@ async function execute(w: PyWorker, req: RunRequest, onKilled: () => void): Prom
   });
 }
 
-async function runCheck(req: RunRequest): Promise<ResultReply> {
+async function runCheck(req: RunRequest): Promise<UnversionedResult> {
   const w = takeSpare();
   try {
     return await execute(w, req, () => {});
@@ -277,7 +291,7 @@ function lessonWorker(): PyWorker {
   return lesson;
 }
 
-async function runLesson(req: RunRequest): Promise<ResultReply> {
+async function runLesson(req: RunRequest): Promise<UnversionedResult> {
   const w = lessonWorker();
   return execute(w, req, () => {
     if (lesson === w) lesson = null;
@@ -285,14 +299,11 @@ async function runLesson(req: RunRequest): Promise<ResultReply> {
   });
 }
 
-function stopped(req: RunRequest): ResultReply {
+function stopped(req: RunRequest): UnversionedResult {
   return result(req, emptyOut('stopped\n'), { status: 'interrupted', interrupts: 'sab', timing: { boot_ms: 0, run_ms: 0, restart_ms: 0 } });
 }
 
 // --- the boundary ------------------------------------------------------------------------------
-
-/** A reply without its version: `send` adds `v` to match the request's. */
-type Unversioned = Reply extends infer R ? (R extends Reply ? Omit<R, 'v'> : never) : never;
 
 function post(message: Reply): void {
   // Validated on the way out too: the site drops anything that does not validate.
@@ -304,9 +315,8 @@ function post(message: Reply): void {
 }
 
 async function handle(req: Request): Promise<void> {
-  // Answer in the request's own envelope version (version 1 has no `v`).
-  const v2 = versionOf(req) === ENVELOPE_VERSION;
-  const reply = (message: Unversioned) => post((v2 ? { v: ENVELOPE_VERSION, ...message } : message) as Reply);
+  // Answer in the request's own envelope version (2 or 3; parseRequest accepts nothing else).
+  const reply = (message: Unversioned) => post(versioned(message, req.v));
   switch (req.type) {
     case 'ping': {
       ensureSpare();
@@ -345,14 +355,14 @@ async function handle(req: Request): Promise<void> {
     }
     case 'run': {
       queued.add(req.id);
+      // Every check (a `case` check included) takes a fresh worker; `check: null` is a lesson run.
       const q = req.check === null ? lessonQueue : checkQueue;
       const out = await q(async () => {
         queued.delete(req.id);
         if (cancelled.delete(req.id)) return stopped(req);
         return req.check === null ? runLesson(req) : runCheck(req);
       });
-      const { v: _, ...unversioned } = out as ResultReply & { v?: 2 };
-      reply(unversioned);
+      reply(out);
       return;
     }
     case 'precache': {

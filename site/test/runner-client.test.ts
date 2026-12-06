@@ -33,7 +33,7 @@ function harness(timeouts = { bootMs: 1000, runSlackMs: 1000 }) {
 
 function resultFor(id: string, session: string, extra: Partial<ResultReply> = {}): ResultReply {
   return {
-    v: 2,
+    v: 3,
     type: 'result',
     id,
     session,
@@ -63,7 +63,7 @@ describe('RunnerClient', () => {
     await flush();
     expect(posted).toEqual([
       {
-        message: { v: 2, type: 'run', id, session: 'u01', code: 'print("hi")', stdin: '', files: [], check: null, budget_ms: 5000 },
+        message: { v: 3, type: 'run', id, session: 'u01', code: 'print("hi")', stdin: '', files: [], check: null, budget_ms: 5000 },
         targetOrigin: ORIGIN,
       },
     ]);
@@ -102,7 +102,7 @@ describe('RunnerClient', () => {
     const { id } = client.run({ session: 's', code: '' });
     expect(client.receive({ origin: ORIGIN, source: frame, data: resultFor('nobody', 's') })).toBe('unknown-id');
     expect(client.receive({ origin: ORIGIN, source: frame, data: resultFor(id, 'other') })).toBe('unknown-id');
-    const ready = { v: 2, type: 'ready', id, python: '3.12', pyodide: '0.27.8', isolated: true, boot_ms: 1 };
+    const ready = { v: 3, type: 'ready', id, python: '3.12', pyodide: '0.27.8', isolated: true, boot_ms: 1 };
     expect(client.receive({ origin: ORIGIN, source: frame, data: ready })).toBe('unknown-id');
     expect(client.isPending(id)).toBe(true);
   });
@@ -117,7 +117,7 @@ describe('RunnerClient', () => {
       { ...resultFor(id, 's'), status: 'passed' },
       { ...resultFor(id, 's'), stdout: 5 },
       { ...resultFor(id, 's'), id: '../x' },
-      { v: 2, type: 'run', id, session: 's', code: '', stdin: '', files: [], check: null, budget_ms: 5000 },
+      { v: 3, type: 'run', id, session: 's', code: '', stdin: '', files: [], check: null, budget_ms: 5000 },
     ];
     for (const data of bad) expect(client.receive({ origin: ORIGIN, source: frame, data })).toBe('invalid');
     expect(client.isPending(id)).toBe(true);
@@ -127,7 +127,7 @@ describe('RunnerClient', () => {
     const { client, frame, deliver, listening } = harness();
     const ping = client.ping();
     await flush();
-    deliver({ origin: ORIGIN, source: frame, data: { v: 2, type: 'ready', id: 'id-1', python: '3.12.7', pyodide: '0.27.8', isolated: true, boot_ms: 900 } });
+    deliver({ origin: ORIGIN, source: frame, data: { v: 3, type: 'ready', id: 'id-1', python: '3.12.7', pyodide: '0.27.8', isolated: true, boot_ms: 900 } });
     await expect(ping).resolves.toMatchObject({ pyodide: '0.27.8' });
     const { result } = client.run({ session: 's', code: '' });
     client.dispose();
@@ -162,7 +162,7 @@ describe('RunnerClient', () => {
       ['run', id, ORIGIN],
       ['interrupt', id, ORIGIN],
     ]);
-    expect(client.receive({ origin: ORIGIN, source: frame, data: { v: 2, type: 'restarted', id: 'id-1', boot_ms: 1000 } })).toBe('accepted');
+    expect(client.receive({ origin: ORIGIN, source: frame, data: { v: 3, type: 'restarted', id: 'id-1', boot_ms: 1000 } })).toBe('accepted');
     await expect(reset).resolves.toMatchObject({ type: 'restarted' });
   });
 
@@ -179,18 +179,19 @@ describe('RunnerClient', () => {
   });
 });
 
-describe('RunnerClient: envelope version 2 (plan 105)', () => {
+describe('RunnerClient: envelope versions (plans 105, cases-001)', () => {
   const RID = 'f'.repeat(64);
   const HASH = '0'.repeat(64);
 
-  it('drops a version-1 reply (this page speaks only version 2)', async () => {
+  it('drops a version-1 or version-2 reply (this page speaks only version 3)', async () => {
     const { client, frame, deliver } = harness();
     const ping = client.ping();
     await flush();
     const v1 = { type: 'ready', id: 'id-1', python: '3.12', pyodide: '0.27.8', isolated: true, boot_ms: 1 };
     expect(client.receive({ origin: ORIGIN, source: frame, data: v1 })).toBe('invalid');
+    expect(client.receive({ origin: ORIGIN, source: frame, data: { ...v1, v: 2 } })).toBe('invalid');
     expect(client.isPending('id-1')).toBe(true);
-    deliver({ origin: ORIGIN, source: frame, data: { ...v1, v: 2 } });
+    deliver({ origin: ORIGIN, source: frame, data: { ...v1, v: 3 } });
     await expect(ping).resolves.toMatchObject({ type: 'ready' });
   });
 
@@ -198,7 +199,7 @@ describe('RunnerClient: envelope version 2 (plan 105)', () => {
     const { client, frame } = harness();
     const ping = client.ping();
     await flush();
-    expect(client.receive({ origin: ORIGIN, source: frame, data: { type: 'version-mismatch', id: 'id-1', supported: [1] } })).toBe('accepted');
+    expect(client.receive({ origin: ORIGIN, source: frame, data: { type: 'version-mismatch', id: 'id-1', supported: [1, 2] } })).toBe('accepted');
     await expect(ping).rejects.toBeInstanceOf(RunnerVersionError);
     await expect(ping).rejects.toBeInstanceOf(RunnerUnavailableError);
   });
@@ -208,10 +209,10 @@ describe('RunnerClient: envelope version 2 (plan 105)', () => {
     const seen: [number, number][] = [];
     const done = client.precache({ book: 'acsl', content_hash: HASH, release_id: RID }, (b, t) => seen.push([b, t]));
     await flush();
-    expect(posted[0]!.message).toEqual({ v: 2, type: 'precache', id: 'id-1', book: 'acsl', content_hash: HASH, files: [], release_id: RID });
-    expect(client.receive({ origin: ORIGIN, source: frame, data: { v: 2, type: 'precache-progress', id: 'id-1', bytes: 5, total: 10 } })).toBe('accepted');
+    expect(posted[0]!.message).toEqual({ v: 3, type: 'precache', id: 'id-1', book: 'acsl', content_hash: HASH, files: [], release_id: RID });
+    expect(client.receive({ origin: ORIGIN, source: frame, data: { v: 3, type: 'precache-progress', id: 'id-1', bytes: 5, total: 10 } })).toBe('accepted');
     expect(client.isPending('id-1')).toBe(true);
-    expect(client.receive({ origin: ORIGIN, source: frame, data: { v: 2, type: 'precached', id: 'id-1', ok: true, bytes: 10, persisted: false } })).toBe('accepted');
+    expect(client.receive({ origin: ORIGIN, source: frame, data: { v: 3, type: 'precached', id: 'id-1', ok: true, bytes: 10, persisted: false } })).toBe('accepted');
     await expect(done).resolves.toMatchObject({ ok: true, bytes: 10 });
     expect(seen).toEqual([[5, 10]]);
   });
@@ -220,9 +221,9 @@ describe('RunnerClient: envelope version 2 (plan 105)', () => {
     const { client, frame, posted } = harness();
     const activated = client.prepareActivate(RID, 1000);
     await flush();
-    expect(posted[0]!.message).toEqual({ v: 2, type: 'prepare-activate', id: 'id-1', release_id: RID });
-    expect(client.receive({ origin: ORIGIN, source: frame, data: { v: 2, type: 'precache-progress', id: 'id-1', bytes: 1, total: 2 } })).toBe('unknown-id');
-    expect(client.receive({ origin: ORIGIN, source: frame, data: { v: 2, type: 'runner-activated', id: 'id-1', release_id: RID } })).toBe('accepted');
+    expect(posted[0]!.message).toEqual({ v: 3, type: 'prepare-activate', id: 'id-1', release_id: RID });
+    expect(client.receive({ origin: ORIGIN, source: frame, data: { v: 3, type: 'precache-progress', id: 'id-1', bytes: 1, total: 2 } })).toBe('unknown-id');
+    expect(client.receive({ origin: ORIGIN, source: frame, data: { v: 3, type: 'runner-activated', id: 'id-1', release_id: RID } })).toBe('accepted');
     await expect(activated).resolves.toMatchObject({ release_id: RID });
   });
 
@@ -230,11 +231,11 @@ describe('RunnerClient: envelope version 2 (plan 105)', () => {
     const { client, frame, posted } = harness();
     const asked = client.state('acsl', 1000);
     await flush();
-    expect(posted[0]!.message).toEqual({ v: 2, type: 'get-state', id: 'id-1', book: 'acsl' });
+    expect(posted[0]!.message).toEqual({ v: 3, type: 'get-state', id: 'id-1', book: 'acsl' });
     // A record that is not the right shape is no record: dropped as invalid.
-    expect(client.receive({ origin: ORIGIN, source: frame, data: { v: 2, type: 'state', id: 'id-1', active: RID, waiting: null, installing: false, record: { content_hash: HASH } } })).toBe('invalid');
-    expect(client.receive({ origin: ORIGIN, source: frame, data: { v: 2, type: 'runner-activated', id: 'id-1', release_id: RID } })).toBe('unknown-id');
-    const reply = { v: 2, type: 'state', id: 'id-1', active: RID, waiting: null, installing: false, record: null };
+    expect(client.receive({ origin: ORIGIN, source: frame, data: { v: 3, type: 'state', id: 'id-1', active: RID, waiting: null, installing: false, record: { content_hash: HASH } } })).toBe('invalid');
+    expect(client.receive({ origin: ORIGIN, source: frame, data: { v: 3, type: 'runner-activated', id: 'id-1', release_id: RID } })).toBe('unknown-id');
+    const reply = { v: 3, type: 'state', id: 'id-1', active: RID, waiting: null, installing: false, record: null };
     expect(client.receive({ origin: ORIGIN, source: frame, data: reply })).toBe('accepted');
     await expect(asked).resolves.toEqual(reply);
   });
@@ -246,5 +247,37 @@ describe('RunnerClient: envelope version 2 (plan 105)', () => {
     const caught = activated.catch((e: unknown) => e);
     await vi.advanceTimersByTimeAsync(10_001);
     expect(await caught).toBeInstanceOf(RunnerUnavailableError);
+  });
+});
+
+describe('RunnerClient: test cases (envelope version 3, plan cases-001)', () => {
+  it('posts a case request (check kind case) and accepts its observation', async () => {
+    const { client, frame, posted } = harness();
+    const c = { n: 2, given_names: ['score'], given_block: 'score = 85\n' };
+    const { id, result } = client.run({ session: 'check-1', code: 'print("Gold")', check: { kind: 'case' }, case: c });
+    await flush();
+    expect(posted[0]!.message).toEqual({ v: 3, type: 'run', id, session: 'check-1', code: 'print("Gold")', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000, case: c });
+    const reply = resultFor(id, 'check-1', { stdout: 'Gold\n', observation: { stdout: 'Gold\n', observed: false } });
+    expect(client.receive({ origin: ORIGIN, source: frame, data: reply })).toBe('accepted');
+    await expect(result).resolves.toMatchObject({ observation: { stdout: 'Gold\n', observed: false } });
+  });
+
+  it('omits case when there is none, and refuses a case with a bad given name', async () => {
+    const { client, posted } = harness();
+    client.run({ session: 's', code: '' });
+    await flush();
+    expect(posted[0]!.message).not.toHaveProperty('case');
+    const { result } = client.run({ session: 's', code: '', check: { kind: 'case' }, case: { given_names: ['1x'] } });
+    await expect(result).rejects.toBeInstanceOf(TypeError);
+  });
+
+  it('drops a version-2 result even when it carries an observation', async () => {
+    const { client, frame } = harness();
+    const { id } = client.run({ session: 's', code: '', check: { kind: 'case' }, case: { n: 1 } });
+    await flush();
+    const v2 = { ...resultFor(id, 's'), v: 2 };
+    expect(client.receive({ origin: ORIGIN, source: frame, data: v2 })).toBe('invalid');
+    expect(client.receive({ origin: ORIGIN, source: frame, data: { ...v2, observation: { stdout: '', observed: false } } })).toBe('invalid');
+    expect(client.isPending(id)).toBe(true);
   });
 });

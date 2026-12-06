@@ -16,17 +16,31 @@
  *   (localStorage `py4kids-scratch:<item key>`), never run or sent anywhere;
  * - plan 106: a Check or typed answer dispatches `py4kids:check-start` when it starts and the
  *   terminal `py4kids:check` (with `saved`) from every way it ends (src/lib/dom-events.ts); when its
- *   event could not be written, the result area says so.
+ *   event could not be written, the result area says so;
+ * - plan cases-001 (design 015 D2-D3): an item with test cases (`cases`) runs the student's code
+ *   once per case, each in a fresh worker, with that case's Given block (or input lines, or
+ *   expression) in place of the locked Given panel; a case passes when its status is ok and its
+ *   observation, normalised with the item's format and framed, hashes to the case's hash. One row
+ *   per case ("Case 3: score = 72 — ✓"), the verdict as passed/10 and a percentage. A student's
+ *   code that sets a given itself gets D2's message and no event; a stopped Check records the
+ *   cases it ran (fewer than 10: never scored). Run sends the Given panel's text as its prelude.
  */
 
 import { answerHash } from '../lib/normalise';
 import {
   answerUnlocked,
+  casePasses,
+  caseRequest,
+  caseRowText,
+  casesOutcome,
+  casesVerdictText,
   DEFAULT_BUDGET_MS,
   NO_ATTEMPT,
   outcomeOf,
+  redefinesMessage,
   verdictText,
   type AttemptHistory,
+  type CasesCheck,
   type CheckKind,
   type ClientAnswer,
   type ClientCheck,
@@ -37,7 +51,7 @@ import {
 } from '../lib/check-model';
 import { CHECK_EVENT, CHECK_START_EVENT, checklistOf, notify, type CheckEventDetail, type CheckStartDetail } from '../lib/dom-events';
 import { recordCheck, sharedProgress, type Attempt, type ProgressStore } from '../lib/progress';
-import type { ResultReply, RunnerClient } from '../lib/runner-client';
+import type { ResultReply, RunCase, RunnerClient } from '../lib/runner-client';
 import { mountEditor, tabInserts, textareaEditor, type CodeEditor } from './editor';
 import {
   drawing,
@@ -68,6 +82,8 @@ interface ItemContext {
   eventKind: EventKind;
   result: HTMLElement;
   editor: CodeEditor | null;
+  /** The locked Given panel's text (case 1's values; plan cases-001), sent as Run's prelude. */
+  givenBlock: string | null;
   history: AttemptHistory;
   revealed: boolean;
   busy: boolean;
@@ -309,6 +325,96 @@ async function checkFixtures(ctx: ItemContext, check: FixturesCheck, client: Run
   return cases;
 }
 
+/** What a multi-case Check produced: the case results, or the givens the code sets itself. */
+interface CasesOutcome {
+  cases: Case[];
+  /** D2: the student's code sets these givens itself; nothing was scored. */
+  redefined: string[] | null;
+}
+
+async function checkCases(ctx: ItemContext, check: CasesCheck, client: RunnerClient, code: string): Promise<CasesOutcome> {
+  const files = await fetchRunFiles(check.files);
+  const progress = el('p', 'check-status', '');
+  const list = el('ol', 'case-list');
+  const rows = new Map<number, HTMLElement>();
+  for (const c of check.cases) {
+    const li = el('li', 'case case-waiting', `Case ${c.n}: waiting`);
+    li.dataset.case = String(c.n);
+    rows.set(c.n, li);
+    list.append(li);
+  }
+  ctx.result.replaceChildren(progress, list);
+  const cases: Case[] = [];
+  const extras: HTMLElement[] = [];
+  let ownOutput: string | null = null;
+  let drawn = false;
+  let index = 0;
+  for (const c of check.cases) {
+    const li = rows.get(c.n)!;
+    if (ctx.stopped) {
+      li.className = 'case case-stopped';
+      li.textContent = `Case ${c.n}: not run (stopped)`;
+      continue;
+    }
+    index++;
+    progress.textContent = `Running case ${index} of ${check.cases.length}${runnerBooted() ? '' : ' (starting Python)'}…`;
+    li.className = 'case case-running';
+    li.textContent = `Case ${c.n}: running…`;
+    // Each case is its own request in a fresh worker (isolation, design 015 D3).
+    const result = await startRun(ctx, client, {
+      session: freshSession(),
+      code,
+      files,
+      check: { kind: 'case' },
+      case: caseRequest(c),
+      budget_ms: check.budget_ms,
+    });
+    if (result.redefines !== undefined && result.redefines.length > 0) {
+      // D2: every case would see the student's own value, so nothing is scored.
+      ctx.result.replaceChildren(el('p', 'verdict verdict-error', redefinesMessage(result.redefines)));
+      return { cases: [], redefined: result.redefines };
+    }
+    if (result.status === 'interrupted') {
+      ctx.stopped = true;
+      li.className = 'case case-stopped';
+      li.textContent = `Case ${c.n}: stopped`;
+      continue;
+    }
+    // An error or a timeout fails this case only; the next case still runs.
+    const pass = await casePasses(check.key, check.format, c, result);
+    li.className = pass ? 'case case-pass' : 'case case-fail';
+    li.textContent = caseRowText(c, pass, result);
+    if (!pass && result.status !== 'ok' && result.stderr !== '') {
+      const details = el('details', 'case-error');
+      details.append(el('summary', undefined, result.status === 'timeout' ? 'What happened' : 'Show the error'));
+      details.append(textBlock(result.status === 'timeout' ? 'Stopped' : 'Error', result.stderr, 'io-error'));
+      li.append(details);
+    }
+    const note = restartNote(result);
+    if (note) li.append(el('span', 'run-note', ` ${note}`));
+    if (ownOutput === null && result.student_stdout !== undefined && result.student_stdout !== '') ownOutput = result.student_stdout;
+    if (!drawn) {
+      const svg = drawing(result.segments, `Your drawing for ${ctx.label}, case ${c.n}`);
+      if (svg) {
+        extras.push(svg);
+        drawn = true;
+      }
+    }
+    cases.push({ n: c.n, pass });
+  }
+  const passed = cases.filter((x) => x.pass).length;
+  const notRun = check.cases.length - cases.length;
+  progress.textContent =
+    notRun > 0
+      ? `${notRun} not run (stopped). A stopped Check does not count toward your score.`
+      : `All ${check.cases.length} cases ran.`;
+  // An expression case's own top-level output (sample calls, a required print): shown, never hashed.
+  if (ownOutput !== null) extras.unshift(textBlock('Your own output', ownOutput, 'io-output'));
+  ctx.result.append(...extras);
+  ctx.result.prepend(el('p', `verdict verdict-${casesOutcome(cases, check.cases.length)}`, casesVerdictText(passed, check.cases.length)));
+  return { cases, redefined: null };
+}
+
 async function checkProgram(ctx: ItemContext, check: ClientCheck, client: RunnerClient, code: string): Promise<Case[]> {
   if (check.kind !== 'asserts' && check.kind !== 'expected-output') return [];
   const files = await fetchRunFiles(check.files);
@@ -362,12 +468,27 @@ async function onCheck(ctx: ItemContext): Promise<void> {
     const [check, client] = await Promise.all([fetchJson<ClientCheck>(ctx.checkHref), runner()]);
     if (check.key !== ctx.key) throw new Error(`check for ${check.key}, not ${ctx.key}`);
     status(ctx, 'Checking…');
-    const cases = check.kind === 'fixtures' ? await checkFixtures(ctx, check, client, code) : await checkProgram(ctx, check, client, code);
+    let cases: Case[];
+    if (check.kind === 'cases') {
+      const ran = await checkCases(ctx, check, client, code);
+      if (ran.redefined !== null) {
+        // D2: reported, not scored: no event, no attempt.
+        end = { result: 'error', saved: true };
+        return;
+      }
+      cases = ran.cases;
+    } else {
+      cases = check.kind === 'fixtures' ? await checkFixtures(ctx, check, client, code) : await checkProgram(ctx, check, client, code);
+    }
     if (cases.length === 0 && ctx.stopped) {
       end = { result: 'stopped', saved: true };
       return;
     }
-    const outcome = outcomeOf(cases);
+    // A multi-case Check's outcome is over all its cases: a stopped one (fewer than CASE_COUNT
+    // results, check-model.ts) is recorded with the cases it ran, and progress never scores it.
+    const outcome = check.kind === 'cases' ? casesOutcome(cases, check.cases.length) : outcomeOf(cases);
+    // TODO(cases-001 Phase D): record the item's current check revision (site/src/lib/revision.ts)
+    // on this event, so bests are derived per revision; the multi-case and single Checks both.
     const saved = await withStore((store) =>
       recordCheck(store, {
         item_key: ctx.key,
@@ -393,6 +514,17 @@ async function onCheck(ctx: ItemContext): Promise<void> {
   }
 }
 
+/**
+ * Run's case-1 prelude (plan cases-001): the locked Given panel's text, or a stdin item's first
+ * case's input lines. Run semantics are kept (the output check, in a fresh worker).
+ */
+function runPrelude(ctx: ItemContext, check: ClientCheck): { case?: RunCase } {
+  if (ctx.givenBlock !== null) return { case: { given_block: ctx.givenBlock } };
+  const first = check.kind === 'cases' ? check.cases[0] : undefined;
+  if (first?.stdin !== undefined) return { case: { stdin_lines: [...first.stdin] } };
+  return {};
+}
+
 async function onRun(ctx: ItemContext): Promise<void> {
   if (ctx.busy || !ctx.editor) return;
   setBusy(ctx, true);
@@ -412,6 +544,7 @@ async function onRun(ctx: ItemContext): Promise<void> {
       files,
       check: { kind: 'output', turtle: false },
       budget_ms: 'budget_ms' in check ? check.budget_ms : DEFAULT_BUDGET_MS,
+      ...runPrelude(ctx, check),
     });
     const parts = runOutput(result, { drawingLabel: `Your drawing for ${ctx.label}` });
     if (sample) parts.unshift(el('p', 'run-note', 'Ran on the sample input.'));
@@ -516,6 +649,7 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
     eventKind: (section.dataset.eventKind ?? 'exercise') as EventKind,
     result: section.querySelector<HTMLElement>('[data-result]')!,
     editor: null,
+    givenBlock: section.querySelector<HTMLElement>('[data-given-block]')?.textContent ?? null,
     history: { ...NO_ATTEMPT },
     revealed: false,
     busy: false,

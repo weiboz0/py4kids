@@ -69,6 +69,40 @@
   margin: 0.9rem 0 0;
 }
 
+/* The locked Given panel (plan cases-001): the item's given values, above the editor. */
+.given {
+  margin: 0 0 0.6rem;
+}
+
+.given-label {
+  margin: 0 0 0.3rem;
+  font-weight: 700;
+}
+
+.given-note {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.given-code {
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  border: 1px dashed var(--muted);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-code);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.given-code:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .work-label {
   display: block;
   margin: 0 0 0.3rem;

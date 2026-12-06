@@ -14,10 +14,11 @@
  *
  * Phase B's check UIs build on `connectRunner` (or `RunnerClient` directly in tests).
  *
- * Envelope version (plan 105): every request carries `v: 2` (`ENVELOPE_VERSION`), and only
- * version-2 replies are accepted. A `version-mismatch` reply (an older runner) rejects the request
- * with `RunnerVersionError`: the page asks for a reload. Version 2 adds `precache` (with progress),
- * the update handshake's `prepareActivate`, and `state` (the runner's own offline record).
+ * Envelope version (plans 105, cases-001): every request carries `v: 3` (`ENVELOPE_VERSION`), and
+ * only version-3 replies are accepted. A `version-mismatch` reply (an older runner) rejects the
+ * request with `RunnerVersionError`: the page asks for a reload. Version 2 added `precache` (with
+ * progress), the update handshake's `prepareActivate`, and `state` (the runner's own offline
+ * record); version 3 adds a run's test `case` and the result's raw `observation`.
  */
 import {
   ENVELOPE_VERSION,
@@ -33,10 +34,11 @@ import {
   type Request,
   type RestartedReply,
   type ResultReply,
+  type RunCase,
   type RunFile,
 } from '../../../runner/src/envelope';
 
-export type { Check, PrecachedReply, ReadyReply, RestartedReply, ResultReply, RunFile, RunnerActivatedReply, StateReply } from '../../../runner/src/envelope';
+export type { Check, Observation, PrecachedReply, ReadyReply, RestartedReply, ResultReply, RunCase, RunFile, RunnerActivatedReply, StateReply } from '../../../runner/src/envelope';
 
 /**
  * The runner origin (deploy/origins.json via astro.config.mjs; plan 105 Phase D): the partner of
@@ -81,7 +83,7 @@ export class RunnerVersionError extends RunnerUnavailableError {
 }
 
 /** A request this client sends: the envelope minus the version, which the client adds. */
-type Outgoing = Request extends infer R ? (R extends { v?: 2 } ? Omit<R, 'v'> : never) : never;
+type Outgoing = Request extends infer R ? (R extends Request ? Omit<R, 'v'> : never) : never;
 
 /** The window the client posts to (the iframe's `contentWindow`). */
 export interface RunnerPort {
@@ -114,6 +116,8 @@ export interface RunOptions {
   files?: RunFile[];
   check?: Check | null;
   budget_ms?: number;
+  /** A test case (version 3): with `check: {kind: 'case'}` one case; with any other check, its prelude only. */
+  case?: RunCase;
 }
 
 interface Pending {
@@ -237,6 +241,7 @@ export class RunnerClient {
       files: options.files ?? [],
       check: options.check ?? null,
       budget_ms: budget,
+      ...(options.case !== undefined ? { case: options.case } : {}),
     };
     const timeout = budget + GRACE_MS + this.timeouts.runSlackMs;
     return { id, result: this.request<ResultReply>(request, 'result', timeout, options.session) };
