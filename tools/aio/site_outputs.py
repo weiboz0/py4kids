@@ -116,7 +116,8 @@ def manifest_path(repo_root: Path) -> Path | None:
              if record.get("content_model") == "aio" and record.get("aio_round") == 1]
     if len(roots) != 1 or not isinstance(roots[0], str):
         return None
-    return repo_root / roots[0] / "curriculum" / "artifacts.yaml"
+    book_dir = repo_root / roots[0]
+    return book_dir / "curriculum" / "artifacts.yaml"
 
 
 def _artifacts(repo_root: Path) -> list[dict]:
@@ -174,7 +175,8 @@ def consumed_artifacts(repo_root: Path, book: str, unit: str) -> list[dict]:
             if row["path"].startswith(book_root + "/reference/cache/")]
     if not rows:
         return []
-    units_dir = repo_root / book_root / "units"
+    book_dir = repo_root / book_root
+    units_dir = book_dir / "units"
     units = sorted(p.name for p in units_dir.iterdir() if p.is_dir()) if units_dir.is_dir() else []
     return select_consumed(rows, units, unit)
 
@@ -207,7 +209,8 @@ def verify_artifacts(repo_root: Path, artifacts: list[dict]) -> None:
 
 
 def _unit_dir(repo_root: Path, book_root: str, notebook: Path) -> Path:
-    units = (repo_root / book_root / "units").resolve()
+    book_dir = repo_root / book_root
+    units = (book_dir / "units").resolve()
     try:
         relative = notebook.resolve().relative_to(units)
     except ValueError:
@@ -265,8 +268,9 @@ def allowed_roots(repo_root: Path, book_root: str) -> list[str]:
 
     paths.update(site.getsitepackages())
     paths.add(site.getusersitepackages())
-    paths.add(str(repo_root / book_root / "reference" / "cache"))
-    paths.add(str(repo_root / "build" / "aio-outputs"))
+    book_dir = repo_root / book_root
+    paths.add(str(book_dir / "reference" / "cache"))
+    paths.add(str(outputs_dir(repo_root)))
     paths.add(tempfile.gettempdir())
     paths.add(os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"))
     paths.add(_matplotlib_config_dir())
@@ -411,8 +415,13 @@ def notebook_key(repo_root: Path, book: str, notebook_path: Path) -> str:
     return _keyed(repo_root, book, Path(notebook_path).resolve())[0]
 
 
+def outputs_dir(repo_root: Path) -> Path:
+    """`build/aio-outputs/`: the output cache (E.2)."""
+    return Path(repo_root) / "build" / "aio-outputs"
+
+
 def cache_entry(repo_root: Path, book: str, key: str) -> Path:
-    return Path(repo_root) / "build" / "aio-outputs" / book / f"{key}.json"
+    return outputs_dir(repo_root) / book / f"{key}.json"
 
 
 def notebook_outputs(repo_root: Path, book: str, notebook_path: Path) -> list[list[dict]]:
