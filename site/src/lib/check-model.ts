@@ -133,7 +133,7 @@ export const CASE_MAX_MS = 10_000;
 
 /**
  * A fixture case's budget: max(1 s, 10x the reference solver's CPython time), capped at 10 s.
- * Schema 2.0.0 (since 1.1.0) requires `cpu_ms`; the 5 s default only guards a malformed or missing value.
+ * Schema 2.1.0 (since 1.1.0) requires `cpu_ms`; the 5 s default only guards a malformed or missing value.
  */
 export function caseBudget(cpuMs: number | undefined): number {
   if (cpuMs === undefined || !Number.isFinite(cpuMs) || cpuMs < 0) return DEFAULT_BUDGET_MS;

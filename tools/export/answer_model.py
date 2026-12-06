@@ -34,7 +34,9 @@ name cells of mapped notebooks, ids are the syllabus's, paths name copied files,
 validate against the schema, titles and labels are the sources' headings, tags are their cell's,
 turtle figure segments equal the replay of the block's own code (an odd answer's `answer_figures`, captions
 included, equal the replay of its released answer programs), `concepts` is the registry's
-exported projection, divisions and `settings` are the book's config, and `pdfs` are the release's
+exported projection (a reference may be a qualified `<book>:<id>` of the named book's registry),
+`entry.concepts` and a block's `teaches` equal their manifest lists and source cell metadata
+(`concept lists`), divisions and `settings` are the book's config, and `pdfs` are the release's
 links. A `fixtures` item's `check.cpu_ms` (a number, so never counted) is tied to the committed
 timing cache (`tools/export/timings/<book>.json`): it equals the item's entry, whose fingerprint is
 the current solver's and fixtures'. Fields that repeat another field by design are also skipped by check 1: a concept card's
@@ -70,7 +72,7 @@ from tools.turtle_figure import turtle_segments
 
 from . import answers
 from .bundle import UNRELEASED, _settings, dumps, pdf_links, schema_findings
-from .concepts import Registry, book_registry
+from .concepts import QualificationError, Registry, book_registry, entry_concepts, resolves
 from .lesson import ROUTE_TYPES
 from .timing import CACHE_DIR, TimingCache
 
@@ -99,7 +101,8 @@ TIES = {
                "answer's figures (segments and captions) equal the replay of its released answer "
                "programs",
     "tags": "a block's tags are tags of its source cell",
-    "registry": "`concepts` is the registry's exported projection; concept references are its ids",
+    "registry": "`concepts` is the registry's exported projection; concept references are its ids, "
+                "or qualified `<book>:<id>` ids of the named book's registry",
     "divisions": "an item's divisions are the season ladder's",
     "titles": "titles are the book's, the entry notebook's H1 and the item's own heading text; "
               "labels are `<Exercise|Question|...> <number>`",
@@ -108,6 +111,9 @@ TIES = {
     "glossary cards": "a concept card's term and definition are its glossary record's and its "
                       "distractors are glossary terms",
     "timings": "a fixtures item's cpu_ms is its current entry in the committed timing cache",
+    "concept lists": "an entry's `entry.concepts` equals its manifest's lists after the exporter's "
+                     "deterministic qualification, and a block's `teaches` equals its source "
+                     "cell's `metadata.teaches` (on the cell's first block only)",
 }
 FIELD_TIES = {
     "key": "keys", "block": "keys", "prelude": "keys",
@@ -127,6 +133,8 @@ FIELD_TIES = {
     # schema 2.0.0, aio books only (plan aio-003 C): enums, ids and paths.
     "content_model": "schema", "set": "schema", "difficulty": "schema", "unlock": "schema",
     "entries": "ids", "images": "paths",
+    # schema 2.1.0 (plan site-ux-001 C): concept ids; the `concept lists` tie checks their paths.
+    "introduces": "registry", "practices": "registry", "teaches": "registry",
 }
 TREE_TIES = {"release": "release", "pdfs": "release", "settings": "settings"}  # book.json config
 CARD_TIED = frozenset({"definition_md", "term"})  # a concept card repeats its glossary record
@@ -398,6 +406,7 @@ class AnswerModel:
         self.stats: dict[str, int] = {}
         self._read_cache: dict[Path, str] = {}
         self._cells_cache: dict[tuple[str, str], list | None] = {}
+        self._resolves_cache: dict[str, bool] = {}
 
     counted = staticmethod(counted)
 
@@ -977,7 +986,51 @@ class AnswerModel:
                        f"projection")
         out += [f"FAIL: {self.book}: {s.where}: not a registered concept id ({s.value})"
                 for s in self._held(bundle, "registry")
-                if not s.where.startswith("book.json:concepts/") and s.value not in self.registry.ids]
+                if not s.where.startswith("book.json:concepts/")
+                and s.value not in self.registry.ids and not self._resolves(s.value)]
+        return out
+
+    def _resolves(self, concept_id: str) -> bool:
+        """A qualified `<book>:<id>` whose id is in the named book's registry (memoised)."""
+        if concept_id not in self._resolves_cache:
+            self._resolves_cache[concept_id] = resolves(self.root, self.book, concept_id)
+        return self._resolves_cache[concept_id]
+
+    def _tie_concept_lists(self, bundle: Bundle) -> list[str]:
+        """Path-sensitive (plan site-ux-001 C.3): `entry.concepts` is exactly the manifest's lists as
+        `concepts.entry_concepts` qualifies them, and `teaches` sits only on a lesson cell's first
+        block and equals that cell's `metadata.teaches`."""
+        out = []
+        for record, document in _entry_docs(bundle):
+            entry_id = record["id"]
+            entry_dir = self.entry_dirs.get(entry_id)
+            if entry_dir is None:
+                continue  # the ids tie reports it
+            try:
+                expected = entry_concepts(self.root, self.book, entry_dir, record["kind"])
+            except QualificationError as error:
+                out += str(error).splitlines()
+                continue
+            if document["entry"].get("concepts") != expected:
+                out.append(f"FAIL: {self.book}: entries/{entry_id}.json: entry.concepts is not the "
+                           f"manifest's lists after qualification")
+            first: set[str] = set()
+            for block in (document["lesson"] or {}).get("blocks", []):
+                cell_key = block["key"].split("#", 1)[0]
+                wanted = None
+                if cell_key not in first:
+                    first.add(cell_key)
+                    found = self._key_cell(block["key"])
+                    if found is not None:
+                        metadata = found[3][found[2]].metadata
+                        wanted = metadata.get("teaches") if "teaches" in metadata else None
+                if block.get("teaches") != wanted:
+                    out.append(f"FAIL: {block['key']}: teaches is not its source cell's "
+                               f"metadata.teaches on the cell's first block")
+            for block in [*document["intro"], *document["outro"],
+                          *(b for item in document["items"] for b in item["before"])]:
+                if "teaches" in block:
+                    out.append(f"FAIL: {block['key']}: teaches outside a lesson block")
         return out
 
     def _tie_divisions(self, bundle: Bundle) -> list[str]:

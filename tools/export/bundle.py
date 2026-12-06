@@ -6,6 +6,8 @@ Layout under `out_dir`:
   `glossary`, `reference_md`, `settings`, `pdfs`).
 - `entries/<entry-id>.json`: one unit, checkpoint or project (`lesson`, `intro`, `items`, `outro`,
   `cards`, `files`). A glossary concept card sits in the entry of its term's first unit.
+  `entry.concepts` (schema 2.1.0) is the manifest's `introduces`/`practices` (a checkpoint's or
+  project's `practices` only), a foreign id qualified as `<book>:<id>` (`concepts.entry_concepts`).
 - `files/<entry-id>/<path>`: every file a block or item lists, plus fixture pairs as
   `files/<entry-id>/fixtures/<stem>/<n>.in|.out`. Only git-tracked files `allowed_source(…,
   'student')` admits (plus tracked fixtures) are copied; a solution source, `assets/verify/**` or a
@@ -61,7 +63,7 @@ from . import SCHEMA_VERSION
 from .answers import SINGLE_TOKEN_NOTE, statement_tie_findings
 from .cards import concept_cards, glossary_records, predict_cards
 from .classify import tag_findings
-from .concepts import book_registry
+from .concepts import QualificationError, book_registry, entry_concepts
 from .ids import duplicate_key_findings, missing_id_findings
 from .items import STEM, entry_content, export_item, item_concept_findings
 from .lesson import lesson_export
@@ -223,6 +225,16 @@ def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
     registry = book_registry(root, book)
     entry_list = entries(base, "student")
 
+    concept_lists: dict[str, dict[str, list[str]]] = {}
+    unqualified: list[str] = []
+    for entry_id, entry_dir in entry_list:
+        try:
+            concept_lists[entry_id] = entry_concepts(root, book, entry_dir, _entry_kind(entry_id))
+        except QualificationError as error:
+            unqualified += str(error).splitlines()
+    if unqualified:
+        raise ExportError(unqualified)
+
     missing = [finding for entry_id, entry_dir in entry_list
                for stem in ("lesson", STEM[_entry_kind(entry_id)])
                if (entry_dir / f"{stem}.ipynb").is_file()
@@ -330,7 +342,8 @@ def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
         title = lesson.title if lesson else _statement_title(entry_dir, kind)
         entry = {
             "schema_version": SCHEMA_VERSION,
-            "entry": {"id": entry_id, "kind": kind, "title": title},
+            "entry": {"id": entry_id, "kind": kind, "title": title,
+                      "concepts": concept_lists[entry_id]},
             "lesson": {"blocks": blocks} if lesson else None,
             "intro": intro, "items": item_data, "outro": outro, "cards": cards,
             "files": sorted(set(listed)),

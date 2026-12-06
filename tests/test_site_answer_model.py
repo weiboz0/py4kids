@@ -808,3 +808,121 @@ def test_hash_recompute_follows_aliases_and_whitespace(demo, bundle):
         item["check"]["answer_format"]["aliases"] = {"zebra": "horse"}
     edit_item(bundle, "unit-01-demo", "Exercise 2", edit)  # authored insensitive, canonical ZEBRA
     assert any("u1e03: check.hash does not match" in f for f in fails(demo.model, bundle))
+
+
+# --- schema 2.1.0 (plan site-ux-001 C.3): entry.concepts and teaches -----------------------------
+
+
+def edit_entry(bundle_dir: Path, entry: str, edit) -> None:
+    path = entry_path(bundle_dir, entry)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    edit(data)
+    path.write_text(dumps(data), encoding="utf-8")
+
+
+def mismatch(entry: str) -> str:
+    return (f"FAIL: demo: entries/{entry}.json: entry.concepts is not the manifest's lists after "
+            "qualification")
+
+
+def test_concept_fields_are_registry_tied():
+    assert {FIELD_TIES[name] for name in ("introduces", "practices", "teaches")} == {"registry"}
+    assert "concept lists" in TIES
+
+
+def test_entry_concepts_are_the_manifest_lists(demo):
+    unit = json.loads(entry_path(demo.bundle, "unit-01-demo").read_text(encoding="utf-8"))
+    assert unit["entry"]["concepts"] == {"introduces": ["print", "for-loop", "def-function"],
+                                         "practices": ["range-function"]}
+    checkpoint = json.loads(entry_path(demo.bundle, "checkpoint-01-demo").read_text(encoding="utf-8"))
+    assert checkpoint["entry"]["concepts"] == {"introduces": [], "practices": []}
+
+
+@pytest.mark.parametrize("field, index, wrong", [
+    ("introduces", 0, "variable"),  # registered, but not this unit's
+    ("practices", 0, "print"),
+])
+def test_wrong_but_valid_entry_concept_fails(demo, bundle, field, index, wrong):
+    edit_entry(bundle, "unit-01-demo", lambda d: d["entry"]["concepts"][field].__setitem__(index, wrong))
+    assert fails(demo.model, bundle) == [mismatch("unit-01-demo")]
+
+
+def test_missing_entry_concepts_fails(demo, bundle):
+    edit_entry(bundle, "checkpoint-01-demo", lambda d: d["entry"].pop("concepts"))
+    assert fails(demo.model, bundle) == [mismatch("checkpoint-01-demo")]
+
+
+def test_wrongly_qualified_entry_concept_fails(demo, bundle):
+    # A self-qualified id resolves (the registry tie passes) but is not the exporter's form.
+    edit_entry(bundle, "unit-01-demo",
+               lambda d: d["entry"]["concepts"]["practices"].__setitem__(0, "demo:range-function"))
+    assert fails(demo.model, bundle) == [mismatch("unit-01-demo")]
+    # A qualifier naming no book fails the registry tie too.
+    edit_entry(bundle, "unit-01-demo",
+               lambda d: d["entry"]["concepts"]["practices"].__setitem__(0, "nobook:range-function"))
+    found = fails(demo.model, bundle)
+    assert any("entry/concepts/practices/0: not a registered concept id (nobook:range-function)" in f
+               for f in found), found
+    assert any("entry.concepts is not the manifest's lists" in f for f in found), found
+
+
+TEACHES_KEY = "demo/unit-01-demo/lesson/l1m9"
+
+
+@pytest.fixture(scope="module")
+def taught(tmp_path_factory):
+    """The site fixture with one `teaches:` marker (a `###` cell that splits into two blocks)."""
+    answers.clear_caches()
+    base = tmp_path_factory.mktemp("teaches")
+    marker = demo_book.md("l1m9", "### Printing\n\n`print` shows a value.\n\n### Again\n\nMore.",
+                          teaches=["print"])
+    root = demo_book.build_site_root(base / "root", extra_lesson_cells=[marker])
+    export_book(root, "demo", base / "bundle")
+    return Demo(root, base / "bundle")
+
+
+def _lesson_block(bundle_dir: Path, key: str) -> dict:
+    data = json.loads(entry_path(bundle_dir, "unit-01-demo").read_text(encoding="utf-8"))
+    return next(b for b in data["lesson"]["blocks"] if b["key"] == key)
+
+
+def test_teaches_is_copied_to_the_cells_first_block(taught):
+    assert _lesson_block(taught.bundle, TEACHES_KEY)["teaches"] == ["print"]
+    assert "teaches" not in _lesson_block(taught.bundle, TEACHES_KEY + "#2")
+    assert fails(taught.model, taught.bundle) == []
+
+
+@pytest.fixture
+def taught_bundle(taught, tmp_path):
+    copy = tmp_path / "bundle"
+    shutil.copytree(taught.bundle, copy)
+    return copy
+
+
+def _edit_lesson_block(bundle_dir: Path, key: str, edit) -> None:
+    def apply(data):
+        edit(next(b for b in data["lesson"]["blocks"] if b["key"] == key))
+    edit_entry(bundle_dir, "unit-01-demo", apply)
+
+
+def test_wrong_but_valid_teaches_fails(taught, taught_bundle):
+    _edit_lesson_block(taught_bundle, TEACHES_KEY, lambda b: b.__setitem__("teaches", ["variable"]))
+    assert fails(taught.model, taught_bundle) == [
+        (f"FAIL: {TEACHES_KEY}: teaches is not its source cell's metadata.teaches on the cell's "
+         "first block")]
+
+
+def test_teaches_moved_or_added_fails(taught, taught_bundle):
+    _edit_lesson_block(taught_bundle, TEACHES_KEY, lambda b: b.pop("teaches"))
+    _edit_lesson_block(taught_bundle, TEACHES_KEY + "#2", lambda b: b.__setitem__("teaches", ["print"]))
+    found = fails(taught.model, taught_bundle)
+    assert found == [
+        f"FAIL: {key}: teaches is not its source cell's metadata.teaches on the cell's first block"
+        for key in (TEACHES_KEY, TEACHES_KEY + "#2")
+    ]
+
+
+def test_unregistered_teaches_fails_the_registry_tie(taught, taught_bundle):
+    _edit_lesson_block(taught_bundle, TEACHES_KEY, lambda b: b.__setitem__("teaches", ["nope"]))
+    found = fails(taught.model, taught_bundle)
+    assert any("teaches/0: not a registered concept id (nope)" in f for f in found), found

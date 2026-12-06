@@ -189,7 +189,7 @@ def test_schemas_are_valid_2020_12():
     assert BUNDLE["$schema"] == "https://json-schema.org/draft/2020-12/schema"
     assert EVENT["$schema"] == "https://json-schema.org/draft/2020-12/schema"
     assert BUNDLE["$id"] == f"py4kids/bundle/{SCHEMA_VERSION}"
-    assert SCHEMA_VERSION == "2.0.0"
+    assert SCHEMA_VERSION == "2.1.0"
 
 
 def _objects(node):
@@ -724,3 +724,32 @@ def test_schema_ids_agree_with_the_site():
     assert f"export const SCHEMA_ID = 'py4kids/bundle/{SCHEMA_VERSION}';" in bundle_ts
     types_ts = (root / "site" / "src" / "lib" / "types.ts").read_text(encoding="utf-8")
     assert types_ts.count(f"schema_version: '{SCHEMA_VERSION}';") == 2
+
+
+# --- schema 2.1.0: entry concepts and teaches markers (plan site-ux-001 C) -------------------------
+
+
+def test_entry_concepts_optional_and_shaped():
+    doc = unit_entry()
+    assert errors(doc, definition="entry_file") == []  # optional
+    doc["entry"]["concepts"] = {"introduces": ["binary"],
+                                "practices": ["python-projects:accumulator", "aio-ml:numpy-arrays"]}
+    assert errors(doc, definition="entry_file") == []
+    for bad in [{"introduces": []}, {"practices": []},
+                {"introduces": [], "practices": [], "requires": []},
+                {"introduces": ["x", "x"], "practices": []},
+                {"introduces": ["Bad Id"], "practices": []},
+                {"introduces": [], "practices": [":accumulator"]},
+                {"introduces": [], "practices": ["a:b:c"]},
+                ["binary"]]:
+        broken = copy.deepcopy(doc)
+        broken["entry"]["concepts"] = bad
+        assert not is_valid(broken, definition="entry_file"), bad
+
+
+def test_block_teaches_optional_and_unqualified():
+    key = "acsl/unit-01-computer-number-systems/lesson/m9"
+    assert is_valid(block(key, "prose", md="### Bases\n\nText."), definition="block")
+    assert is_valid(block(key, "prose", md="### Bases", teaches=["bases", "hex"]), definition="block")
+    for bad in [[], ["bases", "bases"], ["python-projects:accumulator"], "bases"]:
+        assert not is_valid(block(key, "prose", md="x", teaches=bad), definition="block"), bad
