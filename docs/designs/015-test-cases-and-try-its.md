@@ -1,6 +1,7 @@
 # Design 015 — Concept-first lesson pages: clear sections and a TOC, ten test cases per exercise, in-class Try-its, a local mastery map
 
-**Status:** DRAFT v6 (2026-12-06).
+**Status:** DRAFT v7 (2026-12-06).
+- v7 folds design-gate round 4 ([codex] APPROVE WITH NITS: 3 NIT; [opus] REJECT: 1 MUST, 5 NIT).
 - v6 folds design-gate round 3 ([codex] REJECT: 2 MUST, 2 NIT; [opus] REJECT: 3 MUST, 7 NIT).
 - v5 folds design-gate round 2 ([codex] REJECT: 1 BLOCKER, 3 MUST; [opus] REJECT: 1 BLOCKER, 4 MUST, 4 NIT).
 - v4 folds design-gate round 1 ([codex] gpt-6.2-sol REJECT: 1 BLOCKER, 5 MUST; [opus] REJECT: 2 BLOCKER, 7 MUST, 2 NIT) and the author's new requirement 7.
@@ -66,7 +67,7 @@ What exists today (measured on `main` at `68c74183`):
   - Every *case-able* exercise carries exactly **10 cases**.
     - Its score is `passed / 10`, shown as a percentage and as one row per case.
     - Case 1 is always the worked sample already in the statement, so the student's first Check shows a known answer.
-  - **Case-able:** every exercise except `check-predict` and `check-self`. Those two stay single-check and score 0% or 100%.
+  - **Case-able:** every exercise except `check-predict` and `check-self`. Those two stay single-check and score 0% or 100%. D4 lists the only single-check Try-its; every rule below that says "10 cases" exempts them.
     A `check-self` ticked done counts as 100%.
   - **Task-preserving rewrites** (the author's answer, §1a) make an exercise case-able when it is not. The rewrite keeps the exercise's number, title, task and concept closure, and its worked sample becomes case 1. Rewrites are content changes, through the content gate. The cases are:
     1. *No inputs* (a fixed picture or message):
@@ -164,7 +165,8 @@ What exists today (measured on `main` at `68c74183`):
   - A **Try-it** is a short exercise placed **inside `lesson.ipynb`, right after the section that teaches a concept**, for instant practice the moment the concept is taught.
     - It may duplicate or vary an existing exercise (same task, different conditions or inputs).
     - It is case-able (D1–D3, 10 cases) and small: one to eight lines of student code.
-    - Each Try-it declares its `concept:` (one id) in `cases.yaml`. CI checks the rule below against these declarations.
+    - Each Try-it declares in `cases.yaml` its id, its `concept:` (one id) and, for the single-check Try-its only, its check kind. CI checks the rule below against these declarations.
+    - A Try-it's concepts, for attribution in D5, are its declared `concept:` plus whatever detection finds. 23 of the 62 introduced concepts have no detected item evidence in their own unit, so without the declared concept the strip under the unit title would ignore those concepts' Try-its.
     - It uses the stdin form only when its concept is `input` (D3); otherwise it reads no input.
     - **Concept-specific forms:**
       - `input`: the stdin form;
@@ -173,14 +175,26 @@ What exists today (measured on `main` at `68c74183`):
       - **Single-check Try-its (the complete list):**
         - `print` and `string-literal`: these are taught before `variable` (unit 1, Lesson 1), so a given block would break the ordered closure. Their Try-it is a single `expected-output` check, an exact print task scored 0% or 100%;
         - `run-program`, `comment` and `naming`: they have no observable result, so their Try-it is a single `check-self`.
-    - **Placement (a CI rule).** A concept's Try-it sits after that concept's `teaches:` marker and before the next `teaches:` marker in the lesson, or before the lesson's end.
+    - **Placement (a CI rule).** A concept's Try-it sits after that concept's `teaches:` marker and before the next `teaches:` marker. When no marker follows, it sits before the end of that marker's `## Lesson N` band, never in `## Final build` or `### Recap`.
     - **Starters run clean.** `lesson.ipynb` is executed by CI, so a Try-it starter must parse and run, with these exceptions:
       - a repair Try-it's starter whose error is the point carries the existing `error-demo` tag, as today's demos do;
       - the `input` Try-it's starter reads `input()`, so it carries the existing `no-exec` tag for interactive lesson cells (`tools/notebooks.py`).
     - **Notebook verification of the special forms** (narrow exceptions, authorised here):
       - The `input` Try-it's solution cell in `lesson-solutions.ipynb` carries a new `stdin-case` tag. With that tag, and only when `cases.yaml` declares the stdin form for it, the cell is exempt from the interactive-solution rule (`tools/notebooks.py`). It is verified by the case machinery on all 10 stdin cases instead of by notebook execution.
-      - Turtle Try-its follow the existing unit-6 lesson convention, the fake-turtle stub used in CI execution.
+      - **Turtle Try-its**, following the two existing unit-6 conventions:
+        - the lesson starter that imports `turtle` is tagged `no-exec`, as unit-6 lesson cells are (`tools/notebooks.py` requires GUI lesson cells to be tagged);
+        - its solution in `lesson-solutions.ipynb` installs the stub through `assets/` and `run_path`, as `solutions.ipynb` does;
+        - its cases observe `turtle_segments()` (D3).
+      - **The `lesson-solutions.ipynb` policy is defined explicitly by tryit-001,** not inherited by name:
+        - an assert floor scaled to the number of case-checked Try-its, since unit 8 has one Try-it and the `check-self` Try-its have none;
+        - the turtle stub route above;
+        - `stdin-case` cells dropped from nbclient execution, where `input()` would raise;
+        - a structure rule that mirrors the lesson's `#### Try it:` headings, as `## Exercise N` is mirrored today.
       - tryit-001 implements and verifies both exceptions on one pilot each (the unit-1 `input` Try-it and one unit-6 turtle Try-it), before any bulk authoring.
+    - **Coverage enforcement is staged:**
+      - in a pilot, each Try-it present is validated, but a unit's completeness is not yet required;
+      - once a unit's Try-it plan merges, every introduced concept of that unit must have its Try-it;
+      - after the last Try-it plan, completeness is enforced book-wide.
     - Unit 6's three existing `### Try it yourself` sections become D4 Try-its in unit 6's Try-it plan. Until then they render as plain cards.
   - **Rule** (the author's answer): every concept in a unit's `introduces:` gets at least one Try-it, after its teaching section. That is 62 in the book.
   - **Teaching markers (the ledger).**
@@ -197,6 +211,8 @@ What exists today (measured on `main` at `68c74183`):
       - concepts from earlier units;
       - concepts whose teaching marker comes before the Try-it.
     - The check uses the existing concept detection on the Try-it's code. A Try-it before its concept's marker fails.
+    - Ids in `tools/concept_scan.py`'s `MANUAL_ONLY` set are not checked by the ordered rule (detection cannot see them); they are a reviewer duty.
+    - **Unit 1's Lesson-1 exception (narrow):** the `run-program`, `print` and `comment` Try-its may use `print` and string literals, as the lesson's own demos before them do (`print("Name")`). Otherwise `string-literal`, which detection reports for any string constant and which is taught later in that lesson, would forbid every natural print task. No other Try-it gets this exception.
     - A concept that detection cannot see is the reviewer's duty.
     - This ordered check is a tryit-001 deliverable. Today's prereq check (`tools/curriculum.py`) advances per whole entry and cannot see order inside a lesson.
   - **Notebook form:**
@@ -220,7 +236,8 @@ What exists today (measured on `main` at `68c74183`):
     - There is no `MIN_ATTRIBUTED` threshold and no `mode` filter (today, `mastery.ts` drops 22 of the 62 introduced concepts that way).
     - A concept with no attributed evidence at all shows "no practice yet" and a link to its teaching section.
   - **Revisions.**
-    - Every item's revision is `sha256("py4kids/check-rev/1\n" + canonical JSON)` of the item's **own check data** in the bundle: its check kind, its hash or asserts, its cases (inputs and hashes), its `observe:`, its files and its answer format.
+    - Every item's revision is `sha256("py4kids/check-rev/1\n" + canonical JSON)` of the item's **own check data** in the bundle: its check kind, its hash or asserts, its cases (inputs and hashes), its `observe:`, its files and its `answer_format` (the bundle field of that name).
+      - The canonical JSON has sorted keys and no insignificant whitespace, and it **omits absent or empty fields**, so a field that a schema step adds but an item does not use leaves the revision unchanged.
       - It is never computed from the client projection, so a reshaped projection or a schema step cannot change it.
       - The site computes it at build time for every item, including single-check items and units not yet converted, so no bundle field is needed.
       - A §3 test rebuilds the book at each plan's merge base and head (including the 2.2.0 and 3.0.0 steps). Every item whose content did not change must keep a byte-identical revision.
@@ -230,7 +247,9 @@ What exists today (measured on `main` at `68c74183`):
     - A pass on an earlier single-sample check is kept in history and shown as "passed an earlier version". It is not counted, so it never stands in for the 10-case evidence.
     - Import keeps the same rule.
   - **Concept progress under each unit's title** (author, 2026-12-06: "On web site, we should show progress on each concept under the title section"):
-    - it uses the same formula **scoped to that unit's own evidence**: the unit's exercises, Try-its and cards attributed to the concept. A student who finishes the unit sees full bars. With book-wide scope, a student scoring 100% on every unit-3 item would see `if-statement` at about 20%;
+    - it uses the same formula **scoped to that unit's own evidence**: the unit's exercises, Try-its and cards attributed to the concept.
+      - A student with every unit item at 100% and every unit card known sees full bars. (Unit "done" stays the separate 80%-of-core rule.)
+      - With book-wide scope, that same student would see `if-statement` at about 20%;
     - the book page's map keeps the book-wide scope;
     - each unit's page shows, directly under its title, one row per concept the unit **introduces**: the concept name, a progress bar with its mastery, and a link to its teaching section (the D4 marker's anchor);
     - the concepts it **practises** follow, smaller and also with their mastery;
@@ -324,6 +343,7 @@ What exists today (measured on `main` at `68c74183`):
   - schema 2.1.0, 2.2.0 and 3.0.0 readers, progress-event 1.1.0, the IndexedDB upgrade, site-computed revisions, and the legacy-import rule;
   - the cell-split check (every `###` opens a cell), the retired-id mapping, the per-Try-it `concept:` rule and the Try-it placement rule;
   - revision stability across rebuilds with unchanged content, including each schema step;
+  - the unit-1 Lesson-1 exception (allowed for the three named Try-its, rejected elsewhere) and the `MANUAL_ONLY` skip;
   - the `stdin-case` exemption and the turtle Try-it pilot.
 - **Site tests:**
   - a 10-case Check reports `n/10`;
@@ -347,7 +367,7 @@ Autopilot runs every row through merge (the author's answer), in order. Each row
 |---|---|---|
 | **site-ux-001** Concept-first pages | D7 opening, bands, cards, chips, step badges and panels; D8 TOC; the 28 python-concepts cell splits and the `teaches:` markers (62, exactly once), with their reader and CI rule; schema **2.1.0** and its readers; the unit-title concept strip and map links of D5, covering every concept with no threshold, on card-only evidence until cases-001. **All six site books.** | the D7 structure report for six books; sampled e2e per book; axe and CSP; marker rule; slide audit unchanged |
 | **cases-001** Cases mechanism + pilot | D2/D3 tooling (given-values, expression, stdin, `observe:`), schema **2.2.0** and all its readers, progress-event **1.1.0**, the Given panel, the multi-case Check and percentage, isolation, the redefinition detector, D5's formula with exercise scores, revisions and the done rule; **pilot:** unit 3's `cases.yaml` and its rewrites, plus one unit-05 no-input rewrite to prove that path | §3 tooling and site tests; bundles unchanged without `cases.yaml` |
-| **cases-002…** Case sets | the other 12 units' `cases.yaml` and their D1 rewrites (listed per plan), three or four units per plan; case sets and rewrites by an Opus subagent, answers computed automatically | D3 CI rules; content gate |
+| **cases-002…** Case sets | the other 12 units' `cases.yaml` and their D1 rewrites (listed per plan), three or four units per plan; case sets and rewritten statements by one Opus subagent, rewritten solutions by a separate fresh Opus session (AGENTS.md); answers computed automatically | D3 CI rules; content gate |
 | **tryit-001** Try-it mechanism + pilot | the `try-it` kind (schema **3.0.0** and all its readers), `lesson-solutions.ipynb` in the execution and hygiene checks, the ordered closure and placement checks, the `stdin-case` exemption, the inline editor, the slide and edition rendering; **pilots:** unit 3's Try-its, the unit-1 `input` Try-it and one unit-6 turtle Try-it | tooling, site and edition tests; content gate, blind solving |
 | **tryit-002…** Try-its | the other 12 units' Try-its (62 in total with unit 3's), three or four units per plan; statements and solutions in separate Opus sessions (AGENTS.md) | content gate, blind solving |
 
@@ -432,4 +452,19 @@ Volume: about 288 case-able exercises after the rewrites, so about 2,880 cases, 
 8. `[FIXED]` NIT: event 1.1.0 adds only `revision`; the legacy clause was uncheckable. → D6 and D5.
 9. `[FIXED]` NIT: unit 6 already has three `### Try it yourself` sections. → D4: converted in unit 6's Try-it plan.
 10. `[FIXED]` NIT: a student's sample calls can change globals that `expr` reads. → D3: `setup` rebinds them, checked by CI.
+
+### Round 4 — [codex] gpt-6.2-sol (2026-12-06), on v6 `87d26513`
+- **Verdict**: APPROVE WITH NITS (3 NIT). All round-3 findings closed; no author decision required.
+1. `[FIXED]` NIT: turtle notebook conventions (lesson `no-exec`, solutions use the stub). → D4 names both.
+2. `[FIXED]` NIT: stage Try-it completeness across pilots. → D4 staged enforcement.
+3. `[FIXED]` NIT: full bars mean mastery, not completion. → D5 wording.
+
+### Round 4 — [opus] Opus 5.5 (2026-12-06), on v6 `87d26513`
+- **Verdict**: REJECT (1 MUST, 5 NIT). All round-3 findings closed.
+1. `[FIXED]` MUST: the ordered closure makes unit 1's Lesson-1 Try-its impossible (any string is `string-literal`, taught later). → D4: a narrow, named exception; `MANUAL_ONLY` ids skipped; a §3 test.
+2. `[FIXED]` NIT: Try-its should count toward their declared concept. → D4: declared plus detected.
+3. `[FIXED]` NIT: `lesson-solutions.ipynb` cannot join hygiene "by name". → D4: tryit-001 defines its policy (assert floor, turtle route, `stdin-case` dropped from execution, structure rule).
+4. `[FIXED]` NIT: the single-check Try-its contradicted the "10 cases" rules; where kind and id are declared. → D1 and D4.
+5. `[FIXED]` NIT: full-bars wording; `answer_format` undefined; absent fields. → D5.
+6. `[FIXED]` NIT: placement at the lesson's end; the session split for cases-002 rewrites. → D4 and §4.
 
