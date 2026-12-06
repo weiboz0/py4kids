@@ -1,5 +1,6 @@
 # Plan aio-003 — The website: both aio books on the learning site (read-only code)
 
+**Status: SHIPPED** (content gate consensus; post-execution report below).
 **v3.2** (2026-12-05) folds the round-4 [fable] NITs. **Plan gate CLOSED (consensus).**
 **v3.1** folded round 3 ([sol] REJECT: 1 MUST + 1 NIT; [fable] REJECT: 2 MUST + 3 NIT).
 **v3** folded plan-review round 2:
@@ -552,4 +553,65 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
    - The test also passes on the previous code: that feed built its corpus string immediately after parsing, before any later use of the records, so the route was not live.
    - The change makes the independence explicit, and the test pins it.
 
+### Review 4 — [sol] (2026-12-05)
+- **Verdict**: APPROVE (GPT-6). No findings: the glossary feed is an independent parse, and no remaining `guard.ship` feed is self-exempting.
+
+### Review — [self] (2026-12-05)
+- **Verdict**: APPROVE.
+  - Checked the leak scan against [fable]'s exports of both books: no Set B/C or mock item carries `answer_md`, `after-attempt` or an `answer` check; no `answer_key`/`answer_tolerance`/`spec` key; no `.ipynb)` link; 655 cross-book links resolve.
+  - Each round's fix carries a test that fails on the code before it (the round-3 glossary test excepted, recorded above).
+  - The CI-found accessibility defect (below) was fixed and re-verified in the browser suite.
+
+**Consensus:** [self] APPROVE, [fable] APPROVE (round 3), [sol] APPROVE (round 4). No `[OPEN]` finding.
+
 ## Post-Execution Report
+
+**Status:** all phases A–H done on `feature/aio-003-site`. Commits `8276720a` (A) through `a1bc5a3c`; 145 files, +10.4k/−0.3k.
+
+### Verification (Phase H)
+1. **Schema, consumer and real-book tests:** `tools/aio/tests/test_site_export.py` and `site/test/aio.test.ts` pass.
+   - Route counts (pinned): aio-ml 175/4/218; aio-dl 2/0/116 (deviation 1).
+   - Keyless Set A MC items: exactly B2-020-p02, B2-021-p01 and B2-021-p04, pinned.
+   - r1-001: nine problems, 300 points; r2-001: two days.
+2. **Output cache:** `tools/aio/tests/test_site_outputs.py` passes.
+   - Measured with `TMPDIR=/dev/shm`: aio-ml 480.3 s cold / 53.1 s warm (83 stored, 18 uncacheable); aio-dl 105.2 s cold / 4.5 s warm (36 stored, 0 uncacheable).
+   - E.6 budget: the warm exports cost 57.6 s per pass, about 1.9 minutes for steps 4 and 6 together, within the 5-minute limit; the cold pass is about 9.8 minutes, under the 30-minute reporting threshold.
+   - The 18 uncacheable aio-ml notebooks re-execute on every export. All read `/usr/share/zoneinfo/Etc/UTC` (pandas' timezone lookup); `04-seaborn-with-arrays` also reads a system font; three also launch a process (`subprocess.Popen`, from joblib/loky):
+     - `01-F1-scientific-python`: `lessons/04-seaborn-with-arrays`, `review`;
+     - `09-C4-classical-ml-practice`: `lesson`, `lessons/01-pandas-and-data-loading`, `lessons/02-knn-and-scaling` (process), `lessons/03-pipelines-and-validation` (process), `review`;
+     - `18-C11-competition-craft`: `lesson`, `lessons/01-the-contract`, `lessons/02-metric-driven-iteration`, `lessons/03-notebook-and-writeup`, `review`;
+     - `19-C12-classical-models`: `lesson`, `lessons/01-logistic-regression`, `lessons/03-kernel-svm-and-dual-intuition`, `lessons/04-decision-trees`, `lessons/05-ensembles`, `lessons/06-kmeans-and-model-comparison` (process).
+   - Allowing system reads (tzdata, fonts) into the hashed set is a candidate follow-up for aio-003b; it is a speed matter only, never a correctness one (an uncacheable lesson is executed fresh).
+3. **Leak guard:** the fault-injection tests (one per route, plus the content-review additions: lesson output, dropped statement text, glossary record) and the positive tests pass. On the real books the guard is not vacuous: aio-ml has 2190 hidden-only signatures of 2829 hidden spans, aio-dl 1252 of 1483.
+4. **py4kids bundles unchanged:** `scratchpad/h4.sh` exports python-projects, python-concepts, usaco-bronze and acsl from a `main` worktree and from this branch (`a1bc5a3c`), normalises `schema_version` and the release `content_hash`, and runs `diff -r`: **empty** (the schema `$id` string needed no normalisation).
+   - **Editions unchanged:** `tools/aio/publish.py` is untouched by this branch. `python -m tools.aio.publish --all-editions` for both books on `main` and on this branch generates 408 files with an **empty** `diff -r`.
+5. **site-check:** passes for all six site books in the `--all-books` run (aio books `proposed`).
+6. **Site:** after the CI fixes, `build-site.sh` built six books.
+   - Slide audit OK (aio-ml 3379 slides, 4 allow-listed; aio-dl 1040 slides, 15 allow-listed).
+   - 25 MiB check OK (largest file `runner/pyodide/0.27.8/pyodide.asm.wasm`, 9.6 MiB).
+   - `pnpm -C site test` 457 passed; `pnpm -C runner test` 26; `pnpm -C site e2e` 187 passed (including `e2e/aio.spec.ts` and the aio lesson axe pages); the PWA suite 25 passed (9 `@hooks` cases skipped in the main build and run in the hooks build); `e2e:solvers` passed.
+   - `site/dist` by book: python-projects 4.4 MB (398 files), python-concepts 7.0 MB (662), usaco-bronze 12 MB (1641), acsl 11 MB (1510), **aio-ml 24 MB (701)**, **aio-dl 7.0 MB (215)**; `site/dist` 70 MB, `runner/dist` 14 MB.
+7. **`TMPDIR=/dev/shm bash scripts/ci-local.sh --all-books`** (run 5, on `92d0f034`): steps 1–5 green, including `overlap-scan --require-corpus` for both books (aio-ml corpus: 1 PDF part extracted, 37 index text parts, 0 extraction failures; warnings only, the same as `main`).
+   Step 6 failed on two py4kids-only assumptions in `site/test/dist.test.ts`; once those were fixed, `e2e` found the accessibility defect below.
+   Both fixes (`a1bc5a3c`) touch `site/` only, so steps 1–5 could not change. **Step 6 was re-run in full (`build-site.sh` through `e2e:solvers`) and step 7 after it: ALL GREEN.**
+8. `pre-merge-guard.sh` OK (`--pr` before merge). `git ls-files` has no `build/` path and no `output/` PDF.
+
+### Defects found by verification
+- `[FIXED]` A stored or run output wide enough to scroll had no keyboard access (axe `scrollable-region-focusable`, serious, on `/aio-ml/06-C1-ml-fundamentals/` in both themes). `renderOutput` (`site/src/lib/markdown.ts`) and `textBlock` (`site/src/scripts/run-support.ts`) give the `<pre>` `tabindex="0"`, as code blocks, block math and card code already have. py4kids output blocks gain the same attribute.
+- `[FIXED]` `site/test/dist.test.ts` assumed py4kids books: answer projections only for odd unit exercises (aio Set A practice items ship theirs after an attempt) and a reference page for every book (`reference_md` is `""` for aio).
+
+### Deviations from the plan
+1. **aio-dl requirement routes are 2/0/116, not D.4's measured 118/0/0.** The v3 measurement counted the `**Type:**`/`**Concepts:**` metadata leads that D.4 itself bans as requirements (`82ffb03e` made `NEVER_LEAD` enforce that). aio-dl statements put their prompts under a `## Task` heading, which no route reads; a `## Task` route is deferred to **aio-003b**.
+2. **`answer_md` has its links rewritten** (cross-book unit links to `/aio-ml/<folder>/`, other notebook links reduced to their text). D.4 says the text is never re-derived; only links change, and the Student Edition is untouched.
+3. **aio-dl statements drop their metadata paragraphs** (`**Type:**`, `**Set:**`, `**Concepts:**`, `**Program layer:**`), which shipped as provenance noise. Lesson, review and `answer_md` provenance paragraphs remain (deferred to aio-003b, Review 2 [fable] #2), as does the same-book link rewrite (#3).
+4. **Mock-test checklist labels** are `Part <problem>.<n>` from the manifest row id, or one generic line for a single-row problem, instead of D.5's "Part N", so they match the statements' numbering.
+5. **Slide allow-lists:** aio-ml 4, aio-dl 15 reviewed entries (Phase G, `0e6e2884`).
+6. **py4kids site tests filter to py4kids-model books** (`11b18ed6`); the aio books have their own tests.
+7. **The Phase E stub test was removed** once `site_outputs` existed (`16139bf4`).
+8. **`reference/cache/` is not an allowed read directory**; only the consumed manifest artifacts are, as hashed files (content review). Lessons that read them stay cacheable.
+9. **CI was resumed at step 6** after site-only fixes rather than re-running the 7-hour notebook steps (item 7).
+
+### Follow-ups (aio-003b)
+- A `## Task` requirement route for aio-dl; lesson/review provenance paragraphs; the same-book unit link rewrite.
+- Optionally hash system reads (tzdata, fonts) so the 18 notebooks cache.
+- Runner packages, runnable classification, `check-asserts` and data downloads (the split).
