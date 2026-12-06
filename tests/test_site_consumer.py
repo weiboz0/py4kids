@@ -276,3 +276,32 @@ def test_odd_turtle_answer_md_renders(real_site_bundle):
     assert '<pre class="python answer-code">' in rendered
     assert re.search(r"import turtle", rendered)
     assert ":::" not in rendered
+
+
+AIO_ONLY_BOOK = {"content_model"}
+AIO_ONLY_BOOK_FILE = {"notation_md"}
+AIO_ONLY_ENTRY = {"review", "mocktest"}
+AIO_ONLY_ITEM = {"set", "type", "difficulty", "points", "day", "runnable"}
+AIO_ONLY_BLOCK = {"runnable", "images", "summary"}
+
+
+@pytest.mark.parametrize("book", REAL_BOOKS)
+def test_py4kids_bundles_emit_no_aio_fields(real_site_bundle, book):
+    """Schema 2.0.0 (plan aio-003 C): every new field is optional and never emitted for py4kids."""
+    bundle = real_site_bundle(book)
+    data = json.loads((bundle / "book.json").read_text(encoding="utf-8"))
+    assert not AIO_ONLY_BOOK & set(data["book"]) and not AIO_ONLY_BOOK_FILE & set(data)
+    assert all("entries" not in record for record in data["glossary"])
+    for record in data["entries"]:
+        assert record["kind"] != "mocktest"
+        entry = json.loads((bundle / record["file"]).read_text(encoding="utf-8"))
+        assert not AIO_ONLY_ENTRY & set(entry)
+        assert entry["lesson"] is None or set(entry["lesson"]) == {"blocks"}
+        blocks = [*(entry["lesson"] or {}).get("blocks", []), *entry["intro"], *entry["outro"]]
+        for item in entry["items"]:
+            assert item["kind"] not in ("practice", "mocktest")
+            assert not AIO_ONLY_ITEM & set(item)
+            assert "unlock" not in item["check"]
+            blocks += item["before"]
+        for block in blocks:
+            assert block["type"] != "answer-reveal" and not AIO_ONLY_BLOCK & set(block)

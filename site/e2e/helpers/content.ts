@@ -23,10 +23,21 @@ export interface Found {
   anchor: string;
 }
 
-/** Every item of every exported book. */
-export function allItems(): Found[] {
+/** Is `book` an aio book (`book.content_model: aio`, plan aio-003)? */
+export function isAioBook(book: string): boolean {
+  const data = JSON.parse(readFileSync(join(CONTENT, book, 'book.json'), 'utf-8')) as { book: { content_model?: string } };
+  return data.book.content_model === 'aio';
+}
+
+/**
+ * Every item of every exported book. The aio books' items (read-only, self-checked or MC; plan
+ * aio-003) are left out unless `aio` is set: the py4kids suites pick their items from here and test
+ * py4kids behaviour (Run, asserts, odd answers); e2e/aio.spec.ts picks the aio items.
+ */
+export function allItems(options: { aio?: boolean } = {}): Found[] {
   const out: Found[] = [];
   for (const book of readdirSync(CONTENT).sort()) {
+    if (!options.aio && isAioBook(book)) continue;
     const dir = join(CONTENT, book, 'entries');
     for (const file of readdirSync(dir).sort()) {
       const entry = JSON.parse(readFileSync(join(dir, file), 'utf-8')) as EntryFile;

@@ -1,0 +1,69 @@
+{
+ "book": {
+  "content_model": "aio",
+  "flags": {
+   "acsl": false,
+   "judge": false
+  },
+  "id": "aio-demo",
+  "subtitle": "A tiny hand-written aio bundle for the site tests",
+  "title": "AIO Demo Book"
+ },
+ "concepts": [
+  {
+   "category": "F1",
+   "id": "arrays",
+   "name": "Arrays"
+  },
+  {
+   "category": "F1",
+   "id": "mean",
+   "name": "Mean"
+  }
+ ],
+ "entries": [
+  {
+   "file": "entries/01-F1-demo.json",
+   "id": "01-F1-demo",
+   "kind": "unit",
+   "number": 1,
+   "title": "Scientific Python Demo"
+  },
+  {
+   "file": "entries/r1-001.json",
+   "id": "r1-001",
+   "kind": "mocktest",
+   "number": null,
+   "title": "Mock Test r1-001"
+  },
+  {
+   "file": "entries/r2-001.json",
+   "id": "r2-001",
+   "kind": "mocktest",
+   "number": null,
+   "title": "Mock Test r2-001"
+  }
+ ],
+ "glossary": [
+  {
+   "concept": "arrays",
+   "definition_md": "A grid of numbers.",
+   "entries": [
+    "01-F1-demo"
+   ],
+   "term": "array",
+   "units": []
+  }
+ ],
+ "notation_md": "# Notation\n\n$x$ is a vector; $\\lVert x \\rVert$ is its length.\n",
+ "pdfs": null,
+ "reference_md": "",
+ "release": {
+  "content_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "tag": "unreleased"
+ },
+ "schema_version": "2.0.0",
+ "settings": {
+  "lesson_heading": ""
+ }
+}

@@ -10,6 +10,7 @@ import type { GetStaticPaths } from 'astro';
 import Base from '../../../layouts/Base.astro';
 import { getBooks, type LoadedBook } from '../../../lib/bundle';
 import { slideDecks, type Deck } from '../../../lib/slide-view';
+import { OUTPUT_IMAGE_ALT } from '../../../lib/entry';
 import '../../../styles/slides.css';
 
 export const getStaticPaths = (() =>
@@ -48,6 +49,8 @@ const count = deck.slides.length;
             {slide.parts.map((part) =>
               part.kind === 'md' ? (
                 <div class={`slide-md slide-md-${part.type}`} set:html={part.html} />
+              ) : part.kind === 'title' ? (
+                <h2 class="slide-part-title">{part.title}</h2>
               ) : (
                 <figure class={`slide-block slide-block-${part.type}`}>
                   {part.label && <figcaption class="slide-label">{part.label}</figcaption>}
@@ -58,6 +61,11 @@ const count = deck.slides.length;
                     <div class="slide-output">
                       <p class="slide-output-label">Output</p>
                       <pre><code>{part.output}</code></pre>
+                    </div>
+                  )}
+                  {part.images.length > 0 && (
+                    <div class="slide-images">
+                      {part.images.map((src) => <img class="output-image" src={src} alt={OUTPUT_IMAGE_ALT} loading="lazy" />)}
                     </div>
                   )}
                 </figure>

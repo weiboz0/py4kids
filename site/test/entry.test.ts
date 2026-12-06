@@ -51,13 +51,13 @@ describe('blocks', () => {
   it('shows a code block with its stored output under "Output"', () => {
     const html = renderBlock(block('code', { code: "print('hi')\n", output: 'hi\n' }), 'H');
     expect(html).toContain('class="shiki');
-    expect(html).toContain('<p class="io-label">Output</p><pre class="output-text"><code>hi</code></pre>');
+    expect(html).toContain('<p class="io-label">Output</p><pre class="output-text" tabindex="0"><code>hi</code></pre>');
     expect(renderBlock(block('code', { code: 'x = 1' }), 'H')).not.toContain('Output');
   });
 
   it('escapes output and sample input', () => {
     const html = renderBlock(block('tryit', { code: 'print(input())', sample_input: '<b>', output: '<i>' }), 'H');
-    expect(html).toContain('<p class="io-label">Sample input</p><pre class="output-text"><code>&lt;b&gt;</code></pre>');
+    expect(html).toContain('<p class="io-label">Sample input</p><pre class="output-text" tabindex="0"><code>&lt;b&gt;</code></pre>');
     expect(html).toContain('&lt;i&gt;');
   });
 

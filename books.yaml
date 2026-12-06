@@ -18,6 +18,7 @@ books_version: 2
 #   acsl:        the ACSL season structure (design 009): the `acsl:` manifest block,
 #                curriculum/season.yaml and the acsl-check.
 #   site:        the learning-website export (design 012): export, classify and site-check.
+#                An `aio` book is exported by tools/aio/site_export.py (design 014 D7).
 #   labs:        real-simulator labs (design 013 §7.2): the `lab:` manifest key, a unit's
 #                labs/real-sim.ipynb, curriculum/labs.yaml and the lab-check.
 #
@@ -118,6 +119,7 @@ books:
   aio_round: 1
   dependency_group: aio
   publication: true
+  site: true
 - id: aio-dl
   number: 4
   root: aio-dl
@@ -129,3 +131,4 @@ books:
   aio_round: 2
   dependency_group: aio
   publication: true
+  site: true

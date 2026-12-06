@@ -134,7 +134,7 @@ def test_registry_feature_flags_are_booleans():
         "judge": ["usaco-bronze", "acsl"],
         "patterns": ["python-projects"],
         "acsl": ["acsl"],
-        "site": ["python-projects", "python-concepts", "usaco-bronze", "acsl"],
+        "site": ["python-projects", "python-concepts", "usaco-bronze", "acsl", "aio-ml", "aio-dl"],
         "labs": ["roar"],
     }
 
@@ -241,7 +241,7 @@ def make_registry(tmp_path: Path, books: list[dict]) -> Path:
 
 def test_site_flag_books():
     assert books_with_flag(REPO, "site") == [
-        "python-projects", "python-concepts", "usaco-bronze", "acsl",
+        "python-projects", "python-concepts", "usaco-bronze", "acsl", "aio-ml", "aio-dl",
     ]
 
 
@@ -250,7 +250,8 @@ def test_site_config_real_books():
         assert site_config_errors(REPO, book) == []
         config = site_config(REPO, book)
         if content_model(REPO, book) != "py4kids":
-            continue  # an aio site book starts `proposed` (design 014 D7); not yet flagged
+            assert config.classification == "proposed"  # aio-004/005 confirm (design 014 D7)
+            continue
         assert config.classification == "confirmed"  # plan 102 flipped all four
         assert config.fixture_budget_kb == 130
 
@@ -355,10 +356,15 @@ def test_real_slide_allow_lists():
     allowed = {book: site_config(REPO, book).slides.allow for book in books_with_flag(REPO, "site")}
     assert {book: len(entries) for book, entries in allowed.items()} == {
         "python-projects": 2, "python-concepts": 0, "usaco-bronze": 4, "acsl": 8,
+        "aio-ml": 4, "aio-dl": 15,
     }
     for book, entries in allowed.items():
         for entry in entries:
-            assert entry.key.startswith(f"{book}/") and "/lesson/" in entry.key
+            assert entry.key.startswith(f"{book}/")
+            if content_model(REPO, book) == "py4kids":
+                assert "/lesson/" in entry.key
+            else:  # an aio lesson part's key: <book>/<unit>/<lesson stem>/<cell id> (plan aio-003)
+                assert len(entry.key.split("/")) == 4
             assert len(entry.reason) > 40
 
 
@@ -402,7 +408,7 @@ def test_registry_content_model_and_aio_round():
             continue
         assert not any(flag in book for flag in ("judge", "patterns", "acsl", "labs")), book_id
         assert book.get("publication") is True, book_id  # aio editions (design 014 D6, plan aio-002)
-        assert "site" not in book, book_id  # not yet (aio-003)
+        assert book.get("site") is True, book_id  # the website (design 014 D7, plan aio-003)
     text = (REPO / "books.yaml").read_text(encoding="utf-8")
     assert "`content_model`" in text and "`aio_round`" in text  # documented in the header
 
@@ -482,7 +488,7 @@ def test_ci_local_step1_accepts_the_real_registry():
         cwd=REPO, capture_output=True, text=True, check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert "aio-ml publication\n" in result.stdout and "aio-dl publication\n" in result.stdout
+    assert "aio-ml publication site\n" in result.stdout and "aio-dl publication site\n" in result.stdout
 
 
 def test_ci_local_step1_accepts_valid_models(tmp_path):

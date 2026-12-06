@@ -16,13 +16,18 @@
  *   5. reload offline again: the progress persists (the card, the lesson run, and the self-check's
  *      event and ticked checklist).
  * The books are separate tests (one fresh browser context each).
+ * The aio books (plan aio-003, `AIO_BOOKS`) have read-only code: step 3 reads a lesson and checks
+ * that its code shows with no Run, and their self-check items are ticked without a run (their
+ * answers unlock on the checklist alone); everything else is the same.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { CONTENT, cpython, fixturePairs, lookupProgram, allItems, type Found } from '../e2e/helpers/content';
+import { lessonParts } from '../src/lib/lesson-blocks';
+import type { EntryFile } from '../src/lib/types';
 import { loadClient, type Browserside } from '../e2e/helpers/runner';
-import { BOOKS, stores } from '../e2e/helpers/site';
+import { AIO_BOOKS, BOOKS, stores } from '../e2e/helpers/site';
 import { check, open, setCode } from '../e2e/helpers/practice';
 import { RUNNER_URL } from '../e2e/helpers/env';
 import { assertAllowlisted, assertOfflineContract, downloadBook, NetLog, RUNNER_ORIGIN, SITE_ORIGIN } from './helpers';
@@ -37,8 +42,20 @@ interface Block {
   files: string[];
 }
 
+const isAio = (book: string) => book in AIO_BOOKS;
+
+/** An aio lesson's read-only code block (plan aio-003): the lesson in titled parts, its first code block. */
+function readOnlyBlock(book: string): { entry: string; block: Block } {
+  const id = AIO_BOOKS[book]!.lesson;
+  const entry = JSON.parse(readFileSync(join(CONTENT, book, 'entries', `${id}.json`), 'utf-8')) as EntryFile;
+  const block = lessonParts(entry.lesson).flatMap((p) => p.blocks).find((b) => b.type === 'code');
+  if (!block) throw new Error(`${book}: no code block in ${id}`);
+  return { entry: id, block };
+}
+
 /** A lesson cell of `book` that runs on its own and prints a known output (the plan's lesson first). */
 function lessonBlock(book: string): { entry: string; block: Block } {
+  if (isAio(book)) return readOnlyBlock(book);
   const files = readdirSync(join(CONTENT, book, 'entries')).sort();
   const preferred = `${BOOKS[book]!.lesson}.json`;
   for (const file of [preferred, ...files.filter((f) => f !== preferred)]) {
@@ -54,7 +71,7 @@ function lessonBlock(book: string): { entry: string; block: Block } {
 /** One item per check kind the book has (a small fixtures item, so a fresh worker per case stays quick). */
 function itemsByKind(book: string): Map<string, Found> {
   const out = new Map<string, Found>();
-  const items = allItems().filter((f) => f.book === book);
+  const items = allItems({ aio: true }).filter((f) => f.book === book);
   const size = (f: Found) => fixturePairs(f).reduce((n, c) => n + c.input.length + c.output.length, 0);
   for (const f of items) {
     const kind = f.item.check.kind;
@@ -96,16 +113,20 @@ async function checkOffline(page: Page, kind: string, found: Found): Promise<str
       return verdict;
     }
     case 'self-check': {
-      // The whole self-check: run the code, then tick every box of the checklist.
-      await setCode(page, item, 'print("made offline")\n');
-      await item.locator('[data-run-item]').click();
-      await expect(item.locator('[data-result] .io-output code')).toHaveText('made offline', { timeout: 90_000 });
+      // The whole self-check: run the code (a read-only aio item has no Run), then tick every box.
+      if (found.item.runnable === false) {
+        await expect(item.locator('[data-run-item]')).toHaveCount(0);
+      } else {
+        await setCode(page, item, 'print("made offline")\n');
+        await item.locator('[data-run-item]').click();
+        await expect(item.locator('[data-result] .io-output code')).toHaveText('made offline', { timeout: 90_000 });
+      }
       const boxes = selfCheckBoxes(item);
       const count = await boxes.count();
       expect(count, `${found.item.key}: a checklist`).toBeGreaterThan(0);
       for (let i = 0; i < count; i++) await boxes.nth(i).check();
       await expect.poll(async () => lastChecklist(await stores(page), found.item.key), { timeout: 30_000 }).toEqual(Array(count).fill(true));
-      return `ran, ${count} ticked`;
+      return `${found.item.runnable === false ? 'read-only' : 'ran'}, ${count} ticked`;
     }
     case 'predict':
     case 'answer': {
@@ -153,7 +174,7 @@ async function answerCard(page: Page, book: string): Promise<void> {
   await expect.poll(async () => ((await stores(page)).events ?? []).filter((e) => e.kind === 'card' && e.book === book).length).toBe(1);
 }
 
-for (const book of Object.keys(BOOKS)) {
+for (const book of [...Object.keys(BOOKS), ...Object.keys(AIO_BOOKS)]) {
   test(`offline end to end, ${book}: download, servers stopped, lesson run, a check of every kind, a card, the hang, persistence`, async ({ page, context, servers }) => {
     test.setTimeout(600_000);
     const log = new NetLog(context);
@@ -175,14 +196,21 @@ for (const book of Object.keys(BOOKS)) {
     await expect(page.locator('[data-offline-book] [data-offline-status]')).toHaveText('Available offline.', { timeout: 30_000 });
     expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
 
-    // 3. Read a lesson and run one of its cells.
+    // 3. Read a lesson and run one of its cells (an aio lesson's code is read-only: shown, no Run).
     await page.locator(`a.contents-title[href="/${book}/${lesson.entry}/"]`).click();
     await expect(page).toHaveURL(`/${book}/${lesson.entry}/`);
     await expect(page.locator('article.lesson .block').first()).toBeVisible();
-    const holder = page.locator(`[data-run][data-key="${lesson.block.key}"]`);
-    await holder.scrollIntoViewIfNeeded();
-    await holder.locator('[data-lesson-run]').click();
-    await expect(holder.locator('[data-run-output] .io-output code')).toHaveText(lesson.block.output!.replace(/\n$/, ''), { timeout: 90_000 });
+    if (isAio(book)) {
+      const shown = page.locator(`article.lesson [data-key="${lesson.block.key}"]`);
+      await shown.scrollIntoViewIfNeeded();
+      await expect(shown.locator('pre.shiki')).toBeVisible();
+      await expect(page.locator('[data-lesson-run]')).toHaveCount(0);
+    } else {
+      const holder = page.locator(`[data-run][data-key="${lesson.block.key}"]`);
+      await holder.scrollIntoViewIfNeeded();
+      await holder.locator('[data-lesson-run]').click();
+      await expect(holder.locator('[data-run-output] .io-output code')).toHaveText(lesson.block.output!.replace(/\n$/, ''), { timeout: 90_000 });
+    }
 
     // ... one exercise of each check kind the book has ...
     const verdicts: string[] = [];
@@ -213,7 +241,7 @@ for (const book of Object.keys(BOOKS)) {
       cards: (s.cards ?? []).filter((c) => c.book === book).length,
     });
     const kept = mine(before);
-    expect(kept.events.some((e) => e.startsWith('lesson-run '))).toBe(true);
+    expect(kept.events.some((e) => e.startsWith('lesson-run '))).toBe(!isAio(book));
     expect(kept.events.filter((e) => e.startsWith('card ')).length).toBe(1);
     expect(kept.cards).toBe(1);
     await page.goto(`/${book}/`);

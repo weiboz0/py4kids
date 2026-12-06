@@ -1,0 +1,64 @@
+---
+/**
+ * A mock test's page `/<book>/<entry>/` (plan aio-003 F.6; design 014 D7): its total points, time
+ * and instructions, the test's introduction, then every problem grouped by day (a one-day test has
+ * no day headings), each with its points and attemptable as a self-check (the check island,
+ * src/scripts/practice.ts). No reveal: a mock-test item never ships an answer, and the page says
+ * that data files and solutions are not online. All bundle data comes through mocktestView
+ * (site/src/lib/entry.ts). Its script renders only where this component renders (mock tests).
+ */
+import Base from '../layouts/Base.astro';
+import PracticeItem from './PracticeItem.astro';
+import type { LoadedBook } from '../lib/bundle';
+import { MOCKTEST_LINE, mocktestView, READ_ONLY_LINE, REPORT_LABEL } from '../lib/entry';
+import '../styles/checks.css';
+
+interface Props {
+  book: LoadedBook;
+  entryId: string;
+}
+
+const { book, entryId } = Astro.props;
+const view = mocktestView(book, entryId);
+---
+<Base title={view.title} book={book}>
+  <p class="crumbs"><a href={view.bookHref} data-pagefind-meta="book" data-pagefind-filter="book">{view.bookTitle}</a></p>
+  <p class="entry-kind">Mock test</p>
+  <h1 class="entry-title" data-pagefind-meta="title">{view.title}</h1>
+  <div class="mocktest" data-mocktest data-pagefind-body>
+    <dl class="mocktest-facts">
+      <div><dt>Total</dt><dd data-mocktest-total>{view.totalPoints}</dd></div>
+      <div><dt>Time</dt><dd data-mocktest-time>{view.time}</dd></div>
+      <div><dt>Problems</dt><dd>{view.problemCount}</dd></div>
+    </dl>
+    <p class="mocktest-note" data-mocktest-note>{MOCKTEST_LINE}</p>
+    <p class="read-only-note">{READ_ONLY_LINE}</p>
+    {view.instructions.length > 0 && (
+      <section class="mocktest-instructions" aria-labelledby="mocktest-instructions-h">
+        <h2 id="mocktest-instructions-h">Instructions</h2>
+        <ul>
+          {view.instructions.map((html) => <li><Fragment set:html={html} /></li>)}
+        </ul>
+      </section>
+    )}
+    {view.intro.length > 0 && <div class="mocktest-intro">{view.intro.map((html) => <Fragment set:html={html} />)}</div>}
+    {view.days.map((day) =>
+      day.heading ? (
+        <section class="mocktest-day" data-mocktest-day={day.day} aria-labelledby={`day-${day.day}-h`}>
+          <h2 id={`day-${day.day}-h`}>{day.heading}</h2>
+          {day.items.map((item) => <PracticeItem item={item} level={3} />)}
+        </section>
+      ) : (
+        <section class="mocktest-day" data-mocktest-day={day.day} aria-labelledby="problems-h">
+          <h2 id="problems-h">Problems</h2>
+          {day.items.map((item) => <PracticeItem item={item} level={3} />)}
+        </section>
+      ),
+    )}
+  </div>
+  <p class="report"><a href={view.reportHref}>{REPORT_LABEL}</a></p>
+</Base>
+
+<script>
+  import '../scripts/practice.ts';
+</script>

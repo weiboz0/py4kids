@@ -9,8 +9,10 @@
  */
 
 import type { LoadedBook } from './bundle';
-import { buildSlides, slideKeys, type MdUnit, type SlideKind } from './slides';
-import { highlightCode, renderMarkdown } from './markdown';
+import { buildLessonSlides, slideKeys, type MdUnit, type SlideKind } from './slides';
+import { lessonParts } from './lesson-blocks';
+import { fileUrl } from './checks';
+import { focusableMath, highlightCode, renderMarkdown } from './markdown';
 import { turtleSvg } from './turtle';
 import type { BlockType } from './types';
 
@@ -32,9 +34,17 @@ export interface DeckCodePart {
   output: string | null;
   /** An inline SVG drawing for a turtle figure, else null. */
   svg: string | null;
+  /** Same-origin URLs of the block's export-time output images (aio), in order. */
+  images: string[];
 }
 
-export type DeckPart = DeckMdPart | DeckCodePart;
+/** A lesson part's title slide (aio lessons in titled parts). */
+export interface DeckTitlePart {
+  kind: 'title';
+  title: string;
+}
+
+export type DeckPart = DeckMdPart | DeckCodePart | DeckTitlePart;
 
 export interface DeckSlide {
   kind: SlideKind;
@@ -58,8 +68,9 @@ export interface Deck {
  * Markdown pipeline (`markdown.ts`): units rejoin as paragraphs, so a run of list items forms one
  * list, and raw HTML is escaped, never interpreted.
  */
-export function renderSlideMarkdown(units: readonly MdUnit[]): string {
-  return renderMarkdown(units.map((u) => u.md).join('\n\n'));
+export function renderSlideMarkdown(units: readonly MdUnit[], focusMath = false): string {
+  const html = renderMarkdown(units.map((u) => u.md).join('\n\n'));
+  return focusMath ? focusableMath(html) : html;
 }
 
 const LABELS: Partial<Record<BlockType, string>> = {
@@ -74,8 +85,8 @@ const LABELS: Partial<Record<BlockType, string>> = {
 export function slideDecks(book: LoadedBook): Deck[] {
   const decks: Deck[] = [];
   for (const { record, data } of book.entries) {
-    const blocks = data.lesson?.blocks ?? [];
-    const slides = buildSlides(blocks);
+    const slides = buildLessonSlides(lessonParts(data.lesson));
+    const aio = book.book.book.content_model === 'aio';
     if (slides.length === 0) continue;
     const keys = slideKeys(slides);
     const readingHref = `/${book.id}/${record.id}/`;
@@ -89,7 +100,8 @@ export function slideDecks(book: LoadedBook): Deck[] {
         kind: slide.kind,
         key: keys[i]!,
         parts: slide.parts.map((part): DeckPart => {
-          if (part.kind === 'md') return { kind: 'md', type: part.type, html: renderSlideMarkdown(part.units) };
+          if (part.kind === 'md') return { kind: 'md', type: part.type, html: renderSlideMarkdown(part.units, aio) };
+          if (part.kind === 'title') return { kind: 'title', title: part.title };
           const b = part.block;
           return {
             kind: 'code',
@@ -99,6 +111,7 @@ export function slideDecks(book: LoadedBook): Deck[] {
             codeHtml: highlightCode(b.code ?? '', 'python'),
             output: b.output ?? null,
             svg: b.figure ? turtleSvg(b.figure, `Drawing for ${record.title}, slide ${i + 1}`) : null,
+            images: (b.images ?? []).map((path) => fileUrl(book.id, path)),
           };
         }),
       })),

@@ -6,10 +6,10 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { bookPage, glossaryView, PDF_EDITIONS, referenceView } from '../src/lib/book-page';
+import { bookPage, glossaryView, notationView, PDF_EDITIONS, referenceView } from '../src/lib/book-page';
 import { loadBook, loadBooks, repoRoot } from '../src/lib/bundle';
 import { codeCss } from '../src/lib/markdown';
-import { warmPipeline } from '../src/lib/entry';
+import { readingView, warmPipeline } from '../src/lib/entry';
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'bundles', 'demo');
 const CONTENT = join(repoRoot(), 'site', 'content');
@@ -63,7 +63,7 @@ describe('bookPage', () => {
       practice: { href: '/demo/checkpoint-01-demo/practice/', label: 'Questions', count: 1 },
       slidesHref: null,
     });
-    expect(page.counts).toEqual({ unit: 1, checkpoint: 1, project: 0 });
+    expect(page.counts).toEqual({ unit: 1, checkpoint: 1, project: 0, mocktest: 0 });
     expect(page.glossaryHref).toBe('/demo/glossary/');
     expect(page.referenceHref).toBe('/demo/reference/');
   });
@@ -139,7 +139,11 @@ describe('referenceView', () => {
     warmPipeline(realBooks);
     const css = codeCss();
     for (const book of realBooks) {
-      const html = referenceView(book).html + glossaryView(book).terms.map((t) => t.html).join('');
+      // An aio book has no quick reference (its notation page and lessons carry its code).
+      const aio = book.book.book.content_model === 'aio';
+      const html = aio
+        ? notationView(book).html + readingView(book, book.book.entries[0]!.id).blocks.join('')
+        : referenceView(book).html + glossaryView(book).terms.map((t) => t.html).join('');
       const used = [...html.matchAll(/class="([^"]*)"/g)].flatMap((m) => m[1]!.split(/\s+/)).filter((c) => c.startsWith('sh-'));
       expect(used.length, book.id).toBeGreaterThan(0);
       for (const name of new Set(used)) expect(css, `${book.id}: ${name}`).toContain(`.${name}{`);

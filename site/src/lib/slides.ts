@@ -23,7 +23,9 @@
  *   when the pair stays within `maxWords`; otherwise it becomes its own slide(s);
  * - a block whose cell is tagged `slide-break` starts a new slide (a cell split into several
  *   blocks breaks once, before its first block); `slide-skip` leaves the cell's blocks out of
- *   the slides (they still show in the reading view).
+ *   the slides (they still show in the reading view);
+ * - a lesson in titled parts (aio, `buildLessonSlides`) breaks at every part boundary, and each
+ *   part opens with a title slide (its title; keyed `<first block key>#part`).
  *
  * The two limits: `maxWords` is the packing budget; `maxUnitWords`, `maxTableRows` and
  * `maxCodeLines` are the failure limits the audit enforces. A unit between the two word limits
@@ -32,6 +34,7 @@
  * This module is pure (no file system) and reads bundle data only through `Block`.
  */
 
+import type { LessonPart } from './lesson-blocks';
 import type { Block, BlockType, ProseBlockType } from './types';
 
 export interface SlideLimits {
@@ -171,9 +174,10 @@ export function splitUnits(md: string): MdUnit[] {
 /** A piece of one block on a slide: some of a prose-like block's units, or a whole code block. */
 export type SlidePart =
   | { kind: 'md'; key: string; type: ProseBlockType; units: MdUnit[]; md: string }
-  | { kind: 'block'; key: string; block: Block };
+  | { kind: 'block'; key: string; block: Block }
+  | { kind: 'title'; key: string; title: string };
 
-export type SlideKind = 'prose' | 'notice' | 'code' | 'tryit' | 'demo' | 'figure';
+export type SlideKind = 'prose' | 'notice' | 'code' | 'tryit' | 'demo' | 'figure' | 'title';
 
 export interface Slide {
   kind: SlideKind;
@@ -197,7 +201,7 @@ function slideKindOf(type: BlockType): SlideKind {
 }
 
 const isCodeSlide = (s: Slide | undefined): s is Slide =>
-  s !== undefined && s.kind !== 'prose' && s.kind !== 'notice';
+  s !== undefined && s.kind !== 'prose' && s.kind !== 'notice' && s.kind !== 'title';
 
 /** Words a code block puts on its slide: tokens of its code and its stored output. */
 export function codeWords(block: Block): number {
@@ -227,7 +231,8 @@ export function buildSlides(blocks: readonly Block[], limits: Partial<SlideLimit
   let pending: { block: Block; units: MdUnit[] } | null = null;
   let previousCell: string | null = null;
 
-  const visible = blocks.filter((b) => !b.tags.includes(SLIDE_SKIP));
+  // An answer-reveal stays a collapsed page block: on a slide it would be an empty code slide.
+  const visible = blocks.filter((b) => !b.tags.includes(SLIDE_SKIP) && b.type !== 'answer-reveal');
   const cellOf = (b: Block) => b.key.split('#')[0]!;
   const breaksBefore = (b: Block, prevCell: string | null) =>
     b.tags.includes(SLIDE_BREAK) && cellOf(b) !== prevCell;
@@ -310,6 +315,26 @@ export function buildSlides(blocks: readonly Block[], limits: Partial<SlideLimit
   return slides;
 }
 
+/** The title slide's key suffix: `<first block key of the part>#part`. */
+export const PART_SUFFIX = '#part';
+
+/**
+ * A lesson's slides from its parts (`lessonParts`). One untitled part (a py4kids lesson) is exactly
+ * `buildSlides` of its blocks. Titled parts (aio) each pack on their own, so slides break at every
+ * part boundary, and each part with blocks opens with a title slide.
+ */
+export function buildLessonSlides(parts: readonly LessonPart[], limits: Partial<SlideLimits> = {}): Slide[] {
+  const slides: Slide[] = [];
+  for (const part of parts) {
+    const first = part.blocks[0];
+    if (part.title !== null && first !== undefined) {
+      slides.push({ kind: 'title', parts: [{ kind: 'title', key: `${first.key}${PART_SUFFIX}`, title: part.title }], words: 0 });
+    }
+    slides.push(...buildSlides(part.blocks, limits));
+  }
+  return slides;
+}
+
 /**
  * Each slide's identifier: the `item_key` of its `slide` progress event (plan 103 content review,
  * [sol] 2). A slide is named by its first block. A long block can be split across several
@@ -371,10 +396,8 @@ export interface BookAudit {
   staleAllow: string[];
 }
 
-export interface AuditEntry {
-  id: string;
-  blocks: readonly Block[];
-}
+/** One entry's lesson: its blocks (one untitled part) or its parts (`lessonParts`). */
+export type AuditEntry = { id: string; blocks: readonly Block[] } | { id: string; parts: readonly LessonPart[] };
 
 /** Audit one book's lessons against its limits and allow list. */
 export function auditBook(book: string, entries: readonly AuditEntry[], config: SlideConfig): BookAudit {
@@ -390,11 +413,12 @@ export function auditBook(book: string, entries: readonly AuditEntry[], config: 
     findings.push(reason === undefined ? f : { ...f, allowed: reason });
   };
   for (const entry of entries) {
-    const slides = buildSlides(entry.blocks, config);
+    const slides = 'parts' in entry ? buildLessonSlides(entry.parts, config) : buildSlides(entry.blocks, config);
     count += slides.length;
     for (const slide of slides) {
       if (slide.kind === 'notice') noticeSlides += 1;
       for (const part of slide.parts) {
+        if (part.kind === 'title') continue;
         if (part.kind === 'block') {
           const lines = codeLines(part.block);
           if (lines > config.maxCodeLines) {

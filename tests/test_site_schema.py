@@ -189,7 +189,7 @@ def test_schemas_are_valid_2020_12():
     assert BUNDLE["$schema"] == "https://json-schema.org/draft/2020-12/schema"
     assert EVENT["$schema"] == "https://json-schema.org/draft/2020-12/schema"
     assert BUNDLE["$id"] == f"py4kids/bundle/{SCHEMA_VERSION}"
-    assert SCHEMA_VERSION == "1.1.0"
+    assert SCHEMA_VERSION == "2.0.0"
 
 
 def _objects(node):
@@ -477,3 +477,250 @@ def test_progress_export_rejects():
     ]
     for instance in bad:
         assert export_errors(instance), instance
+
+
+# --- schema 2.0.0: the aio books (plan aio-003 Phase C) ---------------------------------------
+
+AIO_UNITS = ["06-C1-ml-fundamentals", "14-F7-kernels-convex-optimization", "01-F1-scientific-python",
+             "B2-019-attention-transformers", "B2-024-gpu-scientific-ml-capstone"]
+
+
+def _real_aio_ids() -> list[str]:
+    root = Path(__file__).resolve().parents[1]
+    ids = [path.name for book in ("aio-ml", "aio-dl") for path in sorted((root / book / "units").iterdir())
+           if (path / "manifest.yaml").is_file()]
+    ids += [path.name for book in ("aio-ml", "aio-dl") for path in sorted((root / book / "mocktests").iterdir())
+            if (path / "manifest.yaml").is_file()]
+    return ids
+
+
+def test_entry_ids_accept_aio_and_py4kids():
+    ids = _real_aio_ids()
+    assert len(ids) == 19 + 6 + 2
+    for entry_id in [*ids, *AIO_UNITS, "unit-01-x", "checkpoint-02-y", "project-01-arcade-night"]:
+        assert is_valid(entry_id, definition="entry_id"), entry_id
+    for bad in ["r1-01", "b2-019-x", "R1-001", "6-C1-x", "06-c1-x", "06-C1", "B2-19-x", "unit-01-X"]:
+        assert not is_valid(bad, definition="entry_id"), bad
+
+
+def test_entries_file_pattern_widened():
+    doc = book_json()
+    for entry_id, kind in [("06-C1-ml-fundamentals", "unit"), ("B2-019-attention-transformers", "unit"),
+                           ("r1-001", "mocktest")]:
+        doc["entries"].append({"id": entry_id, "kind": kind, "title": "T", "number": None,
+                               "file": f"entries/{entry_id}.json"})
+    assert errors(doc, definition="book_file") == []
+    for bad in ["entries/r1-01.json", "entries/b2-019-x.json", "entries/06-C1-x.txt"]:
+        broken = copy.deepcopy(doc)
+        broken["entries"][-1]["file"] = bad
+        assert not is_valid(broken, definition="book_file"), bad
+
+
+def test_book_content_model_and_notation_optional():
+    doc = book_json()
+    assert "content_model" not in doc["book"] and "notation_md" not in doc
+    doc["book"]["content_model"] = "aio"
+    doc["notation_md"] = "# Notation\n"
+    assert errors(doc, definition="book_file") == []
+    doc["book"]["content_model"] = "py4kids"
+    assert is_valid(doc, definition="book_file")
+    doc["book"]["content_model"] = "other"
+    assert not is_valid(doc, definition="book_file")
+
+
+def test_glossary_entries_for_aio_records():
+    doc = book_json()
+    record = {"term": "Overfitting", "definition_md": "Memorising.", "concept": "base-conversion",
+              "units": [], "entries": ["06-C1-ml-fundamentals"]}
+    doc["glossary"].append(record)
+    assert errors(doc, definition="book_file") == []
+    doc["glossary"][-1] = {**record, "entries": []}
+    assert not is_valid(doc, definition="book_file")
+    doc["glossary"][-1] = {k: v for k, v in record.items() if k != "entries"}  # py4kids: units needed
+    assert not is_valid(doc, definition="book_file")
+    doc["glossary"][-1] = {**record, "entries": ["r1-01"]}
+    assert not is_valid(doc, definition="book_file")
+
+
+def aio_block(key, type_, **fields):
+    return block(key, type_, **fields)
+
+
+AIO_KEY = "aio-ml/06-C1-ml-fundamentals"
+
+
+def practice_item(set_="A", **fields) -> dict:
+    item = {
+        "key": f"{AIO_KEY}/p01/2e010d64", "kind": "practice", "number": 1, "label": "C1-p01",
+        "title": "Practice p01", "division": [], "stretch": False, "concepts": [],
+        "statement_md": "Pick one.", "starter": 'answer_p01 = "?"', "files": [],
+        "check": {"kind": "self-check", "requirements": ["I worked the problem"], "turtle": False,
+                  "confirmed": False, "unlock": "checklist"},
+        "answer_visibility": "none", "before": [], "runnable": False,
+        "set": set_, "type": "drill", "difficulty": "intro",
+    }
+    item.update(fields)
+    return item
+
+
+def mock_item(**fields) -> dict:
+    item = {
+        "key": "aio-ml/r1-001/p01/theory", "kind": "mocktest", "number": 1, "label": "Problem 1",
+        "title": "Problem 1", "division": [], "stretch": False, "concepts": [],
+        "statement_md": "Answer every part.", "starter": "", "files": [],
+        "check": {"kind": "self-check", "requirements": ["Part 1", "Part 2"], "turtle": False,
+                  "confirmed": False, "unlock": "checklist"},
+        "answer_visibility": "none", "before": [], "runnable": False, "points": 50,
+    }
+    item.update(fields)
+    return item
+
+
+def test_item_kinds_practice_and_mocktest():
+    assert errors(practice_item(), definition="item") == []
+    assert errors(mock_item(), definition="item") == []
+    assert errors(mock_item(day=2), definition="item") == []
+    assert not is_valid({**practice_item(), "kind": "bogus"}, definition="item")
+
+
+def test_reveal_rule_per_kind():
+    reveal = {"answer_visibility": "after-attempt", "answer_md": "**Answer.** B"}
+    assert errors(practice_item("A", **reveal), definition="item") == []
+    assert errors(practice_item("A", number=2, **reveal), definition="item") == []  # no odd rule
+    assert not is_valid(practice_item("B", **reveal), definition="item")
+    assert not is_valid(practice_item("C", **reveal), definition="item")
+    assert not is_valid(mock_item(**reveal), definition="item")
+    no_md = practice_item("A", answer_visibility="after-attempt")
+    assert not is_valid(no_md, definition="item")
+    assert not is_valid(practice_item("B", answer_md="x"), definition="item")  # md without reveal
+    # the py4kids odd-unit rule is unchanged
+    odd = unit_entry()["items"][0]
+    assert is_valid(odd, definition="item")
+    assert not is_valid({**odd, "number": 2}, definition="item")
+    for kind in ("challenge", "checkpoint", "project"):
+        assert not is_valid({**odd, "kind": kind}, definition="item"), kind
+
+
+def test_answer_check_on_practice_needs_set_a():
+    answer = {"kind": "answer", "hash": HASH, "turtle": False, "confirmed": False,
+              "answer_format": {"case": "insensitive", "hint": "One letter, A–E"}}
+    assert errors(practice_item("A", check=answer), definition="item") == []
+    assert not is_valid(practice_item("B", check=answer), definition="item")
+    assert errors(practice_item("A", check=answer, also_check=["Part B: explain"]),
+                  definition="item") == []
+
+
+def test_set_type_difficulty_points_day_rules():
+    for field in ("set", "type", "difficulty"):
+        missing = practice_item()
+        del missing[field]
+        assert not is_valid(missing, definition="item"), field
+        assert not is_valid(mock_item(**{field: practice_item()[field]}), definition="item"), field
+        unit = {**unit_entry()["items"][1], field: practice_item()[field]}
+        assert not is_valid(unit, definition="item"), field
+    assert not is_valid(practice_item(set="D"), definition="item")
+    assert not is_valid(practice_item(difficulty="hard"), definition="item")
+    no_points = mock_item()
+    del no_points["points"]
+    assert not is_valid(no_points, definition="item")
+    assert not is_valid(practice_item(points=5), definition="item")
+    assert not is_valid(practice_item(day=1), definition="item")
+    assert not is_valid({**unit_entry()["items"][1], "day": 1}, definition="item")
+    assert not is_valid(mock_item(day=0), definition="item")
+    assert is_valid({**unit_entry()["items"][1], "runnable": False}, definition="item")
+
+
+def test_check_self_unlock():
+    good = {**check("self-check"), "unlock": "checklist"}
+    assert errors(good, definition="check") == []
+    assert not is_valid({**good, "unlock": "run"}, definition="check")
+    assert not is_valid({**check("answer"), "unlock": "checklist"}, definition="check")
+
+
+def test_blocks_runnable_images_answer_reveal():
+    code = aio_block(f"{AIO_KEY}/lesson/c1", "code", code="import torch", runnable=False,
+                     output="tensor([1])\n", images=[f"files/{AIO_KEY.split('/')[1]}/_outputs/{'a' * 64}.png"])
+    assert errors(code, definition="block") == []
+    assert not is_valid({**code, "runnable": "no"}, definition="block")
+    assert not is_valid({**code, "images": ["outputs/x.png"]}, definition="block")
+    reveal = aio_block(f"{AIO_KEY}/lesson/m3#2", "answer-reveal", md="1. B\n2. C", summary="Answers")
+    assert errors(reveal, definition="block") == []
+    assert not is_valid({k: v for k, v in reveal.items() if k != "summary"}, definition="block")
+    assert not is_valid({k: v for k, v in reveal.items() if k != "md"}, definition="block")
+    side = unit_entry()
+    side["intro"].append(reveal)
+    assert not is_valid(side, definition="entry_file")  # not a side block
+
+
+def aio_unit_entry() -> dict:
+    blocks = [aio_block(f"{AIO_KEY}/lesson/m1", "prose", md="Intro."),
+              aio_block(f"{AIO_KEY}/lesson/c1", "code", code="x = 1", runnable=False)]
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "entry": {"id": "06-C1-ml-fundamentals", "kind": "unit", "title": "Machine Learning Fundamentals"},
+        "lesson": {"parts": [{"title": "Overview", "blocks": blocks},
+                             {"title": "Learning and task types",
+                              "blocks": [aio_block(f"{AIO_KEY}/01-learning/m1", "prose", md="x")]}]},
+        "review": {"title": "Review", "blocks": [
+            aio_block(f"{AIO_KEY}/review/m1", "answer-reveal", md="A", summary="Answers")]},
+        "intro": [], "items": [practice_item()], "outro": [], "cards": [], "files": [],
+    }
+
+
+def mock_entry(days=1) -> dict:
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "entry": {"id": "r2-001", "kind": "mocktest", "title": "Mock Test r2-001"},
+        "lesson": None,
+        "mocktest": {"total_points": 300, "instructions": ["Answer every part."],
+                     "days": [{"day": d, "duration_minutes": 240} for d in range(1, days + 1)]},
+        "intro": [aio_block("aio-dl/r2-001/test/body", "prose", md="# Mock Test")],
+        "items": [mock_item(key="aio-dl/r2-001/p01/theory", day=1)], "outro": [], "cards": [],
+        "files": [],
+    }
+
+
+def test_lesson_parts_one_of():
+    assert errors(aio_unit_entry(), definition="entry_file") == []
+    entry = aio_unit_entry()
+    entry["lesson"]["parts"] = []
+    assert not is_valid(entry, definition="entry_file")
+    entry = aio_unit_entry()
+    entry["lesson"]["blocks"] = []  # blocks and parts together
+    assert not is_valid(entry, definition="entry_file")
+    entry = aio_unit_entry()
+    entry["lesson"]["parts"][0].pop("title")
+    assert not is_valid(entry, definition="entry_file")
+    assert errors(unit_entry(), definition="entry_file") == []  # py4kids blocks unchanged
+
+
+def test_review_and_mocktest_per_kind():
+    assert errors(mock_entry(1), definition="entry_file") == []
+    assert errors(mock_entry(2), definition="entry_file") == []
+    no_front = mock_entry()
+    del no_front["mocktest"]
+    assert not is_valid(no_front, definition="entry_file")
+    zero_days = mock_entry()
+    zero_days["mocktest"]["days"] = []
+    assert not is_valid(zero_days, definition="entry_file")
+    sections = mock_entry()
+    sections["mocktest"]["points_by_section"] = {"concept-block": 50}
+    assert not is_valid(sections, definition="entry_file")
+    on_unit = aio_unit_entry()
+    on_unit["mocktest"] = mock_entry()["mocktest"]
+    assert not is_valid(on_unit, definition="entry_file")
+    review_on_mock = mock_entry()
+    review_on_mock["review"] = aio_unit_entry()["review"]
+    assert not is_valid(review_on_mock, definition="entry_file")
+    review_on_checkpoint = unit_entry()
+    review_on_checkpoint["entry"]["kind"] = "checkpoint"
+    review_on_checkpoint["review"] = aio_unit_entry()["review"]
+    assert not is_valid(review_on_checkpoint, definition="entry_file")
+
+
+def test_schema_ids_agree_with_the_site():
+    root = Path(__file__).resolve().parents[1]
+    bundle_ts = (root / "site" / "src" / "lib" / "bundle.ts").read_text(encoding="utf-8")
+    assert f"export const SCHEMA_ID = 'py4kids/bundle/{SCHEMA_VERSION}';" in bundle_ts
+    types_ts = (root / "site" / "src" / "lib" / "types.ts").read_text(encoding="utf-8")
+    assert types_ts.count(f"schema_version: '{SCHEMA_VERSION}';") == 2

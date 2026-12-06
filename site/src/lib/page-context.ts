@@ -18,6 +18,8 @@ export const practiceHeading = (kind: EntryKind): string =>
 function pageLabel(kind: EntryKind, page: string | undefined): string {
   if (page === 'slides') return 'slides';
   if (page === 'practice') return practiceHeading(kind).toLowerCase();
+  if (page === 'review') return 'review';
+  if (kind === 'mocktest') return 'mock test';
   return kind === 'unit' ? 'lesson' : 'reading';
 }
 

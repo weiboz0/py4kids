@@ -1,0 +1,246 @@
+{
+ "cards": [
+  {
+   "concept": "arrays",
+   "definition_md": "A grid of numbers.",
+   "distractors": [],
+   "key": "aio-demo/back-matter/glossary/arrays",
+   "kind": "concept",
+   "mode": "flip",
+   "term": "array"
+  }
+ ],
+ "entry": {
+  "id": "01-F1-demo",
+  "kind": "unit",
+  "title": "Scientific Python Demo"
+ },
+ "files": [],
+ "intro": [],
+ "items": [
+  {
+   "answer_md": "**Explanation.** B builds an array.",
+   "answer_visibility": "after-attempt",
+   "before": [],
+   "check": {
+    "answer_format": {
+     "case": "insensitive",
+     "hint": "One letter, A–E"
+    },
+    "confirmed": false,
+    "hash": "sha256:25b5053e89436c2690bc262c5232093ac2943942ae449651982b5cfa35f3a61a",
+    "kind": "answer",
+    "turtle": false
+   },
+   "concepts": [
+    "arrays"
+   ],
+   "difficulty": "intro",
+   "division": [],
+   "files": [],
+   "key": "aio-demo/01-F1-demo/p01/a1b2c3d4",
+   "kind": "practice",
+   "label": "F1-p01",
+   "number": 1,
+   "runnable": false,
+   "set": "A",
+   "starter": "answer_p01 = \"?\"\n",
+   "statement_md": "Which is an array?\n\nA. 1\n\nB. `np.array([1])`\n\nRecord your choice in the code cell below.\n\n```python\nanswer_p01 = \"?\"\n```",
+   "stretch": false,
+   "title": "Practice p01",
+   "type": "mc"
+  },
+  {
+   "answer_md": "The mean is 2.",
+   "answer_visibility": "after-attempt",
+   "before": [],
+   "check": {
+    "confirmed": false,
+    "kind": "self-check",
+    "requirements": [
+     "I worked the problem and wrote down my answer"
+    ],
+    "turtle": false,
+    "unlock": "checklist"
+   },
+   "concepts": [
+    "mean"
+   ],
+   "difficulty": "core",
+   "division": [],
+   "files": [],
+   "key": "aio-demo/01-F1-demo/p02/e5f6a7b8",
+   "kind": "practice",
+   "label": "F1-p02",
+   "number": 2,
+   "runnable": false,
+   "set": "A",
+   "starter": "# YOUR CODE HERE\n",
+   "statement_md": "Compute the mean of `[1, 2, 3]`.\n\n```python\n# YOUR CODE HERE\n```",
+   "stretch": false,
+   "title": "Practice p02",
+   "type": "drill"
+  },
+  {
+   "answer_visibility": "none",
+   "before": [],
+   "check": {
+    "confirmed": false,
+    "kind": "self-check",
+    "requirements": [
+     "**Claim.** The mean of a constant array is that constant."
+    ],
+    "turtle": false,
+    "unlock": "checklist"
+   },
+   "concepts": [
+    "mean"
+   ],
+   "difficulty": "core",
+   "division": [],
+   "files": [],
+   "key": "aio-demo/01-F1-demo/p03/c9d0e1f2",
+   "kind": "practice",
+   "label": "F1-p03",
+   "number": 3,
+   "runnable": false,
+   "set": "B",
+   "starter": "",
+   "statement_md": "**Claim.** Prove that the mean of a constant array is that constant.",
+   "stretch": false,
+   "title": "Practice p03",
+   "type": "proof"
+  }
+ ],
+ "lesson": {
+  "parts": [
+   {
+    "blocks": [
+     {
+      "concepts": [],
+      "files": [],
+      "key": "aio-demo/01-F1-demo/lesson/ov1",
+      "md": "This unit shows arrays.",
+      "needs_prelude": false,
+      "prelude": [],
+      "probe": null,
+      "tags": [],
+      "type": "prose"
+     },
+     {
+      "code": "import numpy as np\nprint(\"ok\")\n",
+      "concepts": [],
+      "files": [],
+      "key": "aio-demo/01-F1-demo/lesson/ov2",
+      "needs_prelude": false,
+      "output": "ok\n",
+      "prelude": [],
+      "probe": null,
+      "runnable": false,
+      "tags": [],
+      "type": "code"
+     }
+    ],
+    "title": "Scientific Python Demo"
+   },
+   {
+    "blocks": [
+     {
+      "concepts": [],
+      "files": [],
+      "key": "aio-demo/01-F1-demo/01-arrays/s1",
+      "md": "## Making arrays\n\nAn array holds numbers in a grid.",
+      "needs_prelude": false,
+      "prelude": [],
+      "probe": null,
+      "tags": [],
+      "type": "prose"
+     },
+     {
+      "code": "a = np.array([1, 2, 3])\nprint(a)\nplt.plot(a)\n",
+      "concepts": [],
+      "files": [],
+      "images": [
+       "files/01-F1-demo/_outputs/e878950f8091ec010cf5cc723bdea027a8539cf7147cfea199c2f666232dcd4e.png"
+      ],
+      "key": "aio-demo/01-F1-demo/01-arrays/s2",
+      "needs_prelude": false,
+      "output": "[1 2 3]\n",
+      "prelude": [],
+      "probe": null,
+      "runnable": false,
+      "tags": [],
+      "type": "code"
+     },
+     {
+      "concepts": [],
+      "files": [],
+      "key": "aio-demo/01-F1-demo/01-arrays/s3",
+      "md": "**Checkpoint 1.** What is the sum of `a`?",
+      "needs_prelude": false,
+      "prelude": [],
+      "probe": null,
+      "tags": [],
+      "type": "prose"
+     },
+     {
+      "concepts": [],
+      "files": [],
+      "key": "aio-demo/01-F1-demo/01-arrays/s3#2",
+      "md": "**Checkpoint 1.** The sum is 6.",
+      "needs_prelude": false,
+      "prelude": [],
+      "probe": null,
+      "summary": "Checkpoint answers",
+      "tags": [],
+      "type": "answer-reveal"
+     }
+    ],
+    "title": "F1 Session 1 — Arrays"
+   }
+  ]
+ },
+ "outro": [],
+ "review": {
+  "blocks": [
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-demo/01-F1-demo/review/r1",
+    "md": "## Self-quiz\n\n1. What does `np.array` make?",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "code": "print(np.zeros(2))\n",
+    "concepts": [],
+    "files": [],
+    "key": "aio-demo/01-F1-demo/review/r2",
+    "needs_prelude": false,
+    "output": "[0. 0.]\n",
+    "prelude": [],
+    "probe": null,
+    "runnable": false,
+    "tags": [],
+    "type": "code"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-demo/01-F1-demo/review/r1#2",
+    "md": "1. An array.",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "summary": "Self-quiz answers",
+    "tags": [],
+    "type": "answer-reveal"
+   }
+  ],
+  "title": "Unit Review"
+ },
+ "schema_version": "2.0.0"
+}

@@ -308,8 +308,8 @@ def test_stale_cache_fails_the_timing_tie(turtle_demo, tmp_path):
     assert found == [f"FAIL: {EX1}: stale timing in {CACHE_DIR}/demo.json"]
 
 
-def test_schema_version_is_1_1_0():
-    assert SCHEMA_VERSION == "1.1.0"
+def test_schema_version_is_2_0_0():
+    assert SCHEMA_VERSION == "2.0.0"
 
 
 # --- the real books -----------------------------------------------------------------------------

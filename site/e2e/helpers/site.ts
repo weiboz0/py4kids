@@ -26,6 +26,23 @@ export const BOOKS: Record<string, BookPlan> = {
   acsl: { lesson: 'unit-08-boolean-algebra', turtle: false, selfCheck: false },
 };
 
+export interface AioBookPlan {
+  /** The unit whose lesson (in titled parts) the aio tests read. */
+  lesson: string;
+  /** Its mock test(s). */
+  mocktests: string[];
+}
+
+/**
+ * The aio books (plan aio-003; `content_model: aio`): read-only code, so no lesson runs and no
+ * code checks. Kept apart from BOOKS, whose journey runs code, answers typed predict cards and
+ * expects a py4kids lesson; e2e/aio.spec.ts and the offline suite read these.
+ */
+export const AIO_BOOKS: Record<string, AioBookPlan> = {
+  'aio-ml': { lesson: '06-C1-ml-fundamentals', mocktests: ['r1-001'] },
+  'aio-dl': { lesson: 'B2-019-attention-transformers', mocktests: ['r2-001'] },
+};
+
 export interface DeckCard {
   key: string;
   kind: 'predict' | 'concept';
@@ -55,6 +72,13 @@ export const TEMPLATES: Record<string, string> = {
   privacy: '/privacy/',
   terms: '/terms/',
   'math lesson (acsl unit 08)': '/acsl/unit-08-boolean-algebra/',
+  // Plan aio-003: the aio templates (lesson parts, read-only code, reveals, the new views).
+  'aio lesson': '/aio-ml/06-C1-ml-fundamentals/',
+  'aio practice': '/aio-ml/06-C1-ml-fundamentals/practice/',
+  'aio slides': '/aio-ml/06-C1-ml-fundamentals/slides/',
+  'aio review': '/aio-dl/B2-019-attention-transformers/review/',
+  'aio mock test (two days)': '/aio-dl/r2-001/',
+  'aio notation': '/aio-ml/notation/',
 };
 
 /** Wait until the page's own islands have run: the card deck, search, the slide player and the practice pager. */

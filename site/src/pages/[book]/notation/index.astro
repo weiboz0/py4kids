@@ -1,0 +1,27 @@
+---
+/**
+ * The book's notation page `/<book>/notation/` (plan aio-003 F.6): its `notation_md` (an aio
+ * book's back-matter/notation.md), rendered with the site's Markdown pipeline. Linked from the
+ * book page. All bundle data comes through notationView (site/src/lib/book-page.ts).
+ */
+import type { GetStaticPaths } from 'astro';
+import Base from '../../../layouts/Base.astro';
+import { getBooks, type LoadedBook } from '../../../lib/bundle';
+import { hasNotation, notationView } from '../../../lib/book-page';
+
+export const getStaticPaths = (() =>
+  getBooks().filter(hasNotation).map((book) => ({ params: { book: book.id }, props: { book } }))) satisfies GetStaticPaths;
+
+interface Props {
+  book: LoadedBook;
+}
+const { book } = Astro.props;
+const view = notationView(book);
+---
+<Base title={`Notation: ${view.bookTitle}`} description={`The symbols used in ${view.bookTitle}.`} book={book}>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href={view.bookHref} data-pagefind-meta="book" data-pagefind-filter="book">{view.bookTitle}</a></nav>
+  <article class="reference notation" data-pagefind-body data-notation>
+    {!view.ownHeading && <h1>Notation</h1>}
+    <Fragment set:html={view.html} />
+  </article>
+</Base>

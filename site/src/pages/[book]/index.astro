@@ -2,13 +2,13 @@
 /**
  * The book page `/<book>/` (plan 103 Phase E): resume, the book's tools (quiz cards, glossary,
  * quick reference), the contents in syllabus order (each unit, checkpoint and project with its
- * reading view, practice page and slides), the release PDFs when the bundle has a release, and
+ * reading view, practice page and slides; an aio book's mock tests too, and its notation page), the release PDFs when the bundle has a release, and
  * the concept mastery map. All bundle data comes through bookPage (site/src/lib/book-page.ts).
  */
 import type { GetStaticPaths } from 'astro';
 import Base from '../../layouts/Base.astro';
 import { getBooks, type LoadedBook } from '../../lib/bundle';
-import { bookPage, cardsHref } from '../../lib/book-page';
+import { bookPage, cardsHref, countsText } from '../../lib/book-page';
 import MasteryMap from '../../components/MasteryMap.astro';
 import ResumeLink from '../../components/ResumeLink.astro';
 import OfflineBook from '../../components/OfflineBook.astro';
@@ -23,16 +23,12 @@ interface Props {
 const { book } = Astro.props;
 const page = bookPage(book);
 const hasCards = deckSummary(book).total > 0;
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const summary = [
-  plural(page.counts.unit, 'unit'),
-  page.counts.checkpoint > 0 ? plural(page.counts.checkpoint, 'checkpoint') : '',
-  page.counts.project > 0 ? plural(page.counts.project, 'project') : '',
-].filter(Boolean).join(', ');
+const summary = countsText(page.counts);
 const tools = [
   hasCards ? { href: cardsHref(book.id), label: 'Quiz cards' } : null,
   page.glossaryHref ? { href: page.glossaryHref, label: 'Glossary' } : null,
   page.referenceHref ? { href: page.referenceHref, label: 'Quick reference' } : null,
+  page.notationHref ? { href: page.notationHref, label: 'Notation' } : null,
 ].filter((t) => t !== null);
 ---
 <Base title={page.title} description={page.subtitle} book={book}>

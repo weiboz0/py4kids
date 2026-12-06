@@ -7,16 +7,17 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadBook, loadBooks, repoRoot, type LoadedBook } from '../src/lib/bundle';
 import { bookLinks, catalogCards, releaseTag } from '../src/lib/catalog';
-import { bookPage, glossaryView, referenceView } from '../src/lib/book-page';
+import { bookPage, glossaryView, notationView, referenceView } from '../src/lib/book-page';
 import { slideDecks } from '../src/lib/slide-view';
 import { deckProjection, deckSummary } from '../src/lib/cards';
 import { attribution, masteryMap, masteryProjection } from '../src/lib/mastery';
 import { pageContext } from '../src/lib/page-context';
-import { entryPaths, practicePaths, practiceView, readingView, warmPipeline } from '../src/lib/entry';
+import { entryPaths, mocktestView, practicePaths, practiceView, readingView, reviewPaths, reviewView, warmPipeline } from '../src/lib/entry';
 import { answerProjection, bundleFiles, checkProjection, itemRoutes, lessonRunProjection } from '../src/lib/checks';
 import { distinctReads, makeDeclared, Recorder, undeclaredReads } from './helpers/schema-keys';
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'bundles', 'demo');
+const AIO_FIXTURE = join(import.meta.dirname, 'fixtures', 'bundles', 'aio-demo');
 const CONTENT = join(repoRoot(), 'site', 'content');
 const hasRealBundles = existsSync(CONTENT) && loadable();
 
@@ -58,6 +59,10 @@ const CONSUMERS: ((books: LoadedBook[]) => unknown)[] = [
   (books) => itemRoutes(books).map((r) => answerProjection(r.item)),
   (books) => books.flatMap((b) => b.entries.map((e) => lessonRunProjection(b, e))),
   (books) => books.map(bundleFiles),
+  // Plan aio-003 F.6: the review, notation and mock-test views.
+  (books) => reviewPaths(books).map((p) => reviewView(books.find((b) => b.id === p.book)!, p.entry)),
+  (books) => books.map(notationView),
+  (books) => books.flatMap((b) => b.book.entries.filter((e) => e.kind === 'mocktest').map((e) => mocktestView(b, e.id))),
 ];
 
 function run(books: LoadedBook[]): void {
@@ -109,6 +114,16 @@ describe('the site reads only declared keys', () => {
     run([loadBook(FIXTURE, { wrap: recorder.wrap })]);
     expect(undeclaredReads(recorder)).toEqual([]);
     expect(distinctReads(recorder)).toBeGreaterThan(10);
+  });
+
+  it('on the aio fixture bundle (parts, read-only blocks, reveals, practice and mock-test items)', () => {
+    const recorder = new Recorder();
+    run([loadBook(AIO_FIXTURE, { wrap: recorder.wrap }), loadBook(FIXTURE, { wrap: recorder.wrap })]);
+    expect(undeclaredReads(recorder)).toEqual([]);
+    const reads = new Set(recorder.reads.map((r) => r.key));
+    for (const key of ['parts', 'runnable', 'images', 'summary', 'set', 'points', 'unlock', 'review', 'mocktest', 'notation_md', 'entries']) {
+      expect(reads.has(key), key).toBe(true);
+    }
   });
 
   it.skipIf(!hasRealBundles)('on every real bundle under site/content', () => {

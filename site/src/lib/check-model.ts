@@ -16,7 +16,8 @@
 import type { Segment } from './types';
 
 export type CheckKind = 'fixtures' | 'answer' | 'asserts' | 'expected-output' | 'predict' | 'self-check';
-export type ItemKind = 'unit' | 'challenge' | 'checkpoint' | 'project';
+/** `practice` (an aio unit's practice item) and `mocktest` write `exercise` events (`eventKindOf`). */
+export type ItemKind = 'unit' | 'challenge' | 'checkpoint' | 'project' | 'practice' | 'mocktest';
 
 /** How a typed answer (or a program's stdout) is normalised before hashing. */
 export interface ClientFormat {
@@ -132,7 +133,7 @@ export const CASE_MAX_MS = 10_000;
 
 /**
  * A fixture case's budget: max(1 s, 10x the reference solver's CPython time), capped at 10 s.
- * Schema 1.1.0 requires `cpu_ms`; the 5 s default only guards a malformed or missing value.
+ * Schema 2.0.0 (since 1.1.0) requires `cpu_ms`; the 5 s default only guards a malformed or missing value.
  */
 export function caseBudget(cpuMs: number | undefined): number {
   if (cpuMs === undefined || !Number.isFinite(cpuMs) || cpuMs < 0) return DEFAULT_BUDGET_MS;
@@ -145,7 +146,10 @@ export function caseBudget(cpuMs: number | undefined): number {
 export type EventKind = 'exercise' | 'checkpoint' | 'project';
 export type Outcome = 'pass' | 'fail' | 'partial' | 'error';
 
-/** The D11 event kind of an item's check. */
+/**
+ * The D11 event kind of an item's check. Every kind but a checkpoint or project item writes
+ * `exercise` (aio `practice` and `mocktest` items included), so the progress schemas are unchanged.
+ */
 export function eventKindOf(kind: ItemKind): EventKind {
   return kind === 'checkpoint' ? 'checkpoint' : kind === 'project' ? 'project' : 'exercise';
 }
@@ -187,11 +191,13 @@ export const NO_ATTEMPT: AttemptHistory = { checks: 0, answers: 0, runs: 0, chec
 
 /**
  * Whether an item's answer may be shown. Only an item that ships an answer (an odd unit
- * exercise, `answer_visibility: after-attempt`) can unlock, and only after a genuine attempt:
- * a Check run or a submitted answer; for a self-check item, a Run plus the checklist marked done.
+ * exercise or an aio Set A practice item, `answer_visibility: after-attempt`) can unlock, and only
+ * after a genuine attempt: a Check run or a submitted answer; for a self-check item, a Run plus the
+ * checklist marked done, or the checklist alone when the item's `unlock` is `checklist` (a
+ * read-only aio item, which has no Run).
  */
-export function answerUnlocked(item: { gated: boolean; kind: CheckKind }, history: AttemptHistory): boolean {
+export function answerUnlocked(item: { gated: boolean; kind: CheckKind; unlock?: 'checklist' }, history: AttemptHistory): boolean {
   if (!item.gated) return false;
-  if (item.kind === 'self-check') return history.runs > 0 && history.checklistDone;
+  if (item.kind === 'self-check') return history.checklistDone && (item.unlock === 'checklist' || history.runs > 0);
   return history.checks > 0 || history.answers > 0;
 }

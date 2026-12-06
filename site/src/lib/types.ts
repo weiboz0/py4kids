@@ -1,6 +1,6 @@
 /**
  * Types for the plan-101 site bundle, hand-written to
- * `tools/export/schema/bundle.schema.json` (schema_version 1.1.0; design 012 D3, D11).
+ * `tools/export/schema/bundle.schema.json` (schema_version 2.0.0; design 012 D3, D11).
  *
  * The schema is the authority: the loader validates every file against it with Ajv, and
  * `site/test/schema-keys.test.ts` proves every key the site's code reads is declared there.
@@ -13,7 +13,7 @@ export type Key = string;
 export type ConceptId = string;
 export type DivisionId = string;
 export type EntryId = string;
-export type EntryKind = 'unit' | 'checkpoint' | 'project';
+export type EntryKind = 'unit' | 'checkpoint' | 'project' | 'mocktest';
 /** `files/<entry-id>/<path relative to the entry dir>`. */
 export type BundlePath = string;
 
@@ -51,7 +51,9 @@ export type CodeBlockType =
   | 'turtle-figure'
   | 'program'
   | 'starter';
-export type BlockType = ProseBlockType | CodeBlockType;
+/** An answer unit shown collapsed behind its `summary` (aio books). */
+export type RevealBlockType = 'answer-reveal';
+export type BlockType = ProseBlockType | CodeBlockType | RevealBlockType;
 
 export interface Block {
   key: Key;
@@ -60,8 +62,14 @@ export interface Block {
   md?: string;
   /** Python source; present on code-like blocks. */
   code?: string;
-  /** The stored stream output. */
+  /** The stored text output (stream and text/plain). */
   output?: string;
+  /** False: read-only code, no Run (every aio block until aio-003b). */
+  runnable?: boolean;
+  /** Export-time PNG outputs (`files/<entry>/_outputs/<sha256>.png`). */
+  images?: BundlePath[];
+  /** An answer-reveal block's collapsed label. */
+  summary?: string;
   route?: string;
   stdin?: boolean;
   sample_input?: string;
@@ -132,6 +140,8 @@ export interface CheckPredict extends CheckBase {
 export interface CheckSelf extends CheckBase {
   kind: 'self-check';
   requirements: string[];
+  /** `checklist`: the answer unlocks on the checklist alone, with no run (aio items). */
+  unlock?: 'checklist';
 }
 
 export type Check =
@@ -142,9 +152,13 @@ export type Check =
   | CheckPredict
   | CheckSelf;
 
+export type ItemKind = 'unit' | 'challenge' | 'checkpoint' | 'project' | 'practice' | 'mocktest';
+export type PracticeSet = 'A' | 'B' | 'C';
+export type Difficulty = 'intro' | 'core' | 'advanced';
+
 export interface Item {
   key: Key;
-  kind: 'unit' | 'challenge' | 'checkpoint' | 'project';
+  kind: ItemKind;
   number: number | null;
   label: string;
   title: string;
@@ -163,6 +177,15 @@ export interface Item {
   /** The answer's turtle drawings; odd turtle answers only (plan 104 C). */
   answer_figures?: AnswerFigure[];
   before: SideBlock[];
+  /** An aio practice item's set, manifest type and difficulty (required on `practice`). */
+  set?: PracticeSet;
+  type?: string;
+  difficulty?: Difficulty;
+  /** A mock-test problem's points (required on `mocktest`) and day. */
+  points?: number;
+  day?: number;
+  /** False: the site shows no Run. */
+  runnable?: boolean;
 }
 
 export interface PredictCard {
@@ -206,17 +229,21 @@ export interface GlossaryTerm {
   definition_md: string;
   concept: ConceptId;
   units: number[];
+  /** The entries teaching the term (aio books, whose `units` is empty). */
+  entries?: EntryId[];
 }
 
 export type PdfEdition = 'student-print' | 'student' | 'answer-key' | 'teacher';
 
 export interface BookFile {
-  schema_version: '1.1.0';
+  schema_version: '2.0.0';
   book: {
     id: string;
     title: string;
     subtitle: string;
     flags: { acsl: boolean; judge: boolean };
+    /** Absent means py4kids. */
+    content_model?: 'py4kids' | 'aio';
   };
   release: { tag: string; content_hash: Sha256 };
   /** In syllabus order. */
@@ -227,15 +254,42 @@ export interface BookFile {
   settings: { lesson_heading: string; acsl_divisions?: DivisionId[] };
   /** Release PDF links by edition; null when unreleased. */
   pdfs: Record<PdfEdition, string> | null;
+  /** An aio book's notation page (back-matter/notation.md). */
+  notation_md?: string;
+}
+
+/** One titled part of an aio lesson (the overview, then each session notebook). */
+export interface LessonPartData {
+  title: string;
+  blocks: Block[];
+}
+
+/** A py4kids lesson is one list of blocks; an aio lesson is titled parts. Read it with `lessonParts`. */
+export type Lesson = { blocks: Block[] } | { parts: LessonPartData[] };
+
+export interface MocktestDay {
+  day: number;
+  duration_minutes: number;
+}
+
+export interface MocktestInfo {
+  total_points: number;
+  instructions: string[];
+  /** One row for a one-day test. */
+  days: MocktestDay[];
 }
 
 export interface EntryFile {
-  schema_version: '1.1.0';
+  schema_version: '2.0.0';
   entry: { id: EntryId; kind: EntryKind; title: string };
-  lesson: { blocks: Block[] } | null;
+  lesson: Lesson | null;
   intro: SideBlock[];
   items: Item[];
   outro: SideBlock[];
   cards: Card[];
   files: BundlePath[];
+  /** A unit's review notebook (aio books). */
+  review?: { title: string; blocks: Block[] };
+  /** A mock test's front matter (aio books; required on a `mocktest` entry). */
+  mocktest?: MocktestInfo;
 }

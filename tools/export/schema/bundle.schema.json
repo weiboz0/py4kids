@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "py4kids/bundle/1.1.0",
+ "$id": "py4kids/bundle/2.0.0",
  "title": "py4kids site content bundle",
  "description": "A file of a site bundle (design 012 D3; plan 101): book.json or an entry file. Validate one kind with $defs/book_file or $defs/entry_file.",
  "oneOf": [
@@ -37,13 +37,28 @@
   },
   "entry_id": {
    "type": "string",
-   "pattern": "^(unit|checkpoint|project)-[a-z0-9]+(-[a-z0-9]+)*$"
+   "anyOf": [
+    {
+     "pattern": "^(unit|checkpoint|project)-[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    {
+     "pattern": "^[0-9]{2}-[A-Z][0-9]+(-[a-z0-9]+)+$"
+    },
+    {
+     "pattern": "^B2-0[0-9]{2}(-[a-z0-9]+)+$"
+    },
+    {
+     "pattern": "^r[0-9]+-[0-9]{3}$"
+    }
+   ],
+   "description": "A py4kids entry (`unit-01-…`), an aio-ml unit folder (`06-C1-…`), an aio-dl unit folder (`B2-019-…`) or an aio mock test (`r1-001`; design 014 D7)."
   },
   "entry_kind": {
    "enum": [
     "unit",
     "checkpoint",
-    "project"
+    "project",
+    "mocktest"
    ]
   },
   "bundle_path": {
@@ -169,7 +184,8 @@
       "hang-demo",
       "turtle-figure",
       "program",
-      "starter"
+      "starter",
+      "answer-reveal"
      ]
     },
     "md": {
@@ -182,7 +198,7 @@
     },
     "output": {
      "type": "string",
-     "description": "The stored stream output."
+     "description": "The text outputs (stream and text/plain)."
     },
     "route": {
      "type": "string",
@@ -242,6 +258,23 @@
      },
      "description": "The cell's tags (e.g. slide-break, slide-skip).",
      "uniqueItems": true
+    },
+    "runnable": {
+     "type": "boolean",
+     "description": "False: the site shows no Run (every aio block until aio-003b)."
+    },
+    "images": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/bundle_path"
+     },
+     "uniqueItems": true,
+     "description": "Export-time PNG outputs, `files/<entry>/_outputs/<sha256>.png`."
+    },
+    "summary": {
+     "type": "string",
+     "minLength": 1,
+     "description": "An answer-reveal block's collapsed label."
     }
    },
    "required": [
@@ -320,6 +353,24 @@
      "then": {
       "required": [
        "figure"
+      ]
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "answer-reveal"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "required": [
+       "md",
+       "summary"
       ]
      }
     }
@@ -584,6 +635,12 @@
     "confirmed": {
      "type": "boolean",
      "description": "A check-* heading tag is present."
+    },
+    "unlock": {
+     "enum": [
+      "checklist"
+     ],
+     "description": "`checklist`: the answer unlocks on the checklist alone, with no run (aio self-check items)."
     }
    },
    "required": [
@@ -628,7 +685,9 @@
       "unit",
       "challenge",
       "checkpoint",
-      "project"
+      "project",
+      "practice",
+      "mocktest"
      ]
     },
     "number": {
@@ -695,7 +754,7 @@
     },
     "answer_md": {
      "type": "string",
-     "description": "The Student Book appendix text; odd unit exercises only."
+     "description": "The Student Book appendix text: odd unit exercises, or an aio Set A practice item's selected solution."
     },
     "answer_figures": {
      "type": "array",
@@ -711,6 +770,41 @@
       "$ref": "#/$defs/side_block"
      },
      "description": "Interlude blocks shown before the item."
+    },
+    "set": {
+     "enum": [
+      "A",
+      "B",
+      "C"
+     ],
+     "description": "An aio practice item's set."
+    },
+    "type": {
+     "type": "string",
+     "minLength": 1,
+     "description": "An aio practice item's manifest type."
+    },
+    "difficulty": {
+     "enum": [
+      "intro",
+      "core",
+      "advanced"
+     ],
+     "description": "An aio practice item's difficulty."
+    },
+    "points": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "A mock-test problem's points."
+    },
+    "day": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "A two-day mock test's day."
+    },
+    "runnable": {
+     "type": "boolean",
+     "description": "False: the site shows no Run."
     }
    },
    "required": [
@@ -730,48 +824,6 @@
     "before"
    ],
    "additionalProperties": false,
-   "if": {
-    "properties": {
-     "answer_visibility": {
-      "const": "after-attempt"
-     }
-    },
-    "required": [
-     "answer_visibility"
-    ]
-   },
-   "then": {
-    "required": [
-     "answer_md"
-    ],
-    "properties": {
-     "kind": {
-      "const": "unit"
-     },
-     "number": {
-      "type": "integer",
-      "not": {
-       "multipleOf": 2
-      }
-     }
-    }
-   },
-   "else": {
-    "not": {
-     "anyOf": [
-      {
-       "required": [
-        "answer_md"
-       ]
-      },
-      {
-       "required": [
-        "answer_figures"
-       ]
-      }
-     ]
-    }
-   },
    "dependentSchemas": {
     "also_check": {
      "properties": {
@@ -789,7 +841,227 @@
       }
      }
     }
-   }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "answer_visibility": {
+        "const": "after-attempt"
+       }
+      },
+      "required": [
+       "answer_visibility"
+      ]
+     },
+     "then": {
+      "required": [
+       "answer_md"
+      ],
+      "properties": {
+       "kind": {
+        "enum": [
+         "unit",
+         "practice"
+        ]
+       }
+      },
+      "allOf": [
+       {
+        "if": {
+         "properties": {
+          "kind": {
+           "enum": [
+            "unit"
+           ]
+          }
+         },
+         "required": [
+          "kind"
+         ]
+        },
+        "then": {
+         "properties": {
+          "number": {
+           "type": "integer",
+           "not": {
+            "multipleOf": 2
+           }
+          }
+         }
+        }
+       },
+       {
+        "if": {
+         "properties": {
+          "kind": {
+           "enum": [
+            "practice"
+           ]
+          }
+         },
+         "required": [
+          "kind"
+         ]
+        },
+        "then": {
+         "required": [
+          "set"
+         ],
+         "properties": {
+          "set": {
+           "const": "A"
+          }
+         }
+        }
+       }
+      ]
+     },
+     "else": {
+      "not": {
+       "anyOf": [
+        {
+         "required": [
+          "answer_md"
+         ]
+        },
+        {
+         "required": [
+          "answer_figures"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "practice"
+       },
+       "check": {
+        "properties": {
+         "kind": {
+          "const": "answer"
+         }
+        },
+        "required": [
+         "kind"
+        ]
+       }
+      },
+      "required": [
+       "kind",
+       "check"
+      ]
+     },
+     "then": {
+      "required": [
+       "set"
+      ],
+      "properties": {
+       "set": {
+        "const": "A"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "enum": [
+         "practice"
+        ]
+       }
+      },
+      "required": [
+       "kind"
+      ]
+     },
+     "then": {
+      "required": [
+       "set",
+       "type",
+       "difficulty"
+      ]
+     },
+     "else": {
+      "not": {
+       "anyOf": [
+        {
+         "required": [
+          "set"
+         ]
+        },
+        {
+         "required": [
+          "type"
+         ]
+        },
+        {
+         "required": [
+          "difficulty"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "enum": [
+         "mocktest"
+        ]
+       }
+      },
+      "required": [
+       "kind"
+      ]
+     },
+     "then": {
+      "required": [
+       "points"
+      ],
+      "not": {
+       "required": [
+        "check"
+       ],
+       "properties": {
+        "check": {
+         "required": [
+          "kind"
+         ],
+         "properties": {
+          "kind": {
+           "const": "answer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "else": {
+      "not": {
+       "anyOf": [
+        {
+         "required": [
+          "points"
+         ]
+        },
+        {
+         "required": [
+          "day"
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ]
   },
   "predict_card": {
    "type": "object",
@@ -922,7 +1194,7 @@
    "description": "book.json: the book manifest.",
    "properties": {
     "schema_version": {
-     "const": "1.1.0"
+     "const": "2.0.0"
     },
     "book": {
      "type": "object",
@@ -952,6 +1224,13 @@
         "judge"
        ],
        "additionalProperties": false
+      },
+      "content_model": {
+       "enum": [
+        "py4kids",
+        "aio"
+       ],
+       "description": "The book's content model (design 014 D1); absent means py4kids. Emitted only for aio books."
       }
      },
      "required": [
@@ -1002,7 +1281,7 @@
        },
        "file": {
         "type": "string",
-        "pattern": "^entries/(unit|checkpoint|project)-[a-z0-9]+(-[a-z0-9]+)*\\.json$"
+        "pattern": "^entries/(?:(unit|checkpoint|project)-[a-z0-9]+(-[a-z0-9]+)*|[0-9]{2}-[A-Z][0-9]+(-[a-z0-9]+)+|B2-0[0-9]{2}(-[a-z0-9]+)+|r[0-9]+-[0-9]{3})\\.json$"
        }
       },
       "required": [
@@ -1062,8 +1341,16 @@
         "items": {
          "type": "integer",
          "minimum": 0
+        }
+       },
+       "entries": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/entry_id"
         },
-        "minItems": 1
+        "minItems": 1,
+        "uniqueItems": true,
+        "description": "The entries teaching the term (aio books, whose `units` is empty)."
        }
       },
       "required": [
@@ -1072,7 +1359,21 @@
        "concept",
        "units"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {
+       "not": {
+        "required": [
+         "entries"
+        ]
+       }
+      },
+      "then": {
+       "properties": {
+        "units": {
+         "minItems": 1
+        }
+       }
+      }
      }
     },
     "reference_md": {
@@ -1126,6 +1427,10 @@
       }
      ],
      "description": "Release PDF links by edition; null when unreleased."
+    },
+    "notation_md": {
+     "type": "string",
+     "description": "An aio book's back-matter/notation.md."
     }
    },
    "required": [
@@ -1146,7 +1451,7 @@
    "description": "entries/<entry-id>.json: one unit, checkpoint or project.",
    "properties": {
     "schema_version": {
-     "const": "1.1.0"
+     "const": "2.0.0"
     },
     "entry": {
      "type": "object",
@@ -1187,6 +1492,22 @@
         "blocks"
        ],
        "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "parts": {
+         "type": "array",
+         "items": {
+          "$ref": "#/$defs/lesson_part"
+         },
+         "minItems": 1
+        }
+       },
+       "required": [
+        "parts"
+       ],
+       "additionalProperties": false
       }
      ]
     },
@@ -1220,6 +1541,72 @@
       "$ref": "#/$defs/bundle_path"
      },
      "uniqueItems": true
+    },
+    "review": {
+     "type": "object",
+     "description": "A unit's review notebook (aio books).",
+     "properties": {
+      "title": {
+       "type": "string",
+       "minLength": 1
+      },
+      "blocks": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/block"
+       }
+      }
+     },
+     "required": [
+      "title",
+      "blocks"
+     ],
+     "additionalProperties": false
+    },
+    "mocktest": {
+     "type": "object",
+     "description": "A mock test's front matter (aio books): no section names, no answers.",
+     "properties": {
+      "total_points": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "instructions": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 1
+       }
+      },
+      "days": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "object",
+        "properties": {
+         "day": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "duration_minutes": {
+          "type": "integer",
+          "minimum": 1
+         }
+        },
+        "required": [
+         "day",
+         "duration_minutes"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "total_points",
+      "instructions",
+      "days"
+     ],
+     "additionalProperties": false
     }
    },
    "required": [
@@ -1231,6 +1618,84 @@
     "outro",
     "cards",
     "files"
+   ],
+   "additionalProperties": false,
+   "allOf": [
+    {
+     "if": {
+      "required": [
+       "review"
+      ]
+     },
+     "then": {
+      "properties": {
+       "entry": {
+        "properties": {
+         "kind": {
+          "const": "unit"
+         }
+        },
+        "required": [
+         "kind"
+        ]
+       }
+      },
+      "required": [
+       "entry"
+      ]
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "entry": {
+        "properties": {
+         "kind": {
+          "const": "mocktest"
+         }
+        },
+        "required": [
+         "kind"
+        ]
+       }
+      },
+      "required": [
+       "entry"
+      ]
+     },
+     "then": {
+      "required": [
+       "mocktest"
+      ]
+     },
+     "else": {
+      "not": {
+       "required": [
+        "mocktest"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "lesson_part": {
+   "type": "object",
+   "description": "One titled part of an aio lesson (the overview, then each lessons/NN-*.ipynb).",
+   "properties": {
+    "title": {
+     "type": "string",
+     "minLength": 1
+    },
+    "blocks": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/block"
+     }
+    }
+   },
+   "required": [
+    "title",
+    "blocks"
    ],
    "additionalProperties": false
   }

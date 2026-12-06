@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from tools.books import book_path, books_with_flag
+from tools.books import book_path, books_with_flag, py4kids_books
 from tools.export.cards import concept_cards, glossary_records, predict_cards
 from tools.export.concepts import book_registry
 from tools.export.ids import duplicate_key_findings
@@ -155,7 +155,7 @@ def test_keys_unique_across_kinds(fixture_lesson):
     assert cards and all(card["key"] != card["block"] for card in cards)
     keys = [b["key"] for b in fixture_lesson.blocks] + [c["key"] for c in cards]
     assert duplicate_key_findings(keys) == []
-    for book in books_with_flag(ROOT, "site"):
+    for book in [b for b in books_with_flag(ROOT, "site") if b in py4kids_books(ROOT)]:
         registry = book_registry(ROOT, book)
         keys = []
         for entry_dir in lesson_dirs(ROOT, book):

@@ -44,6 +44,9 @@ scripts/build-release.sh <tag> --target stand-in    # only the local stand-in bu
 
 Every build (`scripts/build-site.sh`):
 
+- exports each `site: true` book under its `books.yaml` `dependency_group` (`uv run --group <group>`).
+  The aio books (design 014 D7) execute their lessons at export time, so a build needs the `aio` dependency group and a provisioned reference cache: run `scripts/aio/aio-provision-cache.sh` first (`scripts/aio/fetch-reference.sh` is not needed).
+  The outputs are cached in the git-ignored `build/aio-outputs/`, so only the first build, or one after a lesson, its data, `uv.lock` or an artifact changes, pays the execution cost;
 - fails if any file exceeds Cloudflare Pages' 25 MiB per-file limit (`pyodide.asm.wasm` is the largest);
 - gives every asset a release-specific URL: Astro's content-hashed `_astro/*`, the content-hashed root assets, icons, web manifest and Pagefind folder (`site/scripts/fingerprint.ts`), the runner's content-hashed `assets/main-*.js` and `assets/worker-*.js`, and Pyodide under `/pyodide/0.27.8/`.
   Only the HTML pages, `release.json` and `sw.js` keep stable names (and the books' data files, which are cached and served as one unit per book content hash);
