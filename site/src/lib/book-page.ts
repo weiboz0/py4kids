@@ -158,17 +158,26 @@ const slug = (text: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'term';
 
+/** Each glossary term's anchor on the glossary page, in glossary order (unique per page). */
+export function glossaryAnchors(book: LoadedBook): string[] {
+  const used = new Set<string>();
+  return book.book.glossary.map((t) => {
+    let anchor = `term-${slug(t.term)}`;
+    for (let n = 2; used.has(anchor); n++) anchor = `term-${slug(t.term)}-${n}`;
+    used.add(anchor);
+    return anchor;
+  });
+}
+
 export function glossaryView(book: LoadedBook): GlossaryView {
   // Unit numbers to reading views (unit numbers are unique within a book).
   const units = new Map<number, string>();
   for (const { record } of book.entries) {
     if (record.kind === 'unit' && record.number !== null) units.set(record.number, `${bookHref(book.id)}${record.id}/`);
   }
-  const used = new Set<string>();
-  const terms = book.book.glossary.map((t): GlossaryRow => {
-    let anchor = `term-${slug(t.term)}`;
-    for (let n = 2; used.has(anchor); n++) anchor = `term-${slug(t.term)}-${n}`;
-    used.add(anchor);
+  const anchors = glossaryAnchors(book);
+  const terms = book.book.glossary.map((t, i): GlossaryRow => {
+    const anchor = anchors[i]!;
     const html = renderMarkdown(t.definition_md);
     const entryIds = t.entries;
     if (entryIds !== undefined && entryIds.length > 0) {

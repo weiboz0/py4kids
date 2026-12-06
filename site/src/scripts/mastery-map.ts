@@ -1,33 +1,57 @@
 /**
- * The mastery map island (plan 103 "Mastery map and cards (D8)"): fills each concept's
- * percentage from `/<book>/mastery.json` and the on-device card boxes (1/k weighting, box >= 3),
- * and opens the map once the reader has reviewed at least one card of the book.
+ * The concept map's island (plan 103 "Mastery map and cards (D8)"; plan site-ux-001 Phase F.5):
+ * fills each concept's bar from `/<book>/mastery.json` and the on-device card boxes (design 015
+ * D5: 1/k weighting, box >= 3, an unreviewed card scores 0), or shows "not started" (cards, none
+ * reviewed) or "no practice yet" (no attributed card). Opens the map once the reader has reviewed
+ * at least one card of the book, and re-renders after a progress import.
  */
 
-import { conceptMastery, type MasteryProjection } from '../lib/mastery';
+import { PROGRESS_IMPORTED_EVENT } from '../lib/dom-events';
+import { bookEvidence, evidenceText, type MasteryProjection } from '../lib/mastery-score';
 import { sharedProgress } from '../lib/progress';
 
-async function main(): Promise<void> {
-  const section = document.querySelector<HTMLElement>('[data-mastery]');
-  const book = section?.dataset.book;
-  if (!section || !book) return;
-  const response = await fetch(`/${book}/mastery.json`);
-  if (!response.ok) throw new Error(`mastery.json: HTTP ${response.status}`);
-  const projection = (await response.json()) as MasteryProjection;
-  const store = await sharedProgress();
+let projection: Promise<MasteryProjection> | null = null;
+
+function loadProjection(book: string): Promise<MasteryProjection> {
+  projection ??= fetch(`/${book}/mastery.json`).then((response) => {
+    if (!response.ok) throw new Error(`mastery.json: HTTP ${response.status}`);
+    return response.json() as Promise<MasteryProjection>;
+  });
+  return projection;
+}
+
+async function render(section: HTMLElement): Promise<void> {
+  const book = section.dataset.book!;
+  const [proj, store] = await Promise.all([loadProjection(book), sharedProgress()]);
   const states = await store.cards(book);
   const details = section.querySelector<HTMLDetailsElement>('[data-mastery-details]');
   if (details && states.size > 0) details.open = true;
-  const mastery = conceptMastery(projection, states);
+  const evidence = bookEvidence(proj, states);
   for (const row of section.querySelectorAll<HTMLElement>('[data-concept]')) {
-    const share = mastery.get(row.dataset.concept!);
-    if (share === undefined) continue;
-    const pct = Math.round(share * 100);
+    const e = evidence.get(row.dataset.concept!);
+    if (!e) continue;
+    const { pct, text } = evidenceText(e);
     const bar = row.querySelector<HTMLProgressElement>('[data-mastery-bar]');
-    const text = row.querySelector<HTMLElement>('[data-mastery-pct]');
-    if (bar) bar.value = pct;
-    if (text) text.textContent = `${pct}%`;
+    const label = row.querySelector<HTMLElement>('[data-mastery-pct]');
+    if (bar) {
+      bar.hidden = pct === null;
+      bar.value = pct ?? 0;
+    }
+    if (label) label.textContent = text;
+    row.dataset.state = e.state;
   }
+  section.dataset.ready = '';
 }
 
-main().catch((error: unknown) => console.warn('py4kids mastery:', error));
+function main(): void {
+  const section = document.querySelector<HTMLElement>('[data-mastery]');
+  if (!section?.dataset.book) return;
+  const refresh = () => render(section).catch((error: unknown) => console.warn('py4kids mastery:', error));
+  void refresh();
+  document.addEventListener(PROGRESS_IMPORTED_EVENT, () => void refresh());
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) void refresh();
+  });
+}
+
+main();

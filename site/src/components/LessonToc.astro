@@ -1,0 +1,49 @@
+---
+/**
+ * The on-page contents (plan site-ux-001 E.1; design 015 D8): every lesson band, and under it
+ * every titled concept card, as in-page links, from the section tree (`lessonToc`,
+ * src/lib/sections.ts). Static and complete without JavaScript; the island
+ * (src/scripts/toc.ts) marks the card in view (`aria-current="location"`), collapses bands to
+ * their cards and, below 1100 px, turns the list into a "Contents" disclosure.
+ */
+import type { TocView } from '../lib/sections';
+
+interface Props {
+  toc: TocView;
+}
+
+const { toc } = Astro.props;
+---
+<nav class="lesson-toc lesson-toc-col" id="lesson-toc" aria-label="On this page" data-lesson-toc>
+  <button type="button" class="toc-disclosure" aria-expanded="true" aria-controls="lesson-toc-list" data-toc-disclosure hidden>Contents</button>
+  <p class="toc-heading" data-toc-heading>On this page</p>
+  <ol class="toc-list" id="lesson-toc-list">
+    {toc.bands.map((band, i) => (
+      <li class="toc-band" data-toc-band-item={band.id}>
+        <div class="toc-band-row">
+          {band.cards.length > 0 && (
+            <button
+              type="button"
+              class="toc-toggle"
+              aria-expanded="true"
+              aria-controls={`toc-band-${i}`}
+              aria-label={`Sections of ${band.title}`}
+              data-toc-toggle
+              hidden
+            ></button>
+          )}
+          <a class="toc-link toc-band-link" href={`#${band.id}`} data-toc-link={band.id}>{band.title}</a>
+        </div>
+        {band.cards.length > 0 && (
+          <ol class="toc-cards" id={`toc-band-${i}`}>
+            {band.cards.map((card) => (
+              <li class="toc-card">
+                <a class={`toc-link toc-card-link${card.concept ? ' is-concept' : ''}`} href={`#${card.id}`} data-toc-link={card.id}>{card.title}</a>
+              </li>
+            ))}
+          </ol>
+        )}
+      </li>
+    ))}
+  </ol>
+</nav>

@@ -1,6 +1,6 @@
 /** A hand-built LoadedBook for the deck and mastery tests (only the fields they read). */
 import type { LoadedBook } from '../../src/lib/bundle';
-import type { Block, Card, Concept, Item } from '../../src/lib/types';
+import type { Block, Card, Concept, EntryConcepts, EntryKind, GlossaryTerm, Item } from '../../src/lib/types';
 
 export function block(key: string, concepts: string[], code = 'print(1)', output = '1\n'): Block {
   return {
@@ -57,12 +57,20 @@ export interface FakeEntry {
   blocks?: Block[];
   cards?: Card[];
   items?: Item[];
+  /** The entry's `concepts` (schema 2.1.0). */
+  concepts?: EntryConcepts;
+  kind?: EntryKind;
 }
 
-export function fakeBook(id: string, concepts: Concept[], entries: FakeEntry[]): LoadedBook {
+export interface FakeBookOptions {
+  glossary?: GlossaryTerm[];
+  content_model?: 'py4kids' | 'aio';
+}
+
+export function fakeBook(id: string, concepts: Concept[], entries: FakeEntry[], options: FakeBookOptions = {}): LoadedBook {
   const records = entries.map((e, i) => ({
     id: e.id,
-    kind: 'unit' as const,
+    kind: e.kind ?? ('unit' as const),
     title: `Unit ${i + 1}`,
     number: i + 1,
     file: `entries/${e.id}.json`,
@@ -72,11 +80,17 @@ export function fakeBook(id: string, concepts: Concept[], entries: FakeEntry[]):
     dir: `/fake/${id}`,
     book: {
       schema_version: '2.1.0',
-      book: { id, title: 'Fake', subtitle: 'A fake book', flags: { acsl: false, judge: false } },
+      book: {
+        id,
+        title: 'Fake',
+        subtitle: 'A fake book',
+        flags: { acsl: false, judge: false },
+        ...(options.content_model ? { content_model: options.content_model } : {}),
+      },
       release: { tag: 'unreleased', content_hash: `sha256:${'a'.repeat(64)}` },
       entries: records,
       concepts,
-      glossary: [],
+      glossary: options.glossary ?? [],
       reference_md: '',
       settings: { lesson_heading: '^## Lesson' },
       pdfs: null,
@@ -85,7 +99,7 @@ export function fakeBook(id: string, concepts: Concept[], entries: FakeEntry[]):
       record: records[i]!,
       data: {
         schema_version: '2.1.0',
-        entry: { id: e.id, kind: 'unit', title: records[i]!.title },
+        entry: { id: e.id, kind: records[i]!.kind, title: records[i]!.title, ...(e.concepts ? { concepts: e.concepts } : {}) },
         lesson: { blocks: e.blocks ?? [] },
         intro: [],
         items: e.items ?? [],

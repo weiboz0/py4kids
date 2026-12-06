@@ -202,13 +202,29 @@
 }
 
 .mastery-row {
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.mastery-head {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.25rem 1rem;
-  padding: 0.35rem 0;
-  border-bottom: 1px solid var(--border);
 }
+
+.mastery-links {
+  margin: 0.15rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.mastery-links a {
+  overflow-wrap: anywhere;
+}
+
 
 .mastery-value {
   display: inline-flex;
@@ -220,9 +236,73 @@
   width: 8rem;
 }
 
-.mastery-practice {
+.mastery-value [data-mastery-pct],
+.strip-value [data-strip-text] {
+  min-width: 3.5rem;
+}
+
+[data-state='no-practice'] [data-mastery-pct],
+[data-state='not-started'] [data-mastery-pct],
+[data-state='no-practice'] [data-strip-text],
+[data-state='not-started'] [data-strip-text] {
   color: var(--muted);
   font-style: italic;
+}
+
+/* The concept strip under an entry's title (plan site-ux-001 Phase F.3) */
+.concept-strip {
+  margin: 0.5rem 0 1.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.strip-label {
+  margin: 0 0 0.25rem;
+  font-weight: 600;
+}
+
+.strip-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.25rem 0;
+}
+
+.strip-name {
+  flex: 1 1 10rem;
+  font-weight: 600;
+}
+
+.strip-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.strip-value progress {
+  width: 8rem;
+}
+
+.strip-practices {
+  margin-top: 0.5rem;
+  font-size: 0.9em;
+}
+
+.strip-practices .strip-name {
+  font-weight: 400;
+}
+
+.strip-practices .strip-value progress {
+  width: 5rem;
 }
 
 /* Export and import (plan 105 Phase C) */

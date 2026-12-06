@@ -50,6 +50,11 @@
   margin: 0 0 1rem;
 }
 
+/* Until the island enables it, the list (and so the left column) is hidden. */
+.pager-nav[hidden] {
+  display: none;
+}
+
 .pager-list {
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -184,26 +189,10 @@
   margin-top: 0.75rem;
 }
 
-/* Wide screens: the list is a sticky side column scrolling on its own; the item keeps the
-   reading measure. */
-@media (min-width: 62rem) {
-  main:has(> .practice-layout.is-paged) {
-    max-width: calc(var(--measure) + 19rem + 2 * var(--gutter));
-  }
-
-  .practice-layout.is-paged {
-    display: grid;
-    grid-template-columns: 16rem minmax(0, var(--measure));
-    gap: 0 2.5rem;
-    align-items: start;
-  }
-
+/* Wide screens (plan site-ux-001 E.4): the list is LessonLayout's sticky left column
+   (lesson-layout.css), always open; the item keeps the reading measure. */
+@media (min-width: 1100px) {
   .practice-layout.is-paged .pager-nav {
-    position: sticky;
-    top: 0;
-    max-height: 100dvh;
-    overflow: auto;
-    margin: 0;
     padding: 0.5rem 0;
   }
 
@@ -220,7 +209,7 @@
    `[hidden] { display: none !important; }`. */
 @media print {
   .practice-layout.is-paged {
-    display: block;
+    display: block !important;
   }
 
   .practice-step[hidden],

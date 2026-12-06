@@ -9,14 +9,22 @@
  * aio books (plan aio-003 F): a lesson in titled parts has a heading per part, its code is
  * read-only with its output and images, and its answer units are collapsed reveals; a unit with a
  * review links to `/<book>/<entry>/review/`. A mock test's page is the MocktestView component.
+ *
+ * Plan site-ux-001 (design 015 D5, D7, D8): the lesson renders as its section tree (an opening,
+ * lesson bands, concept cards with chips, step badges; src/lib/sections.ts); the concept strip sits
+ * right under the title; the page uses LessonLayout, with the on-page contents (LessonToc and its
+ * island src/scripts/toc.ts) in the left column at >= 1100 px and a "Contents" disclosure below.
  */
 import type { GetStaticPaths } from 'astro';
-import Base from '../../../layouts/Base.astro';
+import LessonLayout from '../../../layouts/LessonLayout.astro';
+import ConceptStrip from '../../../components/ConceptStrip.astro';
+import LessonToc from '../../../components/LessonToc.astro';
 import MocktestView from '../../../components/MocktestView.astro';
 import { getBook, getBooks } from '../../../lib/bundle';
 import { entryPaths, readingView, READ_ONLY_LINE, REPORT_LABEL } from '../../../lib/entry';
 import { PRACTICE_LABELS } from '../../../lib/book-page';
 import '../../../styles/checks.css';
+import '../../../styles/sections.css';
 
 export const getStaticPaths = (() =>
   entryPaths(getBooks()).map((p) => ({ params: { book: p.book, entry: p.entry } }))) satisfies GetStaticPaths;
@@ -29,20 +37,25 @@ const practiceLabel = PRACTICE_LABELS[view.kind];
 {view.kind === 'mocktest' ? (
   <MocktestView book={book} entryId={entryId} />
 ) : (
-<Base title={view.title} book={book}>
-  <p class="crumbs"><a href={view.bookHref} data-pagefind-meta="book" data-pagefind-filter="book">{view.bookTitle}</a></p>
-  <p class="entry-kind">{view.kind}</p>
-  <h1 class="entry-title" data-pagefind-meta="title">{view.title}</h1>
-  {(view.slidesHref || view.practiceHref || view.reviewHref) && (
-    <ul class="entry-actions">
-      {view.slidesHref && <li><a class="button-link" href={view.slidesHref}>Slides</a></li>}
-      {view.practiceHref && (
-        <li><a class="button-link" href={view.practiceHref}>{practiceLabel} ({view.practiceCount})</a></li>
-      )}
-      {view.reviewHref && <li><a class="button-link" href={view.reviewHref} data-review-link>Review</a></li>}
-    </ul>
-  )}
-  {view.readOnlyCode && <p class="read-only-note" data-read-only>{READ_ONLY_LINE}</p>}
+<LessonLayout title={view.title} book={book}>
+  <Fragment slot="head">
+    <p class="crumbs"><a href={view.bookHref} data-pagefind-meta="book" data-pagefind-filter="book">{view.bookTitle}</a></p>
+    <p class="entry-kind">{view.kind}</p>
+    <h1 class="entry-title" data-pagefind-meta="title">{view.title}</h1>
+    {/* The concept strip (plan site-ux-001 F.3), right under the title. */}
+    <ConceptStrip book={book} entryId={entryId} />
+    {(view.slidesHref || view.practiceHref || view.reviewHref) && (
+      <ul class="entry-actions">
+        {view.slidesHref && <li><a class="button-link" href={view.slidesHref}>Slides</a></li>}
+        {view.practiceHref && (
+          <li><a class="button-link" href={view.practiceHref}>{practiceLabel} ({view.practiceCount})</a></li>
+        )}
+        {view.reviewHref && <li><a class="button-link" href={view.reviewHref} data-review-link>Review</a></li>}
+      </ul>
+    )}
+    {view.readOnlyCode && <p class="read-only-note" data-read-only>{READ_ONLY_LINE}</p>}
+  </Fragment>
+  {view.toc && <LessonToc slot="toc" toc={view.toc} />}
   <article class="lesson" data-pagefind-body data-run-href={view.runHref ?? undefined}>
     {view.blocks.map((html) => <Fragment set:html={html} />)}
   </article>
@@ -58,9 +71,10 @@ const practiceLabel = PRACTICE_LABELS[view.kind];
     )}
   </nav>
   <p class="report"><a href={view.reportHref}>{REPORT_LABEL}</a></p>
-</Base>
+</LessonLayout>
 )}
 
 <script>
   import '../../../scripts/lesson-run.ts';
+  import '../../../scripts/toc.ts';
 </script>

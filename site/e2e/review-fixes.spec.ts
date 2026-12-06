@@ -64,7 +64,7 @@ test('the mastery map is collapsed on a fresh book page and opens once a card is
   await page.goto('/python-projects/');
   const details = page.locator('details[data-mastery-details]');
   await expect(details).toHaveCount(1);
-  await expect(details.locator('summary')).toBeVisible();
+  await expect(details.locator(':scope > summary')).toBeVisible();
   await expect(details.locator('.mastery-row').first()).toBeHidden();
   await expect(details).not.toHaveAttribute('open');
 

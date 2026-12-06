@@ -25,7 +25,10 @@
  *   blocks breaks once, before its first block); `slide-skip` leaves the cell's blocks out of
  *   the slides (they still show in the reading view);
  * - a lesson in titled parts (aio, `buildLessonSlides`) breaks at every part boundary, and each
- *   part opens with a title slide (its title; keyed `<first block key>#part`).
+ *   part opens with a title slide (its title; keyed `<first block key>#part`);
+ * - a marked section's first slide (the first slide holding a block with a `teaches` marker,
+ *   plan site-ux-001 D.5) carries that block's concepts as `teaches`, for the player's concept
+ *   chip. Nothing else changes, so the audit is unchanged.
  *
  * The two limits: `maxWords` is the packing budget; `maxUnitWords`, `maxTableRows` and
  * `maxCodeLines` are the failure limits the audit enforces. A unit between the two word limits
@@ -35,7 +38,7 @@
  */
 
 import type { LessonPart } from './lesson-blocks';
-import type { Block, BlockType, ProseBlockType } from './types';
+import type { Block, BlockType, ConceptRef, ProseBlockType } from './types';
 
 export interface SlideLimits {
   /** The packing budget (default 90). */
@@ -184,6 +187,8 @@ export interface Slide {
   parts: SlidePart[];
   /** Words toward the packing budget (headings and tables excluded; code tokens on code slides). */
   words: number;
+  /** The concepts whose teaching starts on this slide (a marked section's first slide only). */
+  teaches?: ConceptRef[];
 }
 
 function slideKindOf(type: BlockType): SlideKind {
@@ -312,6 +317,13 @@ export function buildSlides(blocks: readonly Block[], limits: Partial<SlideLimit
     slides.push(slide);
     packing = null;
   });
+  // A marked section's first slide carries its concepts (the player shows them as a chip).
+  for (const block of visible) {
+    const teaches = block.teaches ?? [];
+    if (teaches.length === 0) continue;
+    const slide = slides.find((s) => s.parts.some((p) => p.key === block.key));
+    if (slide) slide.teaches = [...(slide.teaches ?? []), ...teaches];
+  }
   return slides;
 }
 

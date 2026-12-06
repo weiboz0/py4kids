@@ -1,0 +1,4 @@
+{
+  "$comment": "Flat lessons accepted by plan site-ux-001 D.4 (design 015 D7): one row per lesson, {\"book\", \"entry\", \"reason\"}, each reviewed in the plan's content gate. python-concepts may have none. Empty: no site book has a flat lesson.",
+  "flat": []
+}

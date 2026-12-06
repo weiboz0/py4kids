@@ -11,6 +11,7 @@
 import type { LoadedBook } from './bundle';
 import { buildLessonSlides, slideKeys, type MdUnit, type SlideKind } from './slides';
 import { lessonParts } from './lesson-blocks';
+import { chips as conceptChips, type Chip } from './sections';
 import { fileUrl } from './checks';
 import { focusableMath, highlightCode, renderMarkdown } from './markdown';
 import { turtleSvg } from './turtle';
@@ -48,6 +49,8 @@ export type DeckPart = DeckMdPart | DeckCodePart | DeckTitlePart;
 
 export interface DeckSlide {
   kind: SlideKind;
+  /** A marked section's first slide: its concept chips (plan site-ux-001 D.5); absent otherwise. */
+  chips?: Chip[];
   /** The first block key on the slide: the `item_key` of its progress event. */
   key: string;
   parts: DeckPart[];
@@ -98,6 +101,7 @@ export function slideDecks(book: LoadedBook): Deck[] {
       slidesHref: `${readingHref}slides/`,
       slides: slides.map((slide, i) => ({
         kind: slide.kind,
+        ...(slide.teaches ? { chips: conceptChips(book, slide.teaches) } : {}),
         key: keys[i]!,
         parts: slide.parts.map((part): DeckPart => {
           if (part.kind === 'md') return { kind: 'md', type: part.type, html: renderSlideMarkdown(part.units, aio) };

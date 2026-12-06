@@ -12,6 +12,7 @@ import { getBooks, type LoadedBook } from '../../../lib/bundle';
 import { slideDecks, type Deck } from '../../../lib/slide-view';
 import { OUTPUT_IMAGE_ALT } from '../../../lib/entry';
 import '../../../styles/slides.css';
+import '../../../styles/sections.css';
 
 export const getStaticPaths = (() =>
   getBooks().flatMap((book) =>
@@ -46,6 +47,13 @@ const count = deck.slides.length;
       {deck.slides.map((slide, i) => (
         <li class={`slide slide-${slide.kind}`} id={`slide-${i + 1}`} data-key={slide.key} aria-label={`Slide ${i + 1} of ${count}`}>
           <div class="slide-body">
+            {slide.chips && (
+              <div class="card-meta slide-chips"><span class="card-label">Concept</span>
+                <ul class="concept-chips" aria-label="Concepts taught here">
+                  {slide.chips.map((c) => <li class="concept-chip" data-concept={c.id}>{c.name}</li>)}
+                </ul>
+              </div>
+            )}
             {slide.parts.map((part) =>
               part.kind === 'md' ? (
                 <div class={`slide-md slide-md-${part.type}`} set:html={part.html} />

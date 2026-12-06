@@ -12,19 +12,24 @@
  * Previous / Next rendered here hidden, outside the Pagefind body. Without JavaScript every step
  * shows, as before. Each item's section is the PracticeItem component (shared with the mock-test
  * view, plan aio-003 F.6).
+ * Plan site-ux-001 E.4 (design 015 D8): the page uses LessonLayout, and the pager's jump list is
+ * its contents: the left column at >= 1100 px, a disclosure below, each entry with its result
+ * indicator (passed / tried, from the progress store, refreshed on `py4kids:check`,
+ * `py4kids:checklist` and load). The layout element is the pager's root (`data-practice-layout`).
  * All bundle data comes through practiceView (site/src/lib/entry.ts): no answer, no check source,
  * no hash and no hidden fixture is in the page. The check island (src/scripts/practice.ts)
  * fetches an item's check projection when Check is pressed, and an odd exercise's answer only
  * after a genuine attempt.
  */
 import type { GetStaticPaths } from 'astro';
-import Base from '../../../../layouts/Base.astro';
+import LessonLayout from '../../../../layouts/LessonLayout.astro';
 import { getBook, getBooks } from '../../../../lib/bundle';
 import { MOCKTEST_LINE, practicePaths, practiceView } from '../../../../lib/entry';
 import JumpLink from '../../../../components/JumpLink.astro';
 import PracticeItem from '../../../../components/PracticeItem.astro';
 import '../../../../styles/checks.css';
 import '../../../../styles/pager.css';
+import '../../../../styles/sections.css';
 
 export const getStaticPaths = (() =>
   practicePaths(getBooks()).map((p) => ({ params: { book: p.book, entry: p.entry } }))) satisfies GetStaticPaths;
@@ -35,61 +40,66 @@ const view = practiceView(book, entryId);
 // The pager (plan 106): one item at a time, with a jump list; a page with one item has none.
 const paged = view.items.length > 1;
 ---
-<Base title={`${view.heading}: ${view.title}`} book={book}>
-  <p class="crumbs"><a href={view.bookHref} data-pagefind-meta="book" data-pagefind-filter="book">{view.bookTitle}</a> › <a href={view.readingHref}>{view.title}</a></p>
-  <h1 class="entry-title" data-pagefind-meta="title">{view.heading}: {view.title}</h1>
-  {view.kind === 'mocktest' && <p class="mocktest-note" data-mocktest-note>{MOCKTEST_LINE}</p>}
-  <div class="practice-layout" data-practice-layout>
-    {paged && (
-      <nav class="pager-nav" aria-label="Exercises on this page" data-pager-nav hidden>
-        <a class="pager-skip" href="#main" data-pager-skip>Skip to the exercise</a>
-        <details class="pager-list" data-pager-list>
-          <summary class="pager-summary">All exercises ({view.items.length})</summary>
-          <ol class="jump-list">
-            {view.jump.map((entry, g) =>
-              entry.kind === 'item' ? (
-                <li class="jump-item"><JumpLink item={view.items[entry.index]!} /></li>
-              ) : (
-                <li class="jump-group">
-                  <p class="jump-group-label" id={`jump-group-${g}`}>{entry.label}</p>
-                  <ol class="jump-sublist" aria-labelledby={`jump-group-${g}`}>
-                    {entry.indexes.map((i) => (
-                      <li class="jump-item"><JumpLink item={view.items[i]!} /></li>
-                    ))}
-                  </ol>
-                </li>
-              ),
-            )}
-          </ol>
-        </details>
-      </nav>
-    )}
-    <div class="practice-main">
-      <div data-pagefind-body>
-        {view.intro.length > 0 && (
-          <div class="practice-intro" data-practice-intro>{view.intro.map((html) => <Fragment set:html={html} />)}</div>
-        )}
-        {view.items.map((item, index) => (
-          <div class="practice-step" data-step data-anchor={item.anchor} data-label={item.label} data-index={index}>
-            {item.before.map((html) => <Fragment set:html={html} />)}
-            <PracticeItem item={item} />
-          </div>
-        ))}
-        {view.outro.length > 0 && (
-          <div class="practice-outro" data-practice-outro>{view.outro.map((html) => <Fragment set:html={html} />)}</div>
-        )}
-      </div>
-      {paged && (
-        <div class="pager-controls" data-pager-controls hidden>
-          <button type="button" class="button pager-prev" data-pager-prev>Previous</button>
-          <button type="button" class="button button-primary pager-next" data-pager-next>Next</button>
-        </div>
+<LessonLayout
+  title={`${view.heading}: ${view.title}`}
+  book={book}
+  layoutClass="practice-layout"
+  layoutData={{ 'practice-layout': '' }}
+>
+  <Fragment slot="head">
+    <p class="crumbs"><a href={view.bookHref} data-pagefind-meta="book" data-pagefind-filter="book">{view.bookTitle}</a> › <a href={view.readingHref}>{view.title}</a></p>
+    <h1 class="entry-title" data-pagefind-meta="title">{view.heading}: {view.title}</h1>
+    {view.kind === 'mocktest' && <p class="mocktest-note" data-mocktest-note>{MOCKTEST_LINE}</p>}
+  </Fragment>
+  {paged && (
+    <nav slot="toc" class="pager-nav lesson-toc-col" aria-label="Exercises on this page" data-pager-nav hidden>
+      <a class="pager-skip" href="#main" data-pager-skip>Skip to the exercise</a>
+      <details class="pager-list" data-pager-list>
+        <summary class="pager-summary">All exercises ({view.items.length})</summary>
+        <ol class="jump-list">
+          {view.jump.map((entry, g) =>
+            entry.kind === 'item' ? (
+              <li class="jump-item"><JumpLink item={view.items[entry.index]!} /></li>
+            ) : (
+              <li class="jump-group">
+                <p class="jump-group-label" id={`jump-group-${g}`}>{entry.label}</p>
+                <ol class="jump-sublist" aria-labelledby={`jump-group-${g}`}>
+                  {entry.indexes.map((i) => (
+                    <li class="jump-item"><JumpLink item={view.items[i]!} /></li>
+                  ))}
+                </ol>
+              </li>
+            ),
+          )}
+        </ol>
+      </details>
+    </nav>
+  )}
+  <div class="practice-main">
+    <div data-pagefind-body>
+      {view.intro.length > 0 && (
+        <div class="practice-intro" data-practice-intro>{view.intro.map((html) => <Fragment set:html={html} />)}</div>
       )}
-      {paged && <div class="visually-hidden" data-pager-live aria-live="polite"></div>}
+      {view.items.map((item, index) => (
+        <div class="practice-step" data-step data-anchor={item.anchor} data-label={item.label} data-index={index}>
+          {item.before.map((html) => <Fragment set:html={html} />)}
+          <PracticeItem item={item} />
+        </div>
+      ))}
+      {view.outro.length > 0 && (
+        <div class="practice-outro" data-practice-outro>{view.outro.map((html) => <Fragment set:html={html} />)}</div>
+      )}
     </div>
+    {paged && (
+      <div class="pager-controls" data-pager-controls hidden>
+        <button type="button" class="button pager-prev" data-pager-prev>Previous</button>
+        <button type="button" class="button button-primary pager-next" data-pager-next>Next</button>
+      </div>
+    )}
+    {paged && <div class="visually-hidden" data-pager-live aria-live="polite"></div>}
   </div>
   <p><a href={view.readingHref}>Back to {view.title}</a></p>
-</Base>
+</LessonLayout>
 
 <script>
   import '../../../../scripts/practice.ts';

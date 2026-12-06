@@ -169,7 +169,9 @@ describe('answer reveals', () => {
   it('render in the reading view, with a heading per titled part', () => {
     const view = readingView(aio, UNIT);
     const html = view.blocks.join('\n');
-    expect(view.blocks[0]).toBe('<h2 class="lesson-part-title" id="part-1">Scientific Python Demo</h2>');
+    // Each part is a band (plan site-ux-001 D) under its `part-N` heading.
+    expect(view.blocks[0]).toMatch(/^<section class="lesson-band lesson-band-part">/);
+    expect(view.blocks[0]).toContain('<h2 class="lesson-part-title" id="part-1">Scientific Python Demo</h2>');
     expect(html).toContain('<h2 class="lesson-part-title" id="part-2">F1 Session 1 — Arrays</h2>');
     expect(html).toContain('<summary>Checkpoint answers</summary>');
     expect(readingView(demo, 'unit-01-demo').blocks.join('\n')).not.toContain('lesson-part-title');
