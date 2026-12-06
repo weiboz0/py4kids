@@ -1,6 +1,10 @@
 # Design 015 — Concept-first lesson pages: clear sections and a TOC, ten test cases per exercise, in-class Try-its, a local mastery map
 
-**Status:** DRAFT v2 (2026-12-06): the author's answers are folded in (§1a). Next: the 3-way design-review gate, then autopilot.
+**Status:** DRAFT v3 (2026-12-06).
+- v3 folds a pre-gate Codex review (gpt-6-sol, REJECT: 1 BLOCKER, 5 MUST; recorded below).
+- v2 folded the author's answers (§1a).
+
+Next: the 2-way design gate (Codex `gpt-6.2-sol` + independent Opus, per the 2026-12-06 roster), then autopilot.
 **First book:** `python-concepts` (*Python, Concept by Concept*), for the content parts (D1–D5). `python-projects` follows in a later design round. The page formatting and TOC (D7, D8) apply to every site book.
 
 ## 1. Purpose and agreed understanding
@@ -81,19 +85,50 @@ What exists today (measured on `main` at `68c74183`):
   - Cases are authored in a per-unit `cases.yaml` beside `exercises.ipynb`, keyed by exercise number.
     - A given-values exercise lists 10 value sets.
     - A function exercise lists 10 argument tuples.
-  - **No expected output is ever written by hand.** The export runs the reference solution (the existing `tools/export/answers.py` machinery, fixed seed, run twice for stability) on each case and stores:
-    - for an `expected-output` exercise, a hash per case;
-    - for an asserts exercise, the case's `assert <call> == <value>` with the solution's value (assert sources already ship for asserts items).
+  - **No expected output is ever written by hand.** The export runs the reference solution once per case (the existing `tools/export/answers.py` machinery: fixed seed, run twice for stability, timeout).
+  - **How a solution is run per case** (the solution cell is not run verbatim):
+    - **Given-values exercise.** The solution code cell is split, with `ast`, into three parts:
+      - its *given block*, under the D2 rule;
+      - its *task region*;
+      - its *trailing sample asserts*: the run of top-level `assert` statements that ends the cell (for example *Medal Ladder*'s `assert line_1 == "Gold"`).
+
+      Per case, the export runs the case's assignments followed by the task region, and hashes stdout.
+      The sample asserts run only for case 1, where they still guard the printed sample.
+      CI requires the solution's given names to equal the starter's, and the trailing asserts to be the only asserts after the task region.
+    - **Function exercise.** From the solution cell, the export executes only the top-level `import`, `def` and `class` statements and constant assignments; the sample asserts and sample prints are dropped.
+      It then evaluates each case's call. Its value is canonicalised:
+      - `repr` of the value;
+      - floats rounded to 9 significant digits, recursively inside lists, tuples and dicts;
+      - dict keys sorted.
+
+      The canonical text is hashed. The case also records whether the call printed anything, so a function that prints instead of returning fails clearly.
+    - A regression test runs *Medal Ladder* on four cases, one per medal, and *Garden Border* on three calls, and checks every expected text.
+  - **The client never receives a hidden expected value.**
+    - Every case ships its given values (or call) and a **hash**: of stdout for an output exercise, of the canonical return value for a function exercise.
+    - No assert source is shipped for cases. The existing `asserts` projection (`site/src/lib/checks.ts`) is used only for exercises that stay single-check.
+    - The runner's harness applies the same canonicalisation to the student's value, hashes it and compares.
+    - A build test scans every generated client artifact (the check JSON, pages and bundles) for each case's expected text and fails on any hit, except case 1, whose answer the statement already prints.
+    - As with today's `expected-output` hashes (design 012), a hash stops casual reading, not a determined brute force of a short answer. That is accepted for practice items that carry no marks.
   - **What a result row shows (author's answer):** the case's given values or call, pass/fail, and what the student's code printed or returned. The expected output of cases 2–10 is never shown. Case 1's is already in the statement.
     A failed asserts case shows the call and the student's value, never the expected value.
   - Rules checked by CI (`tools/`):
     - exactly 10 cases per case-able exercise, distinct, and the solution runs clean on all of them;
-    - the cases cover each branch of the reference solution (line coverage of the solution body across the 10 runs, every line hit), so a case set cannot be ten copies of one path;
+    - **coverage:**
+      - the 10 runs together execute every line of the measured region: the task region for a given-values exercise, the function bodies for a function exercise;
+      - lines are traced with `sys.settrace`, restricted to the region; sample asserts and dropped statements are outside it;
+      - an uncovered line fails CI, which names it. If a line is genuinely unreachable from valid inputs, `cases.yaml` may list it under `unreachable:` with a one-line reason, and the content gate must accept the reason;
+      - so a case set cannot be ten copies of one path.
     - for numeric thresholds in the statement, at least one case on each boundary (author/review judgment; a reviewer duty, not a CI rule).
 - **D4 — In-class Try-its.**
   - A **Try-it** is a short exercise placed **inside `lesson.ipynb`, immediately after the teaching ladder of a concept**, for instant practice the moment the concept is taught.
     - It may duplicate or vary an existing exercise (same task, different conditions or inputs).
-    - It is case-able by default (D1, 10 cases), small (one to eight lines of student code), and uses only what has been taught up to that cell. Prereq closure is checked at the cell, by the existing cell-aware scanner.
+    - It is case-able by default (D1, 10 cases), small (one to eight lines of student code), and uses only what has been taught up to that cell.
+    - **New ordered check (a tryit-001 deliverable).** Today's prereq check advances per whole entry (`tools/curriculum.py`), so it cannot see order inside a lesson. tryit-001 adds a cell-level ledger:
+      - a concept in the unit's `introduces:` counts as taught at the first lesson code cell whose detected concepts include it (the existing concept detection that fills lesson blocks' `concepts`);
+      - a Try-it's reference solution may use only the unit's `requires:`, earlier units' concepts, and concepts taught at or before the Try-it's cell;
+      - a Try-it placed before its concept is taught fails, as does a concept in `introduces:` with no Try-it after its teaching cell.
+
+      The rewritten exercises (D1) are checked by the existing whole-unit prereq and coverage checks, which apply because exercises follow the whole lesson.
   - **Rule (author's answer):** every concept in a unit's `introduces:` has at least one Try-it, right after the section that teaches it (about 62 in the book). A section may carry more.
   - **Notebook form:**
     - a markdown cell tagged `try-it` (heading `#### Try it: <title>`), the statement and its worked sample, then one starter code cell;
@@ -119,25 +154,38 @@ What exists today (measured on `main` at `68c74183`):
   - **All state stays in the browser's existing store** (IndexedDB, `progress.ts`).
     - No account, no server, and no network request beyond the static, same-origin `mastery.json`.
     - The existing export/import buttons carry the scores like other progress.
-- **D6 — Schema.**
-  Bundle schema minor bump (additive):
-  - an item may carry `given` (the parsed given block) and `cases` (10 entries; values plus a hash or an assert);
-  - a new item kind `try-it`, attached to a lesson block;
-  - the progress store records per-case results.
-
-  py4kids books without `cases.yaml` export byte-identically apart from the version string, as in plan aio-003 H.4.
+- **D6 — Schema: a major version (3.0.0).**
+  The item `kind` is a closed enum, so adding `try-it` is a breaking change, as plan aio-003 treated its enum change (schema 2.0.0).
+  - **New fields:**
+    - an item may carry `given` (the parsed given block) and `cases` (exactly 10 entries, each with values or a call, and a hash; never an expected text);
+    - a new item kind `try-it`, attached to a lesson block by its key.
+  - **Readers updated in the same plan:**
+    - the schema and `tools/export/check.py`;
+    - the site's bundle loader and types (`site/src/lib/bundle.ts`, `types.ts`) and check projections (`checks.ts`);
+    - the offline download manifests (`site/scripts/offline-manifest.ts`);
+    - the runner harness (`runner/py/harness.py`);
+    - the aio adapter, which emits no cases.
+  - **Progress migration:** the IndexedDB store (`progress.ts`) bumps its version with an upgrade that keeps every existing record. Per-case results and best scores are new stores or fields. A pre-3.0 progress export still imports.
+  - Without `cases.yaml`, every bundle exports byte-identically apart from the version string, checked as in plan aio-003 H.4.
 - **D7 — Make each concept and teaching point visibly separate.**
   Author (2026-12-06): "make the topic more obvious in the website page. currently it is hard to separate concept or teaching points."
   - Today a lesson page renders as one flat run of sibling blocks.
     - A section heading is only an `<h3>` inside a prose block, and nothing groups the blocks that belong to it.
     - The ladder labels (**Minimal:**, **One twist:**, **Realistic:**, **Real input:**) are plain bold text.
     - Only *Notice* gets a panel.
-  - The reading view instead groups blocks, at build time, into nested sections:
-    - **Lesson** (each `##` heading): a full-width band with "Lesson N" and its title.
-    - **Concept section** (each `###` heading): a bordered card with an accent rule, a "Concept" label, the heading, and chips naming the concept ids its blocks carry (the registry `name`). The card holds all of the section's blocks, so where one teaching point ends and the next begins is unmistakable.
+  - The reading view instead groups blocks, at build time, into nested sections. The heading rules are per content model:
+    - **py4kids books** (python-concepts, python-projects, usaco-bronze, acsl):
+      - **Lesson:** a `## Lesson N: …` heading becomes a full-width band. Other `##` headings (`Final build`, `Project`) become bands with their own title.
+      - **Concept section:** a `###` heading becomes a bordered card with an accent rule and the heading.
+        - The card carries a "Concept" label and chips only when the section first teaches one of the unit's `introduces:` concepts, by the D4 ledger. The chips show the registry `name`s.
+        - Other sections (`You will learn`, `Recap`, `Two possible paths` when it teaches nothing new, and so on) are plain cards, labelled by their heading.
+        - The card holds all of the section's blocks, so where one teaching point ends and the next begins is unmistakable.
+    - **aio books:** each `lesson.parts[]` entry (already titled, `site/src/lib/lesson-blocks.ts`) becomes a band, and its `##`/`###` headings become cards under it. Concept chips come from the part's manifest concepts.
     - **Teaching step** (each ladder label): a small step badge (Minimal → One twist → Realistic → Real input) with a vertical connector, showing the ladder's progression inside the card.
     - **Notice**, **error demo** and **Try-it** (D4): distinct panels inside the card, each with its own label and colour token, in light and dark themes.
-  - The grouping uses the existing headings and labels only, so no content changes. A lesson whose structure does not parse renders flat, as today, and a site test lists any such lesson.
+  - The grouping uses the existing headings and labels only, so no content changes.
+  - A lesson whose structure does not parse renders flat, as today, and the build writes a structure report listing every site book's lessons as parsed or flat, with the reason.
+  - site-ux-001 must show the report for **all six site books**, with every flat lesson either fixed in the parser or accepted with its reason in the plan's report.
   - The slide view is unchanged apart from showing the concept chip on a section's first slide.
 - **D8 — A vertical table of contents.**
   Author (2026-12-06): "also provide toc at the right or left vertically for navigation."
@@ -157,6 +205,10 @@ What exists today (measured on `main` at `68c74183`):
 ## 3. Verification (for the plans implementing this design)
 
 - **Tooling tests:**
+  - per-case solution runs (D3): the *Medal Ladder* four-medal regression, the *Garden Border* calls, and the trailing-assert and given-name rules;
+  - the client-artifact leak scan (D3);
+  - the ordered Try-it ledger (D4), including a misplaced Try-it that must fail;
+  - schema 3.0.0 readers and the progress-store upgrade (D6);
   - given-block parsing on every starter in the book: the 115 found today are found, and no false block is reported;
   - the case rules of D3: count, distinctness, clean solution runs, solution line coverage;
   - hashing per case;
@@ -171,7 +223,7 @@ What exists today (measured on `main` at `68c74183`):
   - the mastery map moves after a Check and survives a reload;
   - no request leaves the origin (the existing no-network e2e);
   - axe on the new UI;
-  - every python-concepts lesson parses into Lesson → concept section → step (D7), or appears on the listed-flat report;
+  - the D7 structure report for every site book (all six), with a sampled e2e page per book showing bands, cards and, where present, step badges, and the CSP and axe checks on each;
   - the TOC lists every section, its anchors resolve, scroll spy marks the section in view, and the phone-width layout has no horizontal scroll (D8).
 - **Content gates:** every new case set and every Try-it goes through the 3-way content-review gate. Reviewers solve Try-its blind and judge the boundary coverage of case sets (D3).
 - `ci-local.sh` green, `pre-merge-guard --pr`, post-execution reports, as always.
@@ -195,3 +247,13 @@ What exists today (measured on `main` at `68c74183`):
 - Grading: percentages are for the student's own feedback and the mastery map, not marks.
 
 ## Design Review
+
+### Pre-gate review — Codex gpt-6-sol (2026-12-06; old roster, recorded but not a gate verdict)
+- **Verdict**: REJECT (1 BLOCKER, 5 MUST).
+1. `[FIXED]` BLOCKER: function cases would ship expected values in assert source (`site/src/lib/checks.ts:172-175`). → D3: cases ship only hashes; the canonicalised return value is hashed; the client-artifact leak scan.
+2. `[FIXED]` MUST: no rule for running a solution per case (Medal Ladder's solution hard-codes `score = 95` and asserts "Gold"). → D3: given block, task region and trailing sample asserts are split per case; function exercises run only their definitions; a four-medal regression.
+3. `[FIXED]` MUST: the coverage rule had no measured region. → D3: the task region or function bodies, traced with `sys.settrace`; `unreachable:` with a reason, accepted by the content gate.
+4. `[FIXED]` MUST: the existing prereq check is per entry and cannot order Try-its (`tools/curriculum.py:492-524`). → D4: a new cell-level ledger is a tryit-001 deliverable.
+5. `[FIXED]` MUST: a new item kind in a closed enum is not a minor bump. → D6: schema 3.0.0, the readers listed, and the progress migration.
+6. `[FIXED]` MUST: layout verification covered only python-concepts; aio parts and python-projects' `### Recap` need rules. → D7: per-model heading rules, concept chips only for sections that teach, and a structure report for all six books.
+
