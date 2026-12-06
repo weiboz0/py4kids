@@ -8,6 +8,8 @@
  *   item's `program`, never a fixture's expected output (only its URL). An item with test cases
  *   (plan cases-001) projects the `cases` kind only (its cases' inputs and hashes, its format,
  *   budget and files); its own single check (asserts, sample hash) is never projected.
+ *   Every projection carries the item's check `revision` (`revision.ts`, plan cases-001 D.1), which
+ *   the island records on each attempt's progress event.
  * - `/<book>/<entry>/practice/answer/<anchor>.json`: only for an odd unit exercise or an aio Set A
  *   practice item (`answer_visibility: after-attempt`), `answer_md` rendered (`{=latex}` dropped) with its
  *   turtle drawings; fetched only after a genuine attempt, so it is never in the DOM before one.
@@ -33,6 +35,7 @@ import {
   type RunBlock,
 } from './check-model';
 import { lessonBlocks } from './lesson-blocks';
+import { itemRevision } from './revision';
 import { focusableMath, renderMarkdown } from './markdown';
 import { turtleSvg } from './turtle';
 import type { AnswerFormat, Block, BundlePath, Case, Item } from './types';
@@ -188,6 +191,7 @@ export function casesProjection(book: string, item: Item): CasesCheck {
     format,
     budget_ms: DEFAULT_BUDGET_MS,
     files: item.files.map((f) => clientFile(book, f)),
+    revision: itemRevision(item),
   };
 }
 
@@ -196,7 +200,7 @@ export function checkProjection(book: string, item: Item): ClientCheck {
   if (hasCases(item)) return casesProjection(book, item);
   const check = item.check;
   const files = item.files.map((f) => clientFile(book, f));
-  const base = { key: item.key, turtle: check.turtle };
+  const base = { key: item.key, turtle: check.turtle, revision: itemRevision(item) };
   switch (check.kind) {
     case 'fixtures': {
       const skipped = new Set(check.over_budget);

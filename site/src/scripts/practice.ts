@@ -24,6 +24,8 @@
  *   per case ("Case 3: score = 72 — ✓"), the verdict as passed/10 and a percentage. A student's
  *   code that sets a given itself gets D2's message and no event; a stopped Check records the
  *   cases it ran (fewer than 10: never scored). Run sends the Given panel's text as its prelude.
+ * - plan cases-001 D.1: every Check and typed answer records the item's check revision on its
+ *   event (the projection's `revision`), so progress derives bests per revision.
  */
 
 import { answerHash } from '../lib/normalise';
@@ -84,6 +86,8 @@ interface ItemContext {
   editor: CodeEditor | null;
   /** The locked Given panel's text (case 1's values; plan cases-001), sent as Run's prelude. */
   givenBlock: string | null;
+  /** The item's check revision on this page (`data-revision`). */
+  revision: string | undefined;
   history: AttemptHistory;
   revealed: boolean;
   busy: boolean;
@@ -115,6 +119,18 @@ const NOT_SAVED = 'Your result could not be saved on this device, so it will not
 /** The result area's note when a check's event could not be written. */
 function notSaved(ctx: ItemContext): void {
   ctx.result.append(el('p', 'not-saved', NOT_SAVED));
+}
+
+const REVISION = /^sha256:[0-9a-f]{64}$/;
+
+/**
+ * The check revision an attempt records (plan cases-001 D.1): the projection's, else the page's
+ * `data-revision` (both computed at build time from the bundle's check data); none when neither
+ * is a revision, so the event is history only rather than invalid.
+ */
+function revisionOf(ctx: ItemContext, check: { revision?: unknown }): string | undefined {
+  const candidates = [check.revision, ctx.revision];
+  return candidates.find((r): r is string => typeof r === 'string' && REVISION.test(r));
 }
 
 function checkStarted(ctx: ItemContext): void {
@@ -487,8 +503,8 @@ async function onCheck(ctx: ItemContext): Promise<void> {
     // A multi-case Check's outcome is over all its cases: a stopped one (fewer than CASE_COUNT
     // results, check-model.ts) is recorded with the cases it ran, and progress never scores it.
     const outcome = check.kind === 'cases' ? casesOutcome(cases, check.cases.length) : outcomeOf(cases);
-    // TODO(cases-001 Phase D): record the item's current check revision (site/src/lib/revision.ts)
-    // on this event, so bests are derived per revision; the multi-case and single Checks both.
+    // Plan cases-001 D.1: the event records the item's check revision (from the projection it was
+    // checked against), so bests are derived per revision; the multi-case and single Checks both.
     const saved = await withStore((store) =>
       recordCheck(store, {
         item_key: ctx.key,
@@ -497,6 +513,7 @@ async function onCheck(ctx: ItemContext): Promise<void> {
         cases,
         duration_ms: performance.now() - started,
         content_hash: contentHash,
+        revision: revisionOf(ctx, check),
       }),
     );
     if (!saved) notSaved(ctx);
@@ -580,7 +597,15 @@ async function onAnswer(ctx: ItemContext, field: HTMLTextAreaElement): Promise<v
     );
     const outcome = pass ? 'pass' : 'fail';
     const saved = await withStore((store) =>
-      recordCheck(store, { item_key: ctx.key, kind: ctx.eventKind, result: outcome, cases: [{ n: 1, pass }], duration_ms: 0, content_hash: contentHash }),
+      recordCheck(store, {
+        item_key: ctx.key,
+        kind: ctx.eventKind,
+        result: outcome,
+        cases: [{ n: 1, pass }],
+        duration_ms: 0,
+        content_hash: contentHash,
+        revision: revisionOf(ctx, check),
+      }),
     );
     if (!saved) notSaved(ctx);
     end = { result: outcome, saved };
@@ -650,6 +675,7 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
     result: section.querySelector<HTMLElement>('[data-result]')!,
     editor: null,
     givenBlock: section.querySelector<HTMLElement>('[data-given-block]')?.textContent ?? null,
+    revision: section.dataset.revision,
     history: { ...NO_ATTEMPT },
     revealed: false,
     busy: false,

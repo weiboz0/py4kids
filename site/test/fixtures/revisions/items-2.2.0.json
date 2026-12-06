@@ -1,0 +1,282 @@
+{
+ "schema_version": "2.2.0",
+ "items": [
+  {
+   "before": [],
+   "answer_visibility": "none",
+   "check": {
+    "confirmed": true,
+    "turtle": false,
+    "answer_format": {
+     "case": "sensitive",
+     "hint": "two lines",
+     "whitespace": "exact",
+     "aliases": {
+      "Gold!": "Gold"
+     }
+    },
+    "hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "kind": "expected-output"
+   },
+   "files": [],
+   "starter": "",
+   "statement_md": "Do it.",
+   "concepts": [
+    "if-statement"
+   ],
+   "stretch": false,
+   "division": [],
+   "title": "T",
+   "label": "Exercise 1",
+   "number": 1,
+   "kind": "unit",
+   "key": "python-concepts/unit-03-decisions/exercises/e1"
+  },
+  {
+   "before": [],
+   "answer_visibility": "none",
+   "check": {
+    "confirmed": true,
+    "turtle": false,
+    "answer_format": {
+     "case": "insensitive",
+     "hint": ""
+    },
+    "hash": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "kind": "expected-output"
+   },
+   "files": [],
+   "starter": "",
+   "statement_md": "Do it.",
+   "concepts": [
+    "if-statement"
+   ],
+   "stretch": false,
+   "division": [],
+   "title": "T",
+   "label": "Exercise 1",
+   "number": 1,
+   "kind": "unit",
+   "key": "python-concepts/unit-03-decisions/exercises/e2"
+  },
+  {
+   "before": [],
+   "answer_visibility": "none",
+   "check": {
+    "confirmed": true,
+    "turtle": false,
+    "functions": [
+     "f"
+    ],
+    "source": "assert f(2) == 4\n",
+    "kind": "asserts"
+   },
+   "files": [
+    "files/unit-03-decisions/data.txt"
+   ],
+   "starter": "",
+   "statement_md": "Do it.",
+   "concepts": [
+    "if-statement"
+   ],
+   "stretch": false,
+   "division": [],
+   "title": "T",
+   "label": "Exercise 1",
+   "number": 1,
+   "kind": "unit",
+   "key": "python-concepts/unit-03-decisions/exercises/e3"
+  },
+  {
+   "before": [],
+   "answer_visibility": "none",
+   "check": {
+    "confirmed": true,
+    "turtle": false,
+    "cpu_ms": 100,
+    "over_budget": [],
+    "match": "line",
+    "cases": [
+     {
+      "n": 1,
+      "in_file": "files/unit-03-decisions/fixtures/q1/1.in",
+      "out_file": "files/unit-03-decisions/fixtures/q1/1.out",
+      "sample": true
+     }
+    ],
+    "kind": "fixtures"
+   },
+   "files": [],
+   "starter": "",
+   "statement_md": "Do it.",
+   "concepts": [
+    "if-statement"
+   ],
+   "stretch": false,
+   "division": [],
+   "title": "T",
+   "label": "Exercise 1",
+   "number": 1,
+   "kind": "unit",
+   "key": "python-concepts/unit-03-decisions/exercises/e4"
+  },
+  {
+   "before": [],
+   "answer_visibility": "none",
+   "check": {
+    "confirmed": true,
+    "turtle": false,
+    "answer_format": {
+     "case": "sensitive",
+     "hint": "a number"
+    },
+    "hash": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+    "kind": "answer"
+   },
+   "files": [],
+   "starter": "",
+   "statement_md": "Do it.",
+   "concepts": [
+    "if-statement"
+   ],
+   "stretch": false,
+   "division": [],
+   "title": "T",
+   "label": "Exercise 1",
+   "number": 1,
+   "kind": "unit",
+   "key": "python-concepts/unit-03-decisions/exercises/e5"
+  },
+  {
+   "before": [],
+   "answer_visibility": "none",
+   "check": {
+    "confirmed": true,
+    "turtle": false,
+    "requirements": [
+     "It works."
+    ],
+    "kind": "self-check"
+   },
+   "files": [],
+   "starter": "",
+   "statement_md": "Do it.",
+   "concepts": [
+    "if-statement"
+   ],
+   "stretch": false,
+   "division": [],
+   "title": "T",
+   "label": "Exercise 1",
+   "number": 1,
+   "kind": "unit",
+   "key": "python-concepts/unit-03-decisions/exercises/e6"
+  },
+  {
+   "before": [],
+   "answer_visibility": "none",
+   "check": {
+    "confirmed": true,
+    "turtle": false,
+    "answer_format": {
+     "case": "sensitive",
+     "hint": "one line"
+    },
+    "hash": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+    "kind": "expected-output"
+   },
+   "files": [],
+   "starter": "score = 95\n",
+   "statement_md": "Do it.",
+   "concepts": [
+    "if-statement"
+   ],
+   "stretch": false,
+   "division": [],
+   "title": "T",
+   "label": "Exercise 1",
+   "number": 1,
+   "kind": "unit",
+   "key": "python-concepts/unit-03-decisions/exercises/medal",
+   "given": {
+    "names": [
+     "score"
+    ],
+    "block": "score = 95\n",
+    "body": ""
+   },
+   "cases": [
+    {
+     "n": 1,
+     "given": {
+      "score": "95"
+     },
+     "hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+     "n": 2,
+     "given": {
+      "score": "85"
+     },
+     "hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+     "n": 3,
+     "given": {
+      "score": "70"
+     },
+     "hash": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+     "n": 4,
+     "given": {
+      "score": "40"
+     },
+     "hash": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    {
+     "n": 5,
+     "given": {
+      "score": "100"
+     },
+     "hash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    },
+    {
+     "n": 6,
+     "given": {
+      "score": "90"
+     },
+     "hash": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    {
+     "n": 7,
+     "given": {
+      "score": "80"
+     },
+     "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+     "n": 8,
+     "given": {
+      "score": "60"
+     },
+     "hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+     "n": 9,
+     "given": {
+      "score": "0"
+     },
+     "hash": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    {
+     "n": 10,
+     "given": {
+      "score": "89"
+     },
+     "hash": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+    }
+   ]
+  }
+ ]
+}

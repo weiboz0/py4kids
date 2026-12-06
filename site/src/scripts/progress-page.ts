@@ -89,6 +89,18 @@ function wireSteps(storeReady: Promise<ProgressStore>): void {
   }, { capture: true });
 }
 
+const REVISION = /^sha256:[0-9a-f]{64}$/;
+
+/**
+ * The item's check revision (plan cases-001 D.1: checklist completion is an attempt producer too),
+ * from its practice section's `data-revision`; none when the page has no revision for it.
+ */
+function revisionOf(key: string): string | undefined {
+  const section = [...document.querySelectorAll<HTMLElement>('section.practice-item[data-item-key]')].find((s) => s.dataset.itemKey === key);
+  const revision = section?.dataset.revision;
+  return revision !== undefined && REVISION.test(revision) ? revision : undefined;
+}
+
 /**
  * Self-check checklists: restore each item's last saved boxes, and record every change. The change
  * listener is attached at once, before the store opens and the saved states load, so a box ticked
@@ -104,8 +116,9 @@ function wireChecklists(storeReady: Promise<ProgressStore>, contentHash: string)
     const key = box.dataset.itemKey;
     touched.add(key);
     const list = checklistOf(document, key);
+    const revision = revisionOf(key);
     storeReady
-      .then((store) => recordChecklist(store, key, list, contentHash))
+      .then((store) => recordChecklist(store, key, list, contentHash, new Date(), revision))
       // Plan 106: the pager re-reads the item's status once the checklist is recorded.
       .then(() => notify<ChecklistEventDetail>(CHECKLIST_EVENT, { key, done: list.length > 0 && list.every(Boolean) }))
       .catch(warn);

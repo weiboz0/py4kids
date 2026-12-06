@@ -1,12 +1,15 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "py4kids/progress-export/1.0.0",
+ "$id": "py4kids/progress-export/1.1.0",
  "title": "py4kids progress export",
- "description": "The file \"Export my progress\" writes and \"Import progress\" reads (design 012 D11; plan 105 Phase C): progress events, Leitner card state and resume positions. The attempt store (the student's own code and answers) is included only when the student ticks \"export my code attempts too\".",
+ "description": "The file \"Export my progress\" writes and \"Import progress\" reads (design 012 D11; plan 105 Phase C): progress events, Leitner card state and resume positions. The attempt store (the student's own code and answers) is included only when the student ticks \"export my code attempts too\". Version 1.1.0 (plan cases-001) carries events of either progress-event version (1.0.0 or 1.1.0, with its check `revision`); a 1.0.0 export still imports.",
  "type": "object",
  "properties": {
   "schema": {
-   "const": "py4kids/progress-export/1.0.0"
+   "enum": [
+    "py4kids/progress-export/1.0.0",
+    "py4kids/progress-export/1.1.0"
+   ]
   },
   "exported_at": {
    "$ref": "#/$defs/timestamp"
@@ -14,7 +17,7 @@
   "events": {
    "type": "array",
    "items": {
-    "$ref": "../progress-event/1.0.0"
+    "$ref": "../progress-event/1.1.0"
    }
   },
   "cards": {

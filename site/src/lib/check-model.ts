@@ -52,6 +52,8 @@ interface Base {
   /** The item's global key (the hash salt and the progress key). */
   key: string;
   turtle: boolean;
+  /** The item's check revision (`revision.ts`, plan cases-001 D.1), recorded on every attempt. */
+  revision: string;
 }
 
 export interface FixturesCheck extends Base {
@@ -111,7 +113,8 @@ export interface ClientTestCase {
 
 /**
  * An item with test cases (plan cases-001). Exactly these keys: no `turtle`, no asserts, no
- * single-check hash (the dist test rejects any other key).
+ * single-check hash (the dist test rejects any other key). `revision` is the item's own check
+ * revision (a hash of the bundle's check data: it reveals no expected text).
  */
 export interface CasesCheck {
   kind: 'cases';
@@ -121,10 +124,12 @@ export interface CasesCheck {
   format: ClientFormat;
   budget_ms: number;
   files: ClientFile[];
+  /** The item's check revision (`revision.ts`), recorded on every attempt. */
+  revision: string;
 }
 
 /** The keys a `cases` projection carries, and each projected case's allowed keys. */
-export const CASES_CHECK_KEYS = ['kind', 'key', 'cases', 'format', 'budget_ms', 'files'] as const;
+export const CASES_CHECK_KEYS = ['kind', 'key', 'cases', 'format', 'budget_ms', 'files', 'revision'] as const;
 export const CASE_KEYS = ['n', 'given', 'setup', 'expr', 'stdin', 'files', 'observe', 'hash'] as const;
 
 export type ClientCheck = FixturesCheck | AssertsCheck | OutputCheck | TypedCheck | SelfCheck | CasesCheck;

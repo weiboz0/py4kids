@@ -6,10 +6,17 @@
  * 10 case results (never scored).
  *
  * It needs unit 3's real case set (Phase E). Until the exported bundle carries *Medal Ladder* with
- * cases, every test here is skipped.
+ * cases, those tests are skipped.
+ *
+ * Progress (plan cases-001 Phase D, F.3): after a Check the unit-3 strip, the book map and the
+ * practice list move and survive a reload; an imported pass recorded before revisions existed (a
+ * 1.0.0 export, no revision: "a pre-cases pass") shows as "passed an earlier version" and is not
+ * counted. That test runs on *Medal Ladder* when it has cases, else on another unit-3 item (the
+ * rule is the same for every revisionless event).
  */
 import { expect, test } from '@playwright/test';
 import { allItems, type Found } from './helpers/content';
+import type { Page } from '@playwright/test';
 import { caseRows, check, open, setCode } from './helpers/practice';
 import { stores } from './helpers/site';
 
@@ -35,6 +42,29 @@ function referenceBody(found: Found): string {
 }
 
 const found = medalLadder();
+
+/** The unit-3 item the "earlier version" test uses: Medal Ladder with cases, else any automatic item. */
+function unit3Item(): Found | null {
+  if (found) return found;
+  return (
+    allItems().find(
+      (f) => f.book === 'python-concepts' && f.entry.startsWith('unit-03') && f.item.check.kind !== 'self-check' && f.item.kind === 'unit',
+    ) ?? null
+  );
+}
+
+const jumpStatus = (page: Page, f: Found) => page.locator(`a[data-jump="${f.anchor}"] [data-jump-status]`);
+
+async function openPractice(page: Page, f: Found): Promise<void> {
+  await page.goto('about:blank');
+  await page.goto(`${f.page}#${f.anchor}`);
+  await page.locator('[data-practice-layout][data-statuses-ready]').waitFor({ state: 'attached' });
+}
+
+async function openUnit(page: Page, f: Found): Promise<void> {
+  await page.goto(`/${f.book}/${f.entry}/`);
+  await page.locator('[data-concept-strip][data-ready]').waitFor({ state: 'attached' });
+}
 
 test.describe('Medal Ladder (unit 3, Exercise 5): ten test cases', () => {
   test.skip(found === null, 'needs unit 3\'s case set (cases-001 Phase E)');
@@ -98,5 +128,86 @@ test.describe('Medal Ladder (unit 3, Exercise 5): ten test cases', () => {
     const events = ((await stores(page)).events ?? []).filter((e) => e.item_key === found!.item.key);
     const last = events.at(-1) as { detail?: { cases?: unknown[] } } | undefined;
     expect(last?.detail?.cases?.length ?? 0).toBeLessThan(10);
+  });
+});
+
+test.describe('progress on the current check revision', () => {
+  const pre = unit3Item();
+  test.skip(pre === null, 'needs python-concepts unit 3 in the exported bundles');
+
+  test('an imported pre-cases pass shows "passed an earlier version" and is not counted', async ({ page }) => {
+    // A 1.0.0 export, as a device wrote it before revisions existed: one pass, no revision.
+    const file = {
+      schema: 'py4kids/progress-export/1.0.0',
+      exported_at: '2026-11-01T08:00:00.000Z',
+      events: [
+        {
+          schema: 'py4kids/progress-event/1.0.0',
+          event_id: '00000000-0000-4000-8000-0000000000aa',
+          book: pre!.book,
+          item_key: pre!.item.key,
+          kind: 'exercise',
+          result: 'pass',
+          detail: { cases: [{ n: 1, pass: true }] },
+          duration_ms: 1000,
+          timestamp: '2026-11-01T07:59:00.000Z',
+          content_hash: `sha256:${'0'.repeat(64)}`,
+        },
+      ],
+      cards: [],
+      resume: [],
+    };
+    await page.goto('/');
+    await page.getByLabel('Import progress from a file').setInputFiles({
+      name: 'old-progress.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(file)),
+    });
+    await expect(page.locator('[data-transfer-status]')).toHaveAttribute('data-state', 'ok');
+    expect(((await stores(page)).events ?? []).filter((e) => e.item_key === pre!.item.key)).toHaveLength(1);
+
+    await openPractice(page, pre!);
+    await expect(jumpStatus(page, pre!)).toHaveAttribute('data-state', 'earlier');
+    await expect(jumpStatus(page, pre!)).toContainText('passed an earlier version');
+
+    // Not counted: the item's concepts on the unit strip stay "not started" (nothing else recorded).
+    await openUnit(page, pre!);
+    for (const id of pre!.item.concepts) {
+      const row = page.locator(`[data-concept-strip] [data-strip-concept="${id}"]`);
+      if ((await row.count()) === 0) continue;
+      await expect(row).not.toHaveAttribute('data-state', 'percent');
+    }
+    await expect(page.locator('[data-unit-status]')).toHaveAttribute('data-state', 'in-progress');
+  });
+});
+
+test.describe('Medal Ladder progress after a Check', () => {
+  test.skip(found === null, 'needs unit 3\'s case set (cases-001 Phase E)');
+
+  test('the strip, the map and the practice list move after a Check and survive a reload', async ({ page }) => {
+    const item = await open(page, found!);
+    await setCode(page, item, 'print("Gold")\n');
+    expect(await check(item)).toBe('1/10 cases passed (10%).');
+    await expect(jumpStatus(page, found!)).toHaveAttribute('data-state', 'percent');
+    await expect(jumpStatus(page, found!)).toContainText('10%');
+    await setCode(page, item, referenceBody(found!));
+    expect(await check(item)).toBe('10/10 cases passed (100%).');
+    await expect(jumpStatus(page, found!)).toHaveAttribute('data-state', 'passed');
+    const event = ((await stores(page)).events ?? []).filter((e) => e.item_key === found!.item.key).at(-1) as { revision?: string };
+    expect(event.revision).toMatch(/^sha256:[0-9a-f]{64}$/);
+    await expect(item).toHaveAttribute('data-revision', event.revision!);
+
+    for (let pass = 0; pass < 2; pass++) {
+      await openPractice(page, found!);
+      await expect(jumpStatus(page, found!)).toHaveAttribute('data-state', 'passed');
+      await openUnit(page, found!);
+      const moved = page.locator('[data-concept-strip] [data-state="percent"]');
+      expect(await moved.count()).toBeGreaterThan(0);
+      await page.goto(`/${found!.book}/`);
+      await page.locator('[data-mastery][data-ready]').waitFor({ state: 'attached' });
+      await expect(page.locator('[data-mastery-details]')).toHaveAttribute('open');
+      const concept = found!.item.concepts[0]!;
+      await expect(page.locator(`[data-mastery] [data-concept="${concept}"] [data-mastery-pct]`)).toHaveText(/^[1-9]\d*%$/);
+    }
   });
 });

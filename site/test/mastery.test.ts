@@ -140,9 +140,12 @@ describe('1/k weighting', () => {
     expect(conceptMastery(projection, known(P1a, P1b, P17)).get('c1')).toBe(1);
   });
 
-  it('gives a concept whose only card is the 17-concept card that card’s full share', () => {
-    expect(conceptMastery(projection, known(P17)).get('c2')).toBe(1);
+  it('gives a concept whose only card is the 17-concept card that card’s 1/17 weight beside its items', () => {
+    // c2: P17 (1/17) and the unattempted items e1 (5 concepts, 1/5) and e2 (4 concepts, 1/4), which score 0.
+    expect(conceptMastery(projection, known(P17)).get('c2')).toBeCloseTo(1 / 17 / (1 / 17 + 1 / 5 + 1 / 4), 10);
     expect(conceptMastery(projection, known()).get('c2')).toBe(0);
+    // c7 has the 17-concept card only: its full share.
+    expect(conceptMastery(projection, known(P17)).get('c7')).toBe(1);
   });
 
   it('counts a card as known only from box 3', () => {

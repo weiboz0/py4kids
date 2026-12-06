@@ -1,12 +1,15 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "py4kids/progress-event/1.0.0",
+ "$id": "py4kids/progress-event/1.1.0",
  "title": "py4kids progress event",
- "description": "One progress event (design 012 D11). `detail` holds results only: never student code or free text.",
+ "description": "One progress event (design 012 D11; design 015 D6). `detail` holds results only: never student code or free text. Version 1.1.0 (plan cases-001) adds only the optional `revision`; a 1.0.0 event (written before revisions existed) stays valid and never carries one.",
  "type": "object",
  "properties": {
   "schema": {
-   "const": "py4kids/progress-event/1.0.0"
+   "enum": [
+    "py4kids/progress-event/1.0.0",
+    "py4kids/progress-event/1.1.0"
+   ]
   },
   "event_id": {
    "type": "string",
@@ -97,6 +100,11 @@
    "type": "string",
    "pattern": "^sha256:[0-9a-f]{64}$",
    "description": "The bundle's release.content_hash."
+  },
+  "revision": {
+   "type": "string",
+   "pattern": "^sha256:[0-9a-f]{64}$",
+   "description": "The item's check revision when the attempt was made (design 015 D5). Absent on events written before revisions existed: those are history only."
   }
  },
  "required": [
@@ -111,5 +119,20 @@
   "timestamp",
   "content_hash"
  ],
- "additionalProperties": false
+ "additionalProperties": false,
+ "if": {
+  "properties": {
+   "schema": {
+    "const": "py4kids/progress-event/1.0.0"
+   }
+  },
+  "required": [
+   "schema"
+  ]
+ },
+ "then": {
+  "properties": {
+   "revision": false
+  }
+ }
 }

@@ -9,7 +9,7 @@
 import { PROGRESS_IMPORTED_EVENT } from './dom-events';
 import type { CardState } from './leitner';
 import { evidenceText, type Evidence, type MasteryProjection } from './mastery-score';
-import type { ProgressStore } from './progress';
+import type { ProgressEvent, ProgressStore } from './progress';
 
 /**
  * Whether the device may hold progress for `book`: a card state of the book, or any event of the
@@ -36,26 +36,37 @@ export async function hasBookProgress(
   }
 }
 
-/** What an island renders from: the book's card states and its projection. */
+/** What an island renders from: the book's card states, its projection and the event log (item evidence). */
 export interface IslandData {
   states: Map<string, CardState>;
   projection: MasteryProjection;
+  /** The whole log, read only on the fetch path; empty when it cannot be read (cards still render). */
+  events: ProgressEvent[];
 }
 
 /**
  * Reads the store and, unless `skipIfEmpty` and the device holds nothing of the book
- * (hasBookProgress), fetches the projection. `null` means "skipped: the build-time rows are
- * exact". A card read that fails rejects (the island keeps its build-time rows, as before the skip).
+ * (hasBookProgress), fetches the projection and reads the event log (the items' evidence, plan
+ * cases-001 D.5). `null` means "skipped: the build-time rows are exact". A card read that fails
+ * rejects (the island keeps its build-time rows, as before the skip); an event-log read that fails
+ * gives no events, so the island still renders the cards.
  */
 export async function islandData(
-  store: Pick<ProgressStore, 'cards' | 'hasEvents'>,
+  store: Pick<ProgressStore, 'cards' | 'hasEvents' | 'events'>,
   book: string,
   loadProjection: (book: string) => Promise<MasteryProjection>,
   skipIfEmpty: boolean,
 ): Promise<IslandData | null> {
   const states = await store.cards(book);
   if (skipIfEmpty && !(await hasBookProgress(store, book, states))) return null;
-  return { states, projection: await loadProjection(book) };
+  const [projection, events] = await Promise.all([
+    loadProjection(book),
+    store.events().catch((error: unknown) => {
+      console.warn('py4kids concept progress: the event log could not be read', error);
+      return [];
+    }),
+  ]);
+  return { states, projection, events };
 }
 
 /** An island's read (store and projection) and how it shows a read on the page. */

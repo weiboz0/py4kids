@@ -7,18 +7,20 @@
  * - Every concept appears: the registry's, and every concept an entry's `concepts` names
  *   (a qualified `<book>:<id>` is named and linked from that book). There is no threshold and
  *   no mode filter (design 015 D5).
- * - Evidence is card evidence only in this plan (exercise evidence arrives with cases-001). The
- *   score itself lives in `mastery-score.ts`, which the islands import; this module is build-time
- *   only (it reads the glossary and practice-page anchors).
+ * - Evidence is the concept's cards and items (plan cases-001 Phase D.5): the projection carries
+ *   every item's concepts, its check revision (`revision.ts`), how it is scored and whether it is
+ *   a core exercise. The score itself lives in `mastery-score.ts`, which the islands import; this
+ *   module is build-time only (it reads the glossary and practice-page anchors).
  */
 
 import type { LoadedBook } from './bundle';
 import { glossaryAnchors, glossaryHref } from './book-page';
 import { bookHref } from './catalog';
 import { blocksByKey, lessonBlocks } from './lesson-blocks';
-import type { MasteryProjection } from './mastery-score';
+import { scoringOf, type MasteryProjection, type ProjectedItem } from './mastery-score';
+import { itemRevision } from './revision';
 import { contentModel, lessonTree, type LessonTree } from './sections';
-import type { ConceptId, ConceptRef, EntryId } from './types';
+import type { ConceptId, ConceptRef, EntryId, Item } from './types';
 
 export { conceptMastery, type MasteryProjection } from './mastery-score';
 
@@ -170,6 +172,8 @@ export interface StripRow extends Omit<ResolvedConcept, 'owner'> {
   anchor: TeachingLink | null;
   /** The entry's own cards attributed to the concept (its unit-scoped evidence). */
   cards: string[];
+  /** The entry's own items attributed to the concept (the rest of its unit-scoped evidence). */
+  items: string[];
 }
 
 /** An entry's cards attributed to a concept reference (a qualified ref matches only itself). */
@@ -181,6 +185,20 @@ function unitCards(book: LoadedBook, entryId: EntryId, cards: Map<string, Concep
       const list = out.get(id);
       if (list) list.push(card.key);
       else out.set(id, [card.key]);
+    }
+  }
+  return out;
+}
+
+/** An entry's items attributed to a concept reference. */
+function unitItems(book: LoadedBook, entryId: EntryId): Map<ConceptRef, string[]> {
+  const out = new Map<ConceptRef, string[]>();
+  const entry = book.entries.find((e) => e.record.id === entryId);
+  for (const item of entry?.data.items ?? []) {
+    for (const id of distinct(item.concepts)) {
+      const list = out.get(id);
+      if (list) list.push(item.key);
+      else out.set(id, [item.key]);
     }
   }
   return out;
@@ -200,19 +218,20 @@ export function unitStrip(book: LoadedBook, entryId: EntryId, options: ConceptOp
   if (!book.entries.some((e) => e.record.id === entryId)) throw new Error(`${book.id}: no entry ${entryId}`);
   const books = options.books ?? [book];
   const byConcept = unitCards(book, entryId, attribution(book).cards);
+  const itemsOf = unitItems(book, entryId);
   return stripRefs(book, entryId).map(({ id, role }) => {
     const concept = resolveConcept(id, book, books);
     const { owner: _owner, ...named } = concept;
-    return { ...named, role, anchor: teachingLink(concept, options), cards: byConcept.get(id) ?? [] };
+    return { ...named, role, anchor: teachingLink(concept, options), cards: byConcept.get(id) ?? [], items: itemsOf.get(id) ?? [] };
   });
 }
 
 /**
  * A strip row's build-time state: what the island shows on a device with no progress for the book
- * (`unitEvidence` with no card state), so it may skip the projection then (mastery-island.ts).
+ * (`unitEvidence` with no card state and no item progress), so it may skip the projection then (mastery-island.ts).
  */
-export function stripRowState(row: Pick<StripRow, 'cards'>): 'no-practice' | 'not-started' {
-  return row.cards.length === 0 ? 'no-practice' : 'not-started';
+export function stripRowState(row: Pick<StripRow, 'cards' | 'items'>): 'no-practice' | 'not-started' {
+  return row.cards.length === 0 && row.items.length === 0 ? 'no-practice' : 'not-started';
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -240,9 +259,9 @@ export interface MasteryMap {
   groups: { category: string; concepts: MapConcept[] }[];
 }
 
-/** A map row's build-time state: `bookEvidence` with no card state (see stripRowState). */
-export function mapConceptState(c: Pick<MapConcept, 'cards'>): 'no-practice' | 'not-started' {
-  return c.cards === 0 ? 'no-practice' : 'not-started';
+/** A map row's build-time state: `bookEvidence` with no card state and no item progress (see stripRowState). */
+export function mapConceptState(c: Pick<MapConcept, 'cards' | 'items'>): 'no-practice' | 'not-started' {
+  return c.cards === 0 && c.items === 0 ? 'no-practice' : 'not-started';
 }
 
 /** Every concept of the book: the registry's in order, then others named by entries' `concepts`. */
@@ -313,16 +332,37 @@ export function masteryMap(book: LoadedBook, options: ConceptOptions = {}): Mast
   return { groups };
 }
 
-/** The islands' projection (build time): every card, every concept, each entry's strip cards. */
+/** An item's projection: its concepts, its current check revision, its scoring, core or not. */
+export function projectedItem(item: Item): ProjectedItem {
+  const cased = item.cases !== undefined && item.cases.length > 0;
+  return {
+    concepts: distinct(item.concepts),
+    revision: itemRevision(item),
+    scoring: scoringOf(cased ? 'cases' : item.check.kind),
+    core: !item.stretch && item.kind !== 'challenge',
+  };
+}
+
+/**
+ * The islands' projection (build time): every card, every concept, each entry's strip cards and
+ * items, and every item's concepts, revision, scoring and core flag (plan cases-001 D.5).
+ */
 export function masteryProjection(book: LoadedBook): MasteryProjection {
   const { cards: attributed } = attribution(book);
   const cards: Record<string, ConceptId[]> = Object.fromEntries(attributed);
   const units: MasteryProjection['units'] = {};
-  for (const { record } of book.entries) {
+  const unit_items: MasteryProjection['unit_items'] = {};
+  const entry_items: MasteryProjection['entry_items'] = {};
+  const items: MasteryProjection['items'] = {};
+  for (const { record, data } of book.entries) {
+    for (const item of data.items) items[item.key] = projectedItem(item);
+    if (data.items.length > 0) entry_items[record.id] = data.items.map((item) => item.key);
     const refs = stripRefs(book, record.id);
     if (refs.length === 0) continue;
     const byConcept = unitCards(book, record.id, attributed);
+    const itemsOf = unitItems(book, record.id);
     units[record.id] = Object.fromEntries(refs.map(({ id }) => [id, byConcept.get(id) ?? []]));
+    unit_items[record.id] = Object.fromEntries(refs.map(({ id }) => [id, itemsOf.get(id) ?? []]));
   }
-  return { book: book.id, cards, concepts: bookConcepts(book), units };
+  return { book: book.id, cards, concepts: bookConcepts(book), units, items, unit_items, entry_items };
 }

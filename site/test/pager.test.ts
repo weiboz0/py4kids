@@ -11,6 +11,7 @@ import {
   positionText,
   saysChallenge,
   stepForHash,
+  statusText,
   stepStatus,
   type StatusEvent,
 } from '../src/lib/pager';
@@ -71,29 +72,80 @@ describe('Previous / Next', () => {
   });
 });
 
-describe('status', () => {
-  const ev = (kind: string, result: string): StatusEvent => ({ kind, result });
+describe('status (plan cases-001 D.4: on the current check revision)', () => {
+  const REV = `sha256:${'1'.repeat(64)}`;
+  const OLD = `sha256:${'2'.repeat(64)}`;
+  /** `revision` null: a legacy event, written before revisions existed. */
+  const ev = (kind: string, result: string, revision: string | null = REV, cases?: boolean[]): StatusEvent => ({
+    kind,
+    result,
+    ...(revision !== null ? { revision } : {}),
+    ...(cases ? { detail: { cases: cases.map((pass) => ({ pass })) } } : {}),
+  });
+  const check = { revision: REV, scoring: 'check' as const };
+  const self = { revision: REV, scoring: 'self' as const };
+  const cased = { revision: REV, scoring: 'cases' as const };
+  const state = (events: StatusEvent[], item: { revision: string; scoring: 'check' | 'self' | 'cases' }) => stepStatus(events, item).state;
+  const run = (passes: number, total = 10) => Array.from({ length: total }, (_, i) => i < passes);
 
-  it('is passed after any recorded pass, even after a later failed check', () => {
-    expect(stepStatus([ev('exercise', 'pass'), ev('exercise', 'fail')], false)).toBe('passed');
-    expect(stepStatus([ev('checkpoint', 'fail'), ev('checkpoint', 'pass'), ev('checkpoint', 'partial')], false)).toBe('passed');
-    expect(stepStatus([ev('project', 'pass')], false)).toBe('passed');
+  it('is passed after any current-revision pass, even after a later failed check', () => {
+    expect(state([ev('exercise', 'pass'), ev('exercise', 'fail')], check)).toBe('passed');
+    expect(state([ev('checkpoint', 'fail'), ev('checkpoint', 'pass'), ev('checkpoint', 'partial')], check)).toBe('passed');
+    expect(state([ev('project', 'pass')], check)).toBe('passed');
   });
 
-  it('is passed for a self-check item whose latest checklist is done', () => {
-    expect(stepStatus([ev('self-check', 'partial'), ev('self-check', 'done')], true)).toBe('passed');
-    expect(stepStatus([ev('self-check', 'done'), ev('self-check', 'partial')], true)).toBe('tried');
+  it('never counts a partial assert or fixtures run as passed', () => {
+    expect(state([ev('exercise', 'partial')], check)).toBe('tried');
+  });
+
+  it('is passed for a self-check item whose latest current-revision checklist is done', () => {
+    expect(state([ev('self-check', 'partial'), ev('self-check', 'done')], self)).toBe('passed');
+    expect(state([ev('self-check', 'done'), ev('self-check', 'partial')], self)).toBe('tried');
   });
 
   it('is only tried for an automatic item whose also_check list is done but whose check failed', () => {
-    expect(stepStatus([ev('exercise', 'fail'), ev('self-check', 'done')], false)).toBe('tried');
-    expect(stepStatus([ev('self-check', 'done')], false)).toBe('tried');
-    expect(stepStatus([ev('exercise', 'error')], false)).toBe('tried');
+    expect(state([ev('exercise', 'fail'), ev('self-check', 'done')], check)).toBe('tried');
+    expect(state([ev('self-check', 'done')], check)).toBe('tried');
+    expect(state([ev('exercise', 'error')], check)).toBe('tried');
   });
 
   it('is nothing without events', () => {
-    expect(stepStatus([], false)).toBe('none');
-    expect(stepStatus([], true)).toBe('none');
+    expect(state([], check)).toBe('none');
+    expect(state([], self)).toBe('none');
+    expect(state([], cased)).toBe('none');
+  });
+
+  it('shows a legacy (revisionless) pass as "earlier version", beside new single-check events', () => {
+    expect(state([ev('exercise', 'pass', null)], check)).toBe('earlier');
+    expect(state([ev('exercise', 'pass', OLD)], check)).toBe('earlier');
+    expect(state([ev('self-check', 'done', null)], self)).toBe('earlier');
+    // A current-revision failure beside an old pass: the old pass is still named.
+    expect(state([ev('exercise', 'pass', null), ev('exercise', 'fail')], check)).toBe('earlier');
+    // A new single-check pass beside a legacy one: passed.
+    expect(state([ev('exercise', 'pass', null), ev('exercise', 'pass')], check)).toBe('passed');
+    // A legacy failure only: tried, not earlier.
+    expect(state([ev('exercise', 'fail', null)], check)).toBe('tried');
+  });
+
+  it('shows a case item’s partial best as its percentage, and 10/10 as passed', () => {
+    expect(stepStatus([ev('exercise', 'partial', REV, run(7))], cased)).toEqual({ state: 'percent', pct: 70 });
+    expect(stepStatus([ev('exercise', 'partial', REV, run(7)), ev('exercise', 'partial', REV, run(3))], cased)).toEqual({ state: 'percent', pct: 70 });
+    expect(stepStatus([ev('exercise', 'pass', REV, run(10))], cased)).toEqual({ state: 'passed', pct: 100 });
+    expect(state([ev('exercise', 'fail', REV, run(0))], cased)).toBe('tried');
+  });
+
+  it('never scores a stopped Check (fewer than 10 results)', () => {
+    expect(state([ev('exercise', 'partial', REV, run(4, 4))], cased)).toBe('tried');
+    expect(state([ev('exercise', 'pass', null, [true])], cased)).toBe('earlier');
+  });
+
+  it('writes each state as a glyph and its text', () => {
+    expect(statusText({ state: 'passed', pct: 100 })).toEqual({ glyph: '✓', text: 'passed' });
+    expect(statusText({ state: 'percent', pct: 70 })).toEqual({ glyph: '70%', text: '70% of the test cases passed' });
+    expect(statusText({ state: 'earlier', pct: 0 })!.text).toBe('passed an earlier version');
+    expect(statusText({ state: 'tried', pct: 0 })).toEqual({ glyph: '•', text: 'tried' });
+    expect(statusText({ state: 'none', pct: 0 })).toBeNull();
+    expect(statusText('checking')!.text).toBe('checking…');
   });
 });
 

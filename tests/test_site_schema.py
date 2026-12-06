@@ -385,9 +385,27 @@ def test_progress_event_per_kind(kind):
 def test_progress_event_fields_exactly_d11():
     assert set(EVENT["properties"]) == {"schema", "event_id", "book", "item_key", "kind",
                                         "result", "detail", "duration_ms", "timestamp",
-                                        "content_hash"}
-    assert set(EVENT["required"]) == set(EVENT["properties"])
+                                        "content_hash", "revision"}
+    # 1.1.0 (plan cases-001) adds only the optional `revision`.
+    assert set(EVENT["required"]) == set(EVENT["properties"]) - {"revision"}
     assert EVENT["properties"]["kind"]["enum"] == EVENT_KINDS
+
+
+REVISION = "sha256:" + "d" * 64
+
+
+def test_progress_event_1_1_0_revision():
+    """design 015 D6 / plan cases-001 D.2: 1.1.0 adds an optional check revision; 1.0.0 stays valid."""
+    assert EVENT["$id"] == "py4kids/progress-event/1.1.0"
+    assert EVENT["properties"]["schema"]["enum"] == ["py4kids/progress-event/1.0.0",
+                                                     "py4kids/progress-event/1.1.0"]
+    new = event("exercise", schema="py4kids/progress-event/1.1.0")
+    assert errors(new, schema=EVENT) == []
+    assert errors({**new, "revision": REVISION}, schema=EVENT) == []
+    assert errors(event("exercise"), schema=EVENT) == []  # a legacy 1.0.0 event
+    assert not is_valid(event("exercise", revision=REVISION), schema=EVENT)  # 1.0.0 never has one
+    assert not is_valid({**new, "revision": "v1"}, schema=EVENT)
+    assert not is_valid(event("exercise", schema="py4kids/progress-event/1.2.0"), schema=EVENT)
 
 
 def test_progress_event_carries_no_code_or_text():
@@ -454,8 +472,16 @@ def export_file(**fields) -> dict:
 
 def test_progress_export_schema():
     Draft202012Validator.check_schema(EXPORT)
-    assert EXPORT["$id"] == EXPORT["properties"]["schema"]["const"] == "py4kids/progress-export/1.0.0"
+    assert EXPORT["$id"] == "py4kids/progress-export/1.1.0"
+    assert EXPORT["properties"]["schema"]["enum"] == ["py4kids/progress-export/1.0.0",
+                                                      "py4kids/progress-export/1.1.0"]
     assert export_errors(export_file()) == []
+    # Mixed versions (plan cases-001 D.2): a 1.1.0 export carries 1.0.0 and 1.1.0 events.
+    mixed = [event("exercise"),
+             event("exercise", schema="py4kids/progress-event/1.1.0", revision=REVISION)]
+    assert export_errors(export_file(schema="py4kids/progress-export/1.1.0", events=mixed)) == []
+    assert export_errors(export_file(events=mixed)) == []
+    assert export_errors(export_file(events=[event("exercise", revision=REVISION)]))
     attempt = {"attempt_id": "00000000-0000-4000-8000-000000000001", "book": "acsl",
                "item_key": "acsl/unit-08-boolean/exercises/e1", "kind": "check",
                "code": "print(1)", "result": "pass", "timestamp": "2026-10-08T09:00:00Z"}

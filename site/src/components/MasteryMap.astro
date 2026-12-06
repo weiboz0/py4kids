@@ -7,8 +7,9 @@
  * to it (one link to that unit's practice page).
  *
  * The layout is static (masteryMap, site/src/lib/mastery.ts); the island
- * (src/scripts/mastery-map.ts) fills each bar from `/<book>/mastery.json` and the on-device card
- * boxes, or shows "not started" / "no practice yet". The rows sit in a <details>, collapsed until
+ * (src/scripts/mastery-map.ts) fills each bar from `/<book>/mastery.json`, the on-device card
+ * boxes and the items' current-revision bests (plan cases-001 D.5), or shows "not started" /
+ * "no practice yet". The rows sit in a <details>, collapsed until
  * the reader has reviewed a card of this book (the island opens it then), so a fresh book page is
  * not a wall of empty rows ([fable] content review 1).
  */
@@ -34,8 +35,9 @@ const label = (category: string) => {
   <section class="mastery" aria-labelledby="mastery-heading" data-mastery data-book={book.id}>
     <h2 id="mastery-heading">Concept mastery</h2>
     <p>
-      The share of each concept's quiz cards you know well (answered right twice, at least a day apart).
-      A concept with no quiz card yet shows "{NO_PRACTICE_TEXT}".
+      How far you have got through each concept's practice: its quiz cards you know well (answered right twice, at least a day apart)
+      and your best score on each of its exercises, on the current version of each exercise's check.
+      A concept with no quiz card or exercise yet shows "{NO_PRACTICE_TEXT}".
       {hasCards && <> Practise with the <a href={`/${book.id}/cards/`}>quiz cards</a>.</>}
     </p>
     <details class="mastery-details" data-mastery-details>

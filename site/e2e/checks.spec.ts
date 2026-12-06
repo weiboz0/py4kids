@@ -451,7 +451,9 @@ test('a Check writes an event with its cases and keeps the code only in the atte
   const db = await stores(page);
   const events = db.events!.filter((e) => e.item_key === found.item.key);
   expect(events).toHaveLength(1);
-  expect(events[0]).toMatchObject({ kind: 'checkpoint', schema: 'py4kids/progress-event/1.0.0' });
+  expect(events[0]).toMatchObject({ kind: 'checkpoint', schema: 'py4kids/progress-event/1.1.0' });
+  // Plan cases-001 D.1: the event records the item's check revision.
+  expect(events[0]!.revision).toMatch(/^sha256:[0-9a-f]{64}$/);
   expect(Array.isArray((events[0]!.detail as { cases: unknown }).cases)).toBe(true);
   expect(JSON.stringify(db.events)).not.toContain('secret_marker_value');
   const attempts = db.attempts!.filter((a) => a.item_key === found.item.key);

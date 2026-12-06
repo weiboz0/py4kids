@@ -17,7 +17,7 @@ import { watchCsp } from './helpers/csp';
 import { CONTENT } from './helpers/content';
 import { DIST } from './helpers/env';
 import { settle, stores } from './helpers/site';
-import { cardsByConcept, type MasteryProjection } from '../src/lib/mastery-score';
+import { cardsByConcept, itemsByConcept, type MasteryProjection } from '../src/lib/mastery-score';
 import type { EntryFile } from '../src/lib/types';
 
 const BOOK = 'python-concepts';
@@ -144,8 +144,10 @@ test('the map lists a concept with no attributed evidence as "no practice yet"',
   // python-concepts first; a contest book's qualified python-projects concepts have no card there.
   const pick = [BOOK, 'usaco-bronze', 'acsl']
     .map((book) => {
+      // Nothing attributed: no card and (plan cases-001 D.5) no item.
       const byConcept = cardsByConcept(projection(book));
-      return { book, id: projection(book).concepts.find((c) => (byConcept.get(c) ?? []).length === 0) };
+      const byItem = itemsByConcept(projection(book));
+      return { book, id: projection(book).concepts.find((c) => (byConcept.get(c) ?? []).length === 0 && (byItem.get(c) ?? []).length === 0) };
     })
     .find((p) => p.id !== undefined);
   expect(pick, 'a concept with no attributed card').toBeDefined();

@@ -115,7 +115,7 @@ test('export, clear storage, import: the mastery map and the resume link come ba
   await expect(status(page)).toHaveText(/^Export finished: your progress was downloaded as py4kids-progress-/);
   const path = await download.path();
   const file = JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown[] | string>;
-  expect(file.schema).toBe('py4kids/progress-export/1.0.0');
+  expect(file.schema).toBe('py4kids/progress-export/1.1.0');
   expect('attempts' in file).toBe(false);
   expect((file.cards as unknown[]).length).toBe(12);
   expect((file.events as unknown[]).length).toBe(saved.events!.length);

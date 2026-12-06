@@ -23,6 +23,7 @@ import { answerProjection, answerUrl, checkUrl, fileUrl, hasCases, isRunnable, i
 import { eventKindOf, type CheckKind, type EventKind } from './check-model';
 import { groupLabels, saysChallenge } from './pager';
 import { lessonBlocks, lessonParts } from './lesson-blocks';
+import { itemRevision } from './revision';
 import { chips as conceptChips, contentModel, lessonTree, stepBadges, tocOf, type LessonTree, type SectionBand, type SectionCard, type TocView } from './sections';
 import type { Block, Check, ConceptRef, EntryKind, Item } from './types';
 
@@ -403,6 +404,8 @@ export interface PracticeItem {
   turtle: boolean;
   /** The check projection's URL (fetched when Check is pressed). */
   checkHref: string;
+  /** The item's check revision (`revision.ts`, plan cases-001 D.1): status and checklist events read it. */
+  revision: string;
   /** The answer projection's URL: an odd unit exercise only, fetched after a genuine attempt. */
   answerHref: string | null;
   /** The D11 event kind its checks write. */
@@ -548,6 +551,7 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     exact: typedFormat?.whitespace === 'exact',
     turtle: check.turtle,
     checkHref: checkUrl(book, entry, anchor),
+    revision: itemRevision(item),
     answerHref: shipsAnswer(item) ? answerUrl(book, entry, anchor) : null,
     eventKind: eventKindOf(item.kind),
     reportHref: reportHref(item.key, contentHash),

@@ -1,6 +1,7 @@
 # Design 015 — Concept-first lesson pages: clear sections and a TOC, ten test cases per exercise, in-class Try-its, a local mastery map
 
-**Status:** APPROVED v7.2 (2026-12-06; v7.2 corrects the D4 opening-taught example and the D7 aio-chip sentence to match plan site-ux-001's measurements). Design-gate consensus in round 5: [codex] gpt-6.2-sol APPROVE WITH NITS and [opus] APPROVE WITH NITS, with the nits folded into v7.1. Autopilot is authorised by the author (§1a: "Everything, all units"; "go ahead with autopilot").
+**Status:** APPROVED v7.3 (2026-12-06; v7.3 amends D5, D6 and §3 per plan cases-001 Phase G: per-revision bests are derived from revisioned events, with no new IndexedDB store, which stays at version 2.) Earlier: v7.2 (2026-12-06; v7.2 corrects the D4 opening-taught example and the D7 aio-chip sentence to match plan site-ux-001's measurements). Design-gate consensus in round 5: [codex] gpt-6.2-sol APPROVE WITH NITS and [opus] APPROVE WITH NITS, with the nits folded into v7.1. Autopilot is authorised by the author (§1a: "Everything, all units"; "go ahead with autopilot").
+- v7.3 (plan cases-001 Phase G, reviewed in that plan's gates): D6 has no new progress store (bests derived from events, IndexedDB stays at version 2); D5 names every attempt producer and the not-stopped rule; §3 tests the unchanged store.
 - v7.1 folds the round-5 nits.
 - v7 folds design-gate round 4 ([codex] APPROVE WITH NITS: 3 NIT; [opus] REJECT: 1 MUST, 5 NIT).
 - v6 folds design-gate round 3 ([codex] REJECT: 2 MUST, 2 NIT; [opus] REJECT: 3 MUST, 7 NIT).
@@ -242,9 +243,10 @@ What exists today (measured on `main` at `68c74183`):
       - It is never computed from the client projection, so a reshaped projection or a schema step cannot change it.
       - The site computes it at build time for every item, including single-check items and units not yet converted, so no bundle field is needed.
       - A §3 test rebuilds the book at each plan's merge base and head (including the 2.2.0 and 3.0.0 steps). Every item whose content did not change must keep a byte-identical revision.
-    - Attempts record that revision. Adding cases changes it.
+    - Every attempt producer records that revision on its progress event: the multi-case Check, the single Check, a typed answer, and checklist completion (a self-check list, or an `also_check` list). Adding cases changes it.
+    - Only a run that was not stopped is scored: a case item's best counts only events with exactly 10 case results. A stopped Check is recorded with the cases it ran, and never scored.
     - **Attempts recorded before revisions existed** (no revision in the event) are **history only**. They are shown as "passed an earlier version" and never count, because a revisionless event cannot prove which check it passed.
-    - Best scores are stored per revision, and only the current revision counts toward mastery and done.
+    - Best scores are derived per revision (from the recorded events), and only the current revision counts toward mastery and done.
     - A pass on an earlier single-sample check is kept in history and shown as "passed an earlier version". It is not counted, so it never stands in for the 10-case evidence.
     - Import keeps the same rule.
   - **Concept progress under each unit's title** (author, 2026-12-06: "On web site, we should show progress on each concept under the title section"):
@@ -274,7 +276,7 @@ What exists today (measured on `main` at `68c74183`):
     - the offline manifests (`site/scripts/offline-manifest.ts`);
     - the runner harness;
     - the aio adapter, which emits no cases or Try-its.
-  - **Progress store:** the IndexedDB version bumps, with an upgrade that keeps every record; per-case results and per-revision bests are new stores. A pre-upgrade export still imports.
+  - **Progress store (v7.3):** no new store. Events already hold every case result (`detail.cases`) and are indexed by `item_key`, so per-revision bests are derived from revisioned events. The IndexedDB schema keeps version 2, and no record is lost. A pre-cases (1.0.0) export still imports.
   - **Progress events:** `tools/export/schema/progress-event.schema.json` (`py4kids/progress-event/1.0.0`) has a closed top level, a closed `detail` and a closed `kind` enum, and `progress-io.ts` validates every imported event.
     - cases-001 bumps it to **1.1.0**, adding only `revision`. `detail.cases {n, pass}` already exists in 1.0.0.
     - The enclosing `progress-export.schema.json` pins event 1.0.0, and `progress-io.ts` rejects other ids. It moves to **1.1.0** in the same plan and still imports 1.0.0 exports, with a mixed-version round-trip test.
@@ -341,7 +343,7 @@ What exists today (measured on `main` at `68c74183`):
   - the D3 CI rules: count, distinct, clean runs, givens read, not all identical, coverage with `unreachable:`;
   - the typed case projection and the provenance-scoped leak check, which must pass on *Medal Ladder* and fail on an injected hidden case answer;
   - the `teaches:` marker rule (exactly once, after the opener) and the ordered Try-it closure, including a misplaced Try-it that must fail;
-  - schema 2.1.0, 2.2.0 and 3.0.0 readers, progress-event 1.1.0, the IndexedDB upgrade, site-computed revisions, and the legacy-import rule;
+  - schema 2.1.0, 2.2.0 and 3.0.0 readers, progress-event 1.1.0, the progress store unchanged at version 2 (no IndexedDB upgrade, v7.3), site-computed revisions, and the legacy-import rule;
   - the cell-split check (every `###` opens a cell), the retired-id mapping, the per-Try-it `concept:` rule and the Try-it placement rule;
   - revision stability across rebuilds with unchanged content, including each schema step;
   - the unit-1 Lesson-1 exception (allowed for the three named Try-its, rejected elsewhere) and the `MANUAL_ONLY` skip;
