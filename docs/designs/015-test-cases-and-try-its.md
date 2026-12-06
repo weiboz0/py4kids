@@ -1,6 +1,7 @@
 # Design 015 — Concept-first lesson pages: clear sections and a TOC, ten test cases per exercise, in-class Try-its, a local mastery map
 
-**Status:** DRAFT v7 (2026-12-06).
+**Status:** APPROVED v7.1 (2026-12-06). Design-gate consensus in round 5: [codex] gpt-6.2-sol APPROVE WITH NITS and [opus] APPROVE WITH NITS, with the nits folded into v7.1. Autopilot is authorised by the author (§1a: "Everything, all units"; "go ahead with autopilot").
+- v7.1 folds the round-5 nits.
 - v7 folds design-gate round 4 ([codex] APPROVE WITH NITS: 3 NIT; [opus] REJECT: 1 MUST, 5 NIT).
 - v6 folds design-gate round 3 ([codex] REJECT: 2 MUST, 2 NIT; [opus] REJECT: 3 MUST, 7 NIT).
 - v5 folds design-gate round 2 ([codex] REJECT: 1 BLOCKER, 3 MUST; [opus] REJECT: 1 BLOCKER, 4 MUST, 4 NIT).
@@ -8,7 +9,6 @@
 - v3 folded a pre-gate Codex review (gpt-6-sol, REJECT: 1 BLOCKER, 5 MUST).
 - v2 folded the author's answers (§1a).
 
-Next: the 2-way design gate (Codex `gpt-6.2-sol` + independent Opus, per the 2026-12-06 roster), then autopilot.
 **First book:** `python-concepts` (*Python, Concept by Concept*), for the content parts (D1–D5). `python-projects` follows in a later design round. The page formatting and TOC (D7, D8) apply to every site book.
 
 ## 1. Purpose and agreed understanding
@@ -175,7 +175,7 @@ What exists today (measured on `main` at `68c74183`):
       - **Single-check Try-its (the complete list):**
         - `print` and `string-literal`: these are taught before `variable` (unit 1, Lesson 1), so a given block would break the ordered closure. Their Try-it is a single `expected-output` check, an exact print task scored 0% or 100%;
         - `run-program`, `comment` and `naming`: they have no observable result, so their Try-it is a single `check-self`.
-    - **Placement (a CI rule).** A concept's Try-it sits after that concept's `teaches:` marker and before the next `teaches:` marker. When no marker follows, it sits before the end of that marker's `## Lesson N` band, never in `## Final build` or `### Recap`.
+    - **Placement (a CI rule).** A concept's Try-it sits after that concept's `teaches:` marker, before the earlier of the next `teaches:` marker and the end of that marker's `## Lesson N` band. It never sits in another lesson, in `## Final build` or in `### Recap`.
     - **Starters run clean.** `lesson.ipynb` is executed by CI, so a Try-it starter must parse and run, with these exceptions:
       - a repair Try-it's starter whose error is the point carries the existing `error-demo` tag, as today's demos do;
       - the `input` Try-it's starter reads `input()`, so it carries the existing `no-exec` tag for interactive lesson cells (`tools/notebooks.py`).
@@ -199,6 +199,7 @@ What exists today (measured on `main` at `68c74183`):
   - **Rule** (the author's answer): every concept in a unit's `introduces:` gets at least one Try-it, after its teaching section. That is 62 in the book.
   - **Teaching markers (the ledger).**
     - Each teaching section's opening markdown cell, the cell that **begins** with its `###` heading, carries cell metadata `teaches: [concept-id, ...]`.
+    - **A concept taught in a lesson's opening**, before its first `###` (for example unit 1's `run-program`, `variable` and `string-concat`), takes its marker on the `## Lesson N` heading cell. The band then shows that concept's chip, and the Try-it sits in the opening, before the band's first `###`.
     - Today 28 of the 203 `###` headings sit mid-cell, after the previous section's trailing text. site-ux-001 splits those cells at the heading. The text is unchanged and only the cell boundary moves; this is a declared content change, through its content gate. After the split, every `###` heading opens a cell.
       The exporter already splits those cells into `#2` blocks (for example `python-concepts/unit-03-decisions/lesson/u03l005#2`). Their keys disappear after the split, so site-ux-001 maps each one in `site/ids/python-concepts-retired.yaml`, as `tools/export/ids.py` requires.
     - CI requires every `introduces:` id to be taught **exactly once**, in a section after the unit's opening hook and its "You will learn" block.
@@ -211,13 +212,13 @@ What exists today (measured on `main` at `68c74183`):
       - concepts from earlier units;
       - concepts whose teaching marker comes before the Try-it.
     - The check uses the existing concept detection on the Try-it's code. A Try-it before its concept's marker fails.
-    - Ids in `tools/concept_scan.py`'s `MANUAL_ONLY` set are not checked by the ordered rule (detection cannot see them); they are a reviewer duty.
-    - **Unit 1's Lesson-1 exception (narrow):** the `run-program`, `print` and `comment` Try-its may use `print` and string literals, as the lesson's own demos before them do (`print("Name")`). Otherwise `string-literal`, which detection reports for any string constant and which is taught later in that lesson, would forbid every natural print task. No other Try-it gets this exception.
+    - Ids in `tools/concept_scan.py`'s `MANUAL_ONLY` set are exempt from the **automated** ordered check only, because detection cannot see them reliably. Their closure is still enforced, by the reviewers.
+    - **Unit 1's Lesson-1 exception (narrow):** the `run-program`, `print` and `comment` Try-its may use `print` and string literals, as the lesson's own demos before them do (`print("Name")`). Otherwise `string-literal`, which detection reports for any string constant and which is taught later in that lesson, would forbid every natural print task. The Try-its use only the syntax those demos show, and they do not require independent mastery of `string-literal`. No other Try-it gets this exception, and no assessed item ever does.
     - A concept that detection cannot see is the reviewer's duty.
     - This ordered check is a tryit-001 deliverable. Today's prereq check (`tools/curriculum.py`) advances per whole entry and cannot see order inside a lesson.
   - **Notebook form:**
     - a markdown cell tagged `try-it` (heading `#### Try it: <title>`, statement, worked sample), then one starter code cell;
-    - solutions in a new `lesson-solutions.ipynb`, which joins the solution-notebook execution and hygiene checks by name; the student-facing lesson never holds a solution;
+    - solutions in a new `lesson-solutions.ipynb`, which joins the solution-notebook execution and hygiene checks under its own explicit policy (below); the student-facing lesson never holds a solution;
     - cases in `cases.yaml` under `try-its:`;
     - `teacher-notes.md` pacing gains the Try-it minutes.
   - **Site form:**
@@ -237,7 +238,7 @@ What exists today (measured on `main` at `68c74183`):
     - A concept with no attributed evidence at all shows "no practice yet" and a link to its teaching section.
   - **Revisions.**
     - Every item's revision is `sha256("py4kids/check-rev/1\n" + canonical JSON)` of the item's **own check data** in the bundle: its check kind, its hash or asserts, its cases (inputs and hashes), its `observe:`, its files and its `answer_format` (the bundle field of that name).
-      - The canonical JSON has sorted keys and no insignificant whitespace, and it **omits absent or empty fields**, so a field that a schema step adds but an item does not use leaves the revision unchanged.
+      - The canonical JSON has sorted keys and no insignificant whitespace. It **omits the item's absent or empty top-level check fields**, so a field that a schema step adds but an item does not use leaves the revision unchanged. Values inside a field (a case's `stdin: ""`, for example) are kept exactly.
       - It is never computed from the client projection, so a reshaped projection or a schema step cannot change it.
       - The site computes it at build time for every item, including single-check items and units not yet converted, so no bundle field is needed.
       - A §3 test rebuilds the book at each plan's merge base and head (including the 2.2.0 and 3.0.0 steps). Every item whose content did not change must keep a byte-identical revision.
@@ -467,4 +468,18 @@ Volume: about 288 case-able exercises after the rewrites, so about 2,880 cases, 
 4. `[FIXED]` NIT: the single-check Try-its contradicted the "10 cases" rules; where kind and id are declared. → D1 and D4.
 5. `[FIXED]` NIT: full-bars wording; `answer_format` undefined; absent fields. → D5.
 6. `[FIXED]` NIT: placement at the lesson's end; the session split for cases-002 rewrites. → D4 and §4.
+
+### Round 5 — [codex] gpt-6.2-sol (2026-12-06), on v7 `7bc5f6b5`
+- **Verdict**: APPROVE WITH NITS (3 NIT). All nine round-4 findings closed; no author decision required.
+1. `[FIXED]` NIT: keep the assessment boundary explicit; `MANUAL_ONLY` exempts automation, not closure. → D4 (v7.1).
+2. `[FIXED]` NIT: placement before the earlier of the next marker and the band's end. → D4 (v7.1).
+3. `[FIXED]` NIT: residual "by name". → D4 (v7.1).
+
+### Round 5 — [opus] Opus 5.5 (2026-12-06), on v7 `7bc5f6b5`
+- **Verdict**: APPROVE WITH NITS (3 NIT). All round-4 findings closed; no CRITICAL RULE broken.
+1. `[FIXED]` NIT: concepts taught in a lesson opening, before any `###`. → D4: the marker goes on the `## Lesson N` cell (v7.1).
+2. `[FIXED]` NIT: placement could cross into the next lesson. → D4 (v7.1, as [codex] 2).
+3. `[FIXED]` NIT: does the "omit empty" rule apply recursively? → D5: top-level check fields only (v7.1).
+
+**Consensus (round 5):** [codex] APPROVE WITH NITS and [opus] APPROVE WITH NITS, all nits folded into v7.1. The design is APPROVED.
 
