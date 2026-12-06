@@ -97,3 +97,29 @@ export async function answerHash(itemKey: string, canonical: string, options: No
   const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
   return `sha256:${HEX(digest)}`;
 }
+
+/**
+ * The length-framed observation of one test case (plan cases-001; `frame_observation` in
+ * `runner/py/case_norm.py`): `o1\n<len>\n<stdout>\n` then `1\n<canonical>` when a value is
+ * observed, else `0`. `stdoutNormalised` is already normalised with the item's `answer_format`.
+ * The length counts code points, as Python's `len` does (never UTF-16 units), so the frame is
+ * unambiguous whatever stdout holds, and an observed `None` differs from no observation.
+ */
+export function frameObservation(stdoutNormalised: string, observed: boolean, canonical: string | null): string {
+  if (observed && canonical === null) throw new Error('an observed case needs its canonical value');
+  if (!observed && canonical !== null) throw new Error('an unobserved case has no canonical value');
+  const head = `o1\n${[...stdoutNormalised].length}\n${stdoutNormalised}\n`;
+  return head + (observed ? `1\n${canonical}` : '0');
+}
+
+/**
+ * `sha256:<hex>` of `py4kids-case-v1\n<item_key>\n<n>\n<framed>` (UTF-8), exactly as `case_hash`
+ * in Python. `framed` is hashed as it is: no second normalisation, so casefold and aliases never
+ * touch the canonical value.
+ */
+export async function caseHash(itemKey: string, n: number, framed: string): Promise<string> {
+  if (!Number.isInteger(n) || n < 1) throw new Error(`a case number is a positive integer, not ${n}`);
+  const payload = `py4kids-case-v1\n${itemKey}\n${n}\n${framed}`;
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
+  return `sha256:${HEX(digest)}`;
+}

@@ -33,7 +33,8 @@ interface Vector {
 }
 
 test('§3 short-answer hashing and normalisation: every hash_vectors.json vector, typed and checked through the UI', async ({ page }) => {
-  const vectors = JSON.parse(readFileSync(join(REPO, 'tools', 'export', 'hash_vectors.json'), 'utf-8')) as Vector[];
+  // Answer vectors only: the case vectors (`kind: 'case'`, plan cases-001) hash a framed observation.
+  const vectors = (JSON.parse(readFileSync(join(REPO, 'tools', 'export', 'hash_vectors.json'), 'utf-8')) as (Vector & { kind?: string })[]).filter((v) => v.kind === undefined);
   expect(vectors.length).toBeGreaterThan(20);
   const found = findItem((f) => f.item.check.kind === 'answer', 'an answer item');
   let current: Vector = vectors[0]!;
