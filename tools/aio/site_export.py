@@ -68,7 +68,11 @@ MC_TYPES = frozenset({"mc", "mc-normal-form", "mc-multipart"})
 MC_FORMAT = {"case": "insensitive", "hint": "One letter, A–E"}
 ANSWER_NAME = re.compile(r"^(?:answer_p\d+\w*|ANSWER|answer)$")
 LETTER = re.compile(r"^[A-E]$")
-METADATA_PARAGRAPH = re.compile(r"^\*\*(?:Type|Set):\*\*")
+METADATA_PARAGRAPH = re.compile(r"^\*\*(?:Type|Set|Concepts|Program layer):\*\*")
+# A cross-book unit link as the sources write it (`../../../../aio-ml/units/<folder>/lesson.ipynb`)
+# becomes that entry's site URL; any other relative notebook link becomes its text (fable review).
+BOOK_LINK = re.compile(r"\]\((?:\.\./)+(aio-ml|aio-dl)/units/([^/()\s]+)/[^()\s]*\)")
+NOTEBOOK_LINK = re.compile(r"\[([^\]]*)\]\((?![a-z][a-z0-9+.-]*:|/)[^()\s]*\.ipynb\)")
 API_CARD = "<!-- api-card -->"
 COMMENT_LINE = re.compile(r"^[ \t]*<!--.*?-->[ \t]*(?:\n|$)", re.MULTILINE)
 SLOT = re.compile(r"YOUR CODE HERE", re.IGNORECASE)
@@ -140,8 +144,14 @@ def _read_cells(path: Path) -> list[dict[str, Any]]:
 
 def _clean(md: str) -> str:
     """Markdown without whole-line HTML comments (`<!-- api-teach -->`), which the site's renderer
-    (`html: false`) would print as text."""
-    return COMMENT_LINE.sub("", md).strip()
+    (`html: false`) would print as text, with notebook links rewritten for the site (`BOOK_LINK`)."""
+    return site_links(COMMENT_LINE.sub("", md)).strip()
+
+
+def site_links(md: str) -> str:
+    """Notebook links rewritten for the site: a cross-book unit link to its entry URL, any other
+    relative `.ipynb` link to its text."""
+    return NOTEBOOK_LINK.sub(r"\1", BOOK_LINK.sub(r"](/\1/\2/)", md))
 
 
 def _paragraphs(text: str) -> list[str]:
@@ -285,8 +295,8 @@ def render_statement(cells: list[dict], *, drop_metadata: bool) -> tuple[str, st
     """(statement_md, starter, prompt paragraphs) of a statement notebook.
 
     The first cell's `# ` title paragraph is dropped (the item carries its title) and, with
-    `drop_metadata`, so is its metadata paragraph (`**Type:**` / `**Set:**`), which the site shows
-    as a label. Given code is fenced; answer slots stay as written and also form the starter."""
+    `drop_metadata`, so are its metadata paragraphs (`**Type:**` / `**Set:**`, which the site shows
+    as a label, and aio-dl's `**Concepts:**` / `**Program layer:**` provenance lines). Given code is fenced; answer slots stay as written and also form the starter."""
     parts: list[str] = []
     slots: list[str] = []
     prompts: list[str] = []
@@ -299,8 +309,8 @@ def render_statement(cells: list[dict], *, drop_metadata: bool) -> tuple[str, st
                 first = False
                 if paragraphs and paragraphs[0].startswith("# "):
                     paragraphs = paragraphs[1:]
-                if drop_metadata and paragraphs and METADATA_PARAGRAPH.match(paragraphs[0]):
-                    paragraphs = paragraphs[1:]
+                if drop_metadata:
+                    paragraphs = [p for p in paragraphs if not METADATA_PARAGRAPH.match(p)]
             if paragraphs:
                 parts.append(_clean("\n\n".join(paragraphs)))
                 prompts += paragraphs
@@ -855,7 +865,7 @@ class AioSiteExporter:
         item["check"] = check
         if selected:
             item["answer_visibility"] = "after-attempt"
-            item["answer_md"] = self.answer_md(row, unit)
+            item["answer_md"] = site_links(self.answer_md(row, unit))
         return item
 
     # entries --------------------------------------------------------------------------------
@@ -967,7 +977,8 @@ class AioSiteExporter:
             "statement_md": "\n\n".join(part for part in parts if part),
             "starter": "\n\n".join(slots) + "\n" if slots else "", "files": [],
             "check": {"kind": "self-check",
-                      "requirements": [f"Part {n}" for n in range(1, len(rows) + 1)],
+                      "requirements": [f"Part {int(problem[1:])}.{str(row['id']).rsplit('-', 1)[1]}"
+                                       for row in rows],
                       "turtle": False, "confirmed": False, "unlock": "checklist"},
             "answer_visibility": "none", "before": [], "runnable": False,
             "points": sum(int(row.get("points", 0)) for row in rows),

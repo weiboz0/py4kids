@@ -50,7 +50,7 @@ The py4kids books' bundles are unchanged apart from the schema version.
 
 ## Global constraints
 - **The repo is PUBLIC; the bundle boundary is the aio Student Edition.**
-  A bundle ships only what the aio Student Edition (`tools/aio/publish.py:67-72`, a released edition per aio-002's release rule) prints. That covers:
+  A bundle ships only what the aio Student Edition (`tools/aio/publish.py:67-72`, a released edition per aio-002's release rule) prints, plus the mock-test statements, which no student-family edition prints (`mocktests: False`) and which ship under design 014 D7 (v4.3) as released mock papers without their solutions. That covers:
   - lessons, unit overviews and review notebooks, **including their answer units**. These are `<details>` blocks, `ANSWER_HEADING` sections such as "Self-quiz answers", and `ANSWER_PARAGRAPH` paragraphs (`publish.py:97-108`). The Student Edition prints them in its answer appendix (`details: appendix`), so the site shows them behind a collapsed reveal, never inline;
   - practice statements;
   - Set A practice answers (`publication.yaml` `student_answers: {set: A}`, `publish.py:581-585`).
@@ -502,5 +502,18 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
    → Response: the mocktest item rule now refuses an answer check; new test `test_a_mock_item_never_carries_an_answer_check`. `0bd2f903`.
 3. `[FIXED]` `reference/cache/` was an allowed read directory, so a read of an unmanifested file there could be cached and go stale. Priority: Should Fix.
    → Response: only the consumed manifest artifacts are allowed (as hashed files); new test `test_an_unmanifested_file_under_the_reference_cache_is_uncacheable`. `0bd2f903`.
+
+### Review 1 — [fable] (2026-12-05)
+- **Verdict**: APPROVE WITH NITS. Exported both real books (outputs stubbed): no Set B/C or mock item carries `answer_md`, `after-attempt` or an `answer` check; no banned key; `files/` holds only output PNGs; the Phase B diff is ids only (289 ids added across 71 notebooks).
+1. `[FIXED]` Every `answer-reveal` block became an empty code slide (`site/src/lib/slides.ts` `buildSlides`): 69 in aio-ml, 225 in aio-dl. Priority: Should Fix.
+   → Response: `buildSlides` leaves answer-reveal blocks off the slides; new vitest case (fails without the fix).
+2. `[FIXED]` aio-dl statements and lessons shipped dead relative `.ipynb` links and `**Concepts:**` / `**Program layer:**` provenance paragraphs (148 of 153 items). Priority: Should Fix.
+   → Response: statements drop those metadata paragraphs, plus a `**Set:**` line wherever it sits in the first cell. All shipped markdown, including the Student Edition `answer_md`, has cross-book unit links rewritten to the entry URL (`/aio-ml/<folder>/`) and every other relative notebook link reduced to its text. `**Data boundary:**` and `**Banned:**` are student instructions and stay. New tests `test_real_bundles_ship_no_notebook_links_or_provenance_lines` (every rewritten target is a real entry) and `test_clean_rewrites_notebook_links`. Route counts are unchanged (175/4/218, 2/0/116).
+3. `[FIXED]` The aio-dl requirement-route deviation (plan D.4 118/0/0, pinned 2/0/116) must be recorded. Priority: Should Fix (report); a `## Task` route is Nice to Have.
+   → Response: recorded in the Post-Execution Report's deviations; a `## Task` route is a follow-up for aio-003b.
+4. `[FIXED]` Mock-test checklist labels read `Part 1…N`, while the statements number parts `1.1…1.14`. Priority: Nice to Have.
+   → Response: labels are now `Part <problem>.<n>`, with `n` taken from the manifest row id (`r2-001-p01-3` → `Part 1.3`).
+5. `[FIXED]` Global constraints over-claimed that a bundle ships only what the Student Edition prints; mock statements ship under D7 (v4.3). Priority: Nice to Have.
+   → Response: wording corrected.
 
 ## Post-Execution Report

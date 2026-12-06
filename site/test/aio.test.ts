@@ -111,6 +111,14 @@ describe('slides', () => {
     expect(slideDecks(aio).map((d) => d.entry)).toEqual([UNIT]);
   });
 
+  it('leave an answer-reveal off the slides (it stays a collapsed page block)', () => {
+    const prose = (n: number) => block('prose', { key: `aio-demo/u/lesson/p${n}`, md: `Paragraph ${n}.` });
+    const reveal = block('answer-reveal', { md: 'The answer.', summary: 'Self-quiz answers' });
+    const slides = buildSlides([prose(1), reveal, prose(2)]);
+    expect(slides.flatMap((s) => s.parts).map((p) => p.key)).not.toContain(reveal.key);
+    expect(slides.every((s) => s.kind !== 'code')).toBe(true);
+  });
+
   it('audit a parted lesson without counting the title slides as findings', () => {
     const audit = auditBook('aio-demo', [{ id: UNIT, parts }], { ...DEFAULT_LIMITS, allow: [] });
     expect(audit.slides).toBe(buildLessonSlides(parts).length);

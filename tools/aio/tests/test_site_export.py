@@ -185,7 +185,7 @@ def test_mock_test_entry(repo, tmp_path):
     assert entry["intro"][0]["md"].startswith("# Mock Test r1-001")
     first, second = entry["items"]
     assert (first["kind"], first["points"], first["key"]) == ("mocktest", 15, "aio-ml/r1-001/p01/theory")
-    assert first["check"]["requirements"] == ["Part 1", "Part 2"]
+    assert first["check"]["requirements"] == ["Part 1.1", "Part 1.2"]
     assert (second["points"], second["key"]) == (15, "aio-ml/r1-001/p02/mp2-0")
     assert "day" not in first
     for item in entry["items"]:
@@ -605,6 +605,30 @@ def test_real_files_come_only_from_outputs(real):
             if (real[book][1] / "files").is_dir() else []
         assert all(re.fullmatch(r"files/[^/]+/_outputs/[0-9a-f]{64}\.png", f) for f in files), files
 
+
+def test_real_bundles_ship_no_notebook_links_or_provenance_lines(real):
+    """fable content review: `.ipynb` links are rewritten to entry URLs (or their text), and aio-dl's
+    `**Concepts:**` / `**Program layer:**` provenance paragraphs never reach a statement."""
+    ids = {book: {record["id"] for record in load(real[book][1], "book.json")["entries"]}
+           for book in ("aio-ml", "aio-dl")}
+    targets = set()
+    for book in ("aio-ml", "aio-dl"):
+        for entry in _entries(real[book][1]):
+            text = json.dumps(entry, ensure_ascii=False)
+            assert not re.search(r"\]\([^()\s]*\.ipynb\)", text), entry["entry"]["id"]
+            targets |= set(re.findall(r"\]\(/(aio-ml|aio-dl)/([^/()]+)/\)", text))
+            for item in entry["items"]:
+                assert not re.search(r"^\*\*(?:Concepts|Program layer|Set|Type):\*\*",
+                                     item["statement_md"], re.MULTILINE) or item["kind"] == "mocktest", \
+                    item["key"]
+    assert targets and all(folder in ids[book] for book, folder in targets), targets
+
+
+def test_clean_rewrites_notebook_links():
+    md = ("see [aio-ml:F1](../../../../aio-ml/units/01-F1-scientific-python/lesson.ipynb) and "
+          "[B2-019](../../B2-019-attention-transformers/lesson.ipynb), [web](https://x.org/a.ipynb)")
+    assert site_export._clean(md) == ("see [aio-ml:F1](/aio-ml/01-F1-scientific-python/) and "
+                                      "B2-019, [web](https://x.org/a.ipynb)")
 
 def test_real_mock_items_carry_no_own_answer_keys(real):
     import yaml

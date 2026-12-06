@@ -231,7 +231,8 @@ export function buildSlides(blocks: readonly Block[], limits: Partial<SlideLimit
   let pending: { block: Block; units: MdUnit[] } | null = null;
   let previousCell: string | null = null;
 
-  const visible = blocks.filter((b) => !b.tags.includes(SLIDE_SKIP));
+  // An answer-reveal stays a collapsed page block: on a slide it would be an empty code slide.
+  const visible = blocks.filter((b) => !b.tags.includes(SLIDE_SKIP) && b.type !== 'answer-reveal');
   const cellOf = (b: Block) => b.key.split('#')[0]!;
   const breaksBefore = (b: Block, prevCell: string | null) =>
     b.tags.includes(SLIDE_BREAK) && cellOf(b) !== prevCell;
