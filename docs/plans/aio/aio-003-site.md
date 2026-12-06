@@ -494,4 +494,13 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
 
 ## Content Review
 
+### Review 1 — [sol] (2026-12-05)
+- **Verdict**: REJECT (GPT-6, static review).
+1. `[FIXED]` A lesson output was added to the shipped-source corpus before the leak scan (`tools/aio/site_export.py` `_code_block`), so hidden text in an output would have been exempt. Priority: Must Fix.
+   → Response: outputs are no longer corpus; new test `test_leak_solution_text_through_a_lesson_output` (fails on the old code). `0bd2f903`.
+2. `[FIXED]` The schema allowed an `answer` check (a reversible hash of a one-letter key) on a `mocktest` item. Priority: Must Fix.
+   → Response: the mocktest item rule now refuses an answer check; new test `test_a_mock_item_never_carries_an_answer_check`. `0bd2f903`.
+3. `[FIXED]` `reference/cache/` was an allowed read directory, so a read of an unmanifested file there could be cached and go stale. Priority: Should Fix.
+   → Response: only the consumed manifest artifacts are allowed (as hashed files); new test `test_an_unmanifested_file_under_the_reference_cache_is_uncacheable`. `0bd2f903`.
+
 ## Post-Execution Report
