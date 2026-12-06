@@ -71,7 +71,7 @@ const VALID_REQUESTS: unknown[] = [
   },
   { v: 3, type: 'run', id: 'c-2', session: 'check-2', code: 'def f(x):\n    return x\n', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000, case: { n: 10, setup: 'xs = [1]', expr: 'f(xs)' } },
   { v: 3, type: 'run', id: 'c-3', session: 'check-3', code: 'name = input("Name? ")\n', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000, case: { n: 1, stdin_lines: ['Sam', ''] } },
-  { v: 3, type: 'run', id: 'c-4', session: 'check-4', code: '', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000, case: {} },
+  { v: 3, type: 'run', id: 'c-4', session: 'check-4', code: '', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000, case: { n: 3 } },
   // The Given panel's Run: the block as a prelude, Run semantics kept.
   { v: 3, type: 'run', id: 'g-1', session: 'check-5', code: 'print(score)\n', stdin: '', files: [], check: { kind: 'output', turtle: false }, budget_ms: 5000, case: { given_block: 'score = 95\n' } },
   { v: 3, type: 'reset', id: 'r2', session: 'u01' },
@@ -318,7 +318,8 @@ describe('envelope versions (plans 105, cases-001)', () => {
     const { case: _, ...noCase } = caseRun;
     // The case check alone is version 3 only, too.
     expect(parseRequest({ ...noCase, v: 2 })).toBeNull();
-    expect(parseRequest({ ...noCase, v: 3 })).not.toBeNull();
+    // A version-3 case check without its case is refused too (it needs case.n for the seed).
+    expect(parseRequest({ ...noCase, v: 3 })).toBeNull();
     const plainV2 = VALID_REQUESTS.find((r) => (r as { id: string }).id === 'r-2') as Record<string, unknown>;
     expect(parseRequest({ ...plainV2, case: { given_block: 'x = 1\n' } })).toBeNull();
     for (const field of [{ observation: { stdout: '', observed: false } }, { student_stdout: '' }, { redefines: ['n'] }]) {
@@ -382,5 +383,18 @@ describe('request to reply, end to end (cases-001: main.ts answers through versi
     const reply = versioned({ type: 'version-mismatch', id: 'x', supported: [...ACCEPTED_VERSIONS] } as Unversioned, 3);
     expect(reply).toEqual({ type: 'version-mismatch', id: 'x', supported: [2, 3] });
     expect(parseReply(reply)).not.toBeNull();
+  });
+});
+
+describe('a case check needs its case and case number (cases-001 content review)', () => {
+  const base = { v: 3, type: 'run', id: 'c-9', session: 'check-9', code: '', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000 };
+  it('rejects a case check with no case, or a case without n', () => {
+    expect(parseRequest(base)).toBeNull();
+    expect(parseRequest({ ...base, case: {} })).toBeNull();
+    expect(parseRequest({ ...base, case: { given_block: 'x = 1\n' } })).toBeNull();
+    expect(parseRequest({ ...base, case: { n: 1 } })).not.toBeNull();
+  });
+  it('still lets a Given-panel Run carry a case without n', () => {
+    expect(parseRequest({ ...base, check: { kind: 'output', turtle: false }, case: { given_block: 'x = 1\n' } })).not.toBeNull();
   });
 });

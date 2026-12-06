@@ -172,18 +172,18 @@ exercises:
       - {x: -1, y: -1}
       - {x: 4, y: -7}
       - {x: 1, y: 1}
-  14:  # Valid Triangle: each inequality failing alone, the degenerate (equal-sum) boundary, valid
+  14:  # Valid Triangle: each inequality failing alone, the degenerate (equal-sum) boundary on all three sides (a+b==c, a+c==b, b+c==a), valid
     given: [a, b, c]
     cases:
       - {a: 2, b: 5, c: 9}
       - {a: 3, b: 4, c: 5}
-      - {a: 5, b: 5, c: 5}
+      - {a: 5, b: 2, c: 3}
       - {a: 1, b: 2, c: 3}
       - {a: 1, b: 9, c: 3}
       - {a: 9, b: 2, c: 3}
       - {a: 2, b: 3, c: 4}
       - {a: 5, b: 5, c: 9}
-      - {a: 7, b: 10, c: 5}
+      - {a: 2, b: 5, c: 3}
       - {a: 4, b: 4, c: 8}
   15:  # Traffic Light Art: three states; yellow status boundary seconds_left 3/2
     given: [state, seconds_left]

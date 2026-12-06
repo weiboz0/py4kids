@@ -456,7 +456,35 @@
         "budget_ms"
       ],
       "additionalProperties": false,
-      "description": "A version-3 run: it may carry a test case (plan cases-001), and check a case."
+      "description": "A version-3 run: it may carry a test case (plan cases-001), and check a case.",
+      "if": {
+        "properties": {
+          "check": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "case"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        },
+        "required": [
+          "check"
+        ]
+      },
+      "then": {
+        "required": [
+          "case"
+        ],
+        "properties": {
+          "case": {
+            "$ref": "#/$defs/run_case_numbered"
+          }
+        }
+      }
     },
     "check_case": {
       "type": "object",
@@ -533,6 +561,26 @@
         }
       },
       "additionalProperties": false
+    },
+    "run_case_numbered": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/run_case"
+        }
+      ],
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "The case number: it seeds random."
+        }
+      },
+      "required": [
+        "n"
+      ],
+      "description": "The case of a case check: its number is required (the seed prelude)."
     }
   }
 }

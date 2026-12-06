@@ -377,6 +377,9 @@ export function versionOf(data: unknown): number | null {
 const RUN_CASE_KEYS = ['n', 'given_names', 'given_block', 'stdin_lines', 'setup', 'expr', 'observe', 'files'] as const;
 
 /** A version-3 `case`: only its own keys, each optional. */
+const isCaseCheck = (check: unknown): boolean =>
+  check !== null && typeof check === 'object' && (check as Obj).kind === 'case';
+
 function isRunCase(v: unknown): boolean {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
   const present = RUN_CASE_KEYS.filter((k) => Object.hasOwn(v, k));
@@ -416,7 +419,9 @@ export function parseRequest(data: unknown): Request | null {
         Number.isInteger(data.budget_ms) &&
         (data.budget_ms as number) >= LIMITS.budgetMin &&
         (data.budget_ms as number) <= LIMITS.budgetMax &&
-        (!hasCase || isRunCase(data.case))
+        (!hasCase || isRunCase(data.case)) &&
+        // A case check needs its case and its number (the seed prelude, plan cases-001 content review).
+        (!isCaseCheck(data.check) || (hasCase && Number.isInteger((data.case as Obj).n)))
         ? (data as unknown as RunRequest)
         : null;
     }
