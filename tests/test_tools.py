@@ -35,6 +35,7 @@ CHECK_NAMES = (
     "source-policy",
     "acsl-check",
     "lab-check",
+    "teaching-check",
 )
 REAL_BOOK_EXEC_CHECKS = {"exec-solutions", "exec-lessons"}
 
@@ -1610,18 +1611,19 @@ def test_ci_local_reads_books_from_registry():
     # The same holds for the `roar` book's paths (design 013 §7.1, plan roar-001 Phase B).
     # The step-1 aio-book forbidden-flag tuple (design 014 D1) names flags, not books.
     unflagged = (
-        text.replace('("judge", "patterns", "acsl", "labs")', "")
-        .replace('"acsl", "site", "labs")', ")").replace("has_flag acsl", "").replace("acsl-check", "")
+        text.replace('("judge", "patterns", "acsl", "labs", "teaching_markers")', "")
+        .replace('"acsl", "site", "labs", "teaching_markers")', ")").replace("has_flag acsl", "").replace("acsl-check", "")
         .replace("recsys/projects/bookrec", "").replace("recsys/data", "")
         .replace("roar/projects/racekit", "").replace("roar/data", "").replace("roar/tests", "")
     )
     for book in registry["books"]:
         assert book["id"] not in unflagged
     assert 'yaml.safe_load(open("books.yaml"' in text
-    assert '("publication", "judge", "patterns", "acsl", "site", "labs")' in text
+    assert '("publication", "judge", "patterns", "acsl", "site", "labs", "teaching_markers")' in text
     for flag, gated in (
         ("acsl", ("acsl-check",)),
         ("labs", ("lab-check",)),
+        ("teaching_markers", ("teaching-check",)),
         ("patterns", ("technique-spiral", "pattern-marker", "patterns-doc-check")),
         ("judge", ("judge-check", "source-policy")),
         ("publication", ("lesson-outputs-check", "build-book.sh", "publish-audit")),

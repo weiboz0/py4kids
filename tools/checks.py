@@ -20,6 +20,7 @@ from tools.notebooks import (
 from tools.patterns import pattern_marker_findings, technique_spiral_findings
 from tools.patterns_doc import patterns_doc_findings
 from tools.source_policy import source_policy_findings
+from tools.teaching import teaching_findings
 from tools.turtle_real import turtle_real_findings
 
 
@@ -49,6 +50,7 @@ CHECKS = {
     "source-policy": source_policy_findings,
     "acsl-check": acsl_findings,
     "lab-check": lab_findings,
+    "teaching-check": teaching_findings,
 }
 
 UNIT_ONLY_CHECKS = {
