@@ -424,6 +424,27 @@ def test_leak_solution_text_through_a_lesson_output(repo, tmp_path, monkeypatch)
                for f in _leaks(repo, tmp_path))
 
 
+def test_leak_through_text_the_statement_drops(repo, tmp_path, monkeypatch):
+    """sol content review, round 2: the exemption corpus is the rendered statement, so hidden text
+    in a dropped metadata paragraph is not exempt when it ships elsewhere (here, a lesson output)."""
+    statement = repo / "aio-ml" / "units" / "01-F1-alpha" / "practice" / "p02.ipynb"
+    data = json.loads(statement.read_text())
+    source = data["cells"][0]["source"]
+    text = "".join(source) if isinstance(source, list) else source
+    data["cells"][0]["source"] = text + "\n\n**Concepts:** " + HIDDEN_PROSE
+    statement.write_text(json.dumps(data))
+
+    def fresh(repo_root, book, path):
+        return [[{"output_type": "stream", "name": "stdout", "text": HIDDEN_PROSE + "\n"}]
+                for cell in json.loads(Path(path).read_text())["cells"] if cell["cell_type"] == "code"]
+
+    monkeypatch.setattr(site_outputs, "notebook_outputs", fresh)
+    session = repo / "aio-ml" / "units" / "01-F1-alpha" / "lessons" / "01-first.ipynb"
+    lesson = json.loads(session.read_text())
+    lesson["cells"][4]["outputs"] = []
+    session.write_text(json.dumps(lesson))
+    assert any("p03_solution.ipynb" in f for f in _leaks(repo, tmp_path))
+
 def test_a_mock_item_never_carries_an_answer_check(repo, tmp_path, monkeypatch):
     """sol content review: the schema refuses an `answer` check (a reversible hash) on a mock item."""
     def change(_self, item, *_args):
@@ -586,6 +607,15 @@ def test_real_mock_tests(real):
     assert {item["day"] for item in r2["items"]} == {1, 2}
     assert sum(item["points"] for item in r2["items"]) == 300
 
+
+def test_real_mock_checklists_follow_the_statements(real):
+    """fable content review: `Part <problem>.<n>` per sub-part, one line for a single-row problem."""
+    for book, test in (("aio-ml", "r1-001"), ("aio-dl", "r2-001")):
+        for item in load(real[book][1], f"entries/{test}.json")["items"]:
+            number = item["number"]
+            for line in item["check"]["requirements"]:
+                assert (re.fullmatch(rf"Part {number}\.\d+", line)
+                        or line == f"I worked Problem {number} and can justify each step"), line
 
 def test_real_answer_visibility(real):
     for book in ("aio-ml", "aio-dl"):

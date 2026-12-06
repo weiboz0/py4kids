@@ -93,7 +93,7 @@ GENERIC = {"A": "I worked the problem and wrote down my answer",
            "C": "I worked the problem and can justify each step"}
 CANONICAL = re.compile(r"<!--\s*syllabus-canonical\s*-->\s*```yaml\n(.*?)\n```", re.DOTALL)
 MOCK_ROW_FIELDS = ("id", "points", "type", "files", "day", "difficulty", "concepts")
-MOCK_PROBLEM = re.compile(r"^r\d+-\d{3}-(p\d+)(?:-\d+)?$")
+MOCK_PROBLEM = re.compile(r"^r\d+-\d{3}-(p\d+)(?:-(\d+))?$")
 GLOSSARY_LINE = re.compile(
     r"^\*\*(?P<term>.+?)\*\* — (?P<definition>.+?)\s*\*\((?P<labels>[^)]+)\)\*[ \t]*$")
 GLOSSARY_CONCEPT = re.compile(r"^<!-- concept: (?P<concept>[\w-]+)(?:; index: [^>]+?)? -->\s*$")
@@ -289,6 +289,18 @@ def _is_slot(source: str) -> bool:
         return False
     return any(isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name)
                and ANSWER_NAME.match(s.targets[0].id) for s in tree.body)
+
+
+def mock_requirements(problem: str, rows: list[dict]) -> list[str]:
+    """A mock problem's checklist: `Part <problem>.<n>` per `-N` sub-part row, or one line for a
+    problem with a single unnumbered row (`r1-001-p09`)."""
+    number = int(problem[1:])
+    parts = [MOCK_PROBLEM.match(str(row.get("id", ""))) for row in rows]
+    if len(rows) == 1 and parts[0] and not parts[0][2]:
+        return [f"I worked Problem {number} and can justify each step"]
+    if not all(found and found[2] for found in parts):
+        raise AioExportError([f"FAIL: {problem}: a multi-row mock problem needs a -N id on every row"])
+    return [f"Part {number}.{int(found[2])}" for found in parts]
 
 
 def render_statement(cells: list[dict], *, drop_metadata: bool) -> tuple[str, str, list[str]]:
@@ -686,7 +698,7 @@ class AioSiteExporter:
                 if number in pending and region.end == (index, 0):
                     flush(number)
             text, kind = cell["source"], cell["cell_type"]
-            corpus.append(text)
+            corpus.append(_clean(text) if kind == "markdown" else text)  # as it ships, not raw
             base = item_key(self.book_id, entry_id, stem, cell["id"])
             counter = [0]
 
@@ -822,16 +834,19 @@ class AioSiteExporter:
         solution = self._selected_solution(row, unit)
         chapter = Chapter(file="site-answer.qmd", kind="answers", title="")
         self.publisher._solution_emitter(solution, unit, level=3)(chapter)
-        self.guard.ship(self.rel(solution), "\n".join(c["source"] for c in _read_cells(solution)))
-        return chapter.text()
+        text = site_links(chapter.text())
+        self.guard.ship(self.rel(solution), text)  # the printed answer, as it ships
+        return text
 
     def practice_item(self, entry_id: str, unit: str, row: dict, number: int) -> dict:
         statement = unit_dir(self.root, unit) / str(row["path"])
         cells = _read_cells(statement)
-        self.guard.ship(self.rel(statement), "\n".join(c["source"] for c in cells))
         set_ = str(row.get("set"))
         key = item_key(self.book_id, entry_id, statement.stem, cells[0]["id"])
         statement_md, starter, prompts = render_statement(cells, drop_metadata=True)
+        # The exemption corpus is the rendered text, so a dropped metadata paragraph or a rewritten
+        # link target is never exempt (sol content review, round 2).
+        self.guard.ship(self.rel(statement), statement_md + "\n" + starter)
         selected = self.publisher.selected(row)
         item: dict = {
             "key": key, "kind": "practice", "number": number, "label": str(row["id"]),
@@ -865,7 +880,7 @@ class AioSiteExporter:
         item["check"] = check
         if selected:
             item["answer_visibility"] = "after-attempt"
-            item["answer_md"] = site_links(self.answer_md(row, unit))
+            item["answer_md"] = self.answer_md(row, unit)
         return item
 
     # entries --------------------------------------------------------------------------------
@@ -903,7 +918,9 @@ class AioSiteExporter:
         match = FRONT_MATTER.match(text)
         front = yaml.safe_load(match[0].strip().strip("-")) if match else {}
         body = text[match.end():] if match else text
-        self.guard.ship(self.rel(root / "test.md"), text)
+        # The body and the instructions ship; the rest of the front matter never does.
+        self.guard.ship(self.rel(root / "test.md"),
+                        "\n".join([body, *(str(line) for line in front.get("instructions") or [])]))
         if "days" in front:
             days = [{"day": day, "duration_minutes": int(front["day_duration_minutes"])}
                     for day in range(1, int(front["days"]) + 1)]
@@ -950,16 +967,16 @@ class AioSiteExporter:
             path = root / relative
             if path.suffix == ".md":
                 text = path.read_text(encoding="utf-8")
-                self.guard.ship(self.rel(path), text)
                 front = FRONT_MATTER.match(text)
                 parts.append(text[front.end():].strip() if front else text.strip())
+                self.guard.ship(self.rel(path), parts[-1])
             elif path.suffix == ".ipynb":
                 self._check_ids([path])
                 cells = _read_cells(path)
-                self.guard.ship(self.rel(path), "\n".join(c["source"] for c in cells))
                 if position == 0:
                     cell_id = cells[0]["id"]
                 md, starter, _prompts = render_statement(cells, drop_metadata=False)
+                self.guard.ship(self.rel(path), md + "\n" + starter)
                 parts.append(md)
                 if starter:
                     slots.append(starter.rstrip("\n"))
@@ -977,8 +994,7 @@ class AioSiteExporter:
             "statement_md": "\n\n".join(part for part in parts if part),
             "starter": "\n\n".join(slots) + "\n" if slots else "", "files": [],
             "check": {"kind": "self-check",
-                      "requirements": [f"Part {int(problem[1:])}.{str(row['id']).rsplit('-', 1)[1]}"
-                                       for row in rows],
+                      "requirements": mock_requirements(problem, rows),
                       "turtle": False, "confirmed": False, "unlock": "checklist"},
             "answer_visibility": "none", "before": [], "runnable": False,
             "points": sum(int(row.get("points", 0)) for row in rows),
@@ -1049,7 +1065,8 @@ class AioSiteExporter:
         glossary_path = self.root / "back-matter" / "glossary.md"
         glossary_text = glossary_path.read_text(encoding="utf-8") if glossary_path.is_file() else ""
         glossary = parse_glossary(glossary_text, folders, self.book_id)
-        self.guard.ship(self.rel(glossary_path) if glossary_path.is_file() else "glossary", glossary_text)
+        self.guard.ship(self.rel(glossary_path) if glossary_path.is_file() else "glossary",
+                        "\n".join(_strings(glossary)))  # the parsed records, as they ship
         registry = [{"id": str(c["id"]), "category": str(c.get("cluster", ""))} for c in self.concepts]
         missing = sorted({record["concept"] for record in glossary} - self.concept_ids)
         if missing:

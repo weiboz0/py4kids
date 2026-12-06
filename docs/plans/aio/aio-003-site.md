@@ -516,4 +516,28 @@ The branch shares the tail: schema validation, `duplicate_key_findings`, the con
 5. `[FIXED]` Global constraints over-claimed that a bundle ships only what the Student Edition prints; mock statements ship under D7 (v4.3). Priority: Nice to Have.
    → Response: wording corrected.
 
+### Review 2 — [sol] (2026-12-05)
+- **Verdict**: REJECT (GPT-6). The round-1 fixes and the slide and label changes are sound.
+1. `[FIXED]` The D.10 exemption corpus took the raw statement source, so a dropped metadata paragraph or a rewritten link target stayed exempt and could hide the same text shipped elsewhere. Priority: Must Fix.
+   → Response: every corpus feed is now the text as it ships, computed from the source independently of the item fields (so an injected leak is never self-exempting):
+   - the rendered statement plus starter, for practice and mock problem notebooks;
+   - `_clean`ed lesson markdown;
+   - the printed, link-rewritten `answer_md`;
+   - the mock `.md` parts without their front matter;
+   - the `test.md` body plus its shipped instructions;
+   - the parsed glossary records.
+
+   New fault-injection test `test_leak_through_text_the_statement_drops` fails on the previous code. The real-book guard tests still pass.
+
+### Review 2 — [fable] (2026-12-05)
+- **Verdict**: APPROVE WITH NITS. Re-verified on a fresh export: 0 `.ipynb)` links, 655 cross-book links all resolving, 0 provenance lines in statements, and the leak status clean.
+1. `[FIXED]` A single-row mock problem got `Part 9.p09`. Priority: Should Fix.
+   → Response: `mock_requirements` gives one line ("I worked Problem 9 and can justify each step") for a single unnumbered row and fails a multi-row problem missing a `-N` id. `MOCK_PROBLEM` captures the sub-part number. New test `test_real_mock_checklists_follow_the_statements`.
+2. `[WONTFIX]` aio-dl lesson, review and `answer_md` provenance paragraphs remain (links now resolve). Priority: Nice to Have.
+   → Response: deferred to aio-003b. Lesson text is the imported content shown as written; it is reader noise, not a defect.
+3. `[WONTFIX]` Same-book unit links flatten to text rather than linking to `/aio-dl/<folder>/`. Priority: Nice to Have.
+   → Response: deferred to aio-003b (it needs the book-aware rewrite).
+4. `[FIXED]` `answer_md` now has links rewritten, while D.4 says the text is never re-derived. Priority: Nice to Have.
+   → Response: recorded as a deliberate deviation in the Post-Execution Report (links only; the text is otherwise the Student Edition's).
+
 ## Post-Execution Report
