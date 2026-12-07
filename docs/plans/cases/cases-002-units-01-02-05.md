@@ -155,6 +155,102 @@ This plan ships content, so Phase C is its named verification phase.
 
 ## Post-Execution Report
 
+**Status:** content written and verified on its branch (statements and case sets by one Opus session; solutions by a separate fresh session where needed). Recent commits:
+```
+46f88273 cases-002: units 1, 2 and 5 case sets, rewrites and sample-text generalisation
+8d965d83 cases-002: plan v3.1 (plan gate closed, 2-way consensus round 3)
+1694d738 cases-001: content review rounds 2-3 recorded; consensus
+```
+
+### What changed (units 1, 2 and 5 (71 exercises))
+- Unit 1: Ex 6 (+`badge_type`), 14 (+three poem lines), 17 (`favorite` as given), 18 (cat + caption `<name> says hi`); Ex 20 declared.
+- Unit 2: Ex 7 (`Age: <age>`), 18 (`price_text`, float repair), 21 (two working lines); 3, 16, 23 reworded with domains.
+- Unit 5: Ex 3, 4, 7, 27, 28 take `upper`; every "Given `x = v`" generalised; context sentences, counts and hints reworded; domains stated (Ex 9, 10, 13, 16, 25, 26, 29).
+- The general sample-text rule is applied to every case-able exercise. Exemption: U02 18's "such as `"6.25"`".
+- Open wording note: U05 Ex 4 (FizzBuzz) still says "print it once per pass", but its solution builds one report and prints it once. The output is identical; left for the content gate.
+
+### Verification so far
+- **Book-wide checks:** `cases-check` PASS, `site-check` PASS (391/391), `exec-solutions` (changed units), hygiene, structure and cell-lint PASS, and the `also_check` statement tie PASS.
+- **Plan C.4 checks:** domain script, sample-text scan, statement-block check and the plan's mutation checks, run by the content author; results above.
+- **`ci-local.sh`:** CI_RESULT_PLACEHOLDER. One combined run on the top of the stacked branches, by the author's decision of 2026-12-06, after rebasing onto `main`.
+- **Bundle comparison and publication baseline:** BUNDLE_PLACEHOLDER. The python-concepts publication baseline is re-baselined only for files whose diff is this plan's intended content change.
+
+### Coverage (per exercise, from `answers.case_runs`; every measured region fully covered, no `unreachable:`)
+| Unit | Ex | Title | Form | Distinct results | Lines covered |
+|---|---|---|---|---|---|
+| 01 | 1 | Welcome Sign | given-values | 10 of 10 | 2/2 |
+| 01 | 2 | Supply Label | given-values | 10 of 10 | 4/4 |
+| 01 | 3 | Repeat the Motto | given-values | 10 of 10 | 6/6 |
+| 01 | 4 | Full-Name Label | given-values | 10 of 10 | 2/2 |
+| 01 | 5 | Team Greeting | given-values | 10 of 10 | 2/2 |
+| 01 | 6 | Repair the Badge | given-values | 10 of 10 | 2/2 |
+| 01 | 8 | Fixed-Value Greeting | given-values | 10 of 10 | 2/2 |
+| 01 | 9 | Tidy Fact Card | given-values | 10 of 10 | 8/8 |
+| 01 | 10 | Apostrophe Notice | given-values | 10 of 10 | 2/2 |
+| 01 | 11 | Event Ticket | given-values | 10 of 10 | 8/8 |
+| 01 | 12 | Comma Print | given-values | 10 of 10 | 4/4 |
+| 01 | 13 | Room Sign | given-values | 10 of 10 | 2/2 |
+| 01 | 14 | Escape Poem | given-values | 10 of 10 | 3/3 |
+| 01 | 16 | More Practice: Swap Two Values | given-values | 10 of 10 | 7/7 |
+| 01 | 17 | More Practice: Fix the NameError | given-values | 10 of 10 | 2/2 |
+| 01 | 18 | More Practice: Triple-Quote Cat | given-values | 10 of 10 | 5/5 |
+| 01 | 19 | Two Member Badges | given-values | 10 of 10 | 12/12 |
+| 01 | 20 | Error Detective Card | given-values | 10 of 10 | 6/6 |
+| 02 | 1 | Supply Total | given-values | 9 of 10 | 3/3 |
+| 02 | 2 | Trip Time | given-values | 10 of 10 | 4/4 |
+| 02 | 3 | Equal Share | given-values | 10 of 10 | 3/3 |
+| 02 | 4 | Next-Year Age | given-values | 10 of 10 | 3/3 |
+| 02 | 5 | Compare Two Scores | given-values | 3 of 10 | 4/4 |
+| 02 | 6 | Two-Digit Report | given-values | 10 of 10 | 6/6 |
+| 02 | 7 | Repair the Age Label | given-values | 10 of 10 | 2/2 |
+| 02 | 8 | Price Calculator | given-values | 10 of 10 | 4/4 |
+| 02 | 9 | Coin Change | given-values | 10 of 10 | 14/14 |
+| 02 | 10 | Seconds Breakdown | given-values | 10 of 10 | 10/10 |
+| 02 | 11 | Boolean Report | given-values | 4 of 10 | 6/6 |
+| 02 | 12 | More Practice: Three-Digit Sum | given-values | 8 of 10 | 6/6 |
+| 02 | 13 | More Practice: Power Pair | given-values | 10 of 10 | 6/6 |
+| 02 | 14 | More Practice: Clock Arithmetic | given-values | 5 of 10 | 3/3 |
+| 02 | 15 | More Practice: Progress Bar | given-values | 7 of 10 | 3/3 |
+| 02 | 16 | More Practice: Box Banner | given-values | 10 of 10 | 6/6 |
+| 02 | 18 | More Practice: Read the ValueError | given-values | 10 of 10 | 2/2 |
+| 02 | 19 | Reverse Two Digits | given-values | 10 of 10 | 5/5 |
+| 02 | 20 | Three-Digit Places | given-values | 10 of 10 | 9/9 |
+| 02 | 21 | The 1089 Trick | given-values | 10 of 10 | 14/14 |
+| 02 | 22 | Receipt Line | given-values | 10 of 10 | 3/3 |
+| 02 | 23 | Framed Title | given-values | 10 of 10 | 6/6 |
+| 05 | 1 | Triangle Number | given-values | 10 of 10 | 5/5 |
+| 05 | 2 | Stop-Bound Inspector | given-values | 10 of 10 | 5/5 |
+| 05 | 3 | Divisible-by-Four Census | given-values | 7 of 10 | 6/6 |
+| 05 | 4 | FizzBuzz Board | given-values | 10 of 10 | 13/13 |
+| 05 | 5 | Prime-Flag Test | given-values | 10 of 10 | 7/7 |
+| 05 | 6 | Four-by-Four Times Table | given-values | 10 of 10 | 11/11 |
+| 05 | 7 | Nested Classification Count | given-values | 6 of 10 | 7/7 |
+| 05 | 8 | Growing Signal Triangle | given-values | 10 of 10 | 9/9 |
+| 05 | 9 | Factorial over a Range | given-values | 10 of 10 | 5/5 |
+| 05 | 10 | Countdown by Twos | given-values | 10 of 10 | 6/6 |
+| 05 | 11 | Inverted Triangle | given-values | 10 of 10 | 7/7 |
+| 05 | 12 | Right-Aligned Triangle | given-values | 10 of 10 | 7/7 |
+| 05 | 13 | Hollow Box | given-values | 10 of 10 | 14/14 |
+| 05 | 14 | More Practice: Checkerboard | given-values | 10 of 10 | 11/11 |
+| 05 | 15 | More Practice: Pyramid | given-values | 10 of 10 | 7/7 |
+| 05 | 16 | More Practice: Diamond | given-values | 10 of 10 | 10/10 |
+| 05 | 17 | More Practice: Tree with Trunk | given-values | 10 of 10 | 8/8 |
+| 05 | 18 | More Practice: Floyd's Triangle | given-values | 10 of 10 | 13/13 |
+| 05 | 19 | More Practice: Skip the Sevens | given-values | 7 of 10 | 7/7 |
+| 05 | 20 | More Practice: Multiples of 3 or 5 | given-values | 8 of 10 | 6/6 |
+| 05 | 21 | More Practice: Perfect Number Check | given-values | 10 of 10 | 8/8 |
+| 05 | 22 | More Practice: Divisor Count | given-values | 10 of 10 | 6/6 |
+| 05 | 23 | More Practice: Leap Years in a Range | given-values | 6 of 10 | 9/9 |
+| 05 | 24 | More Practice: Pythagorean Triples | given-values | 8 of 10 | 10/10 |
+| 05 | 25 | More Practice: Chickens and Rabbits | given-values | 10 of 10 | 6/6 |
+| 05 | 26 | More Practice: Coin Combinations | given-values | 9 of 10 | 8/8 |
+| 05 | 27 | Step-Range Total | given-values | 7 of 10 | 5/5 |
+| 05 | 28 | Count the Primes | given-values | 8 of 10 | 11/11 |
+| 05 | 29 | Aligned Times Table | given-values | 10 of 10 | 10/10 |
+| 05 | 30 | Primes up to 50 | given-values | 9 of 10 | 15/15 |
+| 05 | 31 | Pascal's Triangle | given-values | 10 of 10 | 13/13 |
+
+
 ### Round 1 — [codex] gpt-6.2-sol (2026-12-06), on v1
 - **Verdict**: REJECT (3 MUST, 2 NIT). The listed rewrites keep their tasks and concept closure; the case-able counts (71) agree; the verification phase is valid.
 1. `[FIXED]` MUST: U05 17, 19, 21, 24 and 31 hard-code sample bounds and results. → Statement rewordings list.
