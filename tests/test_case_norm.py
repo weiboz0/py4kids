@@ -134,7 +134,7 @@ def test_split_given_rejects(starter, names):
      {"activity_name": "Puzzle Lab", "room_name": "Room B"}),
     ("unit-03-decisions", 6, ["score"], {"score": 90}),
     ("unit-04-loops-and-counting", 22, ["n"], {"n": 3}),
-    ("unit-04-loops-and-counting", 23, ["total", "n"], {"total": 0, "n": 1}),
+    ("unit-04-loops-and-counting", 23, ["last"], {"last": 3}),
 ])
 def test_the_five_unparsable_debug_starters_split(unit, n, names, values):
     starter = _starter(unit, n)
