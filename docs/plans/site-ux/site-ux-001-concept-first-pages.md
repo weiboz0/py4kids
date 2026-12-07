@@ -349,7 +349,13 @@ This plan ships no unit, project or checkpoint content beyond cell boundaries an
    | aio-dl | 6 | 43 | 334 | 0 | 0 | 0 |
 
    No lesson renders flat, so `structure-allow.json` is empty.
-5. **C.5 bundle comparison** (`scratchpad/sux1/c5.sh` exports; `c5cmp.py` compares). All six books were exported on a `main` worktree and on this branch. The schema version and content hash are normalised, and so are numbers inside aio stored outputs: export-time execution re-ran lessons that print wall-clock timings. The result is exactly the allowed diff:
+5. **C.5 bundle comparison.** The scripts are committed beside this plan:
+   - `docs/plans/site-ux/site-ux-001-c5/c5.sh` exports all six books from a `main` worktree and from this branch;
+   - `python docs/plans/site-ux/site-ux-001-c5/c5cmp.py site/ids/python-concepts-retired.yaml` compares them. It normalises the schema version and content hash, and maps the 28 retired keys.
+
+   **Limit:** inside aio stored outputs (`output` fields of aio blocks only) every number is also normalised, because export-time execution re-ran lessons that print wall-clock timings (`0.0646 seconds` vs `0.0664 seconds`). So aio outputs are equal up to their numbers.
+
+   With that normalisation, the remaining differences are exactly the allowed ones:
    ```
 python-projects: files 29; entry.concepts 16; teaches 0; re-keyed 0; unexpected 0
 python-concepts: files 46; entry.concepts 19; teaches 51; re-keyed 28; unexpected 0
