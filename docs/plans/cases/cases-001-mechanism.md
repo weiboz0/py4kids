@@ -359,6 +359,7 @@ This plan ships content (unit-3 case sets and rewrites), so Phase F is its named
      - axe with results in both themes.
 
      Also checks, concept-strip, progress-io, pager, sections and a11y: 126 passed.
+   - The no-network and isolation suites pass: `isolation.spec.ts`, including "no network: a Check sends no code or answers in any request", plus `recorder.spec.ts` and `journey.spec.ts`, 13 passed.
 3. **`ci-local.sh`:** CI_RESULT_PLACEHOLDER
 4. **Bundle comparison:** BUNDLE_PLACEHOLDER
 
@@ -372,9 +373,38 @@ This plan ships content (unit-3 case sets and rewrites), so Phase F is its named
 
 Statements and case sets were written by one Opus session, and solutions by a separate fresh session from the published statements.
 
-### Coverage
-- Every case-able unit-3 exercise (21) has 10 distinct cases on every branch, with numeric boundaries listed per entry in `cases.yaml`. For example, *Medal Ladder* covers 90/89, 80/79 and 70/69, and *Valid Triangle* covers all three equal-sum boundaries.
-- Line coverage of every measured region is complete; no `unreachable:` entry exists.
+### Coverage (per pilot exercise)
+- Computed from the exporter's own case runs (`answers.case_runs`):
+  - "distinct results" counts the different observations over the 10 cases;
+  - "lines covered" counts the executable lines of the measured region (`co_lines`, the task region after the givens) that the 10 runs execute.
+- Every region is fully covered, and no `unreachable:` entry exists.
+- An exercise with two possible outputs (for example *Target Message*, *Weekend Label*, *Valid Triangle*) shows 2 distinct results. Its cases still sit on each boundary named in its `cases.yaml` comment: *Medal Ladder* 90/89, 80/79, 70/69; *Valid Triangle* all three equal-sum boundaries.
+
+| Unit | Ex | Title | Form | Distinct results | Lines covered |
+|---|---|---|---|---|---|
+| 03 | 1 | Target Message | given-values | 2 of 10 | 3/3 |
+| 03 | 2 | Even or Odd | given-values | 2 of 10 | 4/4 |
+| 03 | 3 | Inclusive Range | given-values | 10 of 10 | 4/4 |
+| 03 | 4 | Weekend Label | given-values | 2 of 10 | 4/4 |
+| 03 | 5 | Medal Ladder | given-values | 4 of 10 | 8/8 |
+| 03 | 6 | Repair the Exact-Score Check | given-values | 2 of 10 | 4/4 |
+| 03 | 7 | Permission and Score | given-values | 3 of 10 | 6/6 |
+| 03 | 8 | Temperature Check | given-values | 2 of 10 | 5/5 |
+| 03 | 9 | FizzBuzz for One Number | given-values | 6 of 10 | 8/8 |
+| 03 | 10 | Largest of Three | given-values | 6 of 10 | 7/7 |
+| 03 | 11 | More Practice: Order Three Numbers | given-values | 5 of 10 | 14/14 |
+| 03 | 12 | More Practice: Rock-Paper-Scissors Judge | given-values | 7 of 10 | 15/15 |
+| 03 | 13 | More Practice: Quadrant Finder | given-values | 10 of 10 | 15/15 |
+| 03 | 14 | More Practice: Valid Triangle | given-values | 2 of 10 | 4/4 |
+| 03 | 15 | More Practice: Traffic Light Art | given-values | 4 of 10 | 12/12 |
+| 03 | 16 | More Practice: Mood Face | given-values | 3 of 10 | 6/6 |
+| 03 | 17 | Triangle Logic Puzzle | given-values | 3 of 10 | 6/6 |
+| 03 | 18 | Leap-Year Logic Puzzle | given-values | 10 of 10 | 4/4 |
+| 03 | 19 | Closed Sign | given-values | 2 of 10 | 6/6 |
+| 03 | 20 | Ticket Price | given-values | 5 of 10 | 11/11 |
+| 03 | 21 | Valid Clock Time | given-values | 3 of 10 | 6/6 |
+| 05 | 2 | Stop-Bound Inspector | given-values | 10 of 10 | 5/5 |
+
 
 ### Deviations and clarifications
 1. **The Given-panel Run keeps the practice page's isolated output check** (with `case: {given_block}` as its prelude) rather than `check: null`. `check: null` would route to the lesson worker and change the traceback filename. A stdin item's Run sends case 1's lines.
