@@ -149,6 +149,19 @@ This plan ships content, so Phase C is its named verification phase.
 
 ## Content Review
 
+### Review 1 — [opus] Opus 5.5 (2026-12-07)
+- **Verdict**: APPROVE WITH NITS. Blind solve of U04 2, 9, 19, 20, 21, 23, 26, 33 and U07 17, 23 agrees 10/10 each; named mutants are caught; distinct-result counts match.
+1. `[FIXED]` U07 17: a correct `show` that also returns its value would fail. → "prints whatever value it is given and returns nothing". `af1a795a`.
+2. `[FIXED]` The report lacked C.4 results and the exemptions. → Recorded. `af1a795a`.
+3. `[FIXED]` U04 2's answer-cell wording. → "the empty answer cell". `af1a795a`.
+4. `[FIXED]` The report header's count. → "60 case-able exercises". `af1a795a`.
+
+### Review 1 — [codex] gpt-6.1-terra (2026-12-07)
+- **Verdict**: APPROVE. No actionable defects (narrow-scope run).
+
+**Consensus:** [opus] APPROVE WITH NITS (all fixed) and [codex] APPROVE.
+
+
 ## Post-Execution Report
 
 **Status:** content written and verified on its branch (statements and case sets by one Opus session; solutions by a separate fresh session where needed). Recent commits:
