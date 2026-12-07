@@ -201,6 +201,20 @@ This plan ships content, so Phase C is its named verification phase.
 
 ## Content Review
 
+### Review 1 — [opus] Opus 5.5 (2026-12-07)
+- **Verdict**: APPROVE WITH NITS. Blind solve of all 12 rewritten exercises agrees on 120/120 runs; checks, domains, floats and the sample-text scan were re-run independently.
+1. `[FIXED]` U05 Ex 4's statement contradicted its report-building solution. → Reworded (statement and `also_check`). `cbc9f554`.
+2. `[FIXED]` The report lacked C.4/C.6 results. → Recorded (C.6 runs in the combined CI). `cbc9f554`.
+3. `[FIXED]` The plan-review rounds sat under the report. → Moved. `cbc9f554`.
+4. `[FIXED]` Teacher notes for Triple-Quote Cat and the 1089 Trick were stale. → Updated. `cbc9f554`.
+5. `[FIXED]` U05 27's `upper = 1` and U02 18's `"8"` case. → "print `Sum: 0`" added; the case is now `"8.0"`. `cbc9f554`.
+
+### Review 1 — [codex] gpt-6.1-terra (2026-12-07)
+- **Verdict**: APPROVE. No defects in the changed statements or case sets. A narrow-scope rerun; the first full-scope attempt timed out.
+
+**Consensus:** [opus] APPROVE WITH NITS (all fixed) and [codex] APPROVE.
+
+
 ## Post-Execution Report
 
 **Status:** content written and verified on its branch (statements and case sets by one Opus session; solutions by a separate fresh session where needed). Recent commits:
