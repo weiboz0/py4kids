@@ -774,7 +774,8 @@ def test_real_entry_concepts_equal_the_manifests(real):
             if entry["entry"]["kind"] != "unit":
                 assert "concepts" not in entry["entry"]
                 continue
-            manifest = yaml.safe_load((ROOT / book / "units" / entry["entry"]["id"] / "manifest.yaml")
+            units = load_book_catalog(ROOT).by_id(book).root / "units"
+            manifest = yaml.safe_load((units / entry["entry"]["id"] / "manifest.yaml")
                                       .read_text(encoding="utf-8"))
             assert entry["entry"]["concepts"] == {
                 "introduces": list(dict.fromkeys(manifest.get("concepts_taught") or [])),
