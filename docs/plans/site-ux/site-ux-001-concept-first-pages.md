@@ -325,4 +325,143 @@ This plan ships no unit, project or checkpoint content beyond cell boundaries an
 
 ## Post-Execution Report
 
-_(written after verification)_
+**Status:** all phases A–G implemented on `feature/site-ux-001` (`73018d28` A, `7c844688` B, `d76e2f5d` C, `efe314db` D–F, content-review fixes `fa5d666a` and `e3a86d0f`).
+
+### Verification
+1. **Tooling:**
+   - `teaching-check`, `cases`-free site-check, the notebook checks (cell-lint, hygiene, structure, noexec, concept-scan) and the schema, producer and tie tests (with their mutations) all pass;
+   - `teaching-check` gives 9 informational warnings, all detection seeing a concept outside its marked section. Most are unit hooks that use the concept before it is taught (for example unit 3's leap-year hook), and the rest come from weak detection. All were reviewed in the content gate.
+2. **Site:**
+   - vitest: 499 passed;
+   - `astro check` and tsc: clean;
+   - e2e: the sections spec 18/18, concept-strip and progress-io, pager, a11y (every template, light and dark), journey, headers, isolation and recorder;
+   - the slide audit: 0 failing in every book.
+3. **`ci-local.sh`:** CI_RESULT_PLACEHOLDER
+4. **Structure report:**
+
+   | Book | Lessons | Bands | Cards | With chips | Step badges | Flat |
+   |---|---|---|---|---|---|---|
+   | python-projects | 10 | 36 | 39 | 0 | 0 | 0 |
+   | python-concepts | 13 | 44 | 182 | 51 | 119 | 0 |
+   | usaco-bronze | 14 | 53 | 51 | 0 | 0 | 0 |
+   | acsl | 16 | 48 | 261 | 0 | 0 | 0 |
+   | aio-ml | 19 | 88 | 627 | 0 | 0 | 0 |
+   | aio-dl | 6 | 43 | 334 | 0 | 0 | 0 |
+
+   No lesson renders flat, so `structure-allow.json` is empty.
+5. **C.5 bundle comparison** (`scratchpad/sux1/c5.sh` exports; `c5cmp.py` compares). All six books were exported on a `main` worktree and on this branch. The schema version and content hash are normalised, and so are numbers inside aio stored outputs: export-time execution re-ran lessons that print wall-clock timings. The result is exactly the allowed diff:
+   ```
+python-projects: files 29; entry.concepts 16; teaches 0; re-keyed 0; unexpected 0
+python-concepts: files 46; entry.concepts 19; teaches 51; re-keyed 28; unexpected 0
+usaco-bronze: files 1358; entry.concepts 19; teaches 0; re-keyed 0; unexpected 0
+acsl: files 927; entry.concepts 20; teaches 0; re-keyed 0; unexpected 0
+aio-ml: files 83; entry.concepts 19; teaches 0; re-keyed 0; unexpected 0
+aio-dl: files 8; entry.concepts 6; teaches 0; re-keyed 0; unexpected 0
+C.5 RESULT: PASS
+   ```
+6. **Text unchanged:** the concatenated markdown and code of all 13 python-concepts lessons is byte-identical to `074f0ca2`.
+
+### The 28 cell splits
+| Unit | Original cell | New cell | Heading |
+|---|---|---|---|
+| 01 | `1e6c7320c653` | `1e6c7320c653h` | Run a program |
+| 01 | `efed73ad65fa` | `efed73ad65fah` | Variables |
+| 01 | `2b06e4f9370e` | `2b06e4f9370eh` | String concatenation |
+| 02 | `u02l003` | `u02l003h` | Arithmetic operators |
+| 02 | `u02l017` | `u02l017h` | Division and floats |
+| 02 | `u02l035` | `u02l035h` | Comparisons and booleans |
+| 03 | `u03l005` | `u03l005h` | A one-way decision |
+| 03 | `u03l021` | `u03l021h` | Logical operators |
+| 03 | `u03l035` | `u03l035h` | Nested decisions |
+| 04 | `u04l003` | `u04l003h` | Reassignment comes first |
+| 04 | `u04l026` | `u04l026h` | A running total |
+| 04 | `u04l041` | `u04l041h` | A plain-condition sentinel |
+| 05 | `u05l003` | `u05l003h` | Reproduce the 5050 sum |
+| 05 | `u05l014` | `u05l014h` | Running totals and conditional counts |
+| 05 | `u05l025` | `u05l025h` | Build rows in stages |
+| 09 | `u09l002` | `u09l002h` | Build badge initials |
+| 09 | `u09l011` | `u09l011h` | Repair a messy signal |
+| 09 | `u09l023` | `u09l023h` | Build a new string one character at a time |
+| 10 | `u10l002` | `u10l002h` | Start the score board |
+| 10 | `u10l076` | `u10l076h` | Read several numbers on one line |
+| 11 | `u11l002` | `u11l002h` | Give each value a key |
+| 11 | `u11l007` | `u11l007h` | The missing-key trap |
+| 13 | `u13l002` | `u13l002h` | Make an object with one attribute |
+| 13 | `u13l030` | `u13l030h` | Make a point that carries two coordinates |
+| 13 | `u13l041` | `u13l041h` | A list as an attribute |
+| 13 | `u13l043` | `u13l043h` | A dictionary as an attribute |
+| 13 | `u13l045` | `u13l045h` | Objects in a list |
+| 13 | `u13l047` | `u13l047h` | A state machine |
+
+### The 62 `teaches:` markers (51 cells)
+| Unit | Cell | Section | Teaches |
+|---|---|---|---|
+| 01 | `0e3f5abde73e` | Clear names | naming |
+| 01 | `175b6165dbfc` | F-strings | f-string |
+| 01 | `1e6c7320c653h` | Run a program | run-program |
+| 01 | `2b06e4f9370eh` | String concatenation | string-concat |
+| 01 | `4ad3be75dcd4` | Read error messages | error-messages |
+| 01 | `57f174677afc` | String literals | string-literal |
+| 01 | `6459da9fa185` | Comments for readers | comment |
+| 01 | `67533836dd4a` | Input from a person | input |
+| 01 | `dbd9a1624b63` | Print output | print |
+| 01 | `efed73ad65fah` | Variables | variable |
+| 02 | `u02l003h` | Arithmetic operators | int-type, arithmetic |
+| 02 | `u02l017h` | Division and floats | float-type |
+| 02 | `u02l024` | Convert between text and numbers | type-conversion |
+| 02 | `u02l035h` | Comparisons and booleans | boolean, comparison |
+| 03 | `u03l005h` | A one-way decision | if-statement |
+| 03 | `u03l014` | Two possible paths | elif-else |
+| 03 | `u03l021h` | Logical operators | logical-ops |
+| 03 | `u03l035h` | Nested decisions | conditional-nesting |
+| 04 | `u04l006` | A `while` loop | while-loop, loop-counter |
+| 04 | `u04l026h` | A running total | accumulator, running-total |
+| 04 | `u04l031` | Count by a condition | count-by-condition |
+| 04 | `u04l041h` | A plain-condition sentinel | sentinel-loop |
+| 04 | `u04l044` | Exit from the middle with `break` | break-statement |
+| 05 | `u05l003h` | Reproduce the 5050 sum | for-loop |
+| 05 | `u05l006` | Two forms of `range` | range-function |
+| 05 | `u05l025h` | Build rows in stages | nested-loops |
+| 06 | `u06l003` | Your first turtle program | import-statement, turtle-basics |
+| 06 | `u06l008` | Travel without drawing | turtle-drawing |
+| 07 | `u07l002a` | Functions that only print | def-function, parameters |
+| 07 | `u07l002g` | Build the temperature-converter tool | return-value |
+| 07 | `u07l026` | Built-in number tools | builtin-functions |
+| 07 | `u07l030` | Parameters and body names are local | scope |
+| 08 | `u08l003` | A die we can test | random-module |
+| 09 | `u09l002h` | Build badge initials | string-index |
+| 09 | `u09l005` | Cut out a substring with a slice | string-slice |
+| 09 | `u09l011h` | Repair a messy signal | string-methods |
+| 09 | `u09l014` | Test membership | in-operator |
+| 09 | `u09l023h` | Build a new string one character at a time | transform-each |
+| 09 | `u09l026` | Search from left to right | linear-search |
+| 10 | `u10l002h` | Start the score board | list-literal, list-index |
+| 10 | `u10l005` | Loop over the values | list-loop |
+| 10 | `u10l008` | Build a new list with `append` | list-append |
+| 10 | `u10l015` | Notice: `sort` changes a list and returns `None` | list-sort |
+| 10 | `u10l027` | Find an extreme by hand | find-extreme |
+| 10 | `u10l040` | Filter into a new list | filter-into-list |
+| 11 | `u11l002h` | Give each value a key | dict-literal, dict-access |
+| 11 | `u11l017` | Loop through the keys | dict-loop |
+| 12 | `u12l003` | Write one line to a file | file-write, with-statement |
+| 12 | `u12l023` | Read the whole file | file-read |
+| 13 | `u13l002h` | Make an object with one attribute | class-def, init-method, attributes |
+| 13 | `u13l011` | Lesson 2: Methods Compute with Attributes | methods |
+
+- During the content review, `turtle-drawing` moved from "Style the same geometry" (`u06l019`) to "Travel without drawing" (`u06l008`), where the pen is taught.
+
+### Reader audit (C.4)
+- `tools/export/check.py`: docstring only.
+- `site/src/lib/checks.ts`, `site/scripts/offline-manifest.ts` and the runner harness: no change needed (none binds the schema id or reads the new fields).
+
+### Deviations and clarifications
+1. **aio part chips:** aio manifests have only unit-level concepts, so parts carry no chips, and an aio unit's concepts appear once, in the strip. Design 015 v7.2 records this.
+2. **Design 015 D4's example corrected** (v7.2): unit 1's `run-program`, `variable` and `string-concat` sit under their own `###` after the splits; unit 13's `methods` is the opening-taught example.
+3. **The map's exercise links are one per unit,** "Unit N: k exercises". One link per exercise made `/python-concepts/` 353 KB; it is now 115 KB.
+4. **The practice page's TOC keeps the label "Exercises on this page"** (the pager's), so plan 106's tests hold. The reading view's TOC is "On this page".
+5. **Accepted in the content gate:**
+   - aio's 130 `##` headings that sit mid-cell share their cell's card;
+   - two usaco-bronze lessons show a "Lesson 1" band holding only its heading, with each later `##` as its own band (follow-up candidate: treat those `##` as cards in books with no `###`);
+   - there is no reference-page fallback link (`reference_md` has no per-concept anchors);
+   - card reviews happen on `/<book>/cards/`.
+6. **Contest books' foreign `practices:` ids are qualified at export** (`python-projects:<id>`), as the plan specifies. 29 ids in usaco-bronze and 32 in acsl.
