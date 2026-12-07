@@ -1124,6 +1124,11 @@ try:
     sys.settrace(tracer)
     try:
         exec(compile(spec["program"], spec["filename"], "exec"), namespace)
+    except SystemExit as stop:
+        # As the browser harness does: exit() / exit(0) ends the program normally and the case
+        # goes on to its observation; any other exit code is the case's error.
+        if stop.code not in (None, 0):
+            raise
     finally:
         sys.settrace(None)
     sys.stdout = observed_out
@@ -1141,9 +1146,11 @@ try:
         result.update(observed=True, canonical=case_norm.canonical(value))
 except BaseException as error:  # every failure is the case's own result
     sys.settrace(None)
-    stop = isinstance(error, SystemExit) and error.code in (None, 0)
-    if not stop:
-        result["status"] = "error"
+    # An exit during setup, expr or observe never gave a value: an error, as in the browser harness.
+    result["status"] = "error"
+    if isinstance(error, SystemExit):
+        result["error"] = "SystemExit: the program stopped before giving a value"
+    else:
         result["error"] = "".join(traceback.format_exception_only(type(error), error)).strip()
 finally:
     sys.stdout = real_stdout

@@ -302,3 +302,36 @@ def test_given_panel_run_applies_the_block_as_a_prelude_and_keeps_run_semantics(
 
 def test_harness_imports_case_norm_at_module_level():
     assert harness.case_norm is case_norm
+
+
+# --- SystemExit parity, exporter vs browser harness (cases-001 content review [codex] R1) ---
+
+def _export_run(program, *, setup=None, expr=None, observe=None):
+    from tools.export import answers
+    return answers._case_run_once(program, (), (), 1, None, setup, expr, observe, 0, 20)
+
+
+@pytest.mark.parametrize(
+    ("program", "case", "ok"),
+    [
+        # exit() / exit(0) in the program ends it normally; the observation still runs.
+        ('x = 4\nprint("a")\nexit()\nprint("never")\n', {"observe": "x"}, True),
+        ('x = 4\nprint("a")\nraise SystemExit(0)\n', {"observe": "x"}, True),
+        # Any other exit code is the case's error.
+        ('print("a")\nraise SystemExit(3)\n', {}, False),
+        # An exit while the expression is evaluated never gave a value: an error on both sides.
+        ('def f():\n    raise SystemExit(0)\n', {"expr": "f()"}, False),
+        ('x = 1\n', {"observe": "exit()"}, False),
+    ],
+)
+def test_system_exit_is_handled_alike_in_the_exporter_and_the_harness(h, program, case, ok):
+    exported = _export_run(program, setup=case.get("setup"), expr=case.get("expr"), observe=case.get("observe"))
+    reply = case_run(h, program, {"n": 1, **case})
+    assert (exported["status"] == "ok") is ok
+    assert (reply["status"] == "ok") is ok
+    if ok:
+        assert reply["observation"]["observed"] == exported["observed"]
+        assert reply["observation"].get("canonical") == exported["canonical"]
+        assert reply["observation"]["stdout"] == exported["stdout"]
+    else:
+        assert reply.get("observation") is None

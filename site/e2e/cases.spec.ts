@@ -14,6 +14,7 @@
  * counted. That test runs on *Medal Ladder* when it has cases, else on another unit-3 item (the
  * rule is the same for every revisionless event).
  */
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { allItems, type Found } from './helpers/content';
 import type { Page } from '@playwright/test';
@@ -211,7 +212,11 @@ test.describe('Medal Ladder progress after a Check', () => {
 
     for (let pass = 0; pass < 2; pass++) {
       await openPractice(page, found!);
+      // The practice page's TOC (site-ux-001 E.4: the pager's jump list, in the left column).
+      const toc = page.locator('[data-pager-nav]');
+      await expect(toc).toBeAttached();
       await expect(jumpStatus(page, found!)).toHaveAttribute('data-state', 'passed');
+      await expect(toc.locator(`a[data-jump="${found!.anchor}"]`)).toBeAttached();
       await openUnit(page, found!);
       const moved = page.locator('[data-concept-strip] [data-state="percent"]');
       expect(await moved.count()).toBeGreaterThan(0);
@@ -223,3 +228,21 @@ test.describe('Medal Ladder progress after a Check', () => {
     }
   });
 });
+
+/** WCAG 2.2 A/AA tags: any violation carrying one fails (as e2e/a11y.spec.ts). */
+const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`axe on the practice page with case results, ${scheme}`, () => {
+    test.skip(found === null, 'needs unit 3\'s case set (cases-001 Phase E)');
+    test.use({ colorScheme: scheme });
+    test('the Given panel, the case rows and the verdict pass WCAG 2.2 AA', async ({ page }) => {
+      const item = await open(page, found!);
+      await setCode(page, item, 'print("Gold")\n');
+      expect(await check(item)).toBe(verdict(goldCases(found!)));
+      const results = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
+      const blocking = results.violations.filter((v) => v.tags.some((t) => WCAG_AA.includes(t)));
+      expect(blocking.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+    });
+  });
+}
