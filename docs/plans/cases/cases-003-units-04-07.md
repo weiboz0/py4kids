@@ -125,7 +125,7 @@ b4b4999d cases-003: plan v2.1 with its binding companion (plan gate closed, 2-wa
 46f88273 cases-002: units 1, 2 and 5 case sets, rewrites and sample-text generalisation
 ```
 
-### What changed (units 4 and 7 (60 exercises))
+### What changed (units 4 and 7, 60 case-able exercises)
 - Unit 4:
   - debug Ex 2, 20, 21, 23 take their loop bound (answer cells emptied); Ex 22 is declared;
   - Ex 9 reads `last_score`; Ex 33 takes `count`;
@@ -137,10 +137,16 @@ b4b4999d cases-003: plan v2.1 with its binding companion (plan gate closed, 2-wa
   - Ex 17 tests `show`'s argument;
   - Ex 23 rebinds `total` and observes `(add_up(n), total)`;
   - Ex 24 takes whole Celsius, and its real program reads `int(input())`.
+- Content-gate nits: U07 Ex 17 says `show` returns nothing; U04 Ex 2 points to the empty answer cell.
 
 ### Verification so far
 - **Book-wide checks:** `cases-check` PASS, `site-check` PASS (391/391), `exec-solutions` (changed units), hygiene, structure and cell-lint PASS, and the `also_check` statement tie PASS.
-- **Plan C.4 checks:** domain script, sample-text scan, statement-block check and the plan's mutation checks, run by the content author; results above.
+- **Plan C.4 checks** (recorded 2026-12-06, after the content-gate nits):
+  - **Domain script** (50 exercises, the companion §4 list): no violation. It covers U04 5 exactly 1…10; U04 12 positive with a nonzero last digit; U04 14 `limit` ≥ 2·`value`; U04 19 1 ≤ `limit` < 10000; U04 26 `limit` ≥ 2; U04 28 `secret` 1–100 except 50; U04 33 1 ≤ `count` ≤ 16; the lower bounds of U04 2, 10, 18, 20–23, 25, 29 and every positive-input exercise; U07 3, 5, 6, 8, 10, 11, 23, 29, 32; U07 12 and 30 `n` ≥ 2; U07 13 1–39; U07 14 months 1–12; U07 15 weekdays 0–6; U07 24 integer Celsius; U07 31 days 1–31 and weekday 0–6.
+  - **Sample-text scan** (60 case-able exercises; case-1 given values (for the expression form, the literal arguments of case 1's calls) as whole tokens in the statement text before the worked sample, in `also_check` and in `answer_format`; titles skipped): unit 4 has no hit. Unit 7 has 12 hits, all exempt: Ex 6 "0, 1, 1, 2, 3, 5" (the sequence description); Ex 15 "0 for Sunday", "0–6" (domain); Ex 18 `print(area(5, 3))` and Ex 19 `print(triple(4))` prints `12` (the broken program's own call, kept by companion §2); Ex 23 `total = 100` (a program constant, kept by companion §2).
+  - **Statement-block check:** all 34 unit-4 given-values statements open their first code block with exactly the case-1 given lines; the 5 items with a `no-exec` cell (U04 2, 20, 21, 22, 23) have a statement program block equal to it. No failure.
+  - **Mutation checks:** this plan names none.
+- **Site checks** (vitest, e2e on one exercise per unit, dist leak test): run in the combined ci-local run — CI_RESULT_PLACEHOLDER covers them.
 - **`ci-local.sh`:** CI_RESULT_PLACEHOLDER. One combined run on the top of the stacked branches, by the author's decision of 2026-12-06, after rebasing onto `main`.
 - **Bundle comparison and publication baseline:** BUNDLE_PLACEHOLDER. The python-concepts publication baseline is re-baselined only for files whose diff is this plan's intended content change.
 
