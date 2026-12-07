@@ -118,6 +118,97 @@ This plan ships content, so Phase C is its named verification phase.
 
 ## Post-Execution Report
 
+**Status:** content written and verified on its branch (statements and case sets by one Opus session; solutions by a separate fresh session where needed). Recent commits:
+```
+5548c500 cases-003: units 4 and 7 case sets, rewrites, reorders and rewordings
+b4b4999d cases-003: plan v2.1 with its binding companion (plan gate closed, 2-way consensus round 2)
+46f88273 cases-002: units 1, 2 and 5 case sets, rewrites and sample-text generalisation
+```
+
+### What changed (units 4 and 7 (60 exercises))
+- Unit 4:
+  - debug Ex 2, 20, 21, 23 take their loop bound (answer cells emptied); Ex 22 is declared;
+  - Ex 9 reads `last_score`; Ex 33 takes `count`;
+  - Ex 19 and 26 are reordered so `limit` is the given;
+  - Ex 13 states its non-palindrome output;
+  - the header and every sample value are generalised; statement blocks match the starters; domains are stated;
+  - the real-version lines of Ex 9 and 25 are aligned with the new solutions.
+- Unit 7:
+  - Ex 17 tests `show`'s argument;
+  - Ex 23 rebinds `total` and observes `(add_up(n), total)`;
+  - Ex 24 takes whole Celsius, and its real program reads `int(input())`.
+
+### Verification so far
+- **Book-wide checks:** `cases-check` PASS, `site-check` PASS (391/391), `exec-solutions` (changed units), hygiene, structure and cell-lint PASS, and the `also_check` statement tie PASS.
+- **Plan C.4 checks:** domain script, sample-text scan, statement-block check and the plan's mutation checks, run by the content author; results above.
+- **`ci-local.sh`:** CI_RESULT_PLACEHOLDER. One combined run on the top of the stacked branches, by the author's decision of 2026-12-06, after rebasing onto `main`.
+- **Bundle comparison and publication baseline:** BUNDLE_PLACEHOLDER. The python-concepts publication baseline is re-baselined only for files whose diff is this plan's intended content change.
+
+### Coverage (per exercise, from `answers.case_runs`; every measured region fully covered, no `unreachable:`)
+| Unit | Ex | Title | Form | Distinct results | Lines covered |
+|---|---|---|---|---|---|
+| 04 | 1 | Training-Lap Counter | given-values | 10 of 10 | 5/5 |
+| 04 | 2 | Repair the Last Number | given-values | 10 of 10 | 6/6 |
+| 04 | 3 | Fundraiser Running Total | given-values | 10 of 10 | 7/7 |
+| 04 | 4 | Multiples-of-Four Count | given-values | 6 of 10 | 8/8 |
+| 04 | 5 | Factorial Machine | given-values | 10 of 10 | 7/7 |
+| 04 | 6 | Digit-Sum Scanner | given-values | 7 of 10 | 7/7 |
+| 04 | 7 | Computed Stop: Collatz Steps | given-values | 10 of 10 | 8/8 |
+| 04 | 8 | Shared-Tile Size | given-values | 6 of 10 | 6/6 |
+| 04 | 9 | Score-Tier Census | given-values | 10 of 10 | 21/21 |
+| 04 | 10 | Countdown Liftoff | given-values | 10 of 10 | 10/10 |
+| 04 | 11 | Count the Digits | given-values | 5 of 10 | 6/6 |
+| 04 | 12 | Reverse a Number | given-values | 10 of 10 | 7/7 |
+| 04 | 13 | More Practice: Palindrome Number | given-values | 10 of 10 | 10/10 |
+| 04 | 14 | More Practice: Doubling Past a Limit | given-values | 8 of 10 | 8/8 |
+| 04 | 15 | More Practice: Sum of Even Digits | given-values | 7 of 10 | 12/12 |
+| 04 | 16 | More Practice: Count the Odd Digits | given-values | 6 of 10 | 8/8 |
+| 04 | 17 | More Practice: Largest Digit | given-values | 5 of 10 | 8/8 |
+| 04 | 18 | More Practice: Loop-Built Star Bar | given-values | 10 of 10 | 7/7 |
+| 04 | 19 | More Practice: First Square Over 300 | given-values | 10 of 10 | 8/8 |
+| 04 | 20 | More Practice: Fix the Infinite Loop | given-values | 10 of 10 | 7/7 |
+| 04 | 21 | More Practice: Fix the Missing Starting Value | given-values | 10 of 10 | 7/7 |
+| 04 | 22 | More Practice: Fix the Missing Colon | given-values | 10 of 10 | 6/6 |
+| 04 | 23 | More Practice: Fix the Unindented Body | given-values | 10 of 10 | 7/7 |
+| 04 | 24 | More Practice: Lucky Sevens | given-values | 5 of 10 | 8/8 |
+| 04 | 25 | More Practice: Savings Streak | given-values | 10 of 10 | 8/8 |
+| 04 | 26 | More Practice: Triangular Numbers | given-values | 9 of 10 | 11/11 |
+| 04 | 27 | More Practice: Decimal to Binary | given-values | 10 of 10 | 6/6 |
+| 04 | 28 | More Practice: Guessing Robot | given-values | 10 of 10 | 19/19 |
+| 04 | 29 | More Practice: Countdown Bars | given-values | 10 of 10 | 7/7 |
+| 04 | 30 | Remainder GCD | given-values | 7 of 10 | 6/6 |
+| 04 | 31 | Probe Mission 19 | given-values | 10 of 10 | 10/10 |
+| 04 | 32 | Collatz Peak | given-values | 7 of 10 | 9/9 |
+| 04 | 33 | Powers of Two | given-values | 10 of 10 | 14/14 |
+| 04 | 34 | Count the Steps | given-values | 10 of 10 | 22/22 |
+| 07 | 1 | Garden Border | expression | 10 of 10 | 1/1 |
+| 07 | 2 | Repair the Ride-Cost Tool | expression | 9 of 10 | 1/1 |
+| 07 | 3 | Exact-Multiple Test | expression | 2 of 10 | 1/1 |
+| 07 | 4 | Score Span | expression | 9 of 10 | 4/4 |
+| 07 | 5 | Total through an Endpoint | expression | 10 of 10 | 4/4 |
+| 07 | 6 | Fibonacci Signal | expression | 9 of 10 | 7/7 |
+| 07 | 8 | Triangle Picture | expression | 10 of 10 | 6/6 |
+| 07 | 9 | Name Banner | expression | 10 of 10 | 2/2 |
+| 07 | 10 | Least Common Multiple | expression | 9 of 10 | 6/6 |
+| 07 | 11 | More Practice: Digital Root | expression | 6 of 10 | 8/8 |
+| 07 | 12 | More Practice: Primes Below | expression | 8 of 10 | 9/9 |
+| 07 | 13 | More Practice: Roman Numeral | expression | 10 of 10 | 17/17 |
+| 07 | 14 | More Practice: Days in a Month | expression | 5 of 10 | 8/8 |
+| 07 | 15 | More Practice: Weekday Name | expression | 9 of 10 | 14/14 |
+| 07 | 16 | More Practice: Bar with a Default | expression | 9 of 10 | 1/1 |
+| 07 | 17 | More Practice: Fix the Scope Bug | expression | 9 of 10 | 3/3 |
+| 07 | 18 | More Practice: Fix the Missing Argument | expression | 9 of 10 | 1/1 |
+| 07 | 19 | More Practice: Fix the Call Before Define | expression | 10 of 10 | 1/1 |
+| 07 | 23 | More Practice: Two Totals | expression | 10 of 10 | 4/4 |
+| 07 | 24 | More Practice: Rounded Fahrenheit | expression | 10 of 10 | 2/2 |
+| 07 | 25 | More Practice: Distance Apart | expression | 9 of 10 | 1/1 |
+| 07 | 26 | More Practice: Clamp a Score | expression | 6 of 10 | 1/1 |
+| 07 | 29 | Euclid's GCD Tool | expression | 7 of 10 | 5/5 |
+| 07 | 30 | Prime Gate | expression | 2 of 10 | 4/4 |
+| 07 | 31 | Month Calendar | expression | 10 of 10 | 19/19 |
+| 07 | 32 | Longest Collatz | expression | 10 of 10 | 15/15 |
+
+
 ### Round 1 — [codex] gpt-6.2-sol (2026-12-06), on v1
 - **Verdict**: REJECT (2 MUST, 2 NIT).
   - Classifications agree; rewrites keep identity and closure.
