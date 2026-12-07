@@ -323,6 +323,13 @@ This plan ships no unit, project or checkpoint content beyond cell boundaries an
 
    → Response: recorded in the report.
 
+### Review 2 — [codex] gpt-6.1-terra (2026-12-06), on `43af9903`
+- **Verdict**: APPROVE WITH NITS. All three round-1 findings are closed.
+1. `[FIXED]` The C.5 scripts were not in the checkout, and the comparison's number normalisation was unstated. Priority: Should Fix.
+   → Response: scripts committed under `docs/plans/site-ux/site-ux-001-c5/` with no machine paths; the report states the aio-output normalisation and its limit. `110509e3`.
+
+**Consensus:** [opus] APPROVE WITH NITS (round 1, all resolved) and [codex] APPROVE WITH NITS (round 2, fixed). No `[OPEN]` finding.
+
 ## Post-Execution Report
 
 **Status:** all phases A–G implemented on `feature/site-ux-001` (`73018d28` A, `7c844688` B, `d76e2f5d` C, `efe314db` D–F, content-review fixes `fa5d666a` and `e3a86d0f`).
