@@ -8,11 +8,15 @@
  *     the scan looks for that hex)
  *   - `check.program` of a hidden item (`answer_visibility: none`)
  *   - every non-sample fixture `.out` file
+ *   - every test case's `hash` (plan cases-001; design 015 D3: a case's expected observation
+ *     reaches the site only as this hash, so the hash stands for its hidden expected output)
  * — builds the site from the poisoned copies (`PY4KIDS_SITE_CONTENT`), and searches all of the
  * output (HTML, JS, CSS, JSON, and Pagefind's index and fragments, decompressed) for any
  * sentinel. Zero hits is required, except exactly where plan 104's checks need one, each only in
  * its own item's file, fetched by the check island and never put in a page:
  *   - an item's hash and asserts in its check projection (`<book>/<entry>/practice/check/<anchor>.json`);
+ *     for an item with test cases, its cases' hashes there instead: its own single check (sample
+ *     hash or asserts) is projected nowhere, so its sentinels are allowed nowhere;
  *   - an odd unit exercise's `answer_md` in its answer projection (`.../practice/answer/<anchor>.json`),
  *     fetched only after a genuine attempt;
  *   - a hidden fixture's `.out` as the served file itself (`<book>/files/<entry>/fixtures/...`).
@@ -32,7 +36,7 @@ import { gunzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { CONTENT_ENV, loadBooks, repoRoot } from '../src/lib/bundle';
-import { itemAnchors, shipsAnswer } from '../src/lib/checks';
+import { hasCases, itemAnchors, shipsAnswer } from '../src/lib/checks';
 import { fileOf, pagefindDir } from '../scripts/offline-manifest';
 import type { EntryFile } from '../src/lib/types';
 import { nodeVersionProblem } from './helpers/node-version';
@@ -80,7 +84,7 @@ function poison(contentDir: string): Poisoned {
   const needles = new Map<string, string>();
   const allowed = new Map<string, string>();
   let shipped = 0;
-  const counts: Record<string, number> = { answer_md: 0, source: 0, hash: 0, program: 0, fixture: 0 };
+  const counts: Record<string, number> = { answer_md: 0, source: 0, hash: 0, program: 0, fixture: 0, case: 0 };
   let firstAnswer = '';
   let n = 0;
   // Lower-case letters and digits only: one token to Pagefind's indexer, and never a substring
@@ -108,19 +112,28 @@ function poison(contentDir: string): Poisoned {
           firstAnswer ||= s;
         }
         const check = item.check;
+        // An item with test cases projects its cases, never its own single check (checks.ts).
+        const cased = hasCases(item);
         if (check.kind === 'asserts') {
           const s = sentinel('source');
           check.source = `assert solve() == "${s}"`;
           needles.set(s, `${item.key} check.source`);
-          allowed.set(s, own('check'));
+          if (!cased) allowed.set(s, own('check'));
           counts.source!++;
         }
         if (check.kind === 'answer' || check.kind === 'expected-output' || check.kind === 'predict') {
           const hex = sha256(sentinel('hash'));
           check.hash = `sha256:${hex}`;
           needles.set(hex, `${item.key} check.hash`);
-          allowed.set(hex, own('check'));
+          if (!cased) allowed.set(hex, own('check'));
           counts.hash!++;
+        }
+        for (const c of item.cases ?? []) {
+          const hex = sha256(sentinel('case'));
+          c.hash = `sha256:${hex}`;
+          needles.set(hex, `${item.key} case ${c.n} hash`);
+          allowed.set(hex, own('check'));
+          counts.case!++;
         }
         if (check.kind === 'predict' && item.answer_visibility === 'none') {
           const s = sentinel('program');
