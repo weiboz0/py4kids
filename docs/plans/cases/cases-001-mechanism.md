@@ -20,7 +20,7 @@ On *Medal Ladder* (unit 3, Exercise 5), a student sees `score = 95` in a locked 
 - **Check** runs their code on 10 cases and shows `7/10` with one row per case.
 - `print("Gold")` scores 10%.
 - The unit-3 strip, the book map, the TOC and the practice list show current-revision scores. A pass recorded before cases existed is shown as "earlier version" and is not counted.
-- Every other unit behaves as today until its `cases.yaml` lands in cases-002…
+- Every other unit keeps its single check until its `cases.yaml` lands in cases-002…. Under design 015 D5 (approved), every pass recorded before revisions existed shows "passed an earlier version" in every unit, and no longer counts toward mastery or done (see the report).
 
 ## Global constraints
 
@@ -283,10 +283,6 @@ This plan ships content (unit-3 case sets and rewrites), so Phase F is its named
 11. `[FIXED]` NIT: the turtle solution source. → B.1.
 12. `[FIXED]` NIT: authored-format revision stability. → D.1 and D.7.
 
-## Content Review
-
-## Post-Execution Report
-
 ### Round 2 — [codex] gpt-6.2-sol (2026-12-06), on v2
 - **Verdict**: APPROVE WITH NITS (4 NIT). All 20 round-1 findings closed. Every rewrite yields at least 10 distinct cases with taught concepts only.
 1. `[FIXED]` NIT: the observation encoding was ambiguous, and `answer_hash` normalises twice. → Length-framed observation and a dedicated `case_hash`, with collision vectors.
@@ -307,3 +303,84 @@ This plan ships content (unit-3 case sets and rewrites), so Phase F is its named
 
 **Consensus (round 2):** [codex] APPROVE WITH NITS and [opus] APPROVE WITH NITS; nits folded into v2.1. The plan gate is CLOSED.
 
+## Content Review
+
+### Review 1 — [opus] Opus 5.5 (2026-12-06), on `c7c7c6db` (Phases A–G)
+- **Verdict**: APPROVE WITH NITS.
+  - The blind solve of unit-3 Ex 4, 6, 12, 15, 19 and unit-5 Ex 2 agrees with `case_runs` on all 60 cases.
+  - Rewrites keep number, title and tag; case 1 is the sample in all 22 entries.
+  - No non-sample answer appears in `site/dist`.
+1. `[FIXED]` Ex 14 (*Valid Triangle*) covered only the a+b==c boundary, so `>=` mutants of the other two inequalities passed. Priority: Must Fix.
+   → Response: two cases replaced with (5,2,3) and (2,5,3); each mutant is now caught. `faf9e275`.
+2. `[FIXED]` The plan Goal said other units behave as today, but revisionless passes stop counting in every unit. Priority: Should Fix.
+   → Response: the Goal is reworded, and the report states the class-wide effect.
+3. `[FIXED]` Envelope v3 did not require `case` and `case.n` on a case check. Priority: Should Fix.
+   → Response: required in `parseRequest` and `request.schema.json` (`run_case_numbered`), with tests. `faf9e275`.
+4. `[FIXED]` The plan file was out of order, and the report was empty. Priority: Nice to Have.
+   → Response: reordered; the report is written.
+5. `[FIXED]` Unit-5 Ex 2 handed over the exact `range` header. Priority: Nice to Have.
+   → Response: the statement now asks for a `range` stop that visits `end`; the `start == end` case catches `range(start, end)`. `faf9e275`.
+
+### Review 1 — [codex] gpt-6.1-terra (2026-12-06), on `faf9e275`
+- **Verdict**: REJECT (3 Must Fix).
+  - The Given-panel Run deviation is acceptable if recorded; `case.n` is consistent.
+  - "Earlier version" everywhere follows the approved design; the corrected boundary sets and rewrites are consistent.
+1. `[FIXED]` `SystemExit(0)` was handled differently by the exporter (one `try` around everything) and the harness (phase by phase). Priority: Must Fix.
+   → Response: the exporter's driver now matches the harness. `exit()`/`exit(0)` ends the program and the observation runs; another code is an error; an exit in `setup`/`expr`/`observe` is an error. Parity tests run both sides (`test_system_exit_is_handled_alike_…`). `8e52f9ef`.
+2. `[FIXED]` The e2e did not assert the TOC after a case Check, or axe with case results. Priority: Must Fix.
+   → Response: `cases.spec.ts` now asserts the practice TOC (the pager jump list) after a Check and a reload, and runs axe on the practice page with case results in light and dark; 9/9. `8e52f9ef`.
+3. `[FIXED]` The post-execution report was empty. Priority: Must Fix.
+   → Response: written below.
+
+## Post-Execution Report
+
+**Status:** all phases implemented on `feature/cases-001`:
+- `b95824ca` A;
+- `cfa0c073` B–C;
+- `c7c7c6db` D and G (design 015 v7.3);
+- `e8c866c6` E;
+- e2e spec `4beebed6`; content-review fixes `faf9e275`, `8e52f9ef`.
+
+### Verification
+1. **Tooling:**
+   - the case-module, format, cases, runner-case and harness tests pass (70 case-path tests including SystemExit parity; 401 across the case suites);
+   - `cases-check` PASS on python-concepts (unit 3 complete: 21 entries; unit 5 pilot: Ex 2), with every line covered and no `unreachable:` exemption needed;
+   - site-check, exec-solutions, hygiene, structure and cell-lint pass.
+2. **Site:**
+   - vitest 503 passed; runner 33; tsc and astro check clean;
+   - e2e on a fresh build: `cases.spec.ts` 9/9. It covers:
+     - the locked Given panel;
+     - a correct ladder at 10/10, and `print("Gold")` scoring exactly the 3 Gold cases;
+     - redefinition reported;
+     - a timeout failing alone;
+     - Stop never scored;
+     - an imported pre-cases pass as "earlier version";
+     - the strip, map and TOC moving and surviving a reload;
+     - axe with results in both themes.
+
+     Also checks, concept-strip, progress-io, pager, sections and a11y: 126 passed.
+3. **`ci-local.sh`:** CI_RESULT_PLACEHOLDER
+4. **Bundle comparison:** BUNDLE_PLACEHOLDER
+
+### Rewrites (design 015 D1; listed in the plan before writing)
+- Unit-3 Ex 4 *Weekend Label*: + `is_holiday`; `Day off` for a weekend day or a holiday.
+- Ex 6 *Repair the Exact-Score Check*: `score` is the declared given; the program gains `else: print("Not exact")`.
+- Ex 12 *Rock-Paper-Scissors Judge*: + `player1_name`, `player2_name`; `<name> wins` (f-string) or `Tie`.
+- Ex 15 *Traffic Light Art*: + `seconds_left`; the unchanged triple-quoted picture, then a status line.
+- Ex 19 *Closed Sign*: + `hour`; it keeps `if not is_open:`, then `elif 9 <= hour < 17:`, then `else:`.
+- Unit-5 Ex 2 *Stop-Bound Inspector*: `start`/`end` givens, with `end` inclusive.
+
+Statements and case sets were written by one Opus session, and solutions by a separate fresh session from the published statements.
+
+### Coverage
+- Every case-able unit-3 exercise (21) has 10 distinct cases on every branch, with numeric boundaries listed per entry in `cases.yaml`. For example, *Medal Ladder* covers 90/89, 80/79 and 70/69, and *Valid Triangle* covers all three equal-sum boundaries.
+- Line coverage of every measured region is complete; no `unreachable:` entry exists.
+
+### Deviations and clarifications
+1. **The Given-panel Run keeps the practice page's isolated output check** (with `case: {given_block}` as its prelude) rather than `check: null`. `check: null` would route to the lesson worker and change the traceback filename. A stdin item's Run sends case 1's lines.
+2. **The envelope's `case` carries `n`** (required on a case check) for the seed prelude.
+3. **Every pass recorded before revisions existed now shows "passed an earlier version"** in every unit, and stops counting toward mastery and done (design 015 D5, approved). For a class with progress on its devices, every earlier pass resets on deploy.
+4. **Per-revision bests are derived from events,** and IndexedDB stays at version 2 with no new store (design 015 v7.3, D6).
+5. **Unit status** ("done" / "in progress") shows as a line at the bottom of the unit's concept strip.
+6. **YAML has no tuple type,** so a given written `"py: <literal>"` is `literal_eval`'d (`tools/cases.py`). Unit 3 does not need it.
+7. **Two checks beyond the eight D3 rules:** case 1 must equal the starter's sample, and a stdin entry requires `input` among the exercise's concepts.
