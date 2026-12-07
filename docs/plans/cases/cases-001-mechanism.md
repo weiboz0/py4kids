@@ -332,6 +332,16 @@ This plan ships content (unit-3 case sets and rewrites), so Phase F is its named
 3. `[FIXED]` The post-execution report was empty. Priority: Must Fix.
    → Response: written below.
 
+### Review 2 — [codex] gpt-6.1-terra (2026-12-06), on `e7d0ea4b`
+- **Verdict**: REJECT (1 Must Fix). Round-1 findings 1 and 2 are closed.
+1. `[FIXED]` The report lacked per-exercise coverage and the no-network result. Priority: Must Fix.
+   → Response: a per-exercise coverage table (from `answers.case_runs`) and the isolation/no-network e2e result (13 passed). `12c69a62`.
+
+### Review 3 — [codex] gpt-6.1-terra (2026-12-06), on `12c69a62`
+- **Verdict**: APPROVE. No findings; the round-2 finding is closed.
+
+**Consensus:** [opus] APPROVE WITH NITS (round 1, all fixed) and [codex] APPROVE (round 3). No `[OPEN]` finding.
+
 ## Post-Execution Report
 
 **Status:** all phases implemented on `feature/cases-001`:
