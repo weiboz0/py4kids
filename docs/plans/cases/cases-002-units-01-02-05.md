@@ -151,6 +151,54 @@ This plan ships content, so Phase C is its named verification phase.
 
 ## Plan Review
 
+### Round 1 — [codex] gpt-6.2-sol (2026-12-06), on v1
+- **Verdict**: REJECT (3 MUST, 2 NIT). The listed rewrites keep their tasks and concept closure; the case-able counts (71) agree; the verification phase is valid.
+1. `[FIXED]` MUST: U05 17, 19, 21, 24 and 31 hard-code sample bounds and results. → Statement rewordings list.
+2. `[FIXED]` MUST: U02 Ex 7 requires exactly `Age: 12`. → `Age: <age>`.
+3. `[FIXED]` MUST: the bundle allowlist was too narrow. → C.3.
+4. `[FIXED]` NIT: keep U01 14's comment requirement; sample-specific hints. → Global constraints and Ex 18.
+5. `[FIXED]` NIT: the U05 Ex 10 countdown domain. → positive even starts.
+
+### Round 1 — [opus] Opus 5.5 (2026-12-06), on v1
+- **Verdict**: REJECT (3 MUST, 6 NIT). Classification, declare-only claims, concept closure and each rewrite's case space were all verified empirically.
+1. `[FIXED]` MUST: hard-coded sample text (U02 3, 7, 16, 23; U05 17, 19, 21, 24, 31). → Statement rewordings, plus the general "Given `x`" rule.
+2. `[FIXED]` MUST: U02 16 and 23 need statement edits and a domain rule. → Unit 2 section; C.4 domain script.
+3. `[FIXED]` MUST: the cell shape of the new debug starters. → Global constraints; U01 6, 17 and U02 18.
+4. `[FIXED]` NIT: the float warning was on the wrong exercise. → U02 3, 8, 22.
+5. `[FIXED]` NIT: U02 21's leading-zero sentence. → added.
+6. `[FIXED]` NIT: U05 Ex 4's sample bound. → 18.
+7. `[FIXED]` NIT: U01 notes. → updated.
+8. `[FIXED]` NIT: the U01 19 limitation. → recorded.
+9. `[FIXED]` NIT: U05 9's domain is exactly 1…10. → noted.
+10. Verification additions: the domain script and the `also_check` tie. → C.4 and C.5.
+
+### Round 2 — [codex] gpt-6.2-sol (2026-12-06), on v2
+- **Verdict**: APPROVE WITH NITS (4 NIT). All 74 exercises were scanned; all round-1 findings are closed.
+1. `[FIXED]` NIT: U05 Ex 31's given is `rows`. → "0 through `rows - 1`".
+2. `[FIXED]` NIT: more sample narrative and titles (U05 11, 26; titles of 6, 30). → listed; titles keep a note.
+3. `[FIXED]` NIT: "exactly as shown" (U01 13, 20; U05 25). → generalised.
+4. `[FIXED]` NIT: `statement_tie_findings` lives in `answers.py`. → corrected.
+
+### Round 2 — [opus] Opus 5.5 (2026-12-06), on v2
+- **Verdict**: REJECT (1 MUST, 3 NIT). The rewrites hold; the explicit sweep was incomplete.
+1. `[FIXED]` MUST: about 20 unit-5 "Given `x = v`" specifications, context sentences, hints and one `also_check` were not listed, and C.3 forbade editing them. → The general rule is now a scope rule for every case-able exercise; the measured items are listed; C.3 is widened; C.4 adds a sample-text scan.
+2. `[FIXED]` NIT: the U01 18 indent hint. → reworded.
+3. `[FIXED]` NIT: domains for U05 25, 13 and 16. → stated and checked.
+4. `[FIXED]` NIT: U02 21's existing sentences. → reworded.
+
+### Round 3 — [codex] gpt-6.2-sol (2026-12-06), on v3
+- **Verdict**: APPROVE WITH NITS (2 NIT). All round-2 findings are closed except one partial, fixed here.
+1. `[FIXED]` NIT: U05 Ex 11 uses `height` and Ex 26 uses `target`. → corrected.
+2. `[FIXED]` NIT: the scan must distinguish titles and coincidental constants; U02 16's example belongs in the worked sample. → C.4 exemptions; U02 16 reworded.
+
+### Round 3 — [opus] Opus 5.5 (2026-12-06), on v3
+- **Verdict**: APPROVE WITH NITS (3 NIT). The scope rule plus the widened C.3 cover every sample-text item found, and autopilot can implement without amending the plan.
+1. `[FIXED]` NIT: the scan conflicts with plan-required text (U02 16 example, the U05 30 title, U02 18 "such as 6.25"); whole tokens. → C.4.
+2. `[FIXED]` NIT: given names for U05 11 and 26. → corrected (as [codex] 1).
+3. `[FIXED]` NIT: the U05 Ex 26 domain. → a positive multiple of 5.
+
+**Consensus (round 3):** [codex] APPROVE WITH NITS and [opus] APPROVE WITH NITS; nits folded into v3.1. The plan gate is CLOSED.
+
 ## Content Review
 
 ## Post-Execution Report
@@ -167,11 +215,16 @@ This plan ships content, so Phase C is its named verification phase.
 - Unit 2: Ex 7 (`Age: <age>`), 18 (`price_text`, float repair), 21 (two working lines); 3, 16, 23 reworded with domains.
 - Unit 5: Ex 3, 4, 7, 27, 28 take `upper`; every "Given `x = v`" generalised; context sentences, counts and hints reworded; domains stated (Ex 9, 10, 13, 16, 25, 26, 29).
 - The general sample-text rule is applied to every case-able exercise. Exemption: U02 18's "such as `"6.25"`".
-- Open wording note: U05 Ex 4 (FizzBuzz) still says "print it once per pass", but its solution builds one report and prints it once. The output is identical; left for the content gate.
+- U05 Ex 4 (FizzBuzz) wording now matches its solution: one result in `line` per pass, added to the report, which is printed once after the loop (content-gate nit).
+- Content-gate nits: U05 Ex 27 states `Sum: 0` when no even integer is visited (`upper = 1`); U02 Ex 18's whole-valued case is the decimal text `"8.0"`; the unit-1 and unit-2 teacher notes describe the new Triple-Quote Cat caption and the two 1089 working lines.
 
 ### Verification so far
 - **Book-wide checks:** `cases-check` PASS, `site-check` PASS (391/391), `exec-solutions` (changed units), hygiene, structure and cell-lint PASS, and the `also_check` statement tie PASS.
-- **Plan C.4 checks:** domain script, sample-text scan, statement-block check and the plan's mutation checks, run by the content author; results above.
+- **Plan C.4 checks** (recorded 2026-12-06, after the content-gate nits):
+  - **Domain script:** every case is inside its domain for the seven C.4 domains (U02 16 title length 8; U02 23 `width == len(title) + 4`; U05 10 positive even start; U05 25 solvable pairs; U05 13 `width`, `height` ≥ 2; U05 16 `size` ≥ 1; U05 26 positive multiple of 5) and for U05 9's exact 1…10. A wider pass over every stated domain in units 2 and 5 (45 exercises) finds no violation.
+  - **Sample-text scan** (71 case-able exercises; case-1 given values (for the expression form, the literal arguments of case 1's calls) as whole tokens in the statement text before the worked sample, in `also_check` and in `answer_format`; titles skipped): 1 hit, exempt as the plan requires: U02 Ex 18's "a decimal number such as `"6.25"`". No other hit.
+  - **Statement-block and mutation checks:** this plan names none (they start with cases-003).
+- **Site checks** (vitest, e2e on one exercise per unit, dist leak test): run in the combined ci-local run — CI_RESULT_PLACEHOLDER covers them.
 - **`ci-local.sh`:** CI_RESULT_PLACEHOLDER. One combined run on the top of the stacked branches, by the author's decision of 2026-12-06, after rebasing onto `main`.
 - **Bundle comparison and publication baseline:** BUNDLE_PLACEHOLDER. The python-concepts publication baseline is re-baselined only for files whose diff is this plan's intended content change.
 
@@ -249,53 +302,3 @@ This plan ships content, so Phase C is its named verification phase.
 | 05 | 29 | Aligned Times Table | given-values | 10 of 10 | 10/10 |
 | 05 | 30 | Primes up to 50 | given-values | 9 of 10 | 15/15 |
 | 05 | 31 | Pascal's Triangle | given-values | 10 of 10 | 13/13 |
-
-
-### Round 1 — [codex] gpt-6.2-sol (2026-12-06), on v1
-- **Verdict**: REJECT (3 MUST, 2 NIT). The listed rewrites keep their tasks and concept closure; the case-able counts (71) agree; the verification phase is valid.
-1. `[FIXED]` MUST: U05 17, 19, 21, 24 and 31 hard-code sample bounds and results. → Statement rewordings list.
-2. `[FIXED]` MUST: U02 Ex 7 requires exactly `Age: 12`. → `Age: <age>`.
-3. `[FIXED]` MUST: the bundle allowlist was too narrow. → C.3.
-4. `[FIXED]` NIT: keep U01 14's comment requirement; sample-specific hints. → Global constraints and Ex 18.
-5. `[FIXED]` NIT: the U05 Ex 10 countdown domain. → positive even starts.
-
-### Round 1 — [opus] Opus 5.5 (2026-12-06), on v1
-- **Verdict**: REJECT (3 MUST, 6 NIT). Classification, declare-only claims, concept closure and each rewrite's case space were all verified empirically.
-1. `[FIXED]` MUST: hard-coded sample text (U02 3, 7, 16, 23; U05 17, 19, 21, 24, 31). → Statement rewordings, plus the general "Given `x`" rule.
-2. `[FIXED]` MUST: U02 16 and 23 need statement edits and a domain rule. → Unit 2 section; C.4 domain script.
-3. `[FIXED]` MUST: the cell shape of the new debug starters. → Global constraints; U01 6, 17 and U02 18.
-4. `[FIXED]` NIT: the float warning was on the wrong exercise. → U02 3, 8, 22.
-5. `[FIXED]` NIT: U02 21's leading-zero sentence. → added.
-6. `[FIXED]` NIT: U05 Ex 4's sample bound. → 18.
-7. `[FIXED]` NIT: U01 notes. → updated.
-8. `[FIXED]` NIT: the U01 19 limitation. → recorded.
-9. `[FIXED]` NIT: U05 9's domain is exactly 1…10. → noted.
-10. Verification additions: the domain script and the `also_check` tie. → C.4 and C.5.
-
-### Round 2 — [codex] gpt-6.2-sol (2026-12-06), on v2
-- **Verdict**: APPROVE WITH NITS (4 NIT). All 74 exercises were scanned; all round-1 findings are closed.
-1. `[FIXED]` NIT: U05 Ex 31's given is `rows`. → "0 through `rows - 1`".
-2. `[FIXED]` NIT: more sample narrative and titles (U05 11, 26; titles of 6, 30). → listed; titles keep a note.
-3. `[FIXED]` NIT: "exactly as shown" (U01 13, 20; U05 25). → generalised.
-4. `[FIXED]` NIT: `statement_tie_findings` lives in `answers.py`. → corrected.
-
-### Round 2 — [opus] Opus 5.5 (2026-12-06), on v2
-- **Verdict**: REJECT (1 MUST, 3 NIT). The rewrites hold; the explicit sweep was incomplete.
-1. `[FIXED]` MUST: about 20 unit-5 "Given `x = v`" specifications, context sentences, hints and one `also_check` were not listed, and C.3 forbade editing them. → The general rule is now a scope rule for every case-able exercise; the measured items are listed; C.3 is widened; C.4 adds a sample-text scan.
-2. `[FIXED]` NIT: the U01 18 indent hint. → reworded.
-3. `[FIXED]` NIT: domains for U05 25, 13 and 16. → stated and checked.
-4. `[FIXED]` NIT: U02 21's existing sentences. → reworded.
-
-### Round 3 — [codex] gpt-6.2-sol (2026-12-06), on v3
-- **Verdict**: APPROVE WITH NITS (2 NIT). All round-2 findings are closed except one partial, fixed here.
-1. `[FIXED]` NIT: U05 Ex 11 uses `height` and Ex 26 uses `target`. → corrected.
-2. `[FIXED]` NIT: the scan must distinguish titles and coincidental constants; U02 16's example belongs in the worked sample. → C.4 exemptions; U02 16 reworded.
-
-### Round 3 — [opus] Opus 5.5 (2026-12-06), on v3
-- **Verdict**: APPROVE WITH NITS (3 NIT). The scope rule plus the widened C.3 cover every sample-text item found, and autopilot can implement without amending the plan.
-1. `[FIXED]` NIT: the scan conflicts with plan-required text (U02 16 example, the U05 30 title, U02 18 "such as 6.25"); whole tokens. → C.4.
-2. `[FIXED]` NIT: given names for U05 11 and 26. → corrected (as [codex] 1).
-3. `[FIXED]` NIT: the U05 Ex 26 domain. → a positive multiple of 5.
-
-**Consensus (round 3):** [codex] APPROVE WITH NITS and [opus] APPROVE WITH NITS; nits folded into v3.1. The plan gate is CLOSED.
-

@@ -211,7 +211,7 @@ exercises:
       - {title: "SCIENCE!"}
       - {title: "TECH HUB"}
       - {title: "MUSIC 01"}
-  18:   # Read the ValueError: decimal text (and one whole-number text); float prints without noise
+  18:   # Read the ValueError: decimal text only (3.0 and 8.0 are whole-valued); float prints without noise
     given: [price_text]
     cases:
       - {price_text: "6.25"}
@@ -223,7 +223,7 @@ exercises:
       - {price_text: "0.1"}
       - {price_text: "12.5"}
       - {price_text: "7.125"}
-      - {price_text: "8"}
+      - {price_text: "8.0"}
   19:   # Reverse Two Digits: 10..99 ends, zero ones (10, 90, 50 -> one digit), equal digits
     given: [number]
     cases:

@@ -43,9 +43,9 @@ expression rung are good self-serve rungs.
   (`(hour - 1 + added) % 12 + 1`: 10 + 5 → 3 o'clock), Progress Bar (38 → `###-------`), Box Banner
   (`STAR LAB` in a 12-wide box), Precedence Predictions (14, 20, 2, 16, False), Read the ValueError
   (`int("6.25")` → fixed with `float`).
-- **Challenges (19–23):** Reverse Two Digits, Three-Digit Places, **The 1089 Trick** (841 → 148 → 693 →
-  396 → 1089; the hundreds digit must be larger than the ones digit, and a difference like 99 is reversed
-  as 099 → 990), **Receipt Line** (2.4 + 3.15 → `Total: $5.55`), **Framed Title** (`GO TEAM`, width 11).
+- **Challenges (19–23):** Reverse Two Digits, Three-Digit Places, **The 1089 Trick** (prints two working lines,
+  `841 - 148 = 693` / `693 + 396 = 1089`; the hundreds digit must be larger than the ones digit, and a
+  difference of 99 is reversed as 099 → 990, giving `99 + 990 = 1089`), **Receipt Line** (2.4 + 3.15 → `Total: $5.55`), **Framed Title** (`GO TEAM`, width 11).
 
 **Real versions:** every exercise except 7, 17 and 18 (repair/predict) has a Real version line and a
 real program in the solutions that reads numbers with `int(input())` / `float(input())`, one per line.
