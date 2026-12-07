@@ -114,6 +114,39 @@ This plan ships content, so Phase C is its named verification phase.
 
 ## Plan Review
 
+### Round 1 — [codex] gpt-6.2-sol (2026-12-06), on v1
+- **Verdict**: REJECT (2 MUST, 2 NIT).
+  - Classifications agree; rewrites keep identity and closure.
+  - U07 17 option A is sound; U07 23's setup satisfies rule 8; domains and verification are adequate.
+1. `[FIXED]` MUST: U07 23's observation was inconsistent with the companion. → All ten cases observe `(add_up(n), total)`.
+2. `[FIXED]` MUST: U04 33 dropped "Build powers by doubling and add each to a total". → Kept verbatim.
+3. `[FIXED]` NIT: the U07 15 sketch result. → Sunday.
+4. `[FIXED]` NIT: the unit-4 header's "exact output shown". → Reworded.
+
+### Round 1 — [opus] Opus 5.5 (2026-12-06), on v1
+- **Verdict**: REJECT (1 MUST, 5 NIT).
+  - Measured empirically: counts, the complete rewrite list, `split_given` on new starters, rules 3 and 7, the case outputs, U07 17's repair test, U07 23's tuple with rule 8, and the domains.
+1. `[FIXED]` MUST: statement code blocks (U04 2, 20, 21, 23 broken programs; 19, 26, 33 given-values blocks) were not listed or tied. → Global constraint, Phase A items, C.4 block check.
+2. `[FIXED]` NIT: the U04 12 open choice. → Nonzero last digit, script-checked.
+3. `[FIXED]` NIT: "optionally" for the U04 33 accumulators. → Kept in the editor body.
+4. `[FIXED]` NIT: U07 17's citation and "prints whatever value". → Corrected; the sentence is added.
+5. `[FIXED]` NIT: U07 1 degenerate rectangles. → Positive sizes.
+6. `[FIXED]` NIT: U04 19 and 26 repeated results. → Distinct-result limits where possible.
+
+### Round 2 — [codex] gpt-6.2-sol (2026-12-06), on v2
+- **Verdict**: APPROVE WITH NITS (1 NIT). All round-1 findings are closed.
+1. `[FIXED]` NIT: U04 19/26's example limits still duplicate results. → Corrected examples; boundary pairs allowed.
+
+### Round 2 — [opus] Opus 5.5 (2026-12-06), on v2
+- **Verdict**: APPROVE WITH NITS (3 NIT).
+  - All 34 unit-4 statement blocks were checked: Phase A names every one that changes.
+  - v2 introduces no defect, and autopilot can implement it without amending.
+1. `[FIXED]` NIT: the C.4 block-check scope (unit 7 has no `no-exec` cells). → Limited to items with one.
+2. `[FIXED]` NIT: Ex 19's example. → As [codex] 1.
+3. `[FIXED]` NIT: U07 23's statement block. → It shows the tuple's value.
+
+**Consensus (round 2):** [codex] APPROVE WITH NITS and [opus] APPROVE WITH NITS; nits folded into v2.1. The plan gate is CLOSED.
+
 ## Content Review
 
 ## Post-Execution Report
@@ -213,38 +246,3 @@ b4b4999d cases-003: plan v2.1 with its binding companion (plan gate closed, 2-wa
 | 07 | 30 | Prime Gate | expression | 2 of 10 | 4/4 |
 | 07 | 31 | Month Calendar | expression | 10 of 10 | 19/19 |
 | 07 | 32 | Longest Collatz | expression | 10 of 10 | 15/15 |
-
-
-### Round 1 — [codex] gpt-6.2-sol (2026-12-06), on v1
-- **Verdict**: REJECT (2 MUST, 2 NIT).
-  - Classifications agree; rewrites keep identity and closure.
-  - U07 17 option A is sound; U07 23's setup satisfies rule 8; domains and verification are adequate.
-1. `[FIXED]` MUST: U07 23's observation was inconsistent with the companion. → All ten cases observe `(add_up(n), total)`.
-2. `[FIXED]` MUST: U04 33 dropped "Build powers by doubling and add each to a total". → Kept verbatim.
-3. `[FIXED]` NIT: the U07 15 sketch result. → Sunday.
-4. `[FIXED]` NIT: the unit-4 header's "exact output shown". → Reworded.
-
-### Round 1 — [opus] Opus 5.5 (2026-12-06), on v1
-- **Verdict**: REJECT (1 MUST, 5 NIT).
-  - Measured empirically: counts, the complete rewrite list, `split_given` on new starters, rules 3 and 7, the case outputs, U07 17's repair test, U07 23's tuple with rule 8, and the domains.
-1. `[FIXED]` MUST: statement code blocks (U04 2, 20, 21, 23 broken programs; 19, 26, 33 given-values blocks) were not listed or tied. → Global constraint, Phase A items, C.4 block check.
-2. `[FIXED]` NIT: the U04 12 open choice. → Nonzero last digit, script-checked.
-3. `[FIXED]` NIT: "optionally" for the U04 33 accumulators. → Kept in the editor body.
-4. `[FIXED]` NIT: U07 17's citation and "prints whatever value". → Corrected; the sentence is added.
-5. `[FIXED]` NIT: U07 1 degenerate rectangles. → Positive sizes.
-6. `[FIXED]` NIT: U04 19 and 26 repeated results. → Distinct-result limits where possible.
-
-### Round 2 — [codex] gpt-6.2-sol (2026-12-06), on v2
-- **Verdict**: APPROVE WITH NITS (1 NIT). All round-1 findings are closed.
-1. `[FIXED]` NIT: U04 19/26's example limits still duplicate results. → Corrected examples; boundary pairs allowed.
-
-### Round 2 — [opus] Opus 5.5 (2026-12-06), on v2
-- **Verdict**: APPROVE WITH NITS (3 NIT).
-  - All 34 unit-4 statement blocks were checked: Phase A names every one that changes.
-  - v2 introduces no defect, and autopilot can implement it without amending.
-1. `[FIXED]` NIT: the C.4 block-check scope (unit 7 has no `no-exec` cells). → Limited to items with one.
-2. `[FIXED]` NIT: Ex 19's example. → As [codex] 1.
-3. `[FIXED]` NIT: U07 23's statement block. → It shows the tuple's value.
-
-**Consensus (round 2):** [codex] APPROVE WITH NITS and [opus] APPROVE WITH NITS; nits folded into v2.1. The plan gate is CLOSED.
-
