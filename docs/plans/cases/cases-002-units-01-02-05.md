@@ -1,0 +1,205 @@
+# Plan cases-002 — Ten test cases for units 1, 2 and 5 (with their rewrites)
+
+**v3.1** (2026-12-06) folds the round-3 nits. **Plan gate CLOSED (consensus, round 3).**
+**v3** folded plan-review round 2 ([codex] APPROVE WITH NITS: 4 NIT; [opus] REJECT: 1 MUST, 3 NIT).
+**v2** folded plan-review round 1 ([codex] REJECT: 3 MUST, 2 NIT; [opus] REJECT: 3 MUST, 6 NIT).
+**v1** was the first draft.
+
+**Design:** `docs/designs/015-test-cases-and-try-its.md` (v7.3), §4 row **cases-002…**: case sets for the remaining units, a few per plan, including their D1 rewrites. This is the first of four. The grouping comes from the measured inventory (`scratchpad/inv/inventory.md`):
+- **cases-002:** units 1, 2, 5;
+- **cases-003:** units 4, 7;
+- **cases-004:** units 9, 10, 13;
+- **cases-005:** units 6, 8, 11, 12.
+
+**Precondition:** cases-001 merged (the mechanism, `cases-check`, schema 2.2.0).
+**Autopilot** per AGENTS.md and design 015 §1a.
+
+## Goal
+
+Every case-able exercise in units 1, 2 and 5 gets exactly 10 cases, and each of those units' `cases.yaml` has `complete: true`. Unit 5's pilot file (`complete: false`, Ex 2 only) becomes complete.
+- Unit 1: 18 of 20 exercises are case-able.
+- Unit 2: 22 of 23.
+- Unit 5: 31 of 31.
+
+All are `check-expected-output`, given-values form. No mechanism changes.
+
+## Global constraints
+
+- **Rewrites are listed below before writing (D1).** Each keeps its number, title, tags and concept closure, and its worked sample becomes case 1.
+  - If the case-set author finds another exercise that cannot give 10 distinct cases with results that are not all identical, autopilot stops the content phase and amends this plan through the gate.
+- **`len()` is not taught until unit 7,** so no rewrite sizes text with it.
+- **Statements describe givens generally, in every case-able exercise of units 1, 2 and 5** (a scope rule, not only the listed items).
+  - The statement says "Given `x`", with its meaning and valid range.
+  - Context sentences, `also_check` entries and `answer_format` hints never state a sample value or a sample-dependent count.
+  - The sample value appears only in the worked sample, so cases 2–10 never contradict the text.
+  - This covers, among others, the unit-5 items measured in plan review round 2 (listed below).
+  - Sample-specific `answer_format` hints (for example "3 lines") become general or are dropped.
+  - Each exercise's own non-sample requirements, such as Unit 1 Ex 14's purpose comment, are kept.
+- **Debug starters** use the established shape: the givens plus the broken program in a `no-exec` cell, followed by an empty answer cell (as U01 6 and U02 7 do today). `split_given` and the item starter (`tools/export/items.py`) handle it.
+- **Process:**
+  - statements, starters and `cases.yaml` come from one Opus session;
+  - rewritten solutions come from a separate fresh Opus session that works from the published statements (AGENTS.md);
+  - case expected results are always computed by the exporter.
+
+## Phases
+
+### Phase A — rewrites and declarations (Opus: statements; separate Opus: solutions)
+
+**Unit 1**
+- **Ex 6 *Repair the Badge*** (debug, the no-exec plus empty-cell shape): a new given, `badge_type` (str). The broken line becomes `print(badge_type + " badge ready!)`, and the repaired program prints `<badge_type> badge ready!`. The sample is `"Visitor"`. The SyntaxError lesson is kept.
+- **Ex 14 *Escape Poem*** (no input): the givens `first_line`, `second_line` and `ending` (str). The program builds one string with `\n` and `\n\t` escapes and prints it once. It keeps its purpose-comment requirement.
+- **Ex 17 *Fix the NameError*** (debug, the no-exec plus empty-cell shape): `favorite` (str) becomes the given, and the no-exec cell holds the broken `print(Favorite)`.
+- **Ex 18 *Triple-Quote Cat*** (no input): the picture stays one triple-quoted string, printed as before. After it comes a caption line, `print(f"{name} says hi")`, with the given `name` (str).
+  - This uses only u01 string-literal, triple quotes and f-string, in separate statements.
+  - An f-string over triple quotes is deliberately avoided, because the lessons never show that pairing.
+  - Its `answer_format` hint (three lines) becomes four lines.
+- **Unit 1 notes:** Ex 6, 14, 17 and 18's "No real version: … fixed art" notes are updated to name the givens.
+- **Ex 20:** declare `given: [activity_name, room_name]` only.
+
+**Unit 2**
+- **Ex 7** (debug, already the no-exec plus empty-cell shape): `given: [age]`. The statement's required output becomes `Age: <age>` (it was "exactly `Age: 12`"); the `str()` repair and the sample age 12 are kept.
+- **Ex 18 *Read the ValueError*** (no input): the given `price_text` (str, a decimal such as `"6.25"`). The broken `print(int(price_text))` is repaired with `float()`. It becomes debug in the no-exec plus empty-cell shape, and the statement's "Put the repaired instruction in the starter cell" now refers to the answer cell.
+- **Ex 21 *The 1089 Trick*:** today every valid input prints `1089`, so all ten results are identical. The program now prints its working in two f-string lines, `841 - 148 = 693` then `693 + 396 = 1089`.
+  - The trick's constant still ends every case.
+  - Cases include a difference of 99 (for example 312 and 201).
+  - The statement adds one sentence: a reverse with a leading zero is printed without it (`210 - 12 = 198`).
+- **Ex 16 *Box Banner* and Ex 23 *Framed Title*:** no task rewrite, but the statements are reworded:
+  - 16: "Given an 8-character `title`" (the example `STAR LAB` stays only in the worked sample);
+  - 23: "Given `title` and `width`, where `width` is the title's length plus 4" (today it states `width = 11` and the literal middle row).
+
+  The domain stays unbounded, so 10 distinct cases exist without `len()`. Every case keeps title length 8 (16) and `width == len(title) + 4` (23); a Phase C script asserts this mechanically (`cases-check` cannot).
+- **Floats:** cases for Ex 3 (`/`), Ex 8 (`* 2`) and Ex 22 (`:.2f` rounding, for example 2.675) avoid values whose printed float or rounding would surprise a student.
+
+**Unit 5:** Ex 3, 4, 7, 27 and 28 (no input) take the given `upper` (int; "1 through `upper`" is inclusive), replacing the literal bound.
+- **Ex 3:** multiples of 4; sample `26` → `Count: 6`.
+- **Ex 4:** FizzBuzz to `upper`; sample `18` (today's interval); cases include 14, 15, 16, 30 and 31.
+- **Ex 7:** nested ifs; sample `12` → `Count: 2`.
+- **Ex 27:** an even-number sum, `range(2, upper + 1, 2)`; sample `20` → `Sum: 110`; odd bounds are allowed.
+- **Ex 28:** primes, with bounds on primes (13, 23).
+
+Any literal `range` header in a statement or `also_check` is reworded, so the stop bound is the student's choice (the cases-001 unit-5 Ex 2 precedent). The "real version" notes are updated to read `upper`.
+
+**Statement rewordings, no task change.** These exercises already read their givens, but their text or `also_check` hard-codes the sample:
+- **U02 Ex 3:** "**Four** teammates share" → "the `teammates` share".
+- **U05 Ex 17:** `also_check` "build the four pyramid rows" → "build one row per level"; the fixed row-count hint is generalised.
+- **U05 Ex 19:** "Use a `for` loop over 1 through 20" → "… over 1 through `limit`" (statement and `also_check`).
+- **U05 Ex 21:** "print `28 is perfect`" → "print `<n> is perfect`" (and its other branch likewise).
+- **U05 Ex 24:** "`a < b < c <= 20`" → "`a < b < c <= limit`".
+- **U05 Ex 31:** "`row` from 0 through 4" → "`row` from 0 through `rows - 1`" (statement and `also_check`; the declared given is `rows`).
+- **U05 Ex 11:** "from four to one" → "from `height` down to one". **U05 Ex 26:** "make 50 cents" → "make `target` cents" (the existing given names).
+- **Titles that name the sample** (U05 Ex 6 *Four-by-Four Times Table*, Ex 30 *Primes up to 50*, U04 31 later) keep their titles (D1 keeps titles). The statement's first line notes that the title describes the worked sample.
+- **"Exactly as shown" requirements** (U01 Ex 13 and 20, U05 Ex 25) are generalised to describe the format; the worked sample stays as it is.
+- **Domains:**
+  - U05 Ex 10 takes positive **even** starts (an odd start would print odd numbers);
+  - U05 Ex 9's domain is exactly n = 1…10, so its 10 cases are {1, …, 10}.
+- **Recorded, not changed:** U01 Ex 19 varies only badge 1; badge 2 is fixed by its task.
+- **Further unit-5 items under the general rule** (measured in plan review round 2):
+  - **"Given `x = v`" specifications** become "Given `x`":
+    - Ex 1 `n`; Ex 6 `table_size`; Ex 8, 11, 12, 15, 17 `height`; Ex 10 `start`;
+    - Ex 13 `width`/`height`; Ex 14 `size`; Ex 16 `size`; Ex 18 `rows`;
+    - Ex 20 `limit`; Ex 21 `n`; Ex 22 `n`; Ex 23 `start`/`end`;
+    - Ex 25 `heads`/`legs`; Ex 26 `target`; Ex 29 `size`; Ex 30 `limit`; Ex 31 `rows`.
+  - **Context sentences:** Ex 3 "in the first 26 games" → "in the first `upper` games"; Ex 28 "from 2 through 20" → "from 2 through `upper`".
+  - **`answer_format` hints:** Ex 12, 13, 15 "four lines", Ex 16 "five lines" and Ex 29 "six lines" become a general description (for example "one line per row").
+  - **`also_check`:** Ex 4 "Use a `for` loop over 1 through 18" → "… over 1 through `upper`".
+- **Domains (case sets must respect them; checked in C.4):**
+  - U05 Ex 25: only solvable (heads, legs) pairs;
+  - U05 Ex 13 (*Hollow Box*): `width`, `height` ≥ 2;
+  - U05 Ex 16 (*Diamond*): `size` ≥ 1, with 1 included on purpose as the smallest diamond;
+  - U05 Ex 26: `target` a positive multiple of 5 (stated in the statement), so every case counts real ways.
+- **Wording fits the new output:**
+  - U01 Ex 18: "the indent on the cat's last row is one space; then the caption line";
+  - U02 Ex 21: "print the sum of the difference and its reverse" and "treated as `099`, whose reverse is `990`" are reworded for the two-line output; the 99 case prints `99 + 990 = 1089`.
+
+### Phase B — case sets (the same statements session)
+
+- `python-concepts/units/unit-01-output-and-variables/cases.yaml`, `unit-02-numbers-and-arithmetic/cases.yaml` and the completed `unit-05-for-and-range/cases.yaml`, each with `complete: true`.
+- Ten distinct cases per case-able exercise, chosen on every branch and every numeric boundary in the statement. Each entry's comment names its boundaries.
+- Case 1 is the worked sample.
+
+### Phase C — verification (named)
+
+1. **Checks:** `cases-check` PASS on python-concepts (units 1, 2, 3 and 5 complete), with coverage per exercise.
+2. **Notebook and site checks:** `teaching-check`, `exec-solutions`, hygiene, structure, cell-lint and site-check.
+3. **Bundle comparison** (the site-ux-001 C.5 method). Only units 1, 2 and 5 change:
+   - their items' `given`/`cases`;
+   - under the general rule, any case-able exercise's statement, context sentences, `also_check` and `answer_format`; the rewritten exercises' starters, sample checks and answers as well;
+   - nothing else in any unit or book.
+4. **Domain script:**
+   - U02 Ex 16: title length 8;
+   - U02 Ex 23: `width == len(title) + 4`;
+   - U05 Ex 10: starts positive and even;
+   - U05 Ex 25: every pair solvable;
+   - U05 Ex 13: `width`, `height` ≥ 2;
+   - U05 Ex 16: `size` ≥ 1;
+   - U05 Ex 26: `target` a positive multiple of 5.
+
+   A sample-text scan of every case-able exercise also fails if a statement, `also_check` or hint quotes a case-1 given value outside the worked sample. It matches whole tokens (so a `4` never flags `% 4`), and skips the `###` title heading and its note (titles are kept by D1). It exempts constants that are not given values (for example a fixed `10`-wide border) and an example value the plan itself requires (for example U02 Ex 18's "a decimal such as `"6.25"`"); each exemption is listed in the report.
+5. **The `also_check` to statement tie** (`tools/export/answers.py` `statement_tie_findings`, run by site-check) passes after the rewordings.
+6. **Site:**
+   - vitest;
+   - e2e on one exercise per unit: a correct solution scores 10/10, and a single hard-coded print scores fewer;
+   - the dist leak test.
+7. **`TMPDIR=/dev/shm bash scripts/ci-local.sh`** green; `pre-merge-guard.sh --pr` OK.
+8. **The report records:** the rewrites, a per-exercise coverage table, every `unreachable:` with its reason, and the bundle comparison.
+
+## Out of scope
+
+Units 4 and 6–13 (cases-003…005); Try-its (tryit-001…).
+
+This plan ships content, so Phase C is its named verification phase.
+
+## Plan Review
+
+## Content Review
+
+## Post-Execution Report
+
+### Round 1 — [codex] gpt-6.2-sol (2026-12-06), on v1
+- **Verdict**: REJECT (3 MUST, 2 NIT). The listed rewrites keep their tasks and concept closure; the case-able counts (71) agree; the verification phase is valid.
+1. `[FIXED]` MUST: U05 17, 19, 21, 24 and 31 hard-code sample bounds and results. → Statement rewordings list.
+2. `[FIXED]` MUST: U02 Ex 7 requires exactly `Age: 12`. → `Age: <age>`.
+3. `[FIXED]` MUST: the bundle allowlist was too narrow. → C.3.
+4. `[FIXED]` NIT: keep U01 14's comment requirement; sample-specific hints. → Global constraints and Ex 18.
+5. `[FIXED]` NIT: the U05 Ex 10 countdown domain. → positive even starts.
+
+### Round 1 — [opus] Opus 5.5 (2026-12-06), on v1
+- **Verdict**: REJECT (3 MUST, 6 NIT). Classification, declare-only claims, concept closure and each rewrite's case space were all verified empirically.
+1. `[FIXED]` MUST: hard-coded sample text (U02 3, 7, 16, 23; U05 17, 19, 21, 24, 31). → Statement rewordings, plus the general "Given `x`" rule.
+2. `[FIXED]` MUST: U02 16 and 23 need statement edits and a domain rule. → Unit 2 section; C.4 domain script.
+3. `[FIXED]` MUST: the cell shape of the new debug starters. → Global constraints; U01 6, 17 and U02 18.
+4. `[FIXED]` NIT: the float warning was on the wrong exercise. → U02 3, 8, 22.
+5. `[FIXED]` NIT: U02 21's leading-zero sentence. → added.
+6. `[FIXED]` NIT: U05 Ex 4's sample bound. → 18.
+7. `[FIXED]` NIT: U01 notes. → updated.
+8. `[FIXED]` NIT: the U01 19 limitation. → recorded.
+9. `[FIXED]` NIT: U05 9's domain is exactly 1…10. → noted.
+10. Verification additions: the domain script and the `also_check` tie. → C.4 and C.5.
+
+### Round 2 — [codex] gpt-6.2-sol (2026-12-06), on v2
+- **Verdict**: APPROVE WITH NITS (4 NIT). All 74 exercises were scanned; all round-1 findings are closed.
+1. `[FIXED]` NIT: U05 Ex 31's given is `rows`. → "0 through `rows - 1`".
+2. `[FIXED]` NIT: more sample narrative and titles (U05 11, 26; titles of 6, 30). → listed; titles keep a note.
+3. `[FIXED]` NIT: "exactly as shown" (U01 13, 20; U05 25). → generalised.
+4. `[FIXED]` NIT: `statement_tie_findings` lives in `answers.py`. → corrected.
+
+### Round 2 — [opus] Opus 5.5 (2026-12-06), on v2
+- **Verdict**: REJECT (1 MUST, 3 NIT). The rewrites hold; the explicit sweep was incomplete.
+1. `[FIXED]` MUST: about 20 unit-5 "Given `x = v`" specifications, context sentences, hints and one `also_check` were not listed, and C.3 forbade editing them. → The general rule is now a scope rule for every case-able exercise; the measured items are listed; C.3 is widened; C.4 adds a sample-text scan.
+2. `[FIXED]` NIT: the U01 18 indent hint. → reworded.
+3. `[FIXED]` NIT: domains for U05 25, 13 and 16. → stated and checked.
+4. `[FIXED]` NIT: U02 21's existing sentences. → reworded.
+
+### Round 3 — [codex] gpt-6.2-sol (2026-12-06), on v3
+- **Verdict**: APPROVE WITH NITS (2 NIT). All round-2 findings are closed except one partial, fixed here.
+1. `[FIXED]` NIT: U05 Ex 11 uses `height` and Ex 26 uses `target`. → corrected.
+2. `[FIXED]` NIT: the scan must distinguish titles and coincidental constants; U02 16's example belongs in the worked sample. → C.4 exemptions; U02 16 reworded.
+
+### Round 3 — [opus] Opus 5.5 (2026-12-06), on v3
+- **Verdict**: APPROVE WITH NITS (3 NIT). The scope rule plus the widened C.3 cover every sample-text item found, and autopilot can implement without amending the plan.
+1. `[FIXED]` NIT: the scan conflicts with plan-required text (U02 16 example, the U05 30 title, U02 18 "such as 6.25"); whole tokens. → C.4.
+2. `[FIXED]` NIT: given names for U05 11 and 26. → corrected (as [codex] 1).
+3. `[FIXED]` NIT: the U05 Ex 26 domain. → a positive multiple of 5.
+
+**Consensus (round 3):** [codex] APPROVE WITH NITS and [opus] APPROVE WITH NITS; nits folded into v3.1. The plan gate is CLOSED.
+
