@@ -7,7 +7,7 @@
 **Design:** `docs/designs/015-test-cases-and-try-its.md` (v7.3), §4 row **cases-002…**, the second of four case-set plans (units 4 and 7).
 **Precondition:** cases-002 merged (its general sample-text rule and debug-starter shape are the precedent).
 **Autopilot** per AGENTS.md and design 015 §1a.
-**Companion:** `docs/plans/cases/cases-003-rewrites.md` is part of this plan and binding:
+**Companion:** `docs/plans/cases/companions/cases-003-rewrites.md` is part of this plan and binding:
 - §1 has the rewrite specs;
 - §2 has the complete sample-text sweep, each item with its exact text and rewording;
 - §3 has the unit-7 expression-case sketches;
