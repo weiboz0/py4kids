@@ -36,7 +36,7 @@ const linkText = (row: StripRow) => (row.role === 'introduces' ? 'Where it is ta
         <p class="strip-label">{g.label}</p>
         <ul class="strip-list">
           {g.rows.map((row) => (
-            <li class="strip-row" data-strip-concept={row.id} data-strip-role={row.role}>
+            <li class="strip-row" data-strip-concept={row.id} data-strip-role={row.role} data-state={row.cards.length === 0 ? 'no-practice' : 'not-started'}>
               <span class="strip-name">{row.name}</span>
               <span class="strip-value">
                 <progress max="100" value="0" aria-label={`${row.name}: progress`} data-strip-bar hidden></progress>

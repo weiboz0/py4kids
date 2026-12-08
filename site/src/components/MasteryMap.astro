@@ -45,7 +45,7 @@ const label = (category: string) => {
         <h3>{label(group.category)}</h3>
         <ul class="mastery-list">
           {group.concepts.map((c) => (
-            <li class="mastery-row" data-concept={c.id}>
+            <li class="mastery-row" data-concept={c.id} data-state={c.cards === 0 ? 'no-practice' : 'not-started'}>
               <div class="mastery-head">
                 <span class="mastery-name">{c.name}</span>
                 <span class="mastery-value">

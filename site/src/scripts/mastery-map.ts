@@ -7,7 +7,7 @@
  */
 
 import { PROGRESS_IMPORTED_EVENT } from '../lib/dom-events';
-import { bookEvidence, evidenceText, type MasteryProjection } from '../lib/mastery-score';
+import { bookEvidence, evidenceText, hasBookProgress, type MasteryProjection } from '../lib/mastery-score';
 import { sharedProgress } from '../lib/progress';
 
 let projection: Promise<MasteryProjection> | null = null;
@@ -20,10 +20,17 @@ function loadProjection(book: string): Promise<MasteryProjection> {
   return projection;
 }
 
-async function render(section: HTMLElement): Promise<void> {
+async function render(section: HTMLElement, onLoad = false): Promise<void> {
   const book = section.dataset.book!;
-  const [proj, store] = await Promise.all([loadProjection(book), sharedProgress()]);
-  const states = await store.cards(book);
+  const store = await sharedProgress();
+  const [states, events] = await Promise.all([store.cards(book), store.events()]);
+  // Nothing of this book on the device: the build-time map is already exact (closed, every row
+  // "not started" or "no practice yet"), so the page load skips the projection (hasBookProgress).
+  if (onLoad && !hasBookProgress(book, states, events)) {
+    section.dataset.ready = '';
+    return;
+  }
+  const proj = await loadProjection(book);
   const details = section.querySelector<HTMLDetailsElement>('[data-mastery-details]');
   if (details && states.size > 0) details.open = true;
   const evidence = bookEvidence(proj, states);
@@ -46,8 +53,8 @@ async function render(section: HTMLElement): Promise<void> {
 function main(): void {
   const section = document.querySelector<HTMLElement>('[data-mastery]');
   if (!section?.dataset.book) return;
-  const refresh = () => render(section).catch((error: unknown) => console.warn('py4kids mastery:', error));
-  void refresh();
+  const refresh = (onLoad = false) => render(section, onLoad).catch((error: unknown) => console.warn('py4kids mastery:', error));
+  void refresh(true);
   document.addEventListener(PROGRESS_IMPORTED_EVENT, () => void refresh());
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) void refresh();

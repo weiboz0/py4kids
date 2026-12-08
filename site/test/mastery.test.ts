@@ -20,7 +20,7 @@ import {
   unitStrip,
 } from '../src/lib/mastery';
 import * as mastery from '../src/lib/mastery';
-import { bookEvidence, evidenceOf, evidenceText, unitEvidence } from '../src/lib/mastery-score';
+import { bookEvidence, evidenceOf, evidenceText, hasBookProgress, unitEvidence } from '../src/lib/mastery-score';
 import { lessonTree } from '../src/lib/sections';
 import type { Block, Concept } from '../src/lib/types';
 import { block, conceptCard, fakeBook, item, predict } from './helpers/fake-book';
@@ -252,6 +252,25 @@ const pythonConcepts = fakeBook(
 );
 const BOOKS = [pythonConcepts, pythonProjects, aioMl];
 const strip = (entry = 'unit-03') => new Map(unitStrip(pythonConcepts, entry, { books: BOOKS }).map((r) => [r.id, r] as const));
+
+describe('hasBookProgress (the islands skip the projection on load without it)', () => {
+  it('is false with no card state and no event of the book', () => {
+    expect(hasBookProgress('b', new Map(), [])).toBe(false);
+    expect(hasBookProgress('b', new Map(), [{ book: 'other' }])).toBe(false);
+  });
+
+  it('is true with a card state or an event of the book', () => {
+    expect(hasBookProgress('b', new Map([['b/k', state('b/k', 1)]]), [])).toBe(true);
+    expect(hasBookProgress('b', new Map(), [{ book: 'other' }, { book: 'b' }])).toBe(true);
+  });
+
+  it('without it, every concept is what the build renders: "no practice yet" or "not started"', () => {
+    // (A variable, not a literal argument: the projection gains item fields in plan cases-001.)
+    const projection = { book: 'b', cards: { k: ['x'] }, concepts: ['x', 'y'], units: { u: { x: ['k'], y: [] } }, items: {}, unit_items: {}, entry_items: {} };
+    expect([...bookEvidence(projection, new Map()).values()].map((e) => e.state)).toEqual(['not-started', 'no-practice']);
+    expect([...unitEvidence(projection, 'u', new Map()).values()].map((e) => e.state)).toEqual(['not-started', 'no-practice']);
+  });
+});
 
 describe('unitStrip', () => {
   it('lists the introduced concepts, then the practised ones, in manifest order', () => {

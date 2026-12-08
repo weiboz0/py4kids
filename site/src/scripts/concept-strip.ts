@@ -11,7 +11,7 @@
  */
 
 import { PROGRESS_IMPORTED_EVENT } from '../lib/dom-events';
-import { evidenceText, unitEvidence, type MasteryProjection } from '../lib/mastery-score';
+import { evidenceText, hasBookProgress, unitEvidence, type MasteryProjection } from '../lib/mastery-score';
 import { sharedProgress } from '../lib/progress';
 
 let projection: Promise<MasteryProjection> | null = null;
@@ -36,11 +36,19 @@ function resolveAnchors(strip: HTMLElement): void {
   }
 }
 
-async function render(strip: HTMLElement): Promise<void> {
+async function render(strip: HTMLElement, onLoad = false): Promise<void> {
   const book = strip.dataset.book!;
   const entry = strip.dataset.entry!;
-  const [proj, store] = await Promise.all([loadProjection(book), sharedProgress()]);
-  const evidence = unitEvidence(proj, entry, await store.cards(book));
+  const store = await sharedProgress();
+  const [states, events] = await Promise.all([store.cards(book), store.events()]);
+  // Nothing of this book on the device: the build-time rows are already exact, so the page load
+  // skips the projection (hasBookProgress).
+  if (onLoad && !hasBookProgress(book, states, events)) {
+    strip.dataset.ready = '';
+    return;
+  }
+  const proj = await loadProjection(book);
+  const evidence = unitEvidence(proj, entry, states);
   for (const row of strip.querySelectorAll<HTMLElement>('[data-strip-concept]')) {
     const e = evidence.get(row.dataset.stripConcept!);
     if (!e) continue;
@@ -61,8 +69,8 @@ function main(): void {
   const strip = document.querySelector<HTMLElement>('[data-concept-strip]');
   if (!strip) return;
   resolveAnchors(strip);
-  const refresh = () => render(strip).catch((error: unknown) => console.warn('py4kids concept strip:', error));
-  void refresh();
+  const refresh = (onLoad = false) => render(strip, onLoad).catch((error: unknown) => console.warn('py4kids concept strip:', error));
+  void refresh(true);
   document.addEventListener(PROGRESS_IMPORTED_EVENT, () => void refresh());
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) void refresh();
