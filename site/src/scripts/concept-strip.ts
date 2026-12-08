@@ -11,8 +11,8 @@
  *   holds the marked block, when the reading view renders one.
  */
 
-import { bindIsland, islandData } from '../lib/mastery-island';
-import { evidenceText, unitEvidence, type MasteryProjection } from '../lib/mastery-score';
+import { bindIsland, islandData, rowWrites, writeRows } from '../lib/mastery-island';
+import { unitEvidence, type MasteryProjection } from '../lib/mastery-score';
 import { sharedProgress } from '../lib/progress';
 
 let projection: Promise<MasteryProjection> | null = null;
@@ -37,22 +37,6 @@ function resolveAnchors(strip: HTMLElement): void {
   }
 }
 
-function fill(strip: HTMLElement, evidence: ReturnType<typeof unitEvidence>): void {
-  for (const row of strip.querySelectorAll<HTMLElement>('[data-strip-concept]')) {
-    const e = evidence.get(row.dataset.stripConcept!);
-    if (!e) continue;
-    const { pct, text } = evidenceText(e);
-    const bar = row.querySelector<HTMLProgressElement>('[data-strip-bar]');
-    const label = row.querySelector<HTMLElement>('[data-strip-text]');
-    if (bar) {
-      bar.hidden = pct === null;
-      bar.value = pct ?? 0;
-    }
-    if (label) label.textContent = text;
-    row.dataset.state = e.state;
-  }
-}
-
 function main(): void {
   const strip = document.querySelector<HTMLElement>('[data-concept-strip]');
   if (!strip) return;
@@ -63,7 +47,12 @@ function main(): void {
     read: async (skipIfEmpty) => islandData(await sharedProgress(), book, loadProjection, skipIfEmpty),
     apply: (data) => {
       // null: nothing of this book on the device, and the build-time rows are already exact.
-      if (data) fill(strip, unitEvidence(data.projection, entry, data.states));
+      // Every value first, then the writes (bindIsland counts a read as shown once this returns).
+      if (data) {
+        const rows = strip.querySelectorAll<HTMLElement>('[data-strip-concept]');
+        const writes = rowWrites(rows, (row) => row.dataset.stripConcept, unitEvidence(data.projection, entry, data.states));
+        writeRows(writes, '[data-strip-bar]', '[data-strip-text]');
+      }
       strip.dataset.ready = '';
     },
     fail: (error) => console.warn('py4kids concept strip:', error),

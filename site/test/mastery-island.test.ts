@@ -201,7 +201,7 @@ describe('bindIsland (which page events refresh, whether they may skip, and whic
     doc.dispatchEvent(new Event(PROGRESS_IMPORTED_EVENT)); // an import: reads[1]
     reads[1]!.reject(new Error('import read failed'));
     await settle();
-    expect(r.failed).toHaveLength(1);
+    expect(r.failed.map((e) => (e as Error).message)).toEqual(['import read failed']);
     reads[0]!.resolve('load');
     await settle();
     expect(r.applied).toEqual(['load']);
@@ -219,6 +219,49 @@ describe('bindIsland (which page events refresh, whether they may skip, and whic
     await settle();
     expect(r.applied).toEqual(['load']);
     expect(r.failed).toEqual([]);
+  });
+
+  it('an older read failing while a newer one is pending is not reported; the newer read is shown', async () => {
+    const reads = [deferred<string>(), deferred<string>()];
+    let n = 0;
+    const r = recorder((_skip: boolean) => reads[n++]!.promise);
+    const doc = new EventTarget();
+    bindIsland(doc, new EventTarget(), r.island);
+    doc.dispatchEvent(new Event(PROGRESS_IMPORTED_EVENT));
+    reads[0]!.reject(new Error('load read failed'));
+    await settle();
+    expect(r.failed).toEqual([]);
+    reads[1]!.resolve('import');
+    await settle();
+    expect(r.applied).toEqual(['import']);
+    expect(r.failed).toEqual([]);
+  });
+
+  it('the newest apply throws while an older read is pending: the older read still applies and the island is ready', async () => {
+    const reads = [deferred<string>(), deferred<string>()];
+    let n = 0;
+    const applied: string[] = [];
+    const failed: string[] = [];
+    let ready = false;
+    const doc = new EventTarget();
+    bindIsland(doc, new EventTarget(), {
+      read: () => reads[n++]!.promise,
+      apply: (data) => {
+        if (data === 'import') throw new Error('apply broke');
+        applied.push(data);
+        ready = true; // as the islands mark data-ready: last, after the writes
+      },
+      fail: (error) => failed.push((error as Error).message),
+    });
+    doc.dispatchEvent(new Event(PROGRESS_IMPORTED_EVENT));
+    reads[1]!.resolve('import');
+    await settle();
+    expect(failed).toEqual(['apply broke']);
+    expect(ready).toBe(false);
+    reads[0]!.resolve('load');
+    await settle();
+    expect(applied).toEqual(['load']);
+    expect(ready).toBe(true);
   });
 
   it('an apply that throws is reported through fail, never an unhandled rejection', async () => {

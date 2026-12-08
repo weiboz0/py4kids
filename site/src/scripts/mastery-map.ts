@@ -8,9 +8,8 @@
  * book (mastery-island.ts `hasBookProgress`); an import always fetches it.
  */
 
-import type { CardState } from '../lib/leitner';
-import { bindIsland, islandData } from '../lib/mastery-island';
-import { bookEvidence, evidenceText, type MasteryProjection } from '../lib/mastery-score';
+import { bindIsland, islandData, rowWrites, writeRows } from '../lib/mastery-island';
+import { bookEvidence, type MasteryProjection } from '../lib/mastery-score';
 import { sharedProgress } from '../lib/progress';
 
 let projection: Promise<MasteryProjection> | null = null;
@@ -23,25 +22,6 @@ function loadProjection(book: string): Promise<MasteryProjection> {
   return projection;
 }
 
-function fill(section: HTMLElement, proj: MasteryProjection, states: Map<string, CardState>): void {
-  const details = section.querySelector<HTMLDetailsElement>('[data-mastery-details]');
-  if (details && states.size > 0) details.open = true;
-  const evidence = bookEvidence(proj, states);
-  for (const row of section.querySelectorAll<HTMLElement>('[data-concept]')) {
-    const e = evidence.get(row.dataset.concept!);
-    if (!e) continue;
-    const { pct, text } = evidenceText(e);
-    const bar = row.querySelector<HTMLProgressElement>('[data-mastery-bar]');
-    const label = row.querySelector<HTMLElement>('[data-mastery-pct]');
-    if (bar) {
-      bar.hidden = pct === null;
-      bar.value = pct ?? 0;
-    }
-    if (label) label.textContent = text;
-    row.dataset.state = e.state;
-  }
-}
-
 function main(): void {
   const section = document.querySelector<HTMLElement>('[data-mastery]');
   if (!section?.dataset.book) return;
@@ -51,7 +31,14 @@ function main(): void {
     apply: (data) => {
       // null: nothing of this book on the device, and the build-time map is already exact (closed,
       // every row "not started" or "no practice yet").
-      if (data) fill(section, data.projection, data.states);
+      // Every value first, then the writes (bindIsland counts a read as shown once this returns).
+      if (data) {
+        const rows = section.querySelectorAll<HTMLElement>('[data-concept]');
+        const writes = rowWrites(rows, (row) => row.dataset.concept, bookEvidence(data.projection, data.states));
+        const details = section.querySelector<HTMLDetailsElement>('[data-mastery-details]');
+        if (details && data.states.size > 0) details.open = true;
+        writeRows(writes, '[data-mastery-bar]', '[data-mastery-pct]');
+      }
       section.dataset.ready = '';
     },
     fail: (error) => console.warn('py4kids mastery:', error),

@@ -8,7 +8,7 @@
 
 import { PROGRESS_IMPORTED_EVENT } from './dom-events';
 import type { CardState } from './leitner';
-import type { MasteryProjection } from './mastery-score';
+import { evidenceText, type Evidence, type MasteryProjection } from './mastery-score';
 import type { ProgressStore } from './progress';
 
 /**
@@ -61,7 +61,10 @@ export async function islandData(
 /** An island's read (store and projection) and how it shows a read on the page. */
 export interface Island<T> {
   read(skipIfEmpty: boolean): Promise<T>;
-  /** Shows a read; never called with a read older than one already shown. */
+  /**
+   * Shows a read; never called with a read older than one already shown. It computes every value
+   * first and then writes them (rowWrites, writeRows), and marks the island ready last.
+   */
   apply(data: T): void;
   /** A failed read of the newest refresh, or a failed `apply` (the page keeps what it shows). */
   fail(error: unknown): void;
@@ -77,8 +80,9 @@ export interface Island<T> {
  * is newer than the read already shown (monotonic apply): an older read that arrives after a newer
  * one was shown is dropped, so older evidence never overwrites newer evidence; but a newer refresh
  * that fails, or never settles, blocks nothing, so an older read still reaches the page. A failed
- * read is reported only for the newest refresh; an `apply` that throws is reported too (never an
- * unhandled rejection). Returns the refresh function (its promise settles once the read is shown,
+ * read is reported only for the newest refresh. A read counts as shown only once its `apply`
+ * returned: an `apply` that throws is reported (never an unhandled rejection) and blocks nothing,
+ * so a pending older read may still apply. Returns the refresh function (its promise settles once the read is shown,
  * dropped or reported).
  */
 export function bindIsland<T>(doc: EventTarget, win: EventTarget, island: Island<T>): (skipIfEmpty: boolean) => Promise<void> {
@@ -94,12 +98,14 @@ export function bindIsland<T>(doc: EventTarget, win: EventTarget, island: Island
       return;
     }
     if (generation <= shown) return;
-    shown = generation;
     try {
       island.apply(data);
     } catch (error) {
+      // Nothing counts as shown: a pending older read may still apply.
       island.fail(error);
+      return;
     }
+    shown = generation;
   };
   void refresh(true);
   doc.addEventListener(PROGRESS_IMPORTED_EVENT, () => void refresh(false));
@@ -107,4 +113,40 @@ export function bindIsland<T>(doc: EventTarget, win: EventTarget, island: Island
     if ((event as PageTransitionEvent).persisted) void refresh(true);
   });
   return refresh;
+}
+
+/** One row's values, computed before any write (an island's apply is atomic in effect). */
+export interface RowWrite {
+  row: HTMLElement;
+  state: Evidence['state'];
+  pct: number | null;
+  text: string;
+}
+
+/** The writes for the rows with evidence (`idOf` names a row's concept); a row without evidence keeps what it shows. */
+export function rowWrites(
+  rows: Iterable<HTMLElement>,
+  idOf: (row: HTMLElement) => string | undefined,
+  evidence: ReadonlyMap<string, Evidence>,
+): RowWrite[] {
+  const out: RowWrite[] = [];
+  for (const row of rows) {
+    const e = evidence.get(idOf(row) ?? '');
+    if (e) out.push({ row, state: e.state, ...evidenceText(e) });
+  }
+  return out;
+}
+
+/** Writes computed rows: the bar (`barSelector`), the text (`textSelector`) and `data-state`. */
+export function writeRows(writes: readonly RowWrite[], barSelector: string, textSelector: string): void {
+  for (const { row, state, pct, text } of writes) {
+    const bar = row.querySelector<HTMLProgressElement>(barSelector);
+    const label = row.querySelector<HTMLElement>(textSelector);
+    if (bar) {
+      bar.hidden = pct === null;
+      bar.value = pct ?? 0;
+    }
+    if (label) label.textContent = text;
+    row.dataset.state = state;
+  }
 }
