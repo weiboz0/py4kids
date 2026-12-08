@@ -5,6 +5,8 @@
  * - a card review on the deck page moves unit 3's strip and the book page's map, and both survive
  *   a reload;
  * - the map lists a concept with no attributed card as "no practice yet";
+ * - a fresh device's unit and book pages request no `/<book>/mastery.json` (the islands' load-time
+ *   skip); once the device holds progress for the book, both request it;
  * - axe passes on the strip and the opened map, in both colour schemes.
  */
 import { readFileSync } from 'node:fs';
@@ -115,6 +117,27 @@ test('a card review moves unit 3’s strip and the book map, and both survive a 
   await page.reload();
   await expect(page.locator('[data-mastery][data-ready]')).toBeAttached();
   await expect(mapRow(page, id).locator('[data-mastery-pct]')).toHaveText(/^\d+%$/);
+});
+
+test('a fresh device requests no mastery.json on the unit and book pages; after a review both do', async ({ page }) => {
+  const requested: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === `/${BOOK}/mastery.json`) requested.push(page.url());
+  });
+  const visitBoth = async () => {
+    requested.length = 0;
+    await openUnit(page);
+    await page.goto(`/${BOOK}/`);
+    await expect(page.locator('[data-mastery][data-ready]')).toBeAttached();
+  };
+  await visitBoth();
+  expect(requested, 'fresh device: the build-time rows stand').toEqual([]);
+  // The build-time rows carry their state already.
+  await expect(page.locator('[data-mastery] [data-concept]:not([data-state])')).toHaveCount(0);
+
+  await reviewOneUnitCard(page);
+  await visitBoth();
+  expect(requested.map((url) => new URL(url).pathname)).toEqual([`/${BOOK}/${UNIT}/`, `/${BOOK}/`]);
 });
 
 test('the map lists a concept with no attributed evidence as "no practice yet"', async ({ page }) => {

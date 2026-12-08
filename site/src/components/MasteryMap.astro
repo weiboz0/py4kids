@@ -14,7 +14,7 @@
  */
 import type { LoadedBook } from '../lib/bundle';
 import { getBooks } from '../lib/bundle';
-import { masteryMap } from '../lib/mastery';
+import { mapConceptState, masteryMap } from '../lib/mastery';
 import { NO_PRACTICE_TEXT, NOT_STARTED_TEXT } from '../lib/mastery-score';
 import { deckSummary } from '../lib/cards';
 
@@ -45,12 +45,12 @@ const label = (category: string) => {
         <h3>{label(group.category)}</h3>
         <ul class="mastery-list">
           {group.concepts.map((c) => (
-            <li class="mastery-row" data-concept={c.id} data-state={c.cards === 0 ? 'no-practice' : 'not-started'}>
+            <li class="mastery-row" data-concept={c.id} data-state={mapConceptState(c)}>
               <div class="mastery-head">
                 <span class="mastery-name">{c.name}</span>
                 <span class="mastery-value">
                   <progress max="100" value="0" aria-label={`${c.name}: mastery`} data-mastery-bar hidden></progress>
-                  <span data-mastery-pct>{c.cards === 0 ? NO_PRACTICE_TEXT : NOT_STARTED_TEXT}</span>
+                  <span data-mastery-pct>{mapConceptState(c) === 'no-practice' ? NO_PRACTICE_TEXT : NOT_STARTED_TEXT}</span>
                 </span>
               </div>
               <ul class="mastery-links">

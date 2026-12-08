@@ -207,6 +207,14 @@ export function unitStrip(book: LoadedBook, entryId: EntryId, options: ConceptOp
   });
 }
 
+/**
+ * A strip row's build-time state: what the island shows on a device with no progress for the book
+ * (`unitEvidence` with no card state), so it may skip the projection then (mastery-island.ts).
+ */
+export function stripRowState(row: Pick<StripRow, 'cards'>): 'no-practice' | 'not-started' {
+  return row.cards.length === 0 ? 'no-practice' : 'not-started';
+}
+
 // ---------------------------------------------------------------------------------------------
 // The book map
 
@@ -230,6 +238,11 @@ export interface MapConcept {
 
 export interface MasteryMap {
   groups: { category: string; concepts: MapConcept[] }[];
+}
+
+/** A map row's build-time state: `bookEvidence` with no card state (see stripRowState). */
+export function mapConceptState(c: Pick<MapConcept, 'cards'>): 'no-practice' | 'not-started' {
+  return c.cards === 0 ? 'no-practice' : 'not-started';
 }
 
 /** Every concept of the book: the registry's in order, then others named by entries' `concepts`. */

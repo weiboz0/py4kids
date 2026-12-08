@@ -11,7 +11,7 @@
  */
 import type { LoadedBook } from '../lib/bundle';
 import { getBooks } from '../lib/bundle';
-import { unitStrip, type StripRow } from '../lib/mastery';
+import { stripRowState, unitStrip, type StripRow } from '../lib/mastery';
 import { NO_PRACTICE_TEXT, NOT_STARTED_TEXT } from '../lib/mastery-score';
 import '../styles/progress.css';
 
@@ -36,11 +36,11 @@ const linkText = (row: StripRow) => (row.role === 'introduces' ? 'Where it is ta
         <p class="strip-label">{g.label}</p>
         <ul class="strip-list">
           {g.rows.map((row) => (
-            <li class="strip-row" data-strip-concept={row.id} data-strip-role={row.role} data-state={row.cards.length === 0 ? 'no-practice' : 'not-started'}>
+            <li class="strip-row" data-strip-concept={row.id} data-strip-role={row.role} data-state={stripRowState(row)}>
               <span class="strip-name">{row.name}</span>
               <span class="strip-value">
                 <progress max="100" value="0" aria-label={`${row.name}: progress`} data-strip-bar hidden></progress>
-                <span data-strip-text>{row.cards.length === 0 ? NO_PRACTICE_TEXT : NOT_STARTED_TEXT}</span>
+                <span data-strip-text>{stripRowState(row) === 'no-practice' ? NO_PRACTICE_TEXT : NOT_STARTED_TEXT}</span>
               </span>
               {row.anchor && (
                 <a class="strip-link" href={row.anchor.href} data-teaches-key={row.anchor.teachesKey}>

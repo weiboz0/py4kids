@@ -3,11 +3,14 @@
  * fills each concept's bar from `/<book>/mastery.json` and the on-device card boxes (design 015
  * D5: 1/k weighting, box >= 3, an unreviewed card scores 0), or shows "not started" (cards, none
  * reviewed) or "no practice yet" (no attributed card). Opens the map once the reader has reviewed
- * at least one card of the book, and re-renders after a progress import.
+ * at least one card of the book, and re-renders after a progress import. On page load (and a
+ * back-forward cache restore) it skips `/<book>/mastery.json` when the device holds nothing of the
+ * book (mastery-island.ts `hasBookProgress`); an import always fetches it.
  */
 
-import { PROGRESS_IMPORTED_EVENT } from '../lib/dom-events';
-import { bookEvidence, evidenceText, hasBookProgress, type MasteryProjection } from '../lib/mastery-score';
+import type { CardState } from '../lib/leitner';
+import { bindIsland, islandData } from '../lib/mastery-island';
+import { bookEvidence, evidenceText, type MasteryProjection } from '../lib/mastery-score';
 import { sharedProgress } from '../lib/progress';
 
 let projection: Promise<MasteryProjection> | null = null;
@@ -20,17 +23,16 @@ function loadProjection(book: string): Promise<MasteryProjection> {
   return projection;
 }
 
-async function render(section: HTMLElement, onLoad = false): Promise<void> {
+async function render(section: HTMLElement, skipIfEmpty: boolean): Promise<void> {
   const book = section.dataset.book!;
-  const store = await sharedProgress();
-  const [states, events] = await Promise.all([store.cards(book), store.events()]);
-  // Nothing of this book on the device: the build-time map is already exact (closed, every row
-  // "not started" or "no practice yet"), so the page load skips the projection (hasBookProgress).
-  if (onLoad && !hasBookProgress(book, states, events)) {
-    section.dataset.ready = '';
-    return;
-  }
-  const proj = await loadProjection(book);
+  const data = await islandData(await sharedProgress(), book, loadProjection, skipIfEmpty);
+  // null: nothing of this book on the device, and the build-time map is already exact (closed,
+  // every row "not started" or "no practice yet").
+  if (data) fill(section, data.projection, data.states);
+  section.dataset.ready = '';
+}
+
+function fill(section: HTMLElement, proj: MasteryProjection, states: Map<string, CardState>): void {
   const details = section.querySelector<HTMLDetailsElement>('[data-mastery-details]');
   if (details && states.size > 0) details.open = true;
   const evidence = bookEvidence(proj, states);
@@ -47,18 +49,14 @@ async function render(section: HTMLElement, onLoad = false): Promise<void> {
     if (label) label.textContent = text;
     row.dataset.state = e.state;
   }
-  section.dataset.ready = '';
 }
 
 function main(): void {
   const section = document.querySelector<HTMLElement>('[data-mastery]');
   if (!section?.dataset.book) return;
-  const refresh = (onLoad = false) => render(section, onLoad).catch((error: unknown) => console.warn('py4kids mastery:', error));
-  void refresh(true);
-  document.addEventListener(PROGRESS_IMPORTED_EVENT, () => void refresh());
-  window.addEventListener('pageshow', (event) => {
-    if (event.persisted) void refresh();
-  });
+  bindIsland(document, window, (skipIfEmpty) =>
+    render(section, skipIfEmpty).catch((error: unknown) => console.warn('py4kids mastery:', error)),
+  );
 }
 
 main();

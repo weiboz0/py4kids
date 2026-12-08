@@ -4,14 +4,15 @@
  * formula over the entry's own cards (an unreviewed card scores 0).
  *
  * - Card reviews happen on the deck page, so the strip reads the store on every page load (and
- *   on a back-forward cache restore); it re-renders after a progress import
- *   (`PROGRESS_IMPORTED_EVENT`). cases-001 adds `CHECK_EVENT`.
+ *   on a back-forward cache restore), and skips `/<book>/mastery.json` then when the device holds
+ *   nothing of the book (mastery-island.ts `hasBookProgress`); it re-renders, fetching it, after a
+ *   progress import (`PROGRESS_IMPORTED_EVENT`).
  * - A link to a teaching marker on this page (`data-teaches-key`) is pointed at the section that
  *   holds the marked block, when the reading view renders one.
  */
 
-import { PROGRESS_IMPORTED_EVENT } from '../lib/dom-events';
-import { evidenceText, hasBookProgress, unitEvidence, type MasteryProjection } from '../lib/mastery-score';
+import { bindIsland, islandData } from '../lib/mastery-island';
+import { evidenceText, unitEvidence, type MasteryProjection } from '../lib/mastery-score';
 import { sharedProgress } from '../lib/progress';
 
 let projection: Promise<MasteryProjection> | null = null;
@@ -36,19 +37,16 @@ function resolveAnchors(strip: HTMLElement): void {
   }
 }
 
-async function render(strip: HTMLElement, onLoad = false): Promise<void> {
+async function render(strip: HTMLElement, skipIfEmpty: boolean): Promise<void> {
   const book = strip.dataset.book!;
   const entry = strip.dataset.entry!;
-  const store = await sharedProgress();
-  const [states, events] = await Promise.all([store.cards(book), store.events()]);
-  // Nothing of this book on the device: the build-time rows are already exact, so the page load
-  // skips the projection (hasBookProgress).
-  if (onLoad && !hasBookProgress(book, states, events)) {
-    strip.dataset.ready = '';
-    return;
-  }
-  const proj = await loadProjection(book);
-  const evidence = unitEvidence(proj, entry, states);
+  const data = await islandData(await sharedProgress(), book, loadProjection, skipIfEmpty);
+  // null: nothing of this book on the device, and the build-time rows are already exact.
+  if (data) fill(strip, unitEvidence(data.projection, entry, data.states));
+  strip.dataset.ready = '';
+}
+
+function fill(strip: HTMLElement, evidence: ReturnType<typeof unitEvidence>): void {
   for (const row of strip.querySelectorAll<HTMLElement>('[data-strip-concept]')) {
     const e = evidence.get(row.dataset.stripConcept!);
     if (!e) continue;
@@ -62,19 +60,15 @@ async function render(strip: HTMLElement, onLoad = false): Promise<void> {
     if (label) label.textContent = text;
     row.dataset.state = e.state;
   }
-  strip.dataset.ready = '';
 }
 
 function main(): void {
   const strip = document.querySelector<HTMLElement>('[data-concept-strip]');
   if (!strip) return;
   resolveAnchors(strip);
-  const refresh = (onLoad = false) => render(strip, onLoad).catch((error: unknown) => console.warn('py4kids concept strip:', error));
-  void refresh(true);
-  document.addEventListener(PROGRESS_IMPORTED_EVENT, () => void refresh());
-  window.addEventListener('pageshow', (event) => {
-    if (event.persisted) void refresh();
-  });
+  bindIsland(document, window, (skipIfEmpty) =>
+    render(strip, skipIfEmpty).catch((error: unknown) => console.warn('py4kids concept strip:', error)),
+  );
 }
 
 main();

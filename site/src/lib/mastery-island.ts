@@ -1,0 +1,72 @@
+/**
+ * What the concept strip and the concept map islands share (plan site-ux-001 Phase F; the
+ * load-time skip): when to fetch `/<book>/mastery.json`, and which page events refresh them.
+ *
+ * DOM-free, so the fetch / skip / refresh behaviour is unit-tested (site/test/mastery-island.test.ts)
+ * with the in-memory store and plain `EventTarget`s.
+ */
+
+import { PROGRESS_IMPORTED_EVENT } from './dom-events';
+import type { CardState } from './leitner';
+import type { MasteryProjection } from './mastery-score';
+import type { ProgressStore } from './progress';
+
+/**
+ * Whether the device may hold progress for `book`: a card state of the book, or any event of the
+ * book in the log. Events cover every other kind of evidence (an item's Check or checklist, a
+ * slide, a lesson run), so without a card state and without an event every concept's evidence is
+ * "no practice yet" or "not started", exactly what the build renders (text and `data-state`), and
+ * the islands skip the projection on page load: it is a large file, and fetching it during the
+ * load delayed the largest paint (Lighthouse, mobile).
+ *
+ * Conservative: a card state answers without reading the log, and a log that cannot be read counts
+ * as "may have progress" (the island fetches and renders what it can read), so a failed read never
+ * hides progress behind the build-time rows.
+ */
+export async function hasBookProgress(
+  store: Pick<ProgressStore, 'hasEvents'>,
+  book: string,
+  states: ReadonlyMap<string, unknown>,
+): Promise<boolean> {
+  if (states.size > 0) return true;
+  try {
+    return await store.hasEvents(book);
+  } catch {
+    return true;
+  }
+}
+
+/** What an island renders from: the book's card states and its projection. */
+export interface IslandData {
+  states: Map<string, CardState>;
+  projection: MasteryProjection;
+}
+
+/**
+ * Reads the store and, unless `skipIfEmpty` and the device holds nothing of the book
+ * (hasBookProgress), fetches the projection. `null` means "skipped: the build-time rows are
+ * exact". A card read that fails rejects (the island keeps its build-time rows, as before the skip).
+ */
+export async function islandData(
+  store: Pick<ProgressStore, 'cards' | 'hasEvents'>,
+  book: string,
+  loadProjection: (book: string) => Promise<MasteryProjection>,
+  skipIfEmpty: boolean,
+): Promise<IslandData | null> {
+  const states = await store.cards(book);
+  if (skipIfEmpty && !(await hasBookProgress(store, book, states))) return null;
+  return { states, projection: await loadProjection(book) };
+}
+
+/**
+ * Wires an island's refreshes: the page load and a back-forward cache restore may skip the
+ * projection (`refresh(true)`); a progress import always fetches it (`refresh(false)`), since it
+ * just wrote to the store.
+ */
+export function bindIsland(doc: EventTarget, win: EventTarget, refresh: (skipIfEmpty: boolean) => unknown): void {
+  void refresh(true);
+  doc.addEventListener(PROGRESS_IMPORTED_EVENT, () => void refresh(false));
+  win.addEventListener('pageshow', (event) => {
+    if ((event as PageTransitionEvent).persisted) void refresh(true);
+  });
+}

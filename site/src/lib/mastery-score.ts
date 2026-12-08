@@ -96,16 +96,6 @@ export function conceptMastery(projection: MasteryProjection, states: ReadonlyMa
   return out;
 }
 
-/**
- * Whether the device holds any progress for `book`: a card state, or an event of the book. Without
- * any, every concept's evidence is "no practice yet" or "not started", exactly what the build
- * renders (text and `data-state`), so the islands skip the projection on page load: it is a large
- * file, and fetching it during the load delayed the largest paint (Lighthouse, mobile).
- */
-export function hasBookProgress(book: string, states: ReadonlyMap<string, unknown>, events: readonly { book: string }[]): boolean {
-  return states.size > 0 || events.some((e) => e.book === book);
-}
-
 /** What a row shows: the bar's value (null hides the bar) and its text. */
 export function evidenceText(e: Evidence): { pct: number | null; text: string } {
   if (e.state === 'no-practice') return { pct: null, text: NO_PRACTICE_TEXT };
