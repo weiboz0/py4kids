@@ -2,8 +2,9 @@
  * The concept islands' fetch / skip / refresh behaviour (plan site-ux-001 Phase F, the load-time
  * skip; mastery-island.ts): with nothing of the book on the device the page load and a back-forward
  * restore skip `/<book>/mastery.json`; a card state, an event of the book, or an unreadable event
- * log fetch it; a progress import always fetches it; of overlapping refreshes only the newest read
- * reaches the page, whatever order the reads finish in. Uses the in-memory store, IndexedDB through
+ * log fetch it; a progress import always fetches it; of overlapping refreshes a read is shown only
+ * when newer than the one shown (an older read arriving late is dropped), and a newer refresh that
+ * fails or never settles blocks nothing. Uses the in-memory store, IndexedDB through
  * fake-indexeddb (the `book` index count), and plain `EventTarget`s for the page.
  */
 import { IDBFactory } from 'fake-indexeddb';
@@ -191,6 +192,49 @@ describe('bindIsland (which page events refresh, whether they may skip, and whic
     expect(q.applied).toEqual(['newest']);
   });
 
+  it('an older read pending, the newest fails: the older read is still shown (and reported failure is the newest\'s)', async () => {
+    const reads = [deferred<string>(), deferred<string>()];
+    let n = 0;
+    const r = recorder((_skip: boolean) => reads[n++]!.promise);
+    const doc = new EventTarget();
+    bindIsland(doc, new EventTarget(), r.island); // the load: reads[0], pending
+    doc.dispatchEvent(new Event(PROGRESS_IMPORTED_EVENT)); // an import: reads[1]
+    reads[1]!.reject(new Error('import read failed'));
+    await settle();
+    expect(r.failed).toHaveLength(1);
+    reads[0]!.resolve('load');
+    await settle();
+    expect(r.applied).toEqual(['load']);
+  });
+
+  it('an older read pending, the newest never settles: the older read is still shown', async () => {
+    const never = new Promise<string>(() => {});
+    const load = deferred<string>();
+    let n = 0;
+    const r = recorder((_skip: boolean) => (n++ === 0 ? load.promise : never));
+    const doc = new EventTarget();
+    bindIsland(doc, new EventTarget(), r.island);
+    doc.dispatchEvent(new Event(PROGRESS_IMPORTED_EVENT));
+    load.resolve('load');
+    await settle();
+    expect(r.applied).toEqual(['load']);
+    expect(r.failed).toEqual([]);
+  });
+
+  it('an apply that throws is reported through fail, never an unhandled rejection', async () => {
+    const failed: unknown[] = [];
+    const refresh = bindIsland(new EventTarget(), new EventTarget(), {
+      read: async () => 'data',
+      apply: () => {
+        throw new Error('apply broke');
+      },
+      fail: (error) => failed.push(error),
+    });
+    await settle();
+    await expect(refresh(false)).resolves.toBeUndefined();
+    expect(failed.map((e) => (e as Error).message)).toEqual(['apply broke', 'apply broke']);
+  });
+
   it('with the real store: an import during a slow load shows the import, not the load', async () => {
     const store = new MemoryProgress();
     const slow = deferred<MasteryProjection>();
@@ -219,7 +263,7 @@ describe('bindIsland (which page events refresh, whether they may skip, and whic
     win.dispatchEvent(pageshow(true));
     await settle();
     expect(fetches).toEqual([]);
-    expect(r.applied).toEqual([null]); // the restore superseded the load: one skipped read applied
+    expect(r.applied).toEqual([null, null]); // the load, then the restore: both skipped, in order
     doc.dispatchEvent(new Event(PROGRESS_IMPORTED_EVENT));
     await settle();
     expect(fetches).toEqual([BOOK]);

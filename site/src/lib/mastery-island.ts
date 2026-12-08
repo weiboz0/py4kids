@@ -61,9 +61,9 @@ export async function islandData(
 /** An island's read (store and projection) and how it shows a read on the page. */
 export interface Island<T> {
   read(skipIfEmpty: boolean): Promise<T>;
-  /** Shows a read; called only for the newest refresh (a superseded read is dropped). */
+  /** Shows a read; never called with a read older than one already shown. */
   apply(data: T): void;
-  /** A failed read of the newest refresh (the page keeps what it shows). */
+  /** A failed read of the newest refresh, or a failed `apply` (the page keeps what it shows). */
   fail(error: unknown): void;
 }
 
@@ -73,22 +73,33 @@ export interface Island<T> {
  * just wrote to the store.
  *
  * Refreshes may overlap (an import while the load still waits for the projection), and their reads
- * may finish out of order, so each refresh takes a generation number and only the newest one's
- * result reaches the page: an older read, which may hold older evidence, never overwrites a newer
- * one. Returns the refresh function (its promise settles once the read is applied or dropped).
+ * may finish out of order. Each refresh takes a generation number, and a read is shown only when it
+ * is newer than the read already shown (monotonic apply): an older read that arrives after a newer
+ * one was shown is dropped, so older evidence never overwrites newer evidence; but a newer refresh
+ * that fails, or never settles, blocks nothing, so an older read still reaches the page. A failed
+ * read is reported only for the newest refresh; an `apply` that throws is reported too (never an
+ * unhandled rejection). Returns the refresh function (its promise settles once the read is shown,
+ * dropped or reported).
  */
 export function bindIsland<T>(doc: EventTarget, win: EventTarget, island: Island<T>): (skipIfEmpty: boolean) => Promise<void> {
-  let newest = 0;
+  let started = 0;
+  let shown = 0;
   const refresh = async (skipIfEmpty: boolean): Promise<void> => {
-    const generation = ++newest;
+    const generation = ++started;
     let data: T;
     try {
       data = await island.read(skipIfEmpty);
     } catch (error) {
-      if (generation === newest) island.fail(error);
+      if (generation === started) island.fail(error);
       return;
     }
-    if (generation === newest) island.apply(data);
+    if (generation <= shown) return;
+    shown = generation;
+    try {
+      island.apply(data);
+    } catch (error) {
+      island.fail(error);
+    }
   };
   void refresh(true);
   doc.addEventListener(PROGRESS_IMPORTED_EVENT, () => void refresh(false));
