@@ -24,9 +24,17 @@ books_version: 2
 #   teaching_markers: lesson.ipynb `teaches: [concept-id, ...]` cell markers (design 015 D4):
 #                each `introduces:` id is marked once on its teaching section's heading cell,
 #                enforced by teaching-check. Not allowed on an `aio` book.
-#   test_cases:  a unit's cases.yaml, ten test cases per exercise (design 015 D1-D3):
-#                the reference solution must pass the eight case rules and completeness,
-#                enforced by cases-check. Not allowed on an `aio` book.
+#   test_cases:  ten test cases per exercise (design 015 D1-D3), enforced by cases-check.
+#                Not allowed on an `aio` book. In a book without `judge`, a unit's cases.yaml
+#                holds them: the reference solution must pass the eight case rules and
+#                completeness. In a `judge` book, the judge fixtures are the only case store
+#                (a cases.yaml fails): a unit listed in curriculum/fixture-cases.yaml has
+#                exactly ten `.in`/`.out` pairs per program exercise, exported as hashed
+#                `stdin-cases` items, and unlisted units and checkpoints keep today's judge
+#                contract and `fixtures` export (plan acsl-cases-001). Short answers stay
+#                single-check; a unit short answer with no detected concepts is attributed to
+#                its unit's `introduces:` (else its book-owned `practices:`) unless its heading
+#                cell's `concepts:` metadata overrides it.
 #
 # `dependency_group` (string, not a boolean flag): the name of the `pyproject.toml`
 # [dependency-groups] entry a book's heavy commands must run under (design 011 §7). When set,
@@ -98,6 +106,8 @@ books:
   acsl: true
   publication: true
   site: true
+  teaching_markers: true
+  test_cases: true
 - id: recsys
   number: 3
   root: recsys
