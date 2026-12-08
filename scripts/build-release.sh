@@ -14,10 +14,13 @@
 #      site/dist/ and runner/dist/ are the deployable release. A placeholder (`.example`)
 #      production domain is refused: set the real one first (Phase F).
 #      With --target stand-in: stop after step 2 (the stand-in build stays in the dists).
-#   --after-ci skips step 2 for a redeploy of a commit that already passed scripts/ci-local.sh,
-#      which runs the same suites: only the production build and its unit tests run. Those tests
-#      still see what only a release has (the PDF links). It needs --target production and a
-#      clean working tree (ci-local verified a commit, not uncommitted edits).
+#   --after-ci skips step 2 for a redeploy of a tree whose suites already passed: the operator
+#      vouches that scripts/ci-local.sh passed with its site stage in scope (not `SKIP: site`) on
+#      this tree, or on a branch that differs from it only by main's own ci-local-verified commits.
+#      Nothing here can check that. What only a release has, its PDF links, is still checked: the
+#      production unit tests and the build audit (site/e2e/build-audit.spec.ts, a static scan of
+#      dist/) run on the production build. It needs --target production, a pdfs-YYYY-MM-DD tag and a
+#      clean working tree, untracked files included (an untracked notebook would enter the export).
 # Every build fails on a file over Cloudflare Pages' 25 MiB limit and writes release.json
 # (release_id) into both dists (deploy/release.mjs).
 #
@@ -43,8 +46,10 @@ done
 [[ "$target" == production || "$target" == stand-in ]] || usage
 if [[ "$after_ci" == 1 ]]; then
   [[ "$target" == production ]] || { echo "FAIL: build-release: --after-ci skips the stand-in build; it needs --target production" >&2; exit 2; }
-  if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
-    echo "FAIL: build-release: --after-ci needs a clean working tree (ci-local verified a commit)" >&2
+  [[ "$tag" =~ ^pdfs-[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "FAIL: build-release: --after-ci needs a pdfs-YYYY-MM-DD release tag, not $tag" >&2; exit 2; }
+  tree_status=$(git status --porcelain) || { echo "FAIL: build-release: git status failed" >&2; exit 1; }
+  if [[ -n "$tree_status" ]]; then
+    echo "FAIL: build-release: --after-ci needs a clean working tree, untracked files included (ci-local verified a tree, not local edits)" >&2
     exit 1
   fi
 fi
@@ -71,7 +76,7 @@ if [[ "$target" == production ]]; then
 fi
 
 if [[ "$after_ci" == 1 ]]; then
-  echo "build-release: --after-ci: no stand-in build (ci-local ran its suites on $(git rev-parse --short HEAD))"
+  echo "build-release: --after-ci: no stand-in build; assumes ci-local passed, site stage included, on this tree ($(git rev-parse --short HEAD))"
 else
   echo "build-release: stand-in build for ${PY4KIDS_SITE_ORIGIN:-local site} / ${PY4KIDS_RUNNER_ORIGIN:-local runner} (release $tag)"
   PY4KIDS_TARGET=local bash scripts/build-site.sh --release "$tag"
@@ -94,5 +99,10 @@ unset PY4KIDS_SITE_ORIGIN PY4KIDS_RUNNER_ORIGIN
 bash scripts/build-site.sh --release "$tag"
 "${SITE_PNPM[@]}" -C site test
 "${SITE_PNPM[@]}" -C runner test
+if [[ "$after_ci" == 1 ]]; then
+  # The stand-in suites were the only check of the release PDF links' shape; keep it. The audit
+  # only reads dist/, but Playwright starts its local servers: those need the local origins.
+  PY4KIDS_TARGET=local "${SITE_PNPM[@]}" -C site exec playwright test --project=site e2e/build-audit.spec.ts
+fi
 echo "build-release: production release $tag built in site/dist and runner/dist ($(node -e 'console.log(JSON.parse(require("fs").readFileSync("site/dist/release.json","utf8")).release_id)'))"
 echo "build-release: not deployed (plan 105 Phase F deploys, after the user confirms)"

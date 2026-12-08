@@ -43,8 +43,10 @@ scripts/build-release.sh <tag> --after-ci           # a redeploy of a commit tha
 2. With `--target production`, a rebuild for the production origins (and the preview pair), and the unit tests again.
    A placeholder `.example` production domain is refused.
 
-`--after-ci` skips step 1, whose suites `scripts/ci-local.sh` already ran on the same commit, and needs a clean working tree.
-Step 2's unit tests still run: only they see the release's PDF links (the schema-key check reads them).
+`--after-ci` skips step 1 for a redeploy right after a merge.
+The operator vouches that `scripts/ci-local.sh` passed, with its site stage in scope (not `SKIP: site`), on this tree, or on a branch that differs from it only by main's own ci-local-verified commits; the script cannot check that.
+ci-local builds without `--release`, so the release's PDF links are still checked on the production build: by step 2's unit tests (the schema-key check reads them) and by the build audit (`site/e2e/build-audit.spec.ts`, a static scan of `dist/`).
+It needs a `pdfs-YYYY-MM-DD` tag and a clean working tree, untracked files included.
 
 Every build (`scripts/build-site.sh`):
 
