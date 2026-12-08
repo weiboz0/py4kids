@@ -2,7 +2,7 @@
  * Every key the site's code reads is declared in the bundle schema (plan 103, Architecture).
  * Add each new bundle-reading view model (Phases B–E) to CONSUMERS.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadBook, loadBooks, repoRoot, type LoadedBook } from '../src/lib/bundle';
@@ -114,6 +114,19 @@ describe('the site reads only declared keys', () => {
       'book.json /book cover',
       'entries/unit-01-demo.json /items/0 solution',
     ]);
+  });
+
+  it('judges each book.json against its own document (books with and without PDF links)', () => {
+    // Every book's manifest is `book.json`: a release where one book has PDF links and the last one
+    // loaded has none must not report the first book's link reads as undeclared.
+    const recorder = new Recorder();
+    const fixture = JSON.parse(readFileSync(join(FIXTURE, 'book.json'), 'utf8')) as Record<string, unknown>;
+    const pdfs = Object.fromEntries(['student-print', 'student', 'answer-key', 'teacher'].map((e) => [e, `https://example.org/demo-${e}.pdf`]));
+    // Separate copies, as loadBook parses each file: two documents never share an object.
+    const withLinks = recorder.wrap({ ...structuredClone(fixture), pdfs }, 'book.json');
+    recorder.wrap({ ...structuredClone(fixture), pdfs: null }, 'book.json');
+    void (withLinks.pdfs as Record<string, string>).student;
+    expect(undeclaredReads(recorder)).toEqual([]);
   });
 
   it('on the fixture bundle', () => {
