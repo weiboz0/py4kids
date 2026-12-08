@@ -82,12 +82,12 @@ The brief forbids editing design 015, so this section is the record. A later des
 6. no case's `.in` or `.out` is over `fixture_budget_kb`, and the measured solver time per case fits the case budget (below);
 7. a `cases.yaml` in a `judge` + `test_cases` book fails: fixtures are the only case store there;
 8. every `.in` is canonical text (the lossless rule below);
-9. **the opt-in list is authoritative.** An item is tagged `check-stdin-cases` if and only if its unit is in `fixture-cases.yaml`. Disagreement in either direction fails: a stale `check-fixtures` tag in a listed unit, or `check-stdin-cases` in an unlisted unit or on a checkpoint. `classify.item_kind`'s confirmed-tag precedence is checked against the list.
+9. **the opt-in list is authoritative.** A **program exercise** (a judged `ex<N>.py` item) is tagged `check-stdin-cases` if and only if its unit is in `fixture-cases.yaml`; short-answer items keep `check-answer` in every unit. Disagreement in either direction fails: a stale `check-fixtures` tag in a listed unit, or `check-stdin-cases` in an unlisted unit or on a checkpoint. `classify.item_kind`'s confirmed-tag precedence is checked against the list.
 
 **Design 015 D3's `input`-concept rule** (a stdin entry needs `input` among the item's concepts) does **not** apply to fixture-built entries. ACSL's concept registry holds only its own 19 ids, and reading stdin is the contest format itself, not a concept being practised. `entry_rule_findings` skips that rule for fixture-built entries only; python-concepts' stdin entries keep it. This is part of the recorded extension above.
 
 **How a `.in` becomes input lines, losslessly:**
-- **Canonical fixture text,** enforced as fixture rule 8: a converted item's `.in` is either empty or ends with exactly one `\n` (no `\r`).
+- **Canonical fixture text,** enforced as fixture rule 8: a converted item's `.in` is either empty or ends with `\n`, and contains no `\r`. A blank last input line (`"a\n\n"` → `["a", ""]`) is allowed and round-trips. The check reads the file as **bytes**, before any universal-newline translation (`tools/judge.py`'s `read_text()` would hide CRLF), and a CRLF fixture has a rejection test.
 - **To lines:** the text is split on `\n`, and the one final empty string the terminal newline produces is dropped. Inner blank lines and leading spaces are kept.
 - **Back to the stream:** `"\n".join(lines) + "\n"` when there is at least one line, else `""`. This reproduces the file byte for byte:
   - an empty file gives `[]` and the stream `""`, so the program sees EOF at once;
@@ -326,6 +326,14 @@ cases: [ { n, stdin: [lines], hash }, … ×10 ]          # the existing top-lev
   - MUST, the verifier missed format and timing → it now checks kind, `match`, `answer_format` and the fingerprint-bound `cpu_ms`, with the stem taken from the repository item, plus negative tests.
   - MUST, conflicting authorities → rule 9, the opt-in list being authoritative and disagreement failing both ways (a checkpoint included).
   - NIT, byte identity → bundles compared after normalising the schema version and `release.content_hash`, with item revisions unchanged.
+
+
+### Round 4 (47f9ab53) — CONSENSUS
+
+- `[codex]` **APPROVE WITH NITS** (gpt-6.2-sol). Every round-3 finding is closed, and the plan is "ready for implementation". Both NITs folded:
+  - rule 9 applies to program exercises only (short answers keep `check-answer`);
+  - rule 8 reads the file as bytes before newline translation, with a CRLF rejection test.
+- `[opus]` **APPROVE WITH NITS** (Opus 5.5). Every fold verified. Rule 8 measured on all 105 existing unit 00–03 `.in` files: none needs migration. NIT folded: rule 8 allows a blank last input line.
 
 ## Content Review
 
