@@ -2,9 +2,11 @@
  * The concept islands' fetch / skip / refresh behaviour (plan site-ux-001 Phase F, the load-time
  * skip; mastery-island.ts): with nothing of the book on the device the page load and a back-forward
  * restore skip `/<book>/mastery.json`; a card state, an event of the book, or an unreadable event
- * log fetch it; a progress import always fetches it; of overlapping refreshes a read is shown only
- * when newer than the one shown (an older read arriving late is dropped), and a newer refresh that
- * fails or never settles blocks nothing. Uses the in-memory store, IndexedDB through
+ * log fetch it; a progress import always fetches it; on the fetch path the book's events (the items'
+ * evidence, plan cases-001 D.5) are read, and a failed read is reported as unread (null) while the
+ * cards still render; of overlapping refreshes a read is shown only when newer than the one shown
+ * (an older read arriving late is dropped), and a newer refresh that fails or never settles blocks
+ * nothing. Uses the in-memory store, IndexedDB through
  * fake-indexeddb (the `book` index count), and plain `EventTarget`s for the page.
  */
 import { IDBFactory } from 'fake-indexeddb';
@@ -71,7 +73,7 @@ describe('islandData (the page load may skip the projection; nothing else does)'
     const { load, fetches } = loader();
     expect(await islandData(store, BOOK, load, true)).toBeNull();
     expect(fetches).toEqual([]);
-    expect(await islandData(store, BOOK, load, false)).toEqual({ states: new Map(), projection: PROJECTION });
+    expect(await islandData(store, BOOK, load, false)).toEqual({ states: new Map(), projection: PROJECTION, events: [] });
     expect(fetches).toEqual([BOOK]);
   });
 
@@ -101,6 +103,13 @@ describe('islandData (the page load may skip the projection; nothing else does)'
     expect(fetches).toEqual([BOOK]);
   });
 
+  it('an event of the book: the fetch path reads the log (the items\' evidence)', async () => {
+    const store = new MemoryProgress();
+    const event = await store.addEvent(slide());
+    const { load } = loader();
+    expect((await islandData(store, BOOK, load, true))!.events).toEqual([event]);
+  });
+
   it('a failed events read never hides card progress, and on its own still fetches', async () => {
     const withCard = new MemoryProgress();
     await withCard.putCard(card());
@@ -108,6 +117,7 @@ describe('islandData (the page load may skip the projection; nothing else does)'
     const data = await islandData(brokenLog(withCard), BOOK, a.load, true);
     expect(a.fetches).toEqual([BOOK]);
     expect(data!.states.size).toBe(1);
+    expect(data!.events).toEqual([]); // no item evidence, the cards still render
     const b = loader();
     expect(await islandData(brokenLog(new MemoryProgress()), BOOK, b.load, true)).not.toBeNull();
     expect(b.fetches).toEqual([BOOK]);

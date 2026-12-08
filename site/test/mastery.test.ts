@@ -259,11 +259,11 @@ const BOOKS = [pythonConcepts, pythonProjects, aioMl];
 const strip = (entry = 'unit-03') => new Map(unitStrip(pythonConcepts, entry, { books: BOOKS }).map((r) => [r.id, r] as const));
 
 describe('the build-time rows equal the islands with no progress (the load-time skip is exact)', () => {
-  it('every strip row of every entry: stripRowState == unitEvidence with no card state', () => {
-    for (const b of BOOKS) {
+  it('every strip row of every entry: stripRowState == unitEvidence with no card state and no item progress', () => {
+    for (const b of [...BOOKS, book]) {
       const projection = masteryProjection(b);
       for (const { record } of b.entries) {
-        const evidence = unitEvidence(projection, record.id, new Map());
+        const evidence = unitEvidence(projection, record.id, new Map(), new Map());
         const rows = unitStrip(b, record.id, { books: BOOKS });
         expect([...evidence.keys()], `${b.id}/${record.id}`).toEqual(rows.map((r) => r.id));
         for (const row of rows) expect(evidence.get(row.id)?.state, `${b.id}/${record.id} ${row.id}`).toBe(stripRowState(row));
@@ -271,13 +271,32 @@ describe('the build-time rows equal the islands with no progress (the load-time 
     }
   });
 
-  it('every map row of every book: mapConceptState == bookEvidence with no card state', () => {
-    for (const b of BOOKS) {
-      const evidence = bookEvidence(masteryProjection(b), new Map());
+  it('every map row of every book: mapConceptState == bookEvidence with no card state and no item progress', () => {
+    for (const b of [...BOOKS, book]) {
+      const evidence = bookEvidence(masteryProjection(b), new Map(), new Map());
       const concepts = masteryMap(b, { books: BOOKS }).groups.flatMap((g) => g.concepts);
       expect(concepts.length).toBeGreaterThan(0);
       for (const c of concepts) expect(evidence.get(c.id)?.state, `${b.id} ${c.id}`).toBe(mapConceptState(c));
     }
+  });
+
+  it('a concept with items and no card is "not started" in both views; one with neither, "no practice yet"', () => {
+    const only = fakeBook('io', [{ id: 'looped', name: 'Looped', category: 'x' }, { id: 'bare', name: 'Bare', category: 'x' }], [
+      { id: 'unit-01', concepts: { introduces: ['looped', 'bare'], practices: [] }, items: [item('io/unit-01/exercises/e1', ['looped'])] },
+    ]);
+    const rows = unitStrip(only, 'unit-01');
+    expect(rows.map((r) => [r.id, r.cards.length, r.items.length, stripRowState(r)])).toEqual([
+      ['looped', 0, 1, 'not-started'],
+      ['bare', 0, 0, 'no-practice'],
+    ]);
+    const projection = masteryProjection(only);
+    expect([...unitEvidence(projection, 'unit-01', new Map(), new Map()).values()].map((e) => e.state)).toEqual(['not-started', 'no-practice']);
+    const concepts = masteryMap(only).groups.flatMap((g) => g.concepts);
+    expect(concepts.map((c) => [c.id, c.cards, c.items, mapConceptState(c)])).toEqual([
+      ['looped', 0, 1, 'not-started'],
+      ['bare', 0, 0, 'no-practice'],
+    ]);
+    expect([...bookEvidence(projection, new Map(), new Map()).values()].map((e) => e.state)).toEqual(['not-started', 'no-practice']);
   });
 
   it('a hand-made projection: "not started" with cards, "no practice yet" without', () => {

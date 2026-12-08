@@ -5,8 +5,8 @@
  * unattempted item score 0; plan cases-001 D.5), or shows "not started" (evidence, none reviewed
  * or attempted) or "no practice yet" (nothing attributed). Opens the map once the reader has
  * reviewed a card or attempted an item of the book, and re-renders after a progress import. On
- * page load (and a back-forward cache restore) it skips `/<book>/mastery.json` when the device holds nothing of the
- * book (mastery-island.ts `hasBookProgress`); an import always fetches it.
+ * page load (and a back-forward cache restore) it skips `/<book>/mastery.json` when the device
+ * holds nothing of the book (mastery-island.ts `hasBookProgress`); an import always fetches it.
  */
 
 import { bindIsland, islandData, type IslandData } from '../lib/mastery-island';
