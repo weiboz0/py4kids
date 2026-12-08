@@ -35,6 +35,8 @@ Budget: three lessons of 60–90 minutes, before the Contest 1 window opens (Oct
 
 **60-minute cut:** keep expanded notation, grouping and repeated division; move RGB colours and single-digit multiplication to homework.
 
+**Website:** Program exercises now have ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - Confusing digit value with place value: the 3 in 37₈ is worth 24, not 3.
