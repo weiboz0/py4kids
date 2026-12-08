@@ -30,11 +30,12 @@ test('the deployed site: isolation, a lesson run, two checks, an offline downloa
   await holder.locator('[data-lesson-run]').click();
   await expect(holder.locator('[data-lesson-run]')).toBeEnabled({ timeout: 120_000 });
 
-  // An expected-output check (a real tab passes).
+  // An expected-output check with ten cases (plan cases-002): the poem's lines are givens and a
+  // real tab passes every case.
   const output = findItem((f) => f.item.key === 'python-concepts/unit-01-output-and-variables/exercises/u01e14a', 'u01e14a');
   let item = await open(page, output);
-  await setCode(page, item, '# Print the poem.\npoem = "Sun comes up\\nBirds sing\\n\\tThe end"\nprint(poem)\n');
-  expect(await check(item)).toBe('Passed.');
+  await setCode(page, item, '# Print the poem.\npoem = first_line + "\\n" + second_line + "\\n\\t" + ending\nprint(poem)\n');
+  expect(await check(item)).toBe('10/10 cases passed (100%).');
 
   // A fixtures check (usaco), every case in a fresh Python worker.
   const fixtures = findItem((f) => f.book === 'usaco-bronze' && f.item.check.kind === 'fixtures' && f.item.check.cases.length >= 2, 'a usaco item');
