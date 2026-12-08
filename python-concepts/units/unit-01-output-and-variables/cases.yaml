@@ -1,0 +1,240 @@
+# Unit 1 test cases (design 015 D1-D3; plan cases-002 Phase B).
+# Each entry: the declared givens in starter order and exactly 10 distinct cases; case 1 is the
+# worked sample. Cases cover every branch and every numeric boundary in the statement.
+complete: true
+exercises:
+  1:   # Welcome Sign: any club name, short and long, with digits and an apostrophe
+    given: [club_name]
+    cases:
+      - {club_name: "Code Crew"}
+      - {club_name: "Chess Club"}
+      - {club_name: "Art Squad"}
+      - {club_name: "Robotics"}
+      - {club_name: "A"}
+      - {club_name: "Math Masters"}
+      - {club_name: "Drama Team"}
+      - {club_name: "Green Thumbs"}
+      - {club_name: "Coders 2"}
+      - {club_name: "Kid's Lab"}
+  2:   # Supply Label: two independent strings, one-word and multi-word
+    given: [item, location]
+    cases:
+      - {item: "markers", location: "blue bin"}
+      - {item: "glue", location: "shelf 2"}
+      - {item: "scissors", location: "red drawer"}
+      - {item: "paper", location: "cabinet"}
+      - {item: "tape", location: "top shelf"}
+      - {item: "rulers", location: "back table"}
+      - {item: "crayons", location: "bin 7"}
+      - {item: "paint", location: "art closet"}
+      - {item: "erasers", location: "front desk"}
+      - {item: "chalk", location: "box"}
+  3:   # Repeat the Motto: any motto, one word to a sentence
+    given: [motto]
+    cases:
+      - {motto: "Keep trying"}
+      - {motto: "Go"}
+      - {motto: "Never give up"}
+      - {motto: "Be kind"}
+      - {motto: "Practice daily"}
+      - {motto: "We can do it!"}
+      - {motto: "Think first"}
+      - {motto: "One more try"}
+      - {motto: "Learn"}
+      - {motto: "Stay curious"}
+  4:   # Full-Name Label: short, long and two-part names (the single joining space)
+    given: [first_name, last_name]
+    cases:
+      - {first_name: "Ari", last_name: "Lopez"}
+      - {first_name: "Bo", last_name: "Li"}
+      - {first_name: "Maria", last_name: "Garcia"}
+      - {first_name: "Sam", last_name: "O'Neil"}
+      - {first_name: "Jo", last_name: "Van Dyke"}
+      - {first_name: "Priya", last_name: "Shah"}
+      - {first_name: "Ken", last_name: "Ito"}
+      - {first_name: "Alexandra", last_name: "Montgomery"}
+      - {first_name: "Lee", last_name: "Kim"}
+      - {first_name: "Zoe", last_name: "Adams"}
+  5:   # Team Greeting: two strings in a fixed sentence
+    given: [member_name, team_name]
+    cases:
+      - {member_name: "Nia", team_name: "Blue Rockets"}
+      - {member_name: "Eli", team_name: "Red Owls"}
+      - {member_name: "Mia", team_name: "Green Gears"}
+      - {member_name: "Omar", team_name: "Comets"}
+      - {member_name: "Ana", team_name: "Night Hawks"}
+      - {member_name: "Raj", team_name: "Team 5"}
+      - {member_name: "Lily", team_name: "Bots"}
+      - {member_name: "Ty", team_name: "Thunder Cats"}
+      - {member_name: "Ivy", team_name: "Purple Pandas"}
+      - {member_name: "Ben", team_name: "Stars"}
+  6:   # Repair the Badge: any badge type before the fixed words
+    given: [badge_type]
+    cases:
+      - {badge_type: "Visitor"}
+      - {badge_type: "Staff"}
+      - {badge_type: "Student"}
+      - {badge_type: "Guest"}
+      - {badge_type: "Teacher"}
+      - {badge_type: "Volunteer"}
+      - {badge_type: "VIP"}
+      - {badge_type: "Parent"}
+      - {badge_type: "Speaker"}
+      - {badge_type: "Judge"}
+  8:   # Fixed-Value Greeting: any name
+    given: [name]
+    cases:
+      - {name: "Sam"}
+      - {name: "Ava"}
+      - {name: "Leo"}
+      - {name: "Grace"}
+      - {name: "Al"}
+      - {name: "Mohammed"}
+      - {name: "Chen"}
+      - {name: "Isabella"}
+      - {name: "Kai"}
+      - {name: "Rosa"}
+  9:   # Tidy Fact Card: three independent facts under a fixed title
+    given: [member_name, favorite_color, home_city]
+    cases:
+      - {member_name: "Jordan", favorite_color: "orange", home_city: "Fresno"}
+      - {member_name: "Ana", favorite_color: "blue", home_city: "Austin"}
+      - {member_name: "Liam", favorite_color: "green", home_city: "New York"}
+      - {member_name: "Mei", favorite_color: "purple", home_city: "San Jose"}
+      - {member_name: "Omar", favorite_color: "red", home_city: "Detroit"}
+      - {member_name: "Zoe", favorite_color: "yellow", home_city: "Salt Lake City"}
+      - {member_name: "Raj", favorite_color: "teal", home_city: "Boston"}
+      - {member_name: "Ivy", favorite_color: "pink", home_city: "Miami"}
+      - {member_name: "Ben", favorite_color: "black", home_city: "Reno"}
+      - {member_name: "Sofia", favorite_color: "silver", home_city: "El Paso"}
+  10:   # Apostrophe Notice: owner and item around the fixed apostrophe
+    given: [owner, item]
+    cases:
+      - {owner: "Maya", item: "notebook"}
+      - {owner: "Leo", item: "jacket"}
+      - {owner: "Ava", item: "water bottle"}
+      - {owner: "Sam", item: "lunch box"}
+      - {owner: "Grace", item: "pencil case"}
+      - {owner: "Kai", item: "backpack"}
+      - {owner: "Rosa", item: "calculator"}
+      - {owner: "Eli", item: "art kit"}
+      - {owner: "Nia", item: "book"}
+      - {owner: "Tom", item: "red scarf"}
+  11:   # Event Ticket: event name and day under a title and a blank line
+    given: [event_name, event_day]
+    cases:
+      - {event_name: "Game Night", event_day: "Friday"}
+      - {event_name: "Science Fair", event_day: "Monday"}
+      - {event_name: "Art Show", event_day: "Tuesday"}
+      - {event_name: "Book Swap", event_day: "Wednesday"}
+      - {event_name: "Movie Night", event_day: "Thursday"}
+      - {event_name: "Field Day", event_day: "Saturday"}
+      - {event_name: "Talent Show", event_day: "Sunday"}
+      - {event_name: "Bake Sale", event_day: "Friday"}
+      - {event_name: "Chess Match", event_day: "Monday"}
+      - {event_name: "Robot Race", event_day: "June 3"}
+  12:   # Comma Print: club and room labels (comma adds one space)
+    given: [club, room]
+    cases:
+      - {club: "Origami", room: "B12"}
+      - {club: "Chess", room: "A1"}
+      - {club: "Drama", room: "Gym"}
+      - {club: "Robotics", room: "Lab 3"}
+      - {club: "Art", room: "C20"}
+      - {club: "Coding", room: "Library"}
+      - {club: "Music", room: "Band Room"}
+      - {club: "Math", room: "D4"}
+      - {club: "Garden", room: "Outside"}
+      - {club: "Debate", room: "E101"}
+  13:   # Room Sign: building and room-number text joined with +
+    given: [building, room_number]
+    cases:
+      - {building: "West", room_number: "204"}
+      - {building: "East", room_number: "101"}
+      - {building: "North", room_number: "12"}
+      - {building: "South", room_number: "330"}
+      - {building: "Main", room_number: "1"}
+      - {building: "Science", room_number: "210"}
+      - {building: "Arts", room_number: "5B"}
+      - {building: "West", room_number: "105"}
+      - {building: "Old", room_number: "400"}
+      - {building: "New", room_number: "99"}
+  14:   # Escape Poem: three lines, the last after a tab
+    given: [first_line, second_line, ending]
+    cases:
+      - {first_line: "Sun comes up", second_line: "Birds sing", ending: "The end"}
+      - {first_line: "Rain falls", second_line: "Puddles grow", ending: "Goodbye"}
+      - {first_line: "Snow", second_line: "Cold", ending: "Fin"}
+      - {first_line: "Stars shine", second_line: "Moon glows", ending: "Good night"}
+      - {first_line: "Leaves drop", second_line: "Wind blows", ending: "Autumn"}
+      - {first_line: "Waves crash", second_line: "Gulls cry", ending: "Sea song"}
+      - {first_line: "I code", second_line: "I test", ending: "I win"}
+      - {first_line: "Bell rings", second_line: "Kids run", ending: "Recess"}
+      - {first_line: "Seeds sprout", second_line: "Flowers bloom", ending: "Spring"}
+      - {first_line: "Clouds drift", second_line: "Sky clears", ending: "Rest"}
+  16:   # Swap Two Values: different values, and equal values (a swap that changes nothing)
+    given: [left, right]
+    cases:
+      - {left: "pear", right: "plum"}
+      - {left: "apple", right: "banana"}
+      - {left: "kiwi", right: "kiwi"}
+      - {left: "fig", right: "date"}
+      - {left: "lime", right: "lemon"}
+      - {left: "grape", right: "melon"}
+      - {left: "cherry", right: "peach"}
+      - {left: "mango", right: "papaya"}
+      - {left: "orange", right: "apricot"}
+      - {left: "berry", right: "nut"}
+  17:   # Fix the NameError: any saved fruit
+    given: [favorite]
+    cases:
+      - {favorite: "mango"}
+      - {favorite: "apple"}
+      - {favorite: "kiwi"}
+      - {favorite: "banana"}
+      - {favorite: "dragon fruit"}
+      - {favorite: "pear"}
+      - {favorite: "grape"}
+      - {favorite: "lychee"}
+      - {favorite: "plum"}
+      - {favorite: "star fruit"}
+  18:   # Triple-Quote Cat: the fixed cat, then any caption name
+    given: [name]
+    cases:
+      - {name: "Whiskers"}
+      - {name: "Tom"}
+      - {name: "Luna"}
+      - {name: "Mittens"}
+      - {name: "Oreo"}
+      - {name: "Felix"}
+      - {name: "Kit"}
+      - {name: "Shadow"}
+      - {name: "Ginger"}
+      - {name: "Mr. Paws"}
+  19:   # Two Member Badges: varies the first badge only (the second pair is fixed by the task)
+    given: [member_name, member_color]
+    cases:
+      - {member_name: "Inez", member_color: "gold"}
+      - {member_name: "Ava", member_color: "red"}
+      - {member_name: "Leo", member_color: "blue"}
+      - {member_name: "Omar", member_color: "green"}
+      - {member_name: "Mia", member_color: "silver"}
+      - {member_name: "Kai", member_color: "purple"}
+      - {member_name: "Rosa", member_color: "orange"}
+      - {member_name: "Ben", member_color: "black"}
+      - {member_name: "Zoe", member_color: "white"}
+      - {member_name: "Eli", member_color: "teal"}
+  20:   # Error Detective Card: activity and room under the fixed title
+    given: [activity_name, room_name]
+    cases:
+      - {activity_name: "Puzzle Lab", room_name: "Room B"}
+      - {activity_name: "Art Studio", room_name: "Room A"}
+      - {activity_name: "Chess Club", room_name: "Library"}
+      - {activity_name: "Robot Lab", room_name: "Room 12"}
+      - {activity_name: "Book Club", room_name: "Room C"}
+      - {activity_name: "Science Corner", room_name: "Lab 1"}
+      - {activity_name: "Music Jam", room_name: "Band Room"}
+      - {activity_name: "Garden Club", room_name: "Greenhouse"}
+      - {activity_name: "Drama Club", room_name: "Stage"}
+      - {activity_name: "Math Games", room_name: "Room D"}
+try-its: {}

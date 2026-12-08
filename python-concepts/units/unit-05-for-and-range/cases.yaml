@@ -1,6 +1,21 @@
-# Unit 5 test cases (design 015 D1-D3; plan cases-001 Phase E): a pilot of one no-input rewrite.
-complete: false
+# Unit 5 test cases (design 015 D1-D3; plan cases-002 Phase B).
+# Each entry: the declared givens in starter order and exactly 10 distinct cases; case 1 is the
+# worked sample. Cases cover every branch and every numeric boundary in the statement.
+complete: true
 exercises:
+  1:   # Triangle Number: n = 1 (one pass), small and large n
+    given: [n]
+    cases:
+      - {n: 250}
+      - {n: 1}
+      - {n: 2}
+      - {n: 3}
+      - {n: 10}
+      - {n: 100}
+      - {n: 1000}
+      - {n: 5}
+      - {n: 7}
+      - {n: 50}
   2:   # Stop-Bound Inspector: end is inclusive; start == end (one pass), negatives, zero
     given: [start, end]
     cases:
@@ -14,4 +29,381 @@ exercises:
       - {start: 0, end: 25}
       - {start: 10, end: 99}
       - {start: 2, end: 3}
+  3:   # Divisible-by-Four Census: upper below 4 (count 0), 4/5 boundary, 7/8, inclusive stop on a multiple (4, 8, 12, 40, 100)
+    given: [upper]
+    cases:
+      - {upper: 26}
+      - {upper: 1}
+      - {upper: 3}
+      - {upper: 4}
+      - {upper: 5}
+      - {upper: 7}
+      - {upper: 8}
+      - {upper: 12}
+      - {upper: 100}
+      - {upper: 40}
+  4:   # FizzBuzz Board: upper 14/15/16 and 30/31 around FizzBuzz, 1, 3 (first Fizz), 5 (first Buzz), 10
+    given: [upper]
+    cases:
+      - {upper: 18}
+      - {upper: 14}
+      - {upper: 15}
+      - {upper: 16}
+      - {upper: 30}
+      - {upper: 31}
+      - {upper: 1}
+      - {upper: 3}
+      - {upper: 5}
+      - {upper: 10}
+  5:   # Prime-Flag Test: n = 2 (empty range), 3, 4 (smallest composite), squares 9/25/49, primes 29/97, 91 = 7*13
+    given: [n]
+    cases:
+      - {n: 35}
+      - {n: 2}
+      - {n: 3}
+      - {n: 4}
+      - {n: 9}
+      - {n: 25}
+      - {n: 29}
+      - {n: 97}
+      - {n: 49}
+      - {n: 91}
+  6:   # Times Table: table_size 1 (one product) through 10 (three-digit 100)
+    given: [table_size]
+    cases:
+      - {table_size: 4}
+      - {table_size: 1}
+      - {table_size: 2}
+      - {table_size: 3}
+      - {table_size: 5}
+      - {table_size: 6}
+      - {table_size: 7}
+      - {table_size: 8}
+      - {table_size: 9}
+      - {table_size: 10}
+  7:   # Nested Classification: upper 1 (no even), 2 (even, not multiple of 3), 5/6 and 11/12 boundaries, 18, 30, 100
+    given: [upper]
+    cases:
+      - {upper: 12}
+      - {upper: 1}
+      - {upper: 2}
+      - {upper: 5}
+      - {upper: 6}
+      - {upper: 7}
+      - {upper: 11}
+      - {upper: 18}
+      - {upper: 30}
+      - {upper: 100}
+  8:   # Growing Signal Triangle: height 1 (one row) and up
+    given: [height]
+    cases:
+      - {height: 4}
+      - {height: 1}
+      - {height: 2}
+      - {height: 3}
+      - {height: 5}
+      - {height: 6}
+      - {height: 7}
+      - {height: 8}
+      - {height: 10}
+      - {height: 12}
+  9:   # Factorial: the whole domain, n = 1 through 10
+    given: [n]
+    cases:
+      - {n: 7}
+      - {n: 1}
+      - {n: 2}
+      - {n: 3}
+      - {n: 4}
+      - {n: 5}
+      - {n: 6}
+      - {n: 8}
+      - {n: 9}
+      - {n: 10}
+  10:   # Countdown by Twos: positive even starts only; 2 (one number) and up
+    given: [start]
+    cases:
+      - {start: 20}
+      - {start: 2}
+      - {start: 4}
+      - {start: 6}
+      - {start: 8}
+      - {start: 10}
+      - {start: 12}
+      - {start: 14}
+      - {start: 30}
+      - {start: 100}
+  11:   # Inverted Triangle: height 1 (one row) and up
+    given: [height]
+    cases:
+      - {height: 4}
+      - {height: 1}
+      - {height: 2}
+      - {height: 3}
+      - {height: 5}
+      - {height: 6}
+      - {height: 7}
+      - {height: 8}
+      - {height: 10}
+      - {height: 12}
+  12:   # Right-Aligned Triangle: height 1 (no leading spaces) and up
+    given: [height]
+    cases:
+      - {height: 4}
+      - {height: 1}
+      - {height: 2}
+      - {height: 3}
+      - {height: 5}
+      - {height: 6}
+      - {height: 7}
+      - {height: 8}
+      - {height: 10}
+      - {height: 12}
+  13:   # Hollow Box: width, height >= 2; height 2 (edge rows only), width 2 (no inside), squares and wide/tall boxes
+    given: [width, height]
+    cases:
+      - {width: 6, height: 4}
+      - {width: 2, height: 2}
+      - {width: 2, height: 5}
+      - {width: 5, height: 2}
+      - {width: 3, height: 3}
+      - {width: 10, height: 3}
+      - {width: 4, height: 6}
+      - {width: 7, height: 7}
+      - {width: 3, height: 2}
+      - {width: 8, height: 5}
+  14:   # Checkerboard: size 1 (one #) through 10, odd and even sizes
+    given: [size]
+    cases:
+      - {size: 4}
+      - {size: 1}
+      - {size: 2}
+      - {size: 3}
+      - {size: 5}
+      - {size: 6}
+      - {size: 7}
+      - {size: 8}
+      - {size: 9}
+      - {size: 10}
+  15:   # Pyramid: height 1 (one star) and up
+    given: [height]
+    cases:
+      - {height: 4}
+      - {height: 1}
+      - {height: 2}
+      - {height: 3}
+      - {height: 5}
+      - {height: 6}
+      - {height: 7}
+      - {height: 8}
+      - {height: 10}
+      - {height: 12}
+  16:   # Diamond: size >= 1; size 1 (the smallest diamond, empty lower half) and up
+    given: [size]
+    cases:
+      - {size: 3}
+      - {size: 1}
+      - {size: 2}
+      - {size: 4}
+      - {size: 5}
+      - {size: 6}
+      - {size: 7}
+      - {size: 8}
+      - {size: 9}
+      - {size: 10}
+  17:   # Tree with Trunk: height 1 (trunk with no leading space) and up
+    given: [height]
+    cases:
+      - {height: 4}
+      - {height: 1}
+      - {height: 2}
+      - {height: 3}
+      - {height: 5}
+      - {height: 6}
+      - {height: 7}
+      - {height: 8}
+      - {height: 10}
+      - {height: 12}
+  18:   # Floyd's Triangle: rows 1 (just 1) through 10 (two- and three-digit numbers)
+    given: [rows]
+    cases:
+      - {rows: 4}
+      - {rows: 1}
+      - {rows: 2}
+      - {rows: 3}
+      - {rows: 5}
+      - {rows: 6}
+      - {rows: 7}
+      - {rows: 8}
+      - {rows: 9}
+      - {rows: 10}
+  19:   # Skip the Sevens: limit below 7 (no skip), 7/8 boundary, 13/14/15 around the second multiple, 21, 50
+    given: [limit]
+    cases:
+      - {limit: 20}
+      - {limit: 1}
+      - {limit: 6}
+      - {limit: 7}
+      - {limit: 8}
+      - {limit: 13}
+      - {limit: 14}
+      - {limit: 15}
+      - {limit: 21}
+      - {limit: 50}
+  20:   # Multiples of 3 or 5: limit is exclusive; 1 (sum 0), 3/4 (3 excluded/included), 5/6, 10, 15/16 (15 counted once), 100
+    given: [limit]
+    cases:
+      - {limit: 1000}
+      - {limit: 1}
+      - {limit: 3}
+      - {limit: 4}
+      - {limit: 5}
+      - {limit: 6}
+      - {limit: 10}
+      - {limit: 15}
+      - {limit: 16}
+      - {limit: 100}
+  21:   # Perfect Number Check: perfect 6, 28, 496, 8128; n = 1 (no proper divisors), prime, abundant, deficient
+    given: [n]
+    cases:
+      - {n: 28}
+      - {n: 6}
+      - {n: 496}
+      - {n: 1}
+      - {n: 2}
+      - {n: 12}
+      - {n: 27}
+      - {n: 29}
+      - {n: 100}
+      - {n: 8128}
+  22:   # Divisor Count: n = 1 (one divisor), primes 2/7/97, squares 16/36/100, highly composite 12/30/60
+    given: [n]
+    cases:
+      - {n: 36}
+      - {n: 1}
+      - {n: 2}
+      - {n: 7}
+      - {n: 12}
+      - {n: 16}
+      - {n: 60}
+      - {n: 97}
+      - {n: 100}
+      - {n: 30}
+  23:   # Leap Years: start == end on 2000 (400 rule), 1900 (century, not leap), 2004 (leap); spans with none, across 1900, 1600-2000
+    given: [start, end]
+    cases:
+      - {start: 1990, end: 2030}
+      - {start: 2000, end: 2000}
+      - {start: 1900, end: 1900}
+      - {start: 2001, end: 2003}
+      - {start: 2004, end: 2004}
+      - {start: 1896, end: 1904}
+      - {start: 1600, end: 2000}
+      - {start: 2023, end: 2024}
+      - {start: 1999, end: 2001}
+      - {start: 1800, end: 1900}
+  24:   # Pythagorean Triples: limit below 5 (no triple, empty line), 5 (first triple), 10/12/13/15 at new triples, 25, 30
+    given: [limit]
+    cases:
+      - {limit: 20}
+      - {limit: 1}
+      - {limit: 4}
+      - {limit: 5}
+      - {limit: 10}
+      - {limit: 12}
+      - {limit: 13}
+      - {limit: 15}
+      - {limit: 25}
+      - {limit: 30}
+  25:   # Chickens and Rabbits: solvable pairs only; all chickens, all rabbits, one head, mixed
+    given: [heads, legs]
+    cases:
+      - {heads: 20, legs: 56}
+      - {heads: 1, legs: 2}
+      - {heads: 1, legs: 4}
+      - {heads: 10, legs: 20}
+      - {heads: 10, legs: 40}
+      - {heads: 35, legs: 94}
+      - {heads: 3, legs: 10}
+      - {heads: 5, legs: 14}
+      - {heads: 100, legs: 300}
+      - {heads: 7, legs: 20}
+  26:   # Coin Combinations: positive multiples of 5 only; 5 (one way), below and at 25 (quarters start), 45, 75, 100
+    given: [target]
+    cases:
+      - {target: 50}
+      - {target: 5}
+      - {target: 10}
+      - {target: 15}
+      - {target: 20}
+      - {target: 25}
+      - {target: 30}
+      - {target: 45}
+      - {target: 100}
+      - {target: 75}
+  27:   # Step-Range Total: odd and even upper (1 -> Sum 0, 2/3, 4/5, 10/11, 99/100)
+    given: [upper]
+    cases:
+      - {upper: 20}
+      - {upper: 1}
+      - {upper: 2}
+      - {upper: 3}
+      - {upper: 4}
+      - {upper: 5}
+      - {upper: 10}
+      - {upper: 11}
+      - {upper: 99}
+      - {upper: 100}
+  28:   # Count the Primes: upper 2 (smallest), 3, 4, bounds on primes 13 and 23 and just below (12, 22), 50, 100
+    given: [upper]
+    cases:
+      - {upper: 20}
+      - {upper: 2}
+      - {upper: 3}
+      - {upper: 4}
+      - {upper: 13}
+      - {upper: 23}
+      - {upper: 12}
+      - {upper: 22}
+      - {upper: 50}
+      - {upper: 100}
+  29:   # Aligned Times Table: size 1 through 10 (products up to 100, still three positions)
+    given: [size]
+    cases:
+      - {size: 6}
+      - {size: 1}
+      - {size: 2}
+      - {size: 3}
+      - {size: 4}
+      - {size: 5}
+      - {size: 7}
+      - {size: 8}
+      - {size: 9}
+      - {size: 10}
+  30:   # Primes up to the limit: 2 (smallest), 3, 4, limits on primes 11 and 13, 10, 20, 30, 100
+    given: [limit]
+    cases:
+      - {limit: 50}
+      - {limit: 2}
+      - {limit: 3}
+      - {limit: 4}
+      - {limit: 10}
+      - {limit: 11}
+      - {limit: 13}
+      - {limit: 20}
+      - {limit: 30}
+      - {limit: 100}
+  31:   # Pascal's Triangle: rows 1 (just 1) through 10 (three-digit values)
+    given: [rows]
+    cases:
+      - {rows: 5}
+      - {rows: 1}
+      - {rows: 2}
+      - {rows: 3}
+      - {rows: 4}
+      - {rows: 6}
+      - {rows: 7}
+      - {rows: 8}
+      - {rows: 9}
+      - {rows: 10}
 try-its: {}

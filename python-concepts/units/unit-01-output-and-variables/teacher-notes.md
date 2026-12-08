@@ -50,7 +50,7 @@ are the natural "try it" rungs.
 - **More Practice (Exercises 15–18)** — homework / fast finishers: **Predict the Output** (15:
   `A B`, `x-y-z`, `Go!Now`), **Swap Two Values** (16: pear/plum with a temporary variable), **Fix the
   NameError** (17: `Favorite` vs `favorite`, prints `mango`), **Triple-Quote Cat** (18: `=^.^=` /
-  `(   )` / ` | |`).
+  `(   )` / ` | |`, then the caption line `<name> says hi`, e.g. `Whiskers says hi`).
 - **Challenges (Exercises 19–20)** — optional: reassignment (Two Member Badges) and a two-bug error hunt.
 
 **Real versions.** Every exercise that takes input ends with a **Real version** line; its solution shows
