@@ -9,8 +9,9 @@
  * holds nothing of the book (mastery-island.ts `hasBookProgress`); an import always fetches it.
  */
 
-import { bindIsland, islandData, mapView, type IslandData } from '../lib/mastery-island';
-import { evidenceText, type MasteryProjection } from '../lib/mastery-score';
+import { fillMap } from '../lib/mastery-fill';
+import { bindIsland, islandData } from '../lib/mastery-island';
+import type { MasteryProjection } from '../lib/mastery-score';
 import { sharedProgress } from '../lib/progress';
 
 let projection: Promise<MasteryProjection> | null = null;
@@ -23,26 +24,6 @@ function loadProjection(book: string): Promise<MasteryProjection> {
   return projection;
 }
 
-function fill(section: HTMLElement, data: IslandData): void {
-  // An unread event log leaves the rows with items as they are (mapView).
-  const { evidence, open } = mapView(data);
-  const details = section.querySelector<HTMLDetailsElement>('[data-mastery-details]');
-  if (details && open) details.open = true;
-  for (const row of section.querySelectorAll<HTMLElement>('[data-concept]')) {
-    const e = evidence.get(row.dataset.concept!);
-    if (!e) continue;
-    const { pct, text } = evidenceText(e);
-    const bar = row.querySelector<HTMLProgressElement>('[data-mastery-bar]');
-    const label = row.querySelector<HTMLElement>('[data-mastery-pct]');
-    if (bar) {
-      bar.hidden = pct === null;
-      bar.value = pct ?? 0;
-    }
-    if (label) label.textContent = text;
-    row.dataset.state = e.state;
-  }
-}
-
 function main(): void {
   const section = document.querySelector<HTMLElement>('[data-mastery]');
   if (!section?.dataset.book) return;
@@ -52,7 +33,8 @@ function main(): void {
     apply: (data) => {
       // null: nothing of this book on the device, and the build-time map is already exact (closed,
       // every row "not started" or "no practice yet").
-      if (data) fill(section, data);
+      // Every value first, then the writes (fillMap); bindIsland counts a read as shown once this returns.
+      if (data) fillMap(section, data);
       section.dataset.ready = '';
     },
     fail: (error) => console.warn('py4kids mastery:', error),

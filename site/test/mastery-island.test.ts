@@ -3,8 +3,8 @@
  * skip; mastery-island.ts): with nothing of the book on the device the page load and a back-forward
  * restore skip `/<book>/mastery.json`; a card state, an event of the book, or an unreadable event
  * log fetch it; a progress import always fetches it; on the fetch path the book's events (the items'
- * evidence, plan cases-001 D.5) are read, and a failed read is reported as unread (null) while the
- * cards still render; of overlapping refreshes a read is shown only when newer than the one shown
+ * evidence, plan cases-001 D.5) are read, and a failed events read fails the whole read (never a
+ * mix of one read's cards with another's items); of overlapping refreshes a read is shown only when newer than the one shown
  * (an older read arriving late is dropped), and a newer refresh that fails or never settles blocks
  * nothing. Uses the in-memory store, IndexedDB through
  * fake-indexeddb (the `book` index count), and plain `EventTarget`s for the page.
@@ -13,6 +13,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { PROGRESS_IMPORTED_EVENT } from '../src/lib/dom-events';
 import type { CardState } from '../src/lib/leitner';
+import { fillMap, fillStrip } from '../src/lib/mastery-fill';
 import { bindIsland, hasBookProgress, islandData, mapView, stripView, type IslandData } from '../src/lib/mastery-island';
 import type { MasteryProjection } from '../src/lib/mastery-score';
 import { MemoryProgress, openProgress, type ProgressEvent, type ProgressStore } from '../src/lib/progress';
@@ -24,6 +25,15 @@ const at = '2026-10-07T00:00:00.000Z';
 const card = (book = BOOK): CardState => ({ key: `${book}/unit-03-decisions/lesson/u03l003#predict`, book, box: 2, due: at, updated_at: at });
 const slide = (book = BOOK) => ({ item_key: `${book}/unit-03-decisions/lesson/u03l003#1`, kind: 'slide' as const, result: 'seen' as const, content_hash: HASH });
 const PROJECTION = { book: BOOK, cards: {}, concepts: [], units: {} } as unknown as MasteryProjection;
+
+/** A promise resolved (or rejected) from outside. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((res, rej) => ((resolve = res), (reject = rej)));
+  return { promise, resolve, reject };
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** A projection loader that counts its fetches. */
 function loader(): { load: (book: string) => Promise<MasteryProjection>; fetches: string[] } {
@@ -121,17 +131,20 @@ describe('islandData (the page load may skip the projection; nothing else does)'
     expect((await islandData(store, BOOK, load, true))!.events).toEqual([event]);
   });
 
-  it('a failed events read never hides card progress, and on its own still fetches', async () => {
+  it('a failed "has events" check still fetches (and renders when the log itself reads)', async () => {
+    const store = new MemoryProgress();
+    const event = await store.addEvent(slide());
+    const flaky = Object.assign(Object.create(store) as ProgressStore, { hasEvents: () => Promise.reject(new Error('count failed')) });
+    const { load, fetches } = loader();
+    expect((await islandData(flaky, BOOK, load, true))!.events).toEqual([event]);
+    expect(fetches).toEqual([BOOK]);
+  });
+
+  it('a failed events read fails the whole read (nothing of it is shown)', async () => {
     const withCard = new MemoryProgress();
     await withCard.putCard(card());
-    const a = loader();
-    const data = await islandData(brokenLog(withCard), BOOK, a.load, true);
-    expect(a.fetches).toEqual([BOOK]);
-    expect(data!.states.size).toBe(1);
-    expect(data!.events).toBeNull(); // unread: the views leave item-based rows alone, the cards still render
-    const b = loader();
-    expect(await islandData(brokenLog(new MemoryProgress()), BOOK, b.load, true)).not.toBeNull();
-    expect(b.fetches).toEqual([BOOK]);
+    const { load } = loader();
+    await expect(islandData(brokenLog(withCard), BOOK, load, true)).rejects.toThrow('events: read failed');
   });
 
   it('a failed card read rejects (the island keeps its build-time rows)', async () => {
@@ -142,7 +155,7 @@ describe('islandData (the page load may skip the projection; nothing else does)'
   });
 });
 
-describe('stripView and mapView (an unread event log never downgrades item-based rows)', () => {
+describe('the views and the fills (each read is shown whole)', () => {
   // carded: a card only; looped: an item only; both: a card and an item.
   const ITEM = `${BOOK}/u/exercises/e1`;
   const projection: MasteryProjection = {
@@ -157,9 +170,40 @@ describe('stripView and mapView (an unread event log never downgrades item-based
   const states = new Map([['k', { ...card(), key: 'k', box: 3 }]]);
   const passed = { item_key: ITEM, kind: 'exercise', result: 'pass', revision: 'r1', timestamp: at } as unknown as ProgressEvent;
   const read: IslandData = { projection, states, events: [passed] };
-  const unread: IslandData = { projection, states, events: null };
 
-  it('with the log read: every row, the status, the map open', () => {
+  /** A stand-in element: the attribute it carries (for `[attr]` selectors), its children and the fields the fills write. */
+  class El {
+    dataset: Record<string, string> = {};
+    hidden = true;
+    value = 0;
+    open = false;
+    textContent = '';
+    constructor(readonly attr: string, readonly children: El[] = []) {}
+    querySelectorAll(selector: string): El[] {
+      const attr = selector.slice(1, -1);
+      return this.children.flatMap((c) => [...(c.attr === attr ? [c] : []), ...c.querySelectorAll(selector)]);
+    }
+    querySelector(selector: string): El | null {
+      return this.querySelectorAll(selector)[0] ?? null;
+    }
+  }
+  const BUILT = { state: 'not-started', text: 'not started' };
+  function stripPage(): { strip: HTMLElement; row: (id: string) => El; status: El } {
+    const rows = ['carded', 'looped', 'both'].map((id) => {
+      const row = new El('data-strip-concept', [new El('data-strip-bar'), Object.assign(new El('data-strip-text'), { textContent: BUILT.text })]);
+      row.dataset = { stripConcept: id, state: BUILT.state };
+      return row;
+    });
+    const status = new El('data-unit-status');
+    return {
+      strip: new El('data-concept-strip', [...rows, status]) as unknown as HTMLElement,
+      row: (id) => rows.find((r) => r.dataset.stripConcept === id)!,
+      status,
+    };
+  }
+  const shows = (row: El) => [row.dataset.state, row.querySelector('[data-strip-text]')!.textContent];
+
+  it('stripView / mapView: every row, the status, the map open', () => {
     const strip = stripView(read, 'u');
     expect([...strip.evidence.keys()]).toEqual(['carded', 'looped', 'both']);
     expect(strip.evidence.get('looped')).toEqual({ state: 'percent', share: 1 });
@@ -169,27 +213,58 @@ describe('stripView and mapView (an unread event log never downgrades item-based
     expect(map.open).toBe(true);
   });
 
-  it('with the log unread: only the card-only row is written; the item rows and the status are left alone', () => {
-    const strip = stripView(unread, 'u');
-    expect([...strip.evidence.keys()]).toEqual(['carded']);
-    expect(strip.evidence.get('carded')).toEqual({ state: 'percent', share: 1 });
-    expect(strip.status).toBeNull();
-    const map = mapView(unread);
-    expect([...map.evidence.keys()]).toEqual(['carded']);
-    expect(map.open).toBe(true); // a reviewed card still opens it
-    // Card-only figures for the item rows would have been lower than the truth above.
-    const cardOnly = stripView({ projection, states, events: [] }, 'u').evidence;
-    expect(cardOnly.get('looped')).toEqual({ state: 'not-started' });
-    expect(cardOnly.get('both')).not.toEqual(strip.evidence.get('both'));
+  it('DOM: fillStrip and fillMap write every row and the status line of a read', () => {
+    const page = stripPage();
+    fillStrip(page.strip, 'u', read);
+    expect(['carded', 'looped', 'both'].map((id) => shows(page.row(id)))).toEqual([
+      ['percent', '100%'],
+      ['percent', '100%'],
+      ['percent', '100%'],
+    ]);
+    expect([page.status.hidden, page.status.dataset.state]).toEqual([false, 'done']);
+    const rows = ['carded', 'looped'].map((id) => {
+      const row = new El('data-concept', [new El('data-mastery-bar'), new El('data-mastery-pct')]);
+      row.dataset = { concept: id, state: BUILT.state };
+      return row;
+    });
+    const details = new El('data-mastery-details', rows);
+    fillMap(new El('data-mastery', [details]) as unknown as HTMLElement, read);
+    expect(rows.map((r) => r.dataset.state)).toEqual(['percent', 'percent']);
+    expect(details.open).toBe(true);
   });
 
-  it('a failed log read through islandData gives the unread view', async () => {
-    const store = new MemoryProgress();
-    await store.putCard({ ...card(), key: 'k', box: 3 });
-    const data = await islandData(brokenLog(store), BOOK, async () => projection, true);
-    expect(data!.events).toBeNull();
-    expect([...stripView(data!, 'u').evidence.keys()]).toEqual(['carded']);
-    expect(stripView(data!, 'u').status).toBeNull();
+  it('an events read failing fails the newest read; an older complete read still applies, whole', async () => {
+    const good = new MemoryProgress();
+    await good.putCard({ ...card(), key: 'k', box: 3 });
+    const slow = deferred<MasteryProjection>();
+    const olderRead = () => islandData(good, BOOK, () => slow.promise, false);
+    const newerStore = new MemoryProgress();
+    await newerStore.putCard({ ...card(), key: 'k', box: 1 });
+    const newerRead = () => islandData(brokenLog(newerStore), BOOK, async () => projection, false);
+    let n = 0;
+    const page = stripPage();
+    const failed: string[] = [];
+    let ready = false;
+    const doc = new EventTarget();
+    bindIsland<IslandData | null>(doc, new EventTarget(), {
+      read: () => (n++ === 0 ? olderRead() : newerRead()),
+      apply: (data) => {
+        if (data) fillStrip(page.strip, 'u', data);
+        ready = true;
+      },
+      fail: (error) => failed.push((error as Error).message),
+    });
+    doc.dispatchEvent(new Event(PROGRESS_IMPORTED_EVENT));
+    await settle();
+    expect(failed).toEqual(['events: read failed']);
+    expect(shows(page.row('carded'))).toEqual([BUILT.state, BUILT.text]); // nothing of the failed read
+    expect(ready).toBe(false);
+    slow.resolve(projection);
+    await settle();
+    // The older read, whole: its cards (box 3) on every row, never the newer read's box 1.
+    expect(shows(page.row('carded'))).toEqual(['percent', '100%']);
+    expect(page.row('both').dataset.state).toBe('percent');
+    expect(ready).toBe(true);
   });
 });
 
@@ -201,14 +276,6 @@ describe('bindIsland (which page events refresh, whether they may skip, and whic
     const failed: unknown[] = [];
     return { applied, failed, island: { read, apply: (data: T) => applied.push(data), fail: (error: unknown) => failed.push(error) } };
   }
-  /** A promise resolved (or rejected) from outside. */
-  function deferred<T>() {
-    let resolve!: (value: T) => void;
-    let reject!: (error: unknown) => void;
-    const promise = new Promise<T>((res, rej) => ((resolve = res), (reject = rej)));
-    return { promise, resolve, reject };
-  }
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   it('load and back-forward restore may skip; an import forces a fetch; a plain pageshow does nothing', async () => {
     const doc = new EventTarget();

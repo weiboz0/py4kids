@@ -14,8 +14,9 @@
  *   holds the marked block, when the reading view renders one.
  */
 
-import { bindIsland, islandData, stripView, type IslandData } from '../lib/mastery-island';
-import { evidenceText, UNIT_STATUS_TEXT, type MasteryProjection } from '../lib/mastery-score';
+import { fillStrip } from '../lib/mastery-fill';
+import { bindIsland, islandData } from '../lib/mastery-island';
+import type { MasteryProjection } from '../lib/mastery-score';
 import { sharedProgress } from '../lib/progress';
 
 let projection: Promise<MasteryProjection> | null = null;
@@ -40,30 +41,6 @@ function resolveAnchors(strip: HTMLElement): void {
   }
 }
 
-function fill(strip: HTMLElement, entry: string, data: IslandData): void {
-  // An unread event log leaves the rows with items and the status line as they are (stripView).
-  const { evidence, status: state } = stripView(data, entry);
-  for (const row of strip.querySelectorAll<HTMLElement>('[data-strip-concept]')) {
-    const e = evidence.get(row.dataset.stripConcept!);
-    if (!e) continue;
-    const { pct, text } = evidenceText(e);
-    const bar = row.querySelector<HTMLProgressElement>('[data-strip-bar]');
-    const label = row.querySelector<HTMLElement>('[data-strip-text]');
-    if (bar) {
-      bar.hidden = pct === null;
-      bar.value = pct ?? 0;
-    }
-    if (label) label.textContent = text;
-    row.dataset.state = e.state;
-  }
-  const status = strip.querySelector<HTMLElement>('[data-unit-status]');
-  if (status && state !== null) {
-    status.textContent = UNIT_STATUS_TEXT[state];
-    status.hidden = UNIT_STATUS_TEXT[state] === '';
-    status.dataset.state = state;
-  }
-}
-
 function main(): void {
   const strip = document.querySelector<HTMLElement>('[data-concept-strip]');
   if (!strip) return;
@@ -74,7 +51,8 @@ function main(): void {
     read: async (skipIfEmpty) => islandData(await sharedProgress(), book, loadProjection, skipIfEmpty),
     apply: (data) => {
       // null: nothing of this book on the device, and the build-time rows are already exact.
-      if (data) fill(strip, entry, data);
+      // Every value first, then the writes (fillStrip); bindIsland counts a read as shown once this returns.
+      if (data) fillStrip(strip, entry, data);
       strip.dataset.ready = '';
     },
     fail: (error) => console.warn('py4kids concept strip:', error),
