@@ -1,0 +1,38 @@
+---
+/**
+ * The lesson layout (plan site-ux-001 E.3; design 015 D8), used by the reading view and the
+ * practice page: the page's head (crumbs, title, concept strip, actions), the on-page contents
+ * and the body. At >= 1100 px it is a two-column grid with the contents sticky on the left,
+ * beside the head and body; below that, one column with the contents (a disclosure) between the
+ * head and the body. The grid applies only while the contents column shows (`:has`), so a page
+ * whose contents are hidden (the practice pager before its island runs) lays out as one column.
+ *
+ * Slots: `head`; `toc` (one element carrying `class="lesson-toc-col"`, the grid's left column);
+ * the default slot is the body. `layoutClass` / `layoutData` let the practice page make this
+ * element its pager root (`practice-layout`, `data-practice-layout`).
+ */
+import Base from './Base.astro';
+import type { LoadedBook } from '../lib/bundle';
+import '../styles/lesson-layout.css';
+
+interface Props {
+  title: string;
+  book?: LoadedBook;
+  description?: string;
+  /** Extra classes on the layout element. */
+  layoutClass?: string;
+  /** Extra `data-*` attributes on the layout element. */
+  layoutData?: Record<string, string>;
+}
+
+const { title, book, description, layoutClass, layoutData = {} } = Astro.props;
+const classes = ['lesson-layout', layoutClass].filter(Boolean).join(' ');
+const data = Object.fromEntries(Object.entries(layoutData).map(([k, v]) => [`data-${k}`, v]));
+---
+<Base title={title} book={book} description={description}>
+  <div class={classes} data-lesson-layout {...data}>
+    <div class="lesson-head"><slot name="head" /></div>
+    <slot name="toc" />
+    <div class="lesson-body"><slot /></div>
+  </div>
+</Base>

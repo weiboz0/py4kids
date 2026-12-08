@@ -19,7 +19,7 @@ from tools.books import (
 )
 
 REPO = Path(__file__).resolve().parents[1]
-FLAGS = ("publication", "judge", "patterns", "acsl", "site", "labs")
+FLAGS = ("publication", "judge", "patterns", "acsl", "site", "labs", "teaching_markers")
 
 
 def load_catalog():
@@ -136,6 +136,7 @@ def test_registry_feature_flags_are_booleans():
         "acsl": ["acsl"],
         "site": ["python-projects", "python-concepts", "usaco-bronze", "acsl", "aio-ml", "aio-dl"],
         "labs": ["roar"],
+        "teaching_markers": ["python-concepts"],
     }
 
 
@@ -149,9 +150,13 @@ def test_registry_documents_every_flag():
 
 def test_ci_local_reads_every_flag():
     text = (REPO / "scripts/ci-local.sh").read_text(encoding="utf-8")
-    assert 'for flag in ("publication", "judge", "patterns", "acsl", "site", "labs")' in text
+    assert ('for flag in ("publication", "judge", "patterns", "acsl", "site", "labs", '
+            '"teaching_markers")') in text
     assert 'has_flag acsl "$flags"' in text and "acsl-check" in text
     assert 'has_flag labs "$flags"' in text and "lab-check" in text
+    assert 'has_flag teaching_markers "$flags"' in text and "teaching-check" in text
+    # aio books carry no teaching markers (design 015 D4): step 1 rejects the flag on them.
+    assert '("judge", "patterns", "acsl", "labs", "teaching_markers") if flag in book' in text
 
 
 def test_acsl_is_covered_by_the_id_guards():
@@ -406,7 +411,8 @@ def test_registry_content_model_and_aio_round():
             assert "content_model" not in book and "aio_round" not in book, book_id
             assert content_model(REPO, book_id) == "py4kids" and aio_round(REPO, book_id) is None
             continue
-        assert not any(flag in book for flag in ("judge", "patterns", "acsl", "labs")), book_id
+        assert not any(flag in book for flag in ("judge", "patterns", "acsl", "labs",
+                                                 "teaching_markers")), book_id
         assert book.get("publication") is True, book_id  # aio editions (design 014 D6, plan aio-002)
         assert book.get("site") is True, book_id  # the website (design 014 D7, plan aio-003)
     text = (REPO / "books.yaml").read_text(encoding="utf-8")

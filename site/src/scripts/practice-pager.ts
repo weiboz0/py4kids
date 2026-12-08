@@ -48,8 +48,8 @@ interface Step {
   state: StepStatus;
 }
 
-/** Wide screens: the list is an always-open side column. */
-const WIDE = '(min-width: 62rem)';
+/** Wide screens: the list is an always-open side column (LessonLayout's, plan site-ux-001 E.4). */
+const WIDE = '(min-width: 1100px)';
 /** An intro this short (one block) stays open on later steps (checkpoint rules stay visible). */
 const SHORT_INTRO = 600;
 

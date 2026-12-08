@@ -1,21 +1,28 @@
 ---
 /**
- * The book page's concept mastery map (plan 103 "Mastery map and cards (D8)"). The layout is
- * static (which concepts reach N = 3 attributed cards or items, grouped by category); the
- * mastery island (src/scripts/mastery-map.ts) fills each percentage from the on-device card
- * boxes and `/<book>/mastery.json`. The concept rows sit in a <details>, collapsed until the reader
- * has reviewed a card of this book (the island opens it then), so a fresh book page is not a wall
- * of 0% rows ([fable] content review 1).
+ * The book page's concept map (plan 103 "Mastery map and cards (D8)"; design 015 D5; plan
+ * site-ux-001 Phase F.5). Every concept appears, grouped by registry category (another book's
+ * concepts under "From other books"), with no threshold. Each row links to where the concept is
+ * introduced, the units that practise it, and, per unit, how many of its exercises are attributed
+ * to it (one link to that unit's practice page).
+ *
+ * The layout is static (masteryMap, site/src/lib/mastery.ts); the island
+ * (src/scripts/mastery-map.ts) fills each bar from `/<book>/mastery.json` and the on-device card
+ * boxes, or shows "not started" / "no practice yet". The rows sit in a <details>, collapsed until
+ * the reader has reviewed a card of this book (the island opens it then), so a fresh book page is
+ * not a wall of empty rows ([fable] content review 1).
  */
 import type { LoadedBook } from '../lib/bundle';
-import { masteryMap } from '../lib/mastery';
+import { getBooks } from '../lib/bundle';
+import { mapConceptState, masteryMap } from '../lib/mastery';
+import { NO_PRACTICE_TEXT, NOT_STARTED_TEXT } from '../lib/mastery-score';
 import { deckSummary } from '../lib/cards';
 
 interface Props {
   book: LoadedBook;
 }
 const { book } = Astro.props;
-const map = masteryMap(book);
+const map = masteryMap(book, { books: getBooks() });
 const hasCards = deckSummary(book).total > 0;
 const conceptCount = map.groups.reduce((n, g) => n + g.concepts.length, 0);
 const label = (category: string) => {
@@ -28,6 +35,7 @@ const label = (category: string) => {
     <h2 id="mastery-heading">Concept mastery</h2>
     <p>
       The share of each concept's quiz cards you know well (answered right twice, at least a day apart).
+      A concept with no quiz card yet shows "{NO_PRACTICE_TEXT}".
       {hasCards && <> Practise with the <a href={`/${book.id}/cards/`}>quiz cards</a>.</>}
     </p>
     <details class="mastery-details" data-mastery-details>
@@ -37,16 +45,35 @@ const label = (category: string) => {
         <h3>{label(group.category)}</h3>
         <ul class="mastery-list">
           {group.concepts.map((c) => (
-            <li class="mastery-row" data-concept={c.id}>
-              <span class="mastery-name">{c.name}</span>
-              {c.mode === 'percent' ? (
+            <li class="mastery-row" data-concept={c.id} data-state={mapConceptState(c)}>
+              <div class="mastery-head">
+                <span class="mastery-name">{c.name}</span>
                 <span class="mastery-value">
-                  <progress max="100" value="0" aria-label={`${c.name}: mastery`} data-mastery-bar></progress>
-                  <span data-mastery-pct>0%</span>
+                  <progress max="100" value="0" aria-label={`${c.name}: mastery`} data-mastery-bar hidden></progress>
+                  <span data-mastery-pct>{mapConceptState(c) === 'no-practice' ? NO_PRACTICE_TEXT : NOT_STARTED_TEXT}</span>
                 </span>
-              ) : (
-                <span class="mastery-value mastery-practice">practice in exercises</span>
-              )}
+              </div>
+              <ul class="mastery-links">
+                {c.introduced && (
+                  <li>Introduced in <a href={c.introduced.href} data-mastery-introduced>{c.introduced.label}</a></li>
+                )}
+                {c.practisedIn.length > 0 && (
+                  <li data-mastery-practised>
+                    Practised in{' '}
+                    {c.practisedIn.map((p, i) => (
+                      <>{i > 0 && ', '}<a href={p.href}>{p.label}</a></>
+                    ))}
+                  </li>
+                )}
+                {c.exercises.length > 0 && (
+                  <li data-mastery-exercises>
+                    Exercises:{' '}
+                    {c.exercises.map((g, i) => (
+                      <>{i > 0 && ', '}<a href={g.practice.href}>{g.practice.label}: {g.count} {g.count === 1 ? 'exercise' : 'exercises'}<span class="visually-hidden"> on {c.name}</span></a></>
+                    ))}
+                  </li>
+                )}
+              </ul>
             </li>
           ))}
         </ul>

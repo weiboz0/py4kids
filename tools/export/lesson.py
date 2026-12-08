@@ -11,6 +11,7 @@ The blocks follow the publisher (`tools/publish.py`), so web and print agree:
 - Lesson asset listings (`asset_blocks`' `asset listing` records) are `program` blocks keyed
   `…/<cell_id>#asset:<name>`.
 - Code cells take their type from `route_code` (`ROUTE_TYPES`); an unknown route fails.
+- A cell's `metadata.teaches` (design 015 D4; schema 2.1.0) is copied to its first block's `teaches`.
 
 Every executed code cell is probed (`tools/export/probe.py`). A probe `error` or `timeout` is
 reported in `Lesson.probes` (a site-check FAIL) and the block carries `probe: null`.
@@ -145,6 +146,29 @@ def _code_block(cell, key: str, route: str) -> dict:
     return block
 
 
+def _copy_teaches(cells, blocks: list[dict], keys: dict[str, str]) -> list[str]:
+    """Copy each cell's `metadata.teaches` (design 015 D4) to that cell's first block, as is.
+
+    A cell's blocks are keyed `<cell key>` or `<cell key>#<part>`, in order. A malformed marker, or
+    one on a cell that exports no block, is a `FAIL:` finding (site-check fails on it)."""
+    findings = []
+    for cell in cells:
+        if "teaches" not in cell.metadata:
+            continue
+        key = keys[cell.id]
+        value = cell.metadata["teaches"]
+        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+            findings.append(f"FAIL: {key}: metadata.teaches must be a list of concept ids")
+            continue
+        first = next((block for block in blocks
+                      if block["key"] == key or block["key"].startswith(key + "#")), None)
+        if first is None:
+            findings.append(f"FAIL: {key}: metadata.teaches is on a cell that exports no block")
+            continue
+        first["teaches"] = list(value)
+    return findings
+
+
 def lesson_export(root: Path, book: str, entry_dir: Path, *, probe: bool = True,
                   timeout_s: float = 20, registry: Registry | None = None) -> Lesson:
     """Export `entry_dir/lesson.ipynb` as blocks. `probe=False` skips the probe (`probe: null`)."""
@@ -225,6 +249,7 @@ def lesson_export(root: Path, book: str, entry_dir: Path, *, probe: bool = True,
                 block["files"] = _bundle_paths(entry, named_files(analyse(cell.source).files,
                                                                   tracked))
             blocks.append(block)
+    findings += _copy_teaches(cells, blocks, keys)
     unattributed = [b["key"] for b in blocks if b["type"] in CODE_TYPES and not b["concepts"]]
     return Lesson(
         title=title,

@@ -1,6 +1,6 @@
 {
  "cards": [],
- "entry": {"id": "checkpoint-01-demo", "kind": "checkpoint", "title": "Checkpoint 1 — Demo"},
+ "entry": {"concepts": {"introduces": [], "practices": ["print", "variables"]}, "id": "checkpoint-01-demo", "kind": "checkpoint", "title": "Checkpoint 1 — Demo"},
  "files": [],
  "intro": [{"concepts": [], "files": [], "key": "demo/checkpoint-01-demo/checkpoint/c0", "md": "Answer every question.", "needs_prelude": false, "prelude": [], "probe": null, "tags": [], "type": "prose"}],
  "items": [
@@ -23,5 +23,5 @@
  ],
  "lesson": null,
  "outro": [],
- "schema_version": "2.0.0"
+ "schema_version": "2.1.0"
 }

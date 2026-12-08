@@ -1,0 +1,59 @@
+---
+/**
+ * The concept strip under an entry's title (design 015 D5; plan site-ux-001 Phase F.3): a row per
+ * concept the entry introduces (name, a <progress> bar, its percentage, "not started" or "no
+ * practice yet", and a link to where it is taught), then the concepts it practises, smaller.
+ *
+ * The rows and their links are static (unitStrip, site/src/lib/mastery.ts). The island
+ * (src/scripts/concept-strip.ts) fills each bar from the on-device Leitner boxes over the entry's
+ * own cards, on every page load and after a progress import. Without script a row shows "no
+ * practice yet" (no attributed card) or "not started".
+ */
+import type { LoadedBook } from '../lib/bundle';
+import { getBooks } from '../lib/bundle';
+import { stripRowState, unitStrip, type StripRow } from '../lib/mastery';
+import { NO_PRACTICE_TEXT, NOT_STARTED_TEXT } from '../lib/mastery-score';
+import '../styles/progress.css';
+
+interface Props {
+  book: LoadedBook;
+  entryId: string;
+}
+const { book, entryId } = Astro.props;
+const rows = unitStrip(book, entryId, { books: getBooks() });
+const introduced = rows.filter((r) => r.role === 'introduces');
+const practised = rows.filter((r) => r.role === 'practices');
+const groups: { role: StripRow['role']; label: string; rows: StripRow[] }[] = [
+  { role: 'introduces', label: 'Concepts introduced here', rows: introduced },
+  { role: 'practices', label: 'Also practised', rows: practised },
+];
+const linkText = (row: StripRow) => (row.role === 'introduces' ? 'Where it is taught' : `Taught in ${row.anchor!.label}`);
+---
+{rows.length > 0 && (
+  <section class="concept-strip" aria-label="Concept progress" data-concept-strip data-book={book.id} data-entry={entryId}>
+    {groups.filter((g) => g.rows.length > 0).map((g) => (
+      <div class={`strip-group strip-${g.role}`}>
+        <p class="strip-label">{g.label}</p>
+        <ul class="strip-list">
+          {g.rows.map((row) => (
+            <li class="strip-row" data-strip-concept={row.id} data-strip-role={row.role} data-state={stripRowState(row)}>
+              <span class="strip-name">{row.name}</span>
+              <span class="strip-value">
+                <progress max="100" value="0" aria-label={`${row.name}: progress`} data-strip-bar hidden></progress>
+                <span data-strip-text>{stripRowState(row) === 'no-practice' ? NO_PRACTICE_TEXT : NOT_STARTED_TEXT}</span>
+              </span>
+              {row.anchor && (
+                <a class="strip-link" href={row.anchor.href} data-teaches-key={row.anchor.teachesKey}>
+                  {linkText(row)}<span class="visually-hidden">: {row.name}</span>
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </section>
+)}
+<script>
+  import '../scripts/concept-strip.ts';
+</script>

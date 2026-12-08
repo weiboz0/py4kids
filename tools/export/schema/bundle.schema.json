@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "py4kids/bundle/2.0.0",
+ "$id": "py4kids/bundle/2.1.0",
  "title": "py4kids site content bundle",
  "description": "A file of a site bundle (design 012 D3; plan 101): book.json or an entry file. Validate one kind with $defs/book_file or $defs/entry_file.",
  "oneOf": [
@@ -29,6 +29,11 @@
    "type": "string",
    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
    "description": "A concept id from the book's registry (D11)."
+  },
+  "concept_ref": {
+   "type": "string",
+   "pattern": "^([a-z0-9]+(-[a-z0-9]+)*:)?[a-z0-9]+(-[a-z0-9]+)*$",
+   "description": "A concept id of the book's registry, or a qualified `<book>:<id>` naming another book's registry entry (schema 2.1.0: a contest book's foreign id, an aio import)."
   },
   "division_id": {
    "type": "string",
@@ -241,6 +246,15 @@
       "$ref": "#/$defs/concept_id"
      },
      "uniqueItems": true
+    },
+    "teaches": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/concept_id"
+     },
+     "minItems": 1,
+     "uniqueItems": true,
+     "description": "The concepts whose teaching this block begins: its source cell's `metadata.teaches` (design 015 D4), on the cell's first block only (schema 2.1.0)."
     },
     "probe": {
      "enum": [
@@ -1194,7 +1208,7 @@
    "description": "book.json: the book manifest.",
    "properties": {
     "schema_version": {
-     "const": "2.0.0"
+     "const": "2.1.0"
     },
     "book": {
      "type": "object",
@@ -1451,7 +1465,7 @@
    "description": "entries/<entry-id>.json: one unit, checkpoint or project.",
    "properties": {
     "schema_version": {
-     "const": "2.0.0"
+     "const": "2.1.0"
     },
     "entry": {
      "type": "object",
@@ -1464,6 +1478,31 @@
       },
       "title": {
        "type": "string"
+      },
+      "concepts": {
+       "type": "object",
+       "description": "The entry manifest's concept lists (schema 2.1.0): a unit's `introduces` and `practices`; a checkpoint's or project's `practices` (its `introduces` is empty); an aio unit's `concepts_taught` and `concepts_used`. A foreign id is qualified.",
+       "properties": {
+        "introduces": {
+         "type": "array",
+         "items": {
+          "$ref": "#/$defs/concept_ref"
+         },
+         "uniqueItems": true
+        },
+        "practices": {
+         "type": "array",
+         "items": {
+          "$ref": "#/$defs/concept_ref"
+         },
+         "uniqueItems": true
+        }
+       },
+       "required": [
+        "introduces",
+        "practices"
+       ],
+       "additionalProperties": false
       }
      },
      "required": [

@@ -75,7 +75,9 @@ def test_export_layout_fixture_book(site_root, tmp_path):
     assert {c["id"] for c in book["concepts"]} >= {"print", "for-loop"}
 
     unit = json.loads(files["entries/unit-01-demo.json"])
-    assert unit["entry"] == {"id": "unit-01-demo", "kind": "unit", "title": "Unit 1 — Demo"}
+    assert unit["entry"] == {"id": "unit-01-demo", "kind": "unit", "title": "Unit 1 — Demo",
+                             "concepts": {"introduces": ["print", "for-loop", "def-function"],
+                                          "practices": ["range-function"]}}
     blocks = unit["lesson"]["blocks"]
     assert blocks[0]["type"] == "opener" and blocks[1]["type"] == "goals"
     program = [b for b in blocks if b["type"] == "program"]

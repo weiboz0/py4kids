@@ -1,0 +1,194 @@
+/* The sectioned reading view (plan site-ux-001 D.3; design 015 D7): the opening, lesson bands,
+   concept cards, concept chips, teaching-step badges and the panels' own colours. Tokens follow
+   global.css's light/dark pattern: light on :root, dark under prefers-color-scheme unless the
+   reader chose light, and dark when the reader chose dark. */
+
+:root {
+  --section-accent: #0a58ca;
+  --band-bg: #f1f5fb;
+  --band-edge: #c5d3ea;
+  --band-title: #0f2f5c;
+  --card-bg: #ffffff;
+  --card-edge: #d3d9e3;
+  --card-label: #1f4f8f;
+  --chip-bg: #e3edfc;
+  --chip-text: #163d73;
+  --chip-edge: #a9c2ea;
+  --step-bg: #0a58ca;
+  --step-text: #ffffff;
+  --step-line: #a9c2ea;
+  --panel-tryit-sx: #f4f0fc;
+  --panel-tryit-sx-edge: #a28ad8;
+  --label-tryit-sx: #573a9e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --section-accent: #7cb2ff;
+    --band-bg: #1a212c;
+    --band-edge: #33435c;
+    --band-title: #d6e5fb;
+    --card-bg: #181b20;
+    --card-edge: #3a414b;
+    --card-label: #9cc2f5;
+    --chip-bg: #1f2e45;
+    --chip-text: #cfe1fb;
+    --chip-edge: #3e5a88;
+    --step-bg: #7cb2ff;
+    --step-text: #0b1220;
+    --step-line: #3e5a88;
+    --panel-tryit-sx: #221c31;
+    --panel-tryit-sx-edge: #6a58a0;
+    --label-tryit-sx: #cdbcf7;
+  }
+}
+
+:root[data-theme='dark'] {
+  --section-accent: #7cb2ff;
+  --band-bg: #1a212c;
+  --band-edge: #33435c;
+  --band-title: #d6e5fb;
+  --card-bg: #181b20;
+  --card-edge: #3a414b;
+  --card-label: #9cc2f5;
+  --chip-bg: #1f2e45;
+  --chip-text: #cfe1fb;
+  --chip-edge: #3e5a88;
+  --step-bg: #7cb2ff;
+  --step-text: #0b1220;
+  --step-line: #3e5a88;
+  --panel-tryit-sx: #221c31;
+  --panel-tryit-sx-edge: #6a58a0;
+  --label-tryit-sx: #cdbcf7;
+}
+
+/* In-page anchors land with a little room above. */
+.lesson-band,
+.concept-card,
+.lesson-part-title {
+  scroll-margin-top: 1rem;
+}
+
+/* The opening: the unit's introduction, no card chrome. */
+.lesson-opening {
+  margin: 0 0 1.5rem;
+}
+
+/* A lesson band: a full-width header, then its cards. */
+.lesson-band {
+  margin: 2rem 0 0;
+}
+
+.band-header {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem 0.25rem;
+  border: 1px solid var(--band-edge);
+  border-left: 6px solid var(--section-accent);
+  border-radius: 8px;
+  background: var(--band-bg);
+}
+
+.band-header h2,
+.band-header .lesson-part-title {
+  margin: 0 0 0.5rem;
+  color: var(--band-title);
+  line-height: 1.25;
+}
+
+.band-header > .block {
+  margin: 0;
+}
+
+/* A concept card: a bordered section with an accent rule. */
+.concept-card {
+  position: relative;
+  margin: 0 0 1.25rem;
+  padding: 0.6rem 1rem 0.4rem;
+  border: 1px solid var(--card-edge);
+  border-top: 4px solid var(--card-edge);
+  border-radius: 8px;
+  background: var(--card-bg);
+}
+
+.concept-card.is-concept {
+  border-top-color: var(--section-accent);
+}
+
+.concept-card > .block:first-child > h3:first-child,
+.concept-card > .card-meta + .block > h3:first-child,
+.concept-card > .block:first-child > h2:first-child,
+.concept-card > .card-meta + .block > h2:first-child {
+  margin-top: 0.25rem;
+}
+
+/* The "Concept" label and its chips. */
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  margin: 0.25rem 0 0.25rem;
+}
+
+.card-label {
+  color: var(--card-label);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.concept-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.concept-chip {
+  padding: 0.05rem 0.55rem;
+  border: 1px solid var(--chip-edge);
+  border-radius: 999px;
+  background: var(--chip-bg);
+  color: var(--chip-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Teaching steps: a badge, joined to the next step by a vertical connector. */
+.lesson p.step {
+  position: relative;
+  padding-left: 1.1rem;
+  border-left: 3px solid var(--step-line);
+}
+
+.step-badge {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0 0.55rem;
+  border-radius: 999px;
+  background: var(--step-bg);
+  color: var(--step-text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+/* Panels: Try it gets its own colour, apart from "You will learn". */
+.lesson .panel-tryit {
+  background: var(--panel-tryit-sx);
+  border-color: var(--panel-tryit-sx-edge);
+}
+
+.lesson .panel-tryit > .panel-label {
+  color: var(--label-tryit-sx);
+}
+
+@media print {
+  .concept-card,
+  .band-header {
+    break-inside: avoid-page;
+  }
+}

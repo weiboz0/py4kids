@@ -1,50 +1,78 @@
 /**
- * The concept mastery map (design 012 D8; plan 103 "Mastery map and cards").
+ * Concept progress at build time (design 012 D8; design 015 D5; plan site-ux-001 Phase F): the
+ * book page's map, each entry's concept strip, and the islands' projection `/<book>/mastery.json`.
  *
  * - Attribution: a predict card counts toward its lesson block's `concepts`, a concept card
  *   toward its `concept`, an item toward its `concepts`.
- * - Weighting: a card attributed to k distinct concepts adds 1/k to each, so one card carrying
- *   17 concept ids cannot move 17 concepts at full weight. A concept's mastery is the weighted
- *   share of its cards in Leitner box >= 3.
- * - A concept appears only with at least `MIN_ATTRIBUTED` (N = 3) attributed cards or items
- *   (a plain count). One that reaches N without any card shows "practice in exercises"
- *   (part C adds item results).
- * - Concepts are grouped by registry `category`, in registry order.
- *
- * The attribution is static, so the map's layout is rendered at build time; the island computes
- * the percentages from the on-device card boxes and the `MasteryProjection`.
+ * - Every concept appears: the registry's, and every concept an entry's `concepts` names
+ *   (a qualified `<book>:<id>` is named and linked from that book). There is no threshold and
+ *   no mode filter (design 015 D5).
+ * - Evidence is card evidence only in this plan (exercise evidence arrives with cases-001). The
+ *   score itself lives in `mastery-score.ts`, which the islands import; this module is build-time
+ *   only (it reads the glossary and practice-page anchors).
  */
 
 import type { LoadedBook } from './bundle';
-import { blocksByKey } from './lesson-blocks';
-import { boxOf, KNOWN_BOX, type CardState } from './leitner';
-import type { ConceptId } from './types';
+import { glossaryAnchors, glossaryHref } from './book-page';
+import { bookHref } from './catalog';
+import { blocksByKey, lessonBlocks } from './lesson-blocks';
+import type { MasteryProjection } from './mastery-score';
+import { contentModel, lessonTree, type LessonTree } from './sections';
+import type { ConceptId, ConceptRef, EntryId } from './types';
 
-export const MIN_ATTRIBUTED = 3;
+export { conceptMastery, type MasteryProjection } from './mastery-score';
 
-export interface MapConcept {
-  id: ConceptId;
-  name: string;
-  cards: number;
-  items: number;
-  /** `percent`: has cards, so a percentage; `practice`: reaches N only through items. */
-  mode: 'percent' | 'practice';
+/** The heading of the map group for concepts owned by another book. */
+export const OTHER_BOOKS_GROUP = 'From other books';
+/** The heading of the map group for an unqualified entry concept missing from the registry. */
+export const UNREGISTERED_GROUP = 'Other';
+
+/** A teaching link. `teachesKey`: the marked block, when the link targets a teaching marker. */
+export interface TeachingLink {
+  href: string;
+  label: string;
+  /** The marked block's key; the strip island resolves it to its section's id on the same page. */
+  teachesKey?: string;
 }
 
-export interface MasteryMap {
-  groups: { category: string; concepts: MapConcept[] }[];
+/** The section id (band or card) holding a marked block on its entry's reading view, or null. */
+export type SectionAnchorOf = (book: LoadedBook, entryId: EntryId, blockKey: string) => string | null;
+
+export interface ConceptOptions {
+  /** Every loaded book, for qualified ids (defaults to the book alone). */
+  books?: readonly LoadedBook[];
+  /** Defaults to `sectionAnchor` (the reading view's own section tree). */
+  sectionAnchor?: SectionAnchorOf;
 }
 
-/** The island's projection (`/<book>/mastery.json`): each card's concepts, for shown concepts. */
-export interface MasteryProjection {
-  book: string;
-  /** card key -> every distinct concept the card is attributed to (k = its length). */
-  cards: Record<string, ConceptId[]>;
-  /** The concepts shown with a percentage. */
-  concepts: ConceptId[];
-}
+const trees = new WeakMap<LoadedBook, Map<EntryId, LessonTree | null>>();
+
+/**
+ * The id of the band or card holding a block, from the same section tree the reading view
+ * renders (`site/src/lib/sections.ts`), so the anchor is the rendered section's id. Null when the
+ * lesson renders flat or the block is in its opening.
+ */
+export const sectionAnchor: SectionAnchorOf = (book, entryId, blockKey) => {
+  let byEntry = trees.get(book);
+  if (!byEntry) trees.set(book, (byEntry = new Map()));
+  if (!byEntry.has(entryId)) {
+    const lesson = book.entries.find((e) => e.record.id === entryId)?.data.lesson;
+    byEntry.set(entryId, lesson ? lessonTree(lesson, contentModel(book)) : null);
+  }
+  const tree = byEntry.get(entryId);
+  if (!tree || tree.flat) return null;
+  const has = (blocks: readonly { key: string }[]) => blocks.some((b) => b.key === blockKey);
+  for (const band of tree.bands) {
+    if (band.heading?.key === blockKey || has(band.lead)) return band.id;
+    for (const card of band.cards) if (has(card.blocks)) return card.id;
+  }
+  return null;
+};
 
 const distinct = <T>(values: readonly T[]): T[] => [...new Set(values)];
+
+// ---------------------------------------------------------------------------------------------
+// Attribution
 
 /** Each card's concepts and each concept's item count, from the bundle. */
 export function attribution(book: LoadedBook): { cards: Map<string, ConceptId[]>; items: Map<ConceptId, number> } {
@@ -61,62 +89,240 @@ export function attribution(book: LoadedBook): { cards: Map<string, ConceptId[]>
   return { cards, items };
 }
 
-function counts(cards: Map<string, ConceptId[]>): Map<ConceptId, number> {
+// ---------------------------------------------------------------------------------------------
+// Concept references
+
+const QUALIFIED = /^([a-z0-9][a-z0-9-]*):(.+)$/;
+
+export interface ResolvedConcept {
+  /** The reference as the entry names it. */
+  id: ConceptRef;
+  /** The book that owns the concept. */
+  bookId: string;
+  /** Its id in that book's registry. */
+  localId: ConceptId;
+  name: string;
+  /** The owning book, when it is loaded. */
+  owner: LoadedBook | undefined;
+}
+
+/** A concept reference's owning book, registry id and name. */
+export function resolveConcept(ref: ConceptRef, book: LoadedBook, books: readonly LoadedBook[] = [book]): ResolvedConcept {
+  const match = QUALIFIED.exec(ref);
+  const bookId = match ? match[1]! : book.id;
+  const localId = match ? match[2]! : ref;
+  const owner = bookId === book.id ? book : books.find((b) => b.id === bookId);
+  const name = owner?.book.concepts.find((c) => c.id === localId)?.name ?? localId;
+  return { id: ref, bookId, localId, name, owner };
+}
+
+export const entryLabel = (book: LoadedBook, entryId: EntryId): string => {
+  const record = book.book.entries.find((r) => r.id === entryId);
+  if (!record) return entryId;
+  const kind = { unit: 'Unit', checkpoint: 'Checkpoint', project: 'Project', mocktest: 'Mock test' }[record.kind];
+  if (record.number === null) return record.title;
+  // A title that already names its kind and number ("Unit 1 — Reading the Input", "Checkpoint 01: …") is used as is.
+  if (new RegExp(`^${kind}\\s+0*${record.number}\\b`, 'i').test(record.title)) return record.title;
+  return `${kind} ${record.number}: ${record.title}`;
+};
+
+const entryHref = (bookId: string, entryId: EntryId) => `${bookHref(bookId)}${entryId}/`;
+
+/** The entries of a book that introduce a concept (by its registry id), in syllabus order. */
+function introducingEntries(book: LoadedBook, localId: ConceptId): EntryId[] {
+  return book.entries.filter((e) => e.data.entry.concepts?.introduces.includes(localId)).map((e) => e.record.id);
+}
+
+/**
+ * A concept's teaching link: the marked card's or band's anchor; else its introducing unit's page
+ * (in the named book, for a qualified id); else the owning book's glossary entry; else null. It
+ * never invents an introduction.
+ */
+export function teachingLink(concept: ResolvedConcept, options: ConceptOptions = {}): TeachingLink | null {
+  const owner = concept.owner;
+  if (!owner) return null;
+  const introducers = introducingEntries(owner, concept.localId);
+  // The marker: in an introducing entry first, then anywhere in the owning book.
+  const order = [
+    ...introducers.map((id) => owner.entries.find((e) => e.record.id === id)!),
+    ...owner.entries.filter((e) => !introducers.includes(e.record.id)),
+  ];
+  for (const entry of order) {
+    const marked = lessonBlocks(entry.data.lesson).find((b) => b.teaches?.includes(concept.localId));
+    if (!marked) continue;
+    const anchor = (options.sectionAnchor ?? sectionAnchor)(owner, entry.record.id, marked.key);
+    const base = entryHref(owner.id, entry.record.id);
+    return { href: anchor ? `${base}#${anchor}` : base, label: entryLabel(owner, entry.record.id), teachesKey: marked.key };
+  }
+  if (introducers.length > 0) {
+    return { href: entryHref(owner.id, introducers[0]!), label: entryLabel(owner, introducers[0]!) };
+  }
+  const index = owner.book.glossary.findIndex((t) => t.concept === concept.localId);
+  if (index >= 0) return { href: `${glossaryHref(owner.id)}#${glossaryAnchors(owner)[index]}`, label: 'Glossary' };
+  return null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The unit strip
+
+export interface StripRow extends Omit<ResolvedConcept, 'owner'> {
+  role: 'introduces' | 'practices';
+  anchor: TeachingLink | null;
+  /** The entry's own cards attributed to the concept (its unit-scoped evidence). */
+  cards: string[];
+}
+
+/** An entry's cards attributed to a concept reference (a qualified ref matches only itself). */
+function unitCards(book: LoadedBook, entryId: EntryId, cards: Map<string, ConceptId[]>): Map<ConceptRef, string[]> {
+  const out = new Map<ConceptRef, string[]>();
+  const entry = book.entries.find((e) => e.record.id === entryId);
+  for (const card of entry?.data.cards ?? []) {
+    for (const id of cards.get(card.key) ?? []) {
+      const list = out.get(id);
+      if (list) list.push(card.key);
+      else out.set(id, [card.key]);
+    }
+  }
+  return out;
+}
+
+/** The concepts of an entry's strip: its `introduces`, then its `practices` (each once). */
+function stripRefs(book: LoadedBook, entryId: EntryId): { id: ConceptRef; role: StripRow['role'] }[] {
+  const concepts = book.entries.find((e) => e.record.id === entryId)?.data.entry.concepts;
+  if (!concepts) return [];
+  const introduces = distinct(concepts.introduces);
+  const practices = distinct(concepts.practices).filter((id) => !introduces.includes(id));
+  return [...introduces.map((id) => ({ id, role: 'introduces' as const })), ...practices.map((id) => ({ id, role: 'practices' as const }))];
+}
+
+/** The strip under an entry's title (build time): a row per introduced, then practised, concept. */
+export function unitStrip(book: LoadedBook, entryId: EntryId, options: ConceptOptions = {}): StripRow[] {
+  if (!book.entries.some((e) => e.record.id === entryId)) throw new Error(`${book.id}: no entry ${entryId}`);
+  const books = options.books ?? [book];
+  const byConcept = unitCards(book, entryId, attribution(book).cards);
+  return stripRefs(book, entryId).map(({ id, role }) => {
+    const concept = resolveConcept(id, book, books);
+    const { owner: _owner, ...named } = concept;
+    return { ...named, role, anchor: teachingLink(concept, options), cards: byConcept.get(id) ?? [] };
+  });
+}
+
+/**
+ * A strip row's build-time state: what the island shows on a device with no progress for the book
+ * (`unitEvidence` with no card state), so it may skip the projection then (mastery-island.ts).
+ */
+export function stripRowState(row: Pick<StripRow, 'cards'>): 'no-practice' | 'not-started' {
+  return row.cards.length === 0 ? 'no-practice' : 'not-started';
+}
+
+// ---------------------------------------------------------------------------------------------
+// The book map
+
+export interface MapLink {
+  href: string;
+  label: string;
+}
+
+export interface MapConcept {
+  id: ConceptRef;
+  name: string;
+  cards: number;
+  items: number;
+  /** Where it is introduced (its teaching anchor), or null. */
+  introduced: TeachingLink | null;
+  /** The entries whose `concepts.practices` name it. */
+  practisedIn: MapLink[];
+  /** Per unit with exercises attributed to it: the unit's practice page and how many. */
+  exercises: { practice: MapLink; count: number }[];
+}
+
+export interface MasteryMap {
+  groups: { category: string; concepts: MapConcept[] }[];
+}
+
+/** A map row's build-time state: `bookEvidence` with no card state (see stripRowState). */
+export function mapConceptState(c: Pick<MapConcept, 'cards'>): 'no-practice' | 'not-started' {
+  return c.cards === 0 ? 'no-practice' : 'not-started';
+}
+
+/** Every concept of the book: the registry's in order, then others named by entries' `concepts`. */
+export function bookConcepts(book: LoadedBook): ConceptRef[] {
+  const out = book.book.concepts.map((c) => c.id);
+  const seen = new Set(out);
+  for (const { data } of book.entries) {
+    const concepts = data.entry.concepts;
+    if (!concepts) continue;
+    for (const id of [...concepts.introduces, ...concepts.practices]) {
+      if (!seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+      }
+    }
+  }
+  return out;
+}
+
+function cardCounts(cards: Map<string, ConceptId[]>): Map<ConceptId, number> {
   const out = new Map<ConceptId, number>();
   for (const concepts of cards.values()) for (const id of concepts) out.set(id, (out.get(id) ?? 0) + 1);
   return out;
 }
 
-/** The book page's mastery map layout (build time). */
-export function masteryMap(book: LoadedBook): MasteryMap {
+/** The book page's map layout (build time): every concept, grouped by registry category. */
+export function masteryMap(book: LoadedBook, options: ConceptOptions = {}): MasteryMap {
+  const books = options.books ?? [book];
   const { cards, items } = attribution(book);
-  const cardCounts = counts(cards);
+  const counts = cardCounts(cards);
+  const categories = new Map(book.book.concepts.map((c) => [c.id, c.category]));
+
+  // Practising entries and attributed unit exercises, per concept.
+  const practisedIn = new Map<ConceptRef, MapLink[]>();
+  const exercises = new Map<ConceptRef, { practice: MapLink; count: number }[]>();
+  for (const { record, data } of book.entries) {
+    const entry = { href: entryHref(book.id, record.id), label: entryLabel(book, record.id) };
+    for (const id of distinct(data.entry.concepts?.practices ?? [])) practisedIn.set(id, [...(practisedIn.get(id) ?? []), entry]);
+    if (record.kind !== 'unit') continue;
+    const practice = { href: `${entryHref(book.id, record.id)}practice/`, label: entry.label };
+    const counts = new Map<ConceptRef, number>();
+    for (const item of data.items) for (const id of distinct(item.concepts)) counts.set(id, (counts.get(id) ?? 0) + 1);
+    for (const [id, count] of counts) exercises.set(id, [...(exercises.get(id) ?? []), { practice, count }]);
+  }
+
   const groups: MasteryMap['groups'] = [];
-  for (const concept of book.book.concepts) {
-    const nCards = cardCounts.get(concept.id) ?? 0;
-    const nItems = items.get(concept.id) ?? 0;
-    if (nCards + nItems < MIN_ATTRIBUTED) continue;
-    let group = groups.find((g) => g.category === concept.category);
+  for (const id of bookConcepts(book)) {
+    const concept = resolveConcept(id, book, books);
+    const category = categories.get(id) ?? (concept.bookId !== book.id ? OTHER_BOOKS_GROUP : UNREGISTERED_GROUP);
+    let group = groups.find((g) => g.category === category);
     if (!group) {
-      group = { category: concept.category, concepts: [] };
+      group = { category, concepts: [] };
       groups.push(group);
     }
-    group.concepts.push({ id: concept.id, name: concept.name, cards: nCards, items: nItems, mode: nCards > 0 ? 'percent' : 'practice' });
+    group.concepts.push({
+      id,
+      name: concept.name,
+      cards: counts.get(id) ?? 0,
+      items: items.get(id) ?? 0,
+      introduced: teachingLink(concept, options),
+      practisedIn: practisedIn.get(id) ?? [],
+      exercises: exercises.get(id) ?? [],
+    });
   }
+  // The foreign and unregistered groups after the registry's categories.
+  const rank = (c: string) => (c === OTHER_BOOKS_GROUP ? 1 : c === UNREGISTERED_GROUP ? 2 : 0);
+  groups.sort((a, b) => rank(a.category) - rank(b.category));
   return { groups };
 }
 
-/** The mastery island's projection (build time). */
+/** The islands' projection (build time): every card, every concept, each entry's strip cards. */
 export function masteryProjection(book: LoadedBook): MasteryProjection {
-  const shown = masteryMap(book).groups.flatMap((g) => g.concepts.filter((c) => c.mode === 'percent').map((c) => c.id));
-  const wanted = new Set(shown);
-  const cards: Record<string, ConceptId[]> = {};
-  for (const [key, concepts] of attribution(book).cards) {
-    if (concepts.some((id) => wanted.has(id))) cards[key] = concepts;
+  const { cards: attributed } = attribution(book);
+  const cards: Record<string, ConceptId[]> = Object.fromEntries(attributed);
+  const units: MasteryProjection['units'] = {};
+  for (const { record } of book.entries) {
+    const refs = stripRefs(book, record.id);
+    if (refs.length === 0) continue;
+    const byConcept = unitCards(book, record.id, attributed);
+    units[record.id] = Object.fromEntries(refs.map(({ id }) => [id, byConcept.get(id) ?? []]));
   }
-  return { book: book.id, cards, concepts: shown };
-}
-
-/**
- * Each shown concept's mastery in [0, 1]: the 1/k-weighted share of its cards in box >= 3.
- * A card never reviewed counts as box 1.
- */
-export function conceptMastery(projection: MasteryProjection, states: Map<string, CardState>): Map<ConceptId, number> {
-  const known = new Map<ConceptId, number>();
-  const total = new Map<ConceptId, number>();
-  for (const [key, concepts] of Object.entries(projection.cards)) {
-    if (concepts.length === 0) continue;
-    const weight = 1 / concepts.length;
-    const isKnown = boxOf(states.get(key)) >= KNOWN_BOX;
-    for (const id of concepts) {
-      total.set(id, (total.get(id) ?? 0) + weight);
-      if (isKnown) known.set(id, (known.get(id) ?? 0) + weight);
-    }
-  }
-  const out = new Map<ConceptId, number>();
-  for (const id of projection.concepts) {
-    const t = total.get(id) ?? 0;
-    out.set(id, t > 0 ? (known.get(id) ?? 0) / t : 0);
-  }
-  return out;
+  return { book: book.id, cards, concepts: bookConcepts(book), units };
 }

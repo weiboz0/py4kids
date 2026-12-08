@@ -32,8 +32,9 @@ async function downloadOnly(page: Page): Promise<void> {
 async function mastery(page: Page, expectAny: boolean): Promise<string[]> {
   await page.goto(`/${BOOK}/`);
   const pcts = page.locator('[data-mastery] [data-concept] [data-mastery-pct]');
-  if (expectAny) await expect(pcts.filter({ hasNotText: /^0%$/ }).first()).toBeAttached();
-  else await page.waitForLoadState('networkidle');
+  // The island marks the map ready once every row is filled (plan site-ux-001 Phase F.5).
+  await expect(page.locator('[data-mastery][data-ready]')).toBeAttached();
+  if (expectAny) await expect(pcts.filter({ hasText: /^[1-9]\d*%$/ }).first()).toBeAttached();
   return pcts.allTextContents();
 }
 
@@ -96,7 +97,7 @@ test('export, clear storage, import: the mastery map and the resume link come ba
   await expect.poll(async () => (await stores(page)).resume?.find((r) => r.book === BOOK)?.href).toBeTruthy();
   await seedCards(page, 12);
   const before = await mastery(page, true);
-  expect(before.some((p) => p !== '0%')).toBe(true);
+  expect(before.some((p) => /^[1-9]\d*%$/.test(p))).toBe(true);
 
   await page.goto('/');
   const resume = page.locator(`[data-resume-book="${BOOK}"]`);
@@ -120,13 +121,13 @@ test('export, clear storage, import: the mastery map and the resume link come ba
   expect((file.events as unknown[]).length).toBe(saved.events!.length);
   expect((file.resume as unknown[]).length).toBe(saved.resume!.length);
 
-  // Clear the storage: the map is back to 0% and there is no "Continue" link.
+  // Clear the storage: the map is back to "not started" (or "no practice yet") and there is no "Continue" link.
   await clearStorage(page);
   await page.reload();
   await expect(resume).toBeHidden();
   const empty = await stores(page);
   expect([empty.events?.length, empty.cards?.length, empty.resume?.length]).toEqual([0, 0, 0]);
-  expect((await mastery(page, false)).every((p) => p === '0%')).toBe(true);
+  expect((await mastery(page, false)).every((p) => p === 'not started' || p === 'no practice yet')).toBe(true);
 
   // Import (the file input, by its label): the resume link returns at once.
   await page.goto('/');

@@ -126,7 +126,9 @@ def main(argv=None):
     if findings:
         for finding in findings:
             print(finding)
-        return 1
+        # A `WARN:` line (teaching-check's detection cross-check) is advisory, never a failure.
+        if any(not finding.startswith("WARN:") for finding in findings):
+            return 1
     print(f"{arguments.check}: PASS")
     return 0
 

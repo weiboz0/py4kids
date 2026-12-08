@@ -111,12 +111,12 @@ for book in catalog["books"]:
         rnd = book.get("aio_round")
         if not isinstance(rnd, int) or isinstance(rnd, bool) or rnd < 1:
             sys.exit(f"FAIL: book {book['id']!r}: an aio book requires a positive integer aio_round")
-        forbidden = [flag for flag in ("judge", "patterns", "acsl", "labs") if flag in book]
+        forbidden = [flag for flag in ("judge", "patterns", "acsl", "labs", "teaching_markers") if flag in book]
         if forbidden:
             sys.exit(f"FAIL: book {book['id']!r}: flags not allowed on an aio book: {', '.join(forbidden)}")
     elif "aio_round" in book:
         sys.exit(f"FAIL: book {book['id']!r}: aio_round is allowed only on a content_model: aio book")
-    flags = [flag for flag in ("publication", "judge", "patterns", "acsl", "site", "labs") if book.get(flag) is True]
+    flags = [flag for flag in ("publication", "judge", "patterns", "acsl", "site", "labs", "teaching_markers") if book.get(flag) is True]
     print(book["id"], *flags)
 PY
 )"
@@ -399,6 +399,10 @@ while read -r book flags <&3; do
   fi
   if has_flag acsl "$flags"; then
     book_run "$book" acsl-check
+  fi
+  # Lesson teaching markers (design 015 D4): fails on FAIL:, prints its WARN: cross-checks.
+  if has_flag teaching_markers "$flags"; then
+    book_run "$book" teaching-check
   fi
   # The learning-website export (design 012; plan 101): prints its INFO:/WARN: lines and fails on
   # FAIL:. Its findings are cached by committed tree hashes, so the unit-test run above (which

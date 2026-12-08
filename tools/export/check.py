@@ -9,7 +9,8 @@ this order:
 4. `tag_findings` (misplaced, unknown or several `check-*` tags), then the statement tie
    (`statement_tie_findings`: an authored `also_check` or `requirements` entry not in the item's
    statement, or `also_check` on a self-check item; plan 102 Phase 0);
-5. concept-override `FAIL:`s (unregistered `metadata.concepts` ids on lesson cells and items);
+5. concept-override `FAIL:`s (unregistered `metadata.concepts` ids on lesson cells and items;
+   a malformed or blockless `metadata.teaches` marker, schema 2.1.0);
 6. the answer-model findings (`answer_model_findings`, plan 101 Phase F); skipped for an aio
    book, whose export runs the D.10 leak guard instead (plan aio-003 H.5);
 7. classification coverage: with `classification: confirmed`, a `FAIL:` per item without a

@@ -10,10 +10,11 @@ import { bookLinks, catalogCards, releaseTag } from '../src/lib/catalog';
 import { bookPage, glossaryView, notationView, referenceView } from '../src/lib/book-page';
 import { slideDecks } from '../src/lib/slide-view';
 import { deckProjection, deckSummary } from '../src/lib/cards';
-import { attribution, masteryMap, masteryProjection } from '../src/lib/mastery';
+import { attribution, masteryMap, masteryProjection, unitStrip } from '../src/lib/mastery';
 import { pageContext } from '../src/lib/page-context';
 import { entryPaths, mocktestView, practicePaths, practiceView, readingView, reviewPaths, reviewView, warmPipeline } from '../src/lib/entry';
 import { answerProjection, bundleFiles, checkProjection, itemRoutes, lessonRunProjection } from '../src/lib/checks';
+import { bookStructure, lessonToc } from '../src/lib/sections';
 import { distinctReads, makeDeclared, Recorder, undeclaredReads } from './helpers/schema-keys';
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'bundles', 'demo');
@@ -45,8 +46,11 @@ const CONSUMERS: ((books: LoadedBook[]) => unknown)[] = [
   (books) => books.map(deckProjection),
   (books) => books.map(deckSummary),
   (books) => books.map((b) => [...attribution(b).cards, ...attribution(b).items]),
-  (books) => books.map(masteryMap),
+  (books) => books.map((b) => masteryMap(b)),
   (books) => books.map(masteryProjection),
+  // site-ux-001 Phase F: the map with every concept and its links, and each entry's concept strip.
+  (books) => books.map((b) => masteryMap(b, { books })),
+  (books) => books.map((b) => b.book.entries.map((e) => unitStrip(b, e.id, { books }))),
   (books) => books.map((b) => b.book.entries.map((e) => pageContext(b, `/${b.id}/${e.id}/`))),
   // Phase B: the reading view, the practice page and the code stylesheet's warm-up.
   (books) => entryPaths(books),
@@ -63,6 +67,9 @@ const CONSUMERS: ((books: LoadedBook[]) => unknown)[] = [
   (books) => reviewPaths(books).map((p) => reviewView(books.find((b) => b.id === p.book)!, p.entry)),
   (books) => books.map(notationView),
   (books) => books.flatMap((b) => b.book.entries.filter((e) => e.kind === 'mocktest').map((e) => mocktestView(b, e.id))),
+  // Plan site-ux-001 D/E: the section tree (via its structure report) and the on-page contents.
+  (books) => books.map(bookStructure),
+  (books) => books.flatMap((b) => b.book.entries.map((e) => lessonToc(b, e.id))),
 ];
 
 function run(books: LoadedBook[]): void {
@@ -114,6 +121,8 @@ describe('the site reads only declared keys', () => {
     run([loadBook(FIXTURE, { wrap: recorder.wrap })]);
     expect(undeclaredReads(recorder)).toEqual([]);
     expect(distinctReads(recorder)).toBeGreaterThan(10);
+    // The section tree reads each block's `teaches` marker (plan site-ux-001 D).
+    expect(recorder.reads.some((r) => r.key === 'teaches')).toBe(true);
   });
 
   it('on the aio fixture bundle (parts, read-only blocks, reveals, practice and mock-test items)', () => {

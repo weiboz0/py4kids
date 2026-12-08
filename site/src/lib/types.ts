@@ -1,6 +1,6 @@
 /**
  * Types for the plan-101 site bundle, hand-written to
- * `tools/export/schema/bundle.schema.json` (schema_version 2.0.0; design 012 D3, D11).
+ * `tools/export/schema/bundle.schema.json` (schema_version 2.1.0; design 012 D3, D11).
  *
  * The schema is the authority: the loader validates every file against it with Ajv, and
  * `site/test/schema-keys.test.ts` proves every key the site's code reads is declared there.
@@ -11,6 +11,8 @@ export type Sha256 = `sha256:${string}`;
 /** `book/entry/notebook/cell_id`, plus `#<part>` for a part split out of one cell. */
 export type Key = string;
 export type ConceptId = string;
+/** A `ConceptId`, or a qualified `<book>:<id>` naming another book's registry entry (schema 2.1.0). */
+export type ConceptRef = string;
 export type DivisionId = string;
 export type EntryId = string;
 export type EntryKind = 'unit' | 'checkpoint' | 'project' | 'mocktest';
@@ -79,6 +81,8 @@ export interface Block {
   prelude: Key[];
   files: BundlePath[];
   concepts: ConceptId[];
+  /** The concepts whose teaching this block begins (its cell's `teaches:` marker; schema 2.1.0). */
+  teaches?: ConceptId[];
   probe: 'standalone' | 'prelude' | 'mismatch' | null;
   tags: string[];
 }
@@ -236,7 +240,7 @@ export interface GlossaryTerm {
 export type PdfEdition = 'student-print' | 'student' | 'answer-key' | 'teacher';
 
 export interface BookFile {
-  schema_version: '2.0.0';
+  schema_version: '2.1.0';
   book: {
     id: string;
     title: string;
@@ -279,9 +283,19 @@ export interface MocktestInfo {
   days: MocktestDay[];
 }
 
+/**
+ * An entry manifest's concept lists (schema 2.1.0): a unit's introduces and practices, a checkpoint's
+ * or project's practices (introduces empty), an aio unit's concepts_taught / concepts_used. A foreign
+ * id is qualified (`python-projects:accumulator`, `aio-ml:numpy-arrays`).
+ */
+export interface EntryConcepts {
+  introduces: ConceptRef[];
+  practices: ConceptRef[];
+}
+
 export interface EntryFile {
-  schema_version: '2.0.0';
-  entry: { id: EntryId; kind: EntryKind; title: string };
+  schema_version: '2.1.0';
+  entry: { id: EntryId; kind: EntryKind; title: string; concepts?: EntryConcepts };
   lesson: Lesson | null;
   intro: SideBlock[];
   items: Item[];

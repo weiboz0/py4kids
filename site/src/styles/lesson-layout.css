@@ -1,0 +1,203 @@
+/* The lesson layout and its on-page contents (plan site-ux-001 E; design 015 D8):
+   LessonLayout.astro, LessonToc.astro and the practice pager's list in the same column.
+   At >= 1100 px a two-column grid with the contents sticky on the left (only while the contents
+   column shows); below it, one column with the contents between the page's head and body. */
+
+.lesson-toc-col {
+  margin: 0 0 1.25rem;
+}
+
+/* The contents. */
+.lesson-toc {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 0.4rem 0.4rem 0.5rem;
+  font-size: 0.93rem;
+  line-height: 1.35;
+}
+
+.toc-heading {
+  margin: 0.2rem 0.4rem 0.4rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.toc-disclosure {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.35rem 0.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.toc-disclosure::before,
+.toc-toggle::before {
+  content: '';
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+
+.toc-disclosure[aria-expanded='true']::before,
+.toc-toggle[aria-expanded='true']::before {
+  transform: rotate(45deg);
+}
+
+/* With the island, the disclosure replaces the heading on narrow screens. */
+.lesson-toc[data-toc-ready] .toc-heading {
+  display: none;
+}
+
+.toc-list,
+.toc-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toc-band + .toc-band {
+  margin-top: 0.2rem;
+}
+
+.toc-band-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.15rem;
+}
+
+.toc-toggle {
+  flex: none;
+  width: 1.6rem;
+  min-height: 1.6rem;
+  margin-top: 0.05rem;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.toc-toggle::before {
+  width: 0.4rem;
+  height: 0.4rem;
+}
+
+.toc-link {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding: 0.25rem 0.4rem;
+  border-left: 3px solid transparent;
+  border-radius: 4px;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.toc-link:hover {
+  text-decoration: underline;
+}
+
+.toc-band-link {
+  font-weight: 700;
+}
+
+.toc-cards {
+  margin: 0.1rem 0 0.25rem 1.75rem;
+}
+
+.toc-card-link {
+  color: var(--muted);
+}
+
+.toc-card-link.is-concept::after {
+  content: '';
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-left: 0.4rem;
+  border-radius: 50%;
+  background: var(--section-accent);
+  vertical-align: 0.1em;
+}
+
+.toc-link[aria-current='location'] {
+  border-left-color: var(--section-accent);
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.lesson-toc :focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* Wide screens: the grid. */
+@media (min-width: 1100px) {
+  main:has(> .lesson-layout > .lesson-toc-col:not([hidden])) {
+    max-width: calc(var(--measure) + 19rem + 2 * var(--gutter));
+  }
+
+  .lesson-layout:has(> .lesson-toc-col:not([hidden])) {
+    display: grid;
+    grid-template-columns: 16rem minmax(0, var(--measure));
+    grid-template-rows: auto 1fr;
+    gap: 0 2.5rem;
+    align-items: start;
+  }
+
+  .lesson-layout:has(> .lesson-toc-col:not([hidden])) > .lesson-head {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .lesson-layout:has(> .lesson-toc-col:not([hidden])) > .lesson-body {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .lesson-layout > .lesson-toc-col {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: 0;
+    max-height: 100dvh;
+    overflow: auto;
+    margin: 0;
+  }
+
+  .lesson-toc[data-toc-ready] .toc-heading {
+    display: block;
+  }
+
+  .toc-disclosure {
+    display: none;
+  }
+}
+
+@media print {
+  .lesson-toc-col {
+    display: none !important;
+  }
+
+  .lesson-layout {
+    display: block !important;
+  }
+}

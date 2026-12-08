@@ -17,6 +17,7 @@
     "e2e:live": "PY4KIDS_TARGET=production playwright test -c playwright.live.config.ts",
     "e2e:solvers": "playwright test --project solvers-setup --project solvers --workers 4",
     "slide-audit": "node scripts/slide-audit.ts",
+    "structure-report": "node scripts/structure-report.ts",
     "search-index": "node scripts/search-index.ts",
     "pwa-build": "node scripts/pwa-build.ts"
   },

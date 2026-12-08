@@ -1,6 +1,7 @@
 /**
- * The mastery map's build-time projection, `/<book>/mastery.json` (plan 103 "Mastery map and
- * cards"): each card's concepts, for the concepts the map shows with a percentage.
+ * The concept islands' build-time projection, `/<book>/mastery.json` (plan 103 "Mastery map and
+ * cards"; plan site-ux-001 Phase F.2): every card's concepts, every concept of the book (registry
+ * and `entry.concepts`), and each entry's unit-scoped card keys per strip concept.
  */
 import type { APIRoute, GetStaticPaths } from 'astro';
 import { getBooks, type LoadedBook } from '../../lib/bundle';

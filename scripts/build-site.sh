@@ -5,7 +5,10 @@
 #      014 D7; plan aio-003 E.5): an aio book's export executes its lessons (tools/aio/site_outputs.py,
 #      cached in build/aio-outputs/), so a site build needs the `aio` group and the provisioned
 #      reference cache (scripts/aio/aio-provision-cache.sh; scripts/aio/fetch-reference.sh is not needed)
-#   2. install the site's pinned dependencies (frozen lockfile) and run `astro build` to site/dist/
+#   2. install the site's pinned dependencies (frozen lockfile) and run `astro build` to site/dist/,
+#      then the structure report (`pnpm -C site structure-report`; plan site-ux-001 D.4): every
+#      lesson's bands, cards, chips and step badges, or "flat" with its reason, over site/content,
+#      to build/structure-report.json
 #   3. index the built pages with Pagefind (`pnpm -C site search-index`; self-hosted under /pagefind/)
 #   4. run the slide audit (`pnpm -C site slide-audit`; <book>/site.yaml slides: limits)
 #   5. the offline site (plan 105): icons, content-hashed asset names, per-book download manifests
@@ -68,6 +71,8 @@ done <<< "$site_books"
 export ASTRO_TELEMETRY_DISABLED=1
 "${SITE_PNPM[@]}" -C site install --frozen-lockfile
 "${SITE_PNPM[@]}" -C site build
+# The structure report (plan site-ux-001 D.4; design 015 D7): every exported book's lessons.
+"${SITE_PNPM[@]}" -C site structure-report
 
 # 3. Search: Pagefind indexes the pages that carry data-pagefind-body (plan 103 Phase E).
 "${SITE_PNPM[@]}" -C site search-index

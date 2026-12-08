@@ -23,7 +23,8 @@ import { answerProjection, answerUrl, checkUrl, fileUrl, isRunnable, itemAnchors
 import { eventKindOf, type CheckKind, type EventKind } from './check-model';
 import { groupLabels, saysChallenge } from './pager';
 import { lessonBlocks, lessonParts } from './lesson-blocks';
-import type { Block, Check, EntryKind, Item } from './types';
+import { chips as conceptChips, contentModel, lessonTree, stepBadges, tocOf, type LessonTree, type SectionBand, type SectionCard, type TocView } from './sections';
+import type { Block, Check, ConceptRef, EntryKind, Item } from './types';
 
 export { ISSUES_URL, REPORT_LABEL, reportHref };
 
@@ -185,10 +186,13 @@ export interface ReadingView {
   kind: EntryKind;
   title: string;
   /**
-   * A lesson's blocks, or (for a checkpoint or project, which has none) its intro. A lesson in
-   * titled parts (aio) has a heading before each part's blocks.
+   * A lesson's sections (plan site-ux-001 D; `sections.ts`): its opening, then a band per lesson
+   * (an aio band per titled part, under its `part-N` heading) holding its concept cards. A flat
+   * lesson (no band) is its blocks in order; a checkpoint or project with no lesson, its intro.
    */
   blocks: string[];
+  /** The on-page contents (bands and their cards); null for a flat lesson or no lesson. */
+  toc: TocView | null;
   hasLesson: boolean;
   /** Any lesson code is read-only (aio): the page says so once (design 012 D4). */
   readOnlyCode: boolean;
@@ -214,13 +218,16 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
   const all = lessonBlocks(lesson);
   const itemCount = data.items.length;
   const options = { runnable: lesson !== null, book: book.id, focusMath: isAioBook(book) };
+  const tree = lesson === null ? null : lessonTree(lesson, contentModel(book));
   const blocks =
-    lesson === null
+    lesson === null || tree === null
       ? renderBlocks(data.intro, title, options)
-      : parts.flatMap((part, i) => {
-          const html = renderBlocks(part.blocks, part.title ?? title, options);
-          return part.title === null ? html : [partHeading(part.title, i), ...html];
-        });
+      : tree.flat
+        ? parts.flatMap((part, i) => {
+            const html = renderBlocks(part.blocks, part.title ?? title, options).map(stepBadges);
+            return part.title === null ? html : [partHeading(part.title, i), ...html];
+          })
+        : renderTree(book, tree, title, options);
   return {
     bookId: book.id,
     bookTitle: book.book.book.title,
@@ -229,6 +236,7 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
     kind: entry.record.kind,
     title,
     blocks,
+    toc: tree === null ? null : tocOf(tree),
     hasLesson: lesson !== null,
     readOnlyCode: all.some((b) => b.runnable === false && b.code !== undefined),
     reviewHref: data.review !== undefined ? reviewHref(book.id, entryId) : null,
@@ -245,6 +253,55 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
 /** A lesson part's heading in the reading view (aio). */
 function partHeading(title: string, index: number): string {
   return `<h2 class="lesson-part-title" id="part-${index + 1}">${escapeHtml(title)}</h2>`;
+}
+
+/** The "Concept" label and chips of a marked card or band; empty when unmarked. */
+function conceptMeta(book: LoadedBook, ids: readonly ConceptRef[]): string {
+  const list = conceptChips(book, ids);
+  if (list.length === 0) return '';
+  const items = list.map((c) => `<li class="concept-chip" data-concept="${escapeHtml(c.id)}">${escapeHtml(c.name)}</li>`).join('');
+  return (
+    `<div class="card-meta"><span class="card-label">Concept</span>` +
+    `<ul class="concept-chips" aria-label="Concepts taught here">${items}</ul></div>`
+  );
+}
+
+/**
+ * The section tree as HTML (design 015 D7): `section.lesson-opening`, then each
+ * `section.lesson-band` with its header, lead blocks and `section.concept-card`s. Blocks render
+ * in document order through `renderBlocks` (a py4kids lesson as one run, an aio lesson per part),
+ * so each figure keeps the nearest heading above it as its label.
+ */
+function renderTree(book: LoadedBook, tree: LessonTree, title: string, options: RenderOptions): string[] {
+  const html = new Map<Block, string>();
+  const add = (blocks: Block[], fallback: string) =>
+    renderBlocks(blocks, fallback, options).forEach((h, i) => html.set(blocks[i]!, blocks[i]!.md === undefined ? h : stepBadges(h)));
+  const bandBlocks = (band: SectionBand) => [...(band.heading ? [band.heading] : []), ...band.lead, ...band.cards.flatMap((c) => c.blocks)];
+  if (tree.model === 'aio') for (const band of tree.bands) add(bandBlocks(band), band.title);
+  else add([...tree.opening, ...tree.bands.flatMap(bandBlocks)], title);
+  const of = (blocks: Block[]) => blocks.map((b) => html.get(b)!).join('\n');
+
+  const out: string[] = [];
+  if (tree.opening.length > 0) out.push(`<section class="lesson-opening">\n${of(tree.opening)}\n</section>`);
+  for (const band of tree.bands) {
+    const heading = band.heading ? html.get(band.heading)! : partHeading(band.title, band.partIndex ?? 0);
+    const card = (c: SectionCard) => {
+      const concept = c.teaches.length > 0;
+      const attrs = c.title === null ? ` data-toc-band="${escapeHtml(band.id)}"` : '';
+      return (
+        `<section class="concept-card${concept ? ' is-concept' : ''}${c.title === null ? ' is-implicit' : ''}" id="${escapeHtml(c.id)}"${attrs}>\n` +
+        `${concept ? `${conceptMeta(book, c.teaches)}\n` : ''}${of(c.blocks)}\n</section>`
+      );
+    };
+    // An aio band's anchor is its heading's `part-N`; a py4kids band's is the section's own id.
+    const id = band.heading ? ` id="${escapeHtml(band.id)}"` : '';
+    out.push(
+      `<section class="lesson-band${band.heading ? '' : ' lesson-band-part'}"${id}>\n` +
+        `<div class="band-header">\n${conceptMeta(book, band.teaches)}${heading}\n</div>\n` +
+        `${band.lead.length > 0 ? `${of(band.lead)}\n` : ''}${band.cards.map(card).join('\n')}\n</section>`,
+    );
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------
