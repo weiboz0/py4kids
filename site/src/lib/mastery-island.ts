@@ -8,7 +8,18 @@
 
 import { PROGRESS_IMPORTED_EVENT } from './dom-events';
 import type { CardState } from './leitner';
-import { evidenceText, type Evidence, type MasteryProjection } from './mastery-score';
+import {
+  bookEvidence,
+  evidenceText,
+  itemsByConcept,
+  itemsProgress,
+  unitEvidence,
+  unitStatus,
+  type Evidence,
+  type MasteryProjection,
+  type UnitStatus,
+} from './mastery-score';
+import type { ConceptRef } from './types';
 import type { ProgressEvent, ProgressStore } from './progress';
 
 /**
@@ -36,12 +47,12 @@ export async function hasBookProgress(
   }
 }
 
-/** What an island renders from: the book's card states, its projection and the event log (item evidence). */
+/** What an island renders from: the book's card states, its projection and its events (item evidence). */
 export interface IslandData {
   states: Map<string, CardState>;
   projection: MasteryProjection;
-  /** The whole log, read only on the fetch path; empty when it cannot be read (cards still render). */
-  events: ProgressEvent[];
+  /** The book's events, read only on the fetch path; null when the log cannot be read. */
+  events: ProgressEvent[] | null;
 }
 
 /**
@@ -49,10 +60,10 @@ export interface IslandData {
  * (hasBookProgress), fetches the projection and reads the event log (the items' evidence, plan
  * cases-001 D.5). `null` means "skipped: the build-time rows are exact". A card read that fails
  * rejects (the island keeps its build-time rows, as before the skip); an event-log read that fails
- * gives no events, so the island still renders the cards.
+ * gives `events: null`, and the views below then write only what the cards alone decide.
  */
 export async function islandData(
-  store: Pick<ProgressStore, 'cards' | 'hasEvents' | 'events'>,
+  store: Pick<ProgressStore, 'cards' | 'hasEvents' | 'bookEvents'>,
   book: string,
   loadProjection: (book: string) => Promise<MasteryProjection>,
   skipIfEmpty: boolean,
@@ -61,12 +72,49 @@ export async function islandData(
   if (skipIfEmpty && !(await hasBookProgress(store, book, states))) return null;
   const [projection, events] = await Promise.all([
     loadProjection(book),
-    store.events().catch((error: unknown) => {
+    store.bookEvents(book).catch((error: unknown): null => {
       console.warn('py4kids concept progress: the event log could not be read', error);
-      return [];
+      return null;
     }),
   ]);
   return { states, projection, events };
+}
+
+/**
+ * Keeps the concepts an island may write: all of them when the log was read; without it only the
+ * concepts with no attributed item, whose evidence is their cards alone. A concept with items keeps
+ * what the page shows, never a card-only figure that could be lower than the truth.
+ */
+function writable(evidence: Map<ConceptRef, Evidence>, items: ReadonlyMap<ConceptRef, readonly string[]>, read: boolean): Map<ConceptRef, Evidence> {
+  return read ? evidence : new Map([...evidence].filter(([id]) => (items.get(id) ?? []).length === 0));
+}
+
+/**
+ * What the concept strip writes from a read: each concept's evidence and the unit status line.
+ * With an unread log (`events: null`) the rows with items and the status (item-based) are left as
+ * they are (absent here).
+ */
+export function stripView(data: IslandData, entryId: string): { evidence: Map<ConceptRef, Evidence>; status: UnitStatus | null } {
+  const { projection, states, events } = data;
+  const progress = itemsProgress(projection, events ?? []);
+  const items = new Map(Object.entries(projection.unit_items?.[entryId] ?? {}));
+  return {
+    evidence: writable(unitEvidence(projection, entryId, states, progress), items, events !== null),
+    status: events === null ? null : unitStatus(projection, entryId, states, progress),
+  };
+}
+
+/**
+ * What the map writes from a read: each concept's evidence, and whether to open it (a reviewed
+ * card or an attempted item). With an unread log the rows with items are left as they are.
+ */
+export function mapView(data: IslandData): { evidence: Map<ConceptRef, Evidence>; open: boolean } {
+  const { projection, states, events } = data;
+  const progress = itemsProgress(projection, events ?? []);
+  return {
+    evidence: writable(bookEvidence(projection, states, progress), itemsByConcept(projection), events !== null),
+    open: states.size > 0 || [...progress.values()].some((p) => p.attempted),
+  };
 }
 
 /** An island's read (store and projection) and how it shows a read on the page. */

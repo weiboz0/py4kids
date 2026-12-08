@@ -14,8 +14,8 @@
  *   holds the marked block, when the reading view renders one.
  */
 
-import { bindIsland, islandData, type IslandData } from '../lib/mastery-island';
-import { evidenceText, itemsProgress, UNIT_STATUS_TEXT, unitEvidence, unitStatus, type MasteryProjection } from '../lib/mastery-score';
+import { bindIsland, islandData, stripView, type IslandData } from '../lib/mastery-island';
+import { evidenceText, UNIT_STATUS_TEXT, type MasteryProjection } from '../lib/mastery-score';
 import { sharedProgress } from '../lib/progress';
 
 let projection: Promise<MasteryProjection> | null = null;
@@ -40,9 +40,9 @@ function resolveAnchors(strip: HTMLElement): void {
   }
 }
 
-function fill(strip: HTMLElement, entry: string, { projection: proj, states, events }: IslandData): void {
-  const progress = itemsProgress(proj, events);
-  const evidence = unitEvidence(proj, entry, states, progress);
+function fill(strip: HTMLElement, entry: string, data: IslandData): void {
+  // An unread event log leaves the rows with items and the status line as they are (stripView).
+  const { evidence, status: state } = stripView(data, entry);
   for (const row of strip.querySelectorAll<HTMLElement>('[data-strip-concept]')) {
     const e = evidence.get(row.dataset.stripConcept!);
     if (!e) continue;
@@ -57,8 +57,7 @@ function fill(strip: HTMLElement, entry: string, { projection: proj, states, eve
     row.dataset.state = e.state;
   }
   const status = strip.querySelector<HTMLElement>('[data-unit-status]');
-  if (status) {
-    const state = unitStatus(proj, entry, states, progress);
+  if (status && state !== null) {
     status.textContent = UNIT_STATUS_TEXT[state];
     status.hidden = UNIT_STATUS_TEXT[state] === '';
     status.dataset.state = state;

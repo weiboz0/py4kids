@@ -13,9 +13,9 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { PROGRESS_IMPORTED_EVENT } from '../src/lib/dom-events';
 import type { CardState } from '../src/lib/leitner';
-import { bindIsland, hasBookProgress, islandData } from '../src/lib/mastery-island';
+import { bindIsland, hasBookProgress, islandData, mapView, stripView, type IslandData } from '../src/lib/mastery-island';
 import type { MasteryProjection } from '../src/lib/mastery-score';
-import { MemoryProgress, openProgress, type ProgressStore } from '../src/lib/progress';
+import { MemoryProgress, openProgress, type ProgressEvent, type ProgressStore } from '../src/lib/progress';
 
 const BOOK = 'python-concepts';
 const OTHER = 'python-projects';
@@ -36,6 +36,7 @@ function brokenLog(store: ProgressStore): ProgressStore {
   return Object.assign(Object.create(store) as ProgressStore, {
     hasEvents: () => Promise.reject(new Error('events: read failed')),
     events: () => Promise.reject(new Error('events: read failed')),
+    bookEvents: () => Promise.reject(new Error('events: read failed')),
   });
 }
 
@@ -52,6 +53,15 @@ describe('ProgressStore.hasEvents (a count over the book index, not the whole lo
       expect(await store.hasEvents(OTHER)).toBe(true);
       await store.addEvent(slide());
       expect(await store.hasEvents(BOOK)).toBe(true);
+    });
+
+    it(`${name}: bookEvents reads one book's events, oldest first`, async () => {
+      const store = await open();
+      const later = await store.addEvent(slide(), new Date('2026-10-08T00:00:00.000Z'));
+      await store.addEvent(slide(OTHER), new Date('2026-10-07T12:00:00.000Z'));
+      const earlier = await store.addEvent(slide(), new Date('2026-10-07T00:00:00.000Z'));
+      expect((await store.bookEvents(BOOK)).map((e) => e.event_id)).toEqual([earlier.event_id, later.event_id]);
+      expect(await store.bookEvents('acsl')).toEqual([]);
     });
   }
 });
@@ -103,9 +113,10 @@ describe('islandData (the page load may skip the projection; nothing else does)'
     expect(fetches).toEqual([BOOK]);
   });
 
-  it('an event of the book: the fetch path reads the log (the items\' evidence)', async () => {
+  it('an event of the book: the fetch path reads the book\'s events (the items\' evidence), not other books\'', async () => {
     const store = new MemoryProgress();
     const event = await store.addEvent(slide());
+    await store.addEvent(slide(OTHER));
     const { load } = loader();
     expect((await islandData(store, BOOK, load, true))!.events).toEqual([event]);
   });
@@ -117,7 +128,7 @@ describe('islandData (the page load may skip the projection; nothing else does)'
     const data = await islandData(brokenLog(withCard), BOOK, a.load, true);
     expect(a.fetches).toEqual([BOOK]);
     expect(data!.states.size).toBe(1);
-    expect(data!.events).toEqual([]); // no item evidence, the cards still render
+    expect(data!.events).toBeNull(); // unread: the views leave item-based rows alone, the cards still render
     const b = loader();
     expect(await islandData(brokenLog(new MemoryProgress()), BOOK, b.load, true)).not.toBeNull();
     expect(b.fetches).toEqual([BOOK]);
@@ -128,6 +139,57 @@ describe('islandData (the page load may skip the projection; nothing else does)'
     const { load, fetches } = loader();
     await expect(islandData(store, BOOK, load, true)).rejects.toThrow('cards: read failed');
     expect(fetches).toEqual([]);
+  });
+});
+
+describe('stripView and mapView (an unread event log never downgrades item-based rows)', () => {
+  // carded: a card only; looped: an item only; both: a card and an item.
+  const ITEM = `${BOOK}/u/exercises/e1`;
+  const projection: MasteryProjection = {
+    book: BOOK,
+    cards: { k: ['carded', 'both'] },
+    concepts: ['carded', 'looped', 'both'],
+    units: { u: { carded: ['k'], looped: [], both: ['k'] } },
+    items: { [ITEM]: { concepts: ['looped', 'both'], revision: 'r1', scoring: 'check', core: true } },
+    unit_items: { u: { carded: [], looped: [ITEM], both: [ITEM] } },
+    entry_items: { u: [ITEM] },
+  };
+  const states = new Map([['k', { ...card(), key: 'k', box: 3 }]]);
+  const passed = { item_key: ITEM, kind: 'exercise', result: 'pass', revision: 'r1', timestamp: at } as unknown as ProgressEvent;
+  const read: IslandData = { projection, states, events: [passed] };
+  const unread: IslandData = { projection, states, events: null };
+
+  it('with the log read: every row, the status, the map open', () => {
+    const strip = stripView(read, 'u');
+    expect([...strip.evidence.keys()]).toEqual(['carded', 'looped', 'both']);
+    expect(strip.evidence.get('looped')).toEqual({ state: 'percent', share: 1 });
+    expect(strip.status).toBe('done');
+    const map = mapView(read);
+    expect([...map.evidence.keys()].sort()).toEqual(['both', 'carded', 'looped']);
+    expect(map.open).toBe(true);
+  });
+
+  it('with the log unread: only the card-only row is written; the item rows and the status are left alone', () => {
+    const strip = stripView(unread, 'u');
+    expect([...strip.evidence.keys()]).toEqual(['carded']);
+    expect(strip.evidence.get('carded')).toEqual({ state: 'percent', share: 1 });
+    expect(strip.status).toBeNull();
+    const map = mapView(unread);
+    expect([...map.evidence.keys()]).toEqual(['carded']);
+    expect(map.open).toBe(true); // a reviewed card still opens it
+    // Card-only figures for the item rows would have been lower than the truth above.
+    const cardOnly = stripView({ projection, states, events: [] }, 'u').evidence;
+    expect(cardOnly.get('looped')).toEqual({ state: 'not-started' });
+    expect(cardOnly.get('both')).not.toEqual(strip.evidence.get('both'));
+  });
+
+  it('a failed log read through islandData gives the unread view', async () => {
+    const store = new MemoryProgress();
+    await store.putCard({ ...card(), key: 'k', box: 3 });
+    const data = await islandData(brokenLog(store), BOOK, async () => projection, true);
+    expect(data!.events).toBeNull();
+    expect([...stripView(data!, 'u').evidence.keys()]).toEqual(['carded']);
+    expect(stripView(data!, 'u').status).toBeNull();
   });
 });
 

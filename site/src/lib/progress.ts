@@ -219,6 +219,8 @@ export interface ProgressStore {
    * load-time skip).
    */
   hasEvents(book: string): Promise<boolean>;
+  /** One book's events, oldest first: a read of the events store's `book` index, not the whole log. */
+  bookEvents(book: string): Promise<ProgressEvent[]>;
   /** The newest event for an item (and kind, if given). */
   latestEvent(itemKey: string, kind?: EventKind): Promise<ProgressEvent | undefined>;
   getCard(key: string): Promise<CardState | undefined>;
@@ -275,6 +277,9 @@ export class MemoryProgress implements ProgressStore {
   }
   async hasEvents(book: string): Promise<boolean> {
     return this.log.some((e) => e.book === book);
+  }
+  async bookEvents(book: string): Promise<ProgressEvent[]> {
+    return this.log.filter((e) => e.book === book).sort(byTime);
   }
   async latestEvent(itemKey: string, kind?: EventKind): Promise<ProgressEvent | undefined> {
     return (await this.events(itemKey)).filter((e) => kind === undefined || e.kind === kind).pop();
@@ -367,6 +372,9 @@ export class IdbProgress implements ProgressStore {
   async hasEvents(book: string): Promise<boolean> {
     // The `book` index exists since version 1 (upgrade); count reads index keys, not the events.
     return (await this.read<number>('events', (s) => s.index('book').count(book))) > 0;
+  }
+  async bookEvents(book: string): Promise<ProgressEvent[]> {
+    return (await this.read<ProgressEvent[]>('events', (s) => s.index('book').getAll(book))).sort(byTime);
   }
   async latestEvent(itemKey: string, kind?: EventKind): Promise<ProgressEvent | undefined> {
     return (await this.events(itemKey)).filter((e) => kind === undefined || e.kind === kind).pop();

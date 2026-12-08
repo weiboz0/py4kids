@@ -9,8 +9,8 @@
  * holds nothing of the book (mastery-island.ts `hasBookProgress`); an import always fetches it.
  */
 
-import { bindIsland, islandData, type IslandData } from '../lib/mastery-island';
-import { bookEvidence, evidenceText, itemsProgress, type MasteryProjection } from '../lib/mastery-score';
+import { bindIsland, islandData, mapView, type IslandData } from '../lib/mastery-island';
+import { evidenceText, type MasteryProjection } from '../lib/mastery-score';
 import { sharedProgress } from '../lib/progress';
 
 let projection: Promise<MasteryProjection> | null = null;
@@ -23,11 +23,11 @@ function loadProjection(book: string): Promise<MasteryProjection> {
   return projection;
 }
 
-function fill(section: HTMLElement, { projection: proj, states, events }: IslandData): void {
-  const progress = itemsProgress(proj, events);
+function fill(section: HTMLElement, data: IslandData): void {
+  // An unread event log leaves the rows with items as they are (mapView).
+  const { evidence, open } = mapView(data);
   const details = section.querySelector<HTMLDetailsElement>('[data-mastery-details]');
-  if (details && (states.size > 0 || [...progress.values()].some((p) => p.attempted))) details.open = true;
-  const evidence = bookEvidence(proj, states, progress);
+  if (details && open) details.open = true;
   for (const row of section.querySelectorAll<HTMLElement>('[data-concept]')) {
     const e = evidence.get(row.dataset.concept!);
     if (!e) continue;
