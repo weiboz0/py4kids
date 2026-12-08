@@ -36,11 +36,15 @@ That says nothing about Safari, which is why production needs the custom domain.
 ```
 scripts/build-release.sh <tag>                      # the deployable production build
 scripts/build-release.sh <tag> --target stand-in    # only the local stand-in build and its tests
+scripts/build-release.sh <tag> --after-ci           # a redeploy of a commit that passed scripts/ci-local.sh
 ```
 
 1. A stand-in build for two local origins (the `PY4KIDS_SITE_ORIGIN` / `PY4KIDS_RUNNER_ORIGIN` overrides, else `local`) with `--release <tag>`, so each unit page links to that GitHub Release's PDFs, then the full site test suite against it: unit tests, the Python site checks and the browser suites.
 2. With `--target production`, a rebuild for the production origins (and the preview pair), and the unit tests again.
    A placeholder `.example` production domain is refused.
+
+`--after-ci` skips step 1, whose suites `scripts/ci-local.sh` already ran on the same commit, and needs a clean working tree.
+Step 2's unit tests still run: only they see the release's PDF links (the schema-key check reads them).
 
 Every build (`scripts/build-site.sh`):
 

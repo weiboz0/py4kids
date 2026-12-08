@@ -14,27 +14,40 @@
 #      site/dist/ and runner/dist/ are the deployable release. A placeholder (`.example`)
 #      production domain is refused: set the real one first (Phase F).
 #      With --target stand-in: stop after step 2 (the stand-in build stays in the dists).
+#   --after-ci skips step 2 for a redeploy of a commit that already passed scripts/ci-local.sh,
+#      which runs the same suites: only the production build and its unit tests run. Those tests
+#      still see what only a release has (the PDF links). It needs --target production and a
+#      clean working tree (ci-local verified a commit, not uncommitted edits).
 # Every build fails on a file over Cloudflare Pages' 25 MiB limit and writes release.json
 # (release_id) into both dists (deploy/release.mjs).
 #
-# Usage: scripts/build-release.sh <tag> [--target production|stand-in] [--skip-e2e]
+# Usage: scripts/build-release.sh <tag> [--target production|stand-in] [--skip-e2e] [--after-ci]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-usage() { echo "usage: scripts/build-release.sh <tag> [--target production|stand-in] [--skip-e2e]" >&2; exit 2; }
+usage() { echo "usage: scripts/build-release.sh <tag> [--target production|stand-in] [--skip-e2e] [--after-ci]" >&2; exit 2; }
 [[ $# -ge 1 ]] || usage
 tag="$1"; shift
 [[ "$tag" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "FAIL: build-release: not a release tag: $tag" >&2; exit 2; }
 target=production
 e2e=1
+after_ci=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --target) [[ $# -ge 2 ]] || usage; target="$2"; shift 2 ;;
     --skip-e2e) e2e=0; shift ;;
+    --after-ci) after_ci=1; shift ;;
     *) usage ;;
   esac
 done
 [[ "$target" == production || "$target" == stand-in ]] || usage
+if [[ "$after_ci" == 1 ]]; then
+  [[ "$target" == production ]] || { echo "FAIL: build-release: --after-ci skips the stand-in build; it needs --target production" >&2; exit 2; }
+  if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+    echo "FAIL: build-release: --after-ci needs a clean working tree (ci-local verified a commit)" >&2
+    exit 1
+  fi
+fi
 
 if [[ -n "${PY4KIDS_TEST_HOOKS:-}" ]]; then
   echo "FAIL: build-release: PY4KIDS_TEST_HOOKS is set; a release never carries the test-only hooks" >&2
@@ -57,13 +70,17 @@ if [[ "$target" == production ]]; then
     }'
 fi
 
-echo "build-release: stand-in build for ${PY4KIDS_SITE_ORIGIN:-local site} / ${PY4KIDS_RUNNER_ORIGIN:-local runner} (release $tag)"
-PY4KIDS_TARGET=local bash scripts/build-site.sh --release "$tag"
-PY4KIDS_TARGET=local "${SITE_PNPM[@]}" -C site test
-"${SITE_PNPM[@]}" -C runner test
-uv run pytest -q tests/test_site_*.py tests/test_runner_harness.py
-if [[ "$e2e" == 1 ]]; then
-  PY4KIDS_TARGET=local "${SITE_PNPM[@]}" -C site e2e
+if [[ "$after_ci" == 1 ]]; then
+  echo "build-release: --after-ci: no stand-in build (ci-local ran its suites on $(git rev-parse --short HEAD))"
+else
+  echo "build-release: stand-in build for ${PY4KIDS_SITE_ORIGIN:-local site} / ${PY4KIDS_RUNNER_ORIGIN:-local runner} (release $tag)"
+  PY4KIDS_TARGET=local bash scripts/build-site.sh --release "$tag"
+  PY4KIDS_TARGET=local "${SITE_PNPM[@]}" -C site test
+  "${SITE_PNPM[@]}" -C runner test
+  uv run pytest -q tests/test_site_*.py tests/test_runner_harness.py
+  if [[ "$e2e" == 1 ]]; then
+    PY4KIDS_TARGET=local "${SITE_PNPM[@]}" -C site e2e
+  fi
 fi
 
 if [[ "$target" == stand-in ]]; then
