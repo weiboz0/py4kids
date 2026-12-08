@@ -343,7 +343,37 @@ This plan ships no unit, project or checkpoint content beyond cell boundaries an
    - `astro check` and tsc: clean;
    - e2e: the sections spec 18/18, concept-strip and progress-io, pager, a11y (every template, light and dark), journey, headers, isolation and recorder;
    - the slide audit: 0 failing in every book.
-3. **`ci-local.sh`:** CI_RESULT_PLACEHOLDER
+3. **`ci-local.sh`:** GREEN.
+   One combined `scripts/ci-local.sh` run, on the top of the stacked branches, by the author's decision of 2026-12-06.
+   It ran on 2026-12-08 at `feature/cases-005` `67960bd3`, which contains this branch.
+   - Steps 1–6 passed:
+     - registry and lint;
+     - the unit tests;
+     - notebook execution and hygiene;
+     - curriculum and assets (register verification 437/437);
+     - the PDF build;
+     - the site: vitest 600/600, runner 33/33, Playwright 222 passed, e2e:pwa 25 passed (9 hooks-only skipped), pwa-hooks 10 passed, plus 5 more.
+   - Lighthouse medians: book page 0.97, lesson 0.98; accessibility and best practices 1.
+   - Step 7, the pre-merge guard, flagged duplicate `docs/plans/cases` numbers.
+     These came from the cases-003/004/005 companion files.
+     Those files moved under `docs/plans/cases/companions/` (a docs-only rename).
+     After the move, the guard passes on every branch, and `tests/test_guard.py` with the other plan-path tests passes 90/90.
+
+   Earlier combined runs forced these fixes:
+   - **Site vitest:** 3 tests were stale against the case-check format: the dist practice-page hash ban vs `data-revision`, the leak test's per-case hashes, and the schema-keys timeout.
+     Fixed on cases-001.
+   - **Stale e2e specs:** 9 specs were stale after units became multi-case.
+     All were stale tests, not site bugs.
+     Fixed on cases-001 and cases-002.
+   - **Lighthouse regression:** the new concept-strip and mastery-map islands fetched a 272 KB `mastery.json` on every load.
+     Lesson performance dropped from 0.98 to 0.89 against the 0.90 budget.
+     Fixed on this branch (`d6bde758` to `78ccd54e`) and mirrored into cases-001, so the page load skips that fetch when the device has no progress for the book (cheap `hasEvents` index count, build-time `data-state` rows, monotonic refresh apply, atomic fill).
+   - **Review of the Lighthouse fix:** post-gate, by the 2-way roster over 5 rounds (see "Lighthouse fix review" below).
+     Final round: [codex] gpt-6.1-terra APPROVE, [opus] Opus 5.5 APPROVE WITH NITS.
+   - **Nits left as follow-ups (open):**
+     - no test that a throwing view computation inside the real `fillStrip`/`fillMap` leaves every row untouched;
+     - a run-on doc line in `mastery-island.ts` near line 121;
+     - apply failures are reported even when a newer refresh is pending, while read failures are reported only for the newest.
 4. **Structure report:**
 
    | Book | Lessons | Bands | Cards | With chips | Step badges | Flat |
@@ -373,6 +403,24 @@ aio-dl: files 8; entry.concepts 6; teaches 0; re-keyed 0; unexpected 0
 C.5 RESULT: PASS
    ```
 6. **Text unchanged:** the concatenated markdown and code of all 13 python-concepts lessons is byte-identical to `074f0ca2`.
+
+### Lighthouse fix review (post-gate)
+The combined CI run's Lighthouse regression was fixed after the content gate, so the fix had its own 2-way review, over 5 rounds.
+The round numbers below are those the fix commits record.
+- `d6bde758`: on page load, the islands skip `mastery.json` when the device has no card state and no event for the book; the rows carry their build-time `data-state`.
+- Round 1 ([codex] REJECT, [opus] APPROVE WITH NITS) → `fe87508c`:
+  - a failed event-log read counts as "may have progress", so the island fetches;
+  - `ProgressStore.hasEvents(book)` counts the events store's `book` index instead of reading every book's log;
+  - the fetch, skip and refresh logic moves into a DOM-free module shared by both islands, with unit tests and an invariant test for the build-time row state;
+  - e2e: a fresh device's unit and book pages request no `mastery.json`, and after a card review both do.
+- Round 3 ([codex] REJECT) → `eeb767b6`: overlapping refreshes are numbered, so an older read can no longer overwrite newer evidence.
+- Round 4 ([codex] REJECT, [opus] nits):
+  - `331a3d89`: refreshes apply monotonically, and a newer refresh that fails or never settles blocks nothing;
+  - `78ccd54e`: the apply is atomic in effect: every row value is computed first, then written, and `data-ready` is set last.
+- Round 5 (final): [codex] gpt-6.1-terra APPROVE, [opus] Opus 5.5 APPROVE WITH NITS.
+  The three nits are open follow-ups (Verification 3).
+
+cases-001 mirrors the fix for its item evidence, with its own review rounds (see its report).
 
 ### The 28 cell splits
 | Unit | Original cell | New cell | Heading |
