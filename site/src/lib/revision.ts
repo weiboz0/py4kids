@@ -12,7 +12,9 @@
  *   hashes), or a fixtures check's cases (`n`, `in_file`, `out_file`, `sample`), with its `match`;
  * - `files`: the item's files;
  * - `answer_format`: the check's format, its authored fields exactly as written (no default is
- *   filled in, so a format that omits `whitespace` keeps its revision when the default changes).
+ *   filled in, so a format that omits `whitespace` keeps its revision when the default changes);
+ *   a `stdin-cases` check's `lines` format (schema 2.3.0; plan acsl-cases-001) enters too, as the
+ *   expected-output, answer and predict formats do.
  *
  * The canonical JSON has sorted keys and no insignificant whitespace. Absent or empty top-level
  * fields (`undefined`, `null`, `""`, `[]`, `{}`) are omitted, so a field a schema step adds but
@@ -54,14 +56,15 @@ export function checkData(item: Item): Record<string, unknown> {
   // Narrow by kind, never with `in`: the schema-key test records every probe.
   const check = item.check;
   const data: Record<string, unknown> = { files: item.files };
-  const typed = check.kind === 'expected-output' || check.kind === 'answer' || check.kind === 'predict' ? check : null;
+  const typed =
+    check.kind === 'expected-output' || check.kind === 'answer' || check.kind === 'predict' || check.kind === 'stdin-cases' ? check : null;
   if (typed) data.answer_format = typed.answer_format;
   if (item.cases !== undefined && item.cases.length > 0) {
     data.kind = 'cases';
     data.cases = item.cases;
   } else {
     data.kind = check.kind;
-    if (typed) data.hash = typed.hash;
+    if (typed && typed.kind !== 'stdin-cases') data.hash = typed.hash;
     if (check.kind === 'asserts') data.asserts = check.source;
     if (check.kind === 'fixtures') {
       data.cases = check.cases.map((c) => ({ n: c.n, in_file: c.in_file, out_file: c.out_file, sample: c.sample }));

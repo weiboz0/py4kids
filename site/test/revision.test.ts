@@ -20,7 +20,8 @@ const DIR = join(import.meta.dirname, 'fixtures', 'revisions');
 const read = <T>(name: string) => JSON.parse(readFileSync(join(DIR, name), 'utf-8')) as T;
 const v210 = read<{ schema_version: string; items: Item[] }>('items-2.1.0.json');
 const v220 = read<{ schema_version: string; items: Item[] }>('items-2.2.0.json');
-const golden = read<Record<'2.1.0' | '2.2.0', Record<string, string>>>('golden.json');
+const v230 = read<{ schema_version: string; items: Item[] }>('items-2.3.0.json');
+const golden = read<Record<'2.1.0' | '2.2.0' | '2.3.0', Record<string, string>>>('golden.json');
 const MEDAL = 'python-concepts/unit-03-decisions/exercises/medal';
 
 describe('canonical JSON', () => {
@@ -82,6 +83,42 @@ describe('revision stability across the 2.1.0 -> 2.2.0 rebuild', () => {
 
   it('is sha256: + 64 hex digits', () => {
     for (const item of v220.items) expect(itemRevision(item)).toMatch(/^sha256:[0-9a-f]{64}$/);
+  });
+});
+
+describe('revision stability across the 2.2.0 -> 2.3.0 rebuild (plan acsl-cases-001)', () => {
+  const SUM = 'acsl/unit-00-acsl-foundations/exercises/sum';
+  const FIX = 'acsl/unit-04-prefix-infix-postfix/exercises/ex3';
+
+  it('matches the independently computed golden revisions, stdin-cases and fixtures items included', () => {
+    expect(v230.schema_version).toBe('2.3.0');
+    for (const item of v230.items) expect(itemRevision(item), item.key).toBe(golden['2.3.0'][item.key]);
+  });
+
+  it('keeps every 2.2.0 item byte-identical: the schema step changes no revision', () => {
+    const before = new Map(v220.items.map((i) => [i.key, itemRevision(i)]));
+    for (const item of v230.items) if (before.has(item.key)) expect(itemRevision(item), item.key).toBe(before.get(item.key));
+  });
+
+  it('puts a stdin-cases item\'s cases and lines format in its check data, and no hash or timing', () => {
+    const sum = v230.items.find((i) => i.key === SUM)!;
+    const data = checkData(sum);
+    expect(Object.keys(data).sort()).toEqual(['answer_format', 'cases', 'kind']);
+    expect(data.kind).toBe('cases');
+    expect(data.answer_format).toEqual({ case: 'sensitive', whitespace: 'lines', hint: 'Print exactly the lines the statement asks for.' });
+    // An unconverted fixtures item keeps its paths-and-match revision data.
+    expect(Object.keys(checkData(v230.items.find((i) => i.key === FIX)!)).sort()).toEqual(['cases', 'kind', 'match']);
+  });
+
+  it('changes with a changed input line or expected observation; a changed timing changes nothing', () => {
+    const sum = v230.items.find((i) => i.key === SUM)!;
+    const line: Item = { ...sum, cases: sum.cases!.map((c, i) => (i === 0 ? { ...c, stdin: ['0', '1'] } : c)) };
+    expect(itemRevision(line)).not.toBe(itemRevision(sum));
+    const observed: Item = { ...sum, cases: sum.cases!.map((c, i) => (i === 9 ? { ...c, hash: `sha256:${'0'.repeat(64)}` } : c)) };
+    expect(itemRevision(observed)).not.toBe(itemRevision(sum));
+    if (sum.check.kind !== 'stdin-cases') throw new Error('fixture');
+    const timed: Item = { ...sum, check: { ...sum.check, cpu_ms: 1200 } };
+    expect(itemRevision(timed)).toBe(itemRevision(sum));
   });
 });
 

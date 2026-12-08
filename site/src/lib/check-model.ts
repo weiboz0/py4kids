@@ -15,12 +15,14 @@
  *   and hashes, its answer format, budget and files; never its single check's asserts or hash.
  *   Each case runs in a fresh worker; the site normalises the raw observation with the format,
  *   frames it and compares `caseHash` with the case's hash.
+ * - `stdin-cases` (schema 2.3.0; plan acsl-cases-001): a converted contest program projects as
+ *   `cases` too, its format the `lines` rule and its budget the fixtures budget (`caseBudget`).
  */
 
 import { caseHash, frameObservation, normalise } from './normalise';
 import type { Segment } from './types';
 
-export type CheckKind = 'fixtures' | 'answer' | 'asserts' | 'expected-output' | 'predict' | 'self-check' | 'cases';
+export type CheckKind = 'fixtures' | 'stdin-cases' | 'answer' | 'asserts' | 'expected-output' | 'predict' | 'self-check' | 'cases';
 /** `practice` (an aio unit's practice item) and `mocktest` write `exercise` events (`eventKindOf`). */
 export type ItemKind = 'unit' | 'challenge' | 'checkpoint' | 'project' | 'practice' | 'mocktest';
 
@@ -28,7 +30,8 @@ export type ItemKind = 'unit' | 'challenge' | 'checkpoint' | 'project' | 'practi
 export interface ClientFormat {
   case: 'sensitive' | 'insensitive';
   hint: string;
-  whitespace?: 'collapse' | 'exact';
+  /** `lines`: a `stdin-cases` item's format (schema 2.3.0), the contest judge's line rule. */
+  whitespace?: 'collapse' | 'exact' | 'lines';
   aliases?: Record<string, string>;
 }
 
@@ -178,7 +181,7 @@ export const CASE_MAX_MS = 10_000;
 
 /**
  * A fixture case's budget: max(1 s, 10x the reference solver's CPython time), capped at 10 s.
- * Schema 2.2.0 (since 1.1.0) requires `cpu_ms`; the 5 s default only guards a malformed or missing value.
+ * Also a `stdin-cases` case's (schema 2.3.0). Schema 2.3.0 (since 1.1.0) requires `cpu_ms`; the 5 s default only guards a malformed or missing value.
  */
 export function caseBudget(cpuMs: number | undefined): number {
   if (cpuMs === undefined || !Number.isFinite(cpuMs) || cpuMs < 0) return DEFAULT_BUDGET_MS;

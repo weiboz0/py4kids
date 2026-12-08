@@ -78,7 +78,7 @@ const Heading = level === 3 ? 'h3' : 'h2';
         autocomplete="off"
       >{item.starterCode}</textarea>
       <div class="work-actions">
-        <button type="button" class="button" data-run-item>{item.checkKind === 'fixtures' ? 'Run on the sample' : 'Run'}</button>
+        <button type="button" class="button" data-run-item>{item.sampleRun ? 'Run on the sample' : 'Run'}</button>
         {item.checkKind !== 'self-check' && <button type="button" class="button button-primary" data-check-item>Check</button>}
         <button type="button" class="button" data-stop hidden>Stop</button>
       </div>

@@ -16,5 +16,16 @@
   "python-concepts/unit-03-decisions/exercises/e5": "sha256:7e3eb849bc9054c7557de077c3ab1c7771913bc4c2ba6292de31ca75ed518c7c",
   "python-concepts/unit-03-decisions/exercises/e6": "sha256:783fcff60b1ead489593d3458e658302ff0eb3bd39eb83fe6cda127fb8573871",
   "python-concepts/unit-03-decisions/exercises/medal": "sha256:1a15920d53dc3f9d74fe21362790bb5b97f6388b192c325730e84570a04a716c"
+ },
+ "2.3.0": {
+  "python-concepts/unit-03-decisions/exercises/e1": "sha256:297bcbc7be8b8f7cb8adad09aa032a2de1b481a08167d3b2b4e1ec489e35953e",
+  "python-concepts/unit-03-decisions/exercises/e2": "sha256:c415b4d434359b332a299a80259baf791c05c74bd85372da9e37c8087372f3b1",
+  "python-concepts/unit-03-decisions/exercises/e3": "sha256:933e03707e1a542e6d95c24465c7fd4b069c893c44fa9cc24874c55dab925174",
+  "python-concepts/unit-03-decisions/exercises/e4": "sha256:d3bbffbac5ebe47443d5cc052b8d842b667decb4e05285bffba3681ca0b7deb9",
+  "python-concepts/unit-03-decisions/exercises/e5": "sha256:7e3eb849bc9054c7557de077c3ab1c7771913bc4c2ba6292de31ca75ed518c7c",
+  "python-concepts/unit-03-decisions/exercises/e6": "sha256:783fcff60b1ead489593d3458e658302ff0eb3bd39eb83fe6cda127fb8573871",
+  "python-concepts/unit-03-decisions/exercises/medal": "sha256:1a15920d53dc3f9d74fe21362790bb5b97f6388b192c325730e84570a04a716c",
+  "acsl/unit-00-acsl-foundations/exercises/sum": "sha256:fbd572e37c432dbd77e5cee3842f3965db9cf1be99f293a36560ea6029a09d65",
+  "acsl/unit-04-prefix-infix-postfix/exercises/ex3": "sha256:2c3e88d2b9fbe482f932526f36a12e74550d3dc91d3aa97ebcd090fc8f43c43e"
  }
 }
