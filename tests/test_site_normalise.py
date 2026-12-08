@@ -36,6 +36,7 @@ VECTORS_PATH = REPO / "tools" / "export" / "hash_vectors.json"
 NBSP = " "
 U01E14A = "python-concepts/unit-01-output-and-variables/exercises/u01e14a"
 TAB_ALIAS = {"\\t": "\t"}
+LINES_KEY = "acsl/unit-00-acsl-foundations/exercises/lines"
 
 # (input, case, expected normalised text, item key[, whitespace, aliases]) — plan 102 Phase 0
 # adds `whitespace` (default "collapse") and `aliases` (default none) to `answer_format`.
@@ -99,6 +100,26 @@ VECTORS = [
     # plan 103 content review 3: under `insensitive` the alias KEYS and VALUES are casefolded too,
     # so an upper-case key matches the folded text and the canonical form folds.
     ("X", "insensitive", "y", "book/unit-01-x/exercises/alias-fold", "collapse", {"X": "Y"}),
+    # plan acsl-cases-001: `lines` is tools/judge.py `_output_lines` exactly: Python splitlines
+    # (every separator it knows), rstrip per line (Python's whitespace set), trailing empty lines
+    # dropped, leading blank lines and indentation kept.
+    ("\n\nhello\n", "sensitive", "\n\nhello", LINES_KEY, "lines"),
+    (" \n\t\nhello", "sensitive", "\n\nhello", LINES_KEY, "lines"),
+    ("a  \nb\t\n\n\n", "sensitive", "a\nb", LINES_KEY, "lines"),
+    ("  x\n    y  \n", "sensitive", "  x\n    y", LINES_KEY, "lines"),
+    ("a  b\t c\n", "sensitive", "a  b\t c", LINES_KEY, "lines"),
+    ("a\n \nb\n", "sensitive", "a\n\nb", LINES_KEY, "lines"),
+    ("a\r\nb\rc\x0bd\x0ce\x1cf\x1dg\x1eh\x85i\u2028j\u2029k", "sensitive",
+     "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk", LINES_KEY, "lines"),
+    ("x\x1fy\n", "sensitive", "x\x1fy", LINES_KEY, "lines"),
+    ("a\x1f\x1c", "sensitive", "a", LINES_KEY, "lines"),
+    (f"a{NBSP}\u3000\u2000\u205f", "sensitive", "a", LINES_KEY, "lines"),
+    ("a\ufeff", "sensitive", "a\ufeff", LINES_KEY, "lines"),
+    ("a\u200b", "sensitive", "a\u200b", LINES_KEY, "lines"),
+    ("\n", "sensitive", "", LINES_KEY, "lines"),
+    ("", "sensitive", "", LINES_KEY, "lines"),
+    ("15 10 4\n", "sensitive", "15 10 4", LINES_KEY, "lines"),
+    ("Gold\nSILVER\n", "insensitive", "gold\nsilver", LINES_KEY, "lines"),
 ]
 
 
@@ -131,6 +152,12 @@ CASE_VECTORS = [
     (U03E05, 8, "\ta  b\n", "sensitive", "exact", {}, True,
      "[(0.0, 0.0, 100.0, 0.0, 'black', 1)]",
      "o1\n5\n\ta  b\n1\n[(0.0, 0.0, 100.0, 0.0, 'black', 1)]"),
+    # plan acsl-cases-001: `lines` keeps a leading blank line and indentation, drops trailing
+    # whitespace and trailing blank lines
+    (LINES_KEY, 9, "\n  12\n3  \n\n", "sensitive", "lines", {}, False, None,
+     "o1\n7\n\n  12\n3\n0"),
+    (LINES_KEY, 10, "a\x0bb\u2028c\x1f\n", "sensitive", "lines", {}, False, None,
+     "o1\n5\na\nb\nc\n0"),
 ]
 CASE_FIELDS = {"kind", "item_key", "n", "stdout", "case", "whitespace", "aliases", "observed",
                "canonical", "framed", "hash"}
@@ -213,7 +240,7 @@ def test_vector_file_pins_every_case():
     vectors = _answer_vectors(json.loads(VECTORS_PATH.read_text(encoding="utf-8")))
     assert [vector["normalised"] for vector in vectors] == [row[2] for row in VECTORS]
     assert {vector["case"] for vector in vectors} == {"sensitive", "insensitive"}
-    assert {vector["whitespace"] for vector in vectors} == {"collapse", "exact"}
+    assert {vector["whitespace"] for vector in vectors} == {"collapse", "exact", "lines"}
     assert any(vector["aliases"] for vector in vectors)
     for vector in vectors:
         assert set(vector) == {"input", "case", "whitespace", "aliases", "normalised", "item_key",

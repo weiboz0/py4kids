@@ -421,6 +421,150 @@
   "hash": "sha256:8ea480461114e58dc43205474bcebb15146fcc7b56ad30e339de09c8df9a3ab8"
  },
  {
+  "input": "\n\nhello\n",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "\n\nhello",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:5383581038ae36c31f6b63c6bb474da30215e25719004d0c789e26129710d774"
+ },
+ {
+  "input": " \n\t\nhello",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "\n\nhello",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:5383581038ae36c31f6b63c6bb474da30215e25719004d0c789e26129710d774"
+ },
+ {
+  "input": "a  \nb\t\n\n\n",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "a\nb",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:7cf425a6ea6de9967696613cec23bde2abfe0e6e9c18dd71d1723839220d719f"
+ },
+ {
+  "input": "  x\n    y  \n",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "  x\n    y",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:4a43e2436531beec639fff7af18f22af1bd191bbccaf81f25fca7a1488b503a5"
+ },
+ {
+  "input": "a  b\t c\n",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "a  b\t c",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:32af1da14b63882c79b05d00724010087f40833cc0bf785dca2d8bb6bca0362f"
+ },
+ {
+  "input": "a\n \nb\n",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "a\n\nb",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:fcd7b609a4d0779d6559cb9418d887189ed2154936b9387f2510e182531972d0"
+ },
+ {
+  "input": "a\r\nb\rc\u000bd\fe\u001cf\u001dg\u001ehi j k",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:fac28a1d25daab2a5a23650a24dfe262da2acb49d402cb2f6f956d9446d318da"
+ },
+ {
+  "input": "x\u001fy\n",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "x\u001fy",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:1574f16b941ba2f7b941e9522ac2a01ccac7fc1e35e3c26c3d8575b8a0d2764a"
+ },
+ {
+  "input": "a\u001f\u001c",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "a",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:bce4861174fcd49b59c03c6ea6576a7c00029021d76004d98ef96be91fbe0e06"
+ },
+ {
+  "input": "a 　  ",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "a",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:bce4861174fcd49b59c03c6ea6576a7c00029021d76004d98ef96be91fbe0e06"
+ },
+ {
+  "input": "a﻿",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "a﻿",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:bc9286b789cb63fd3a2636207f341aed62640b80ab702aff01f12b7cc18e70e8"
+ },
+ {
+  "input": "a​",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "a​",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:8a5b23c8de9cf266819fac647cddaa59b5de3cd2388d199b7c092085e325af67"
+ },
+ {
+  "input": "\n",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:a37f8d04d8af03f7d7279dd109d7c03b484b68b998736be9df65b8f7c17f415d"
+ },
+ {
+  "input": "",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:a37f8d04d8af03f7d7279dd109d7c03b484b68b998736be9df65b8f7c17f415d"
+ },
+ {
+  "input": "15 10 4\n",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "15 10 4",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:a83e02289554fcb8ef22adf9d00f8b21e46d038b40d5f4d71a28711d60905c5b"
+ },
+ {
+  "input": "Gold\nSILVER\n",
+  "case": "insensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "normalised": "gold\nsilver",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "hash": "sha256:fdeb61d8b046d48fab339d167c1138b8ae8ac05b3100ed1b390819129c8aea6b"
+ },
+ {
   "kind": "case",
   "item_key": "python-concepts/unit-03-decisions/exercises/u03e05",
   "n": 1,
@@ -551,5 +695,31 @@
   "canonical": "[(0.0, 0.0, 100.0, 0.0, 'black', 1)]",
   "framed": "o1\n5\n\ta  b\n1\n[(0.0, 0.0, 100.0, 0.0, 'black', 1)]",
   "hash": "sha256:ab481ac206232da24b072569cf8a2f43547b5c51f6f385ba78fa8abb1962bacd"
+ },
+ {
+  "kind": "case",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "n": 9,
+  "stdout": "\n  12\n3  \n\n",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "observed": false,
+  "canonical": null,
+  "framed": "o1\n7\n\n  12\n3\n0",
+  "hash": "sha256:46fd44d716bb839fb3205f08189d8cd0f7e3c97f0be2e2f7f009fe416e7e0aa6"
+ },
+ {
+  "kind": "case",
+  "item_key": "acsl/unit-00-acsl-foundations/exercises/lines",
+  "n": 10,
+  "stdout": "a\u000bb c\u001f\n",
+  "case": "sensitive",
+  "whitespace": "lines",
+  "aliases": {},
+  "observed": false,
+  "canonical": null,
+  "framed": "o1\n5\na\nb\nc\n0",
+  "hash": "sha256:10fb0a92ed86ef9e21476d5a0ea6122370bcf1c3e6d2d44fb0771253a6933b05"
  }
 ]

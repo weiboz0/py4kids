@@ -9,6 +9,11 @@ The steps, in order (an item's `answer_format` picks `case`, `whitespace` and `a
 2. **Whitespace.** `collapse` (the default) turns every run of Unicode whitespace in a line into one
    space and strips each line. `exact` only strips trailing whitespace from each line, keeping tabs,
    leading indentation and inner runs. Both then drop leading and trailing blank lines.
+   `lines` (schema 2.3.0; plan acsl-cases-001) is the contest judge's line rule exactly
+   (`tools/judge.py` `_output_lines`): it replaces step 1 with Python's `str.splitlines()` (every
+   separator it knows, `\v`, `\f`, `\x1c`-`\x1e`, `\x85`, U+2028 and U+2029 included),
+   `str.rstrip()`s each line, and drops only trailing empty lines (leading blank lines stay). Two
+   outputs match under `outputs_match(line_exact=True)` exactly when their `lines` forms are equal.
 3. **Case.** `insensitive` casefolds the text.
 4. **Aliases.** Each `{typed: canonical}` pair replaces the typed form with the canonical one, in
    one left-to-right pass that tries the longest key first (a replacement is never re-scanned).
@@ -19,7 +24,7 @@ import hashlib
 import re
 
 _WS = re.compile(r"\s+")  # str regex: every Unicode whitespace, NBSP included
-WHITESPACE_MODES = ("collapse", "exact")
+WHITESPACE_MODES = ("collapse", "exact", "lines")
 
 
 def _apply_aliases(text: str, aliases: dict[str, str], fold: bool) -> str:
@@ -35,16 +40,23 @@ def normalise(text: str, *, case: str, whitespace: str = "collapse",
               aliases: dict[str, str] | None = None) -> str:
     if whitespace not in WHITESPACE_MODES:
         raise ValueError(f"unknown whitespace mode {whitespace!r}")
-    raw = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    if whitespace == "collapse":
-        lines = [_WS.sub(" ", line).strip() for line in raw]
+    if whitespace == "lines":
+        # tools/judge.py `_output_lines`, exactly (leading blank lines are kept).
+        lines = [line.rstrip() for line in text.splitlines()]
+        while lines and lines[-1] == "":
+            lines.pop()
+        out = "\n".join(lines)
     else:
-        lines = [line.rstrip() for line in raw]
-    while lines and not lines[0]:
-        lines.pop(0)
-    while lines and not lines[-1]:
-        lines.pop()
-    out = "\n".join(lines)
+        raw = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        if whitespace == "collapse":
+            lines = [_WS.sub(" ", line).strip() for line in raw]
+        else:
+            lines = [line.rstrip() for line in raw]
+        while lines and not lines[0]:
+            lines.pop(0)
+        while lines and not lines[-1]:
+            lines.pop()
+        out = "\n".join(lines)
     fold = case == "insensitive"
     if fold:
         out = out.casefold()
