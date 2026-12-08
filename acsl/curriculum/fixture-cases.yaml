@@ -8,4 +8,7 @@
 #   complete:  true (the last conversion plan) requires every unit to be listed.
 converted:
   - unit-00-acsl-foundations
+  - unit-01-computer-number-systems
+  - unit-02-recursive-functions
+  - unit-03-wdtpd-branching
 complete: false
