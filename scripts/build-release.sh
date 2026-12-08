@@ -101,8 +101,10 @@ bash scripts/build-site.sh --release "$tag"
 "${SITE_PNPM[@]}" -C runner test
 if [[ "$after_ci" == 1 ]]; then
   # The stand-in suites were the only check of the release PDF links' shape; keep it. The audit
-  # only reads dist/, but Playwright starts its local servers: those need the local origins.
-  PY4KIDS_TARGET=local "${SITE_PNPM[@]}" -C site exec playwright test --project=site e2e/build-audit.spec.ts
+  # only reads dist/, but Playwright starts its local servers: those need the local origins. The
+  # test-dist overrides are cleared so it scans this production build, not an inherited one.
+  env -u PY4KIDS_TEST_SITE_DIST -u PY4KIDS_TEST_RUNNER_DIST PY4KIDS_TARGET=local \
+    "${SITE_PNPM[@]}" -C site exec playwright test --project=site e2e/build-audit.spec.ts
 fi
 echo "build-release: production release $tag built in site/dist and runner/dist ($(node -e 'console.log(JSON.parse(require("fs").readFileSync("site/dist/release.json","utf8")).release_id)'))"
 echo "build-release: not deployed (plan 105 Phase F deploys, after the user confirms)"
