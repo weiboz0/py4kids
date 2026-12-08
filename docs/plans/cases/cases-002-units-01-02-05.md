@@ -238,9 +238,39 @@ This plan ships content, so Phase C is its named verification phase.
   - **Domain script:** every case is inside its domain for the seven C.4 domains (U02 16 title length 8; U02 23 `width == len(title) + 4`; U05 10 positive even start; U05 25 solvable pairs; U05 13 `width`, `height` ≥ 2; U05 16 `size` ≥ 1; U05 26 positive multiple of 5) and for U05 9's exact 1…10. A wider pass over every stated domain in units 2 and 5 (45 exercises) finds no violation.
   - **Sample-text scan** (71 case-able exercises; case-1 given values (for the expression form, the literal arguments of case 1's calls) as whole tokens in the statement text before the worked sample, in `also_check` and in `answer_format`; titles skipped): 1 hit, exempt as the plan requires: U02 Ex 18's "a decimal number such as `"6.25"`". No other hit.
   - **Statement-block and mutation checks:** this plan names none (they start with cases-003).
-- **Site checks** (vitest, e2e on one exercise per unit, dist leak test): run in the combined ci-local run — CI_RESULT_PLACEHOLDER covers them.
-- **`ci-local.sh`:** CI_RESULT_PLACEHOLDER. One combined run on the top of the stacked branches, by the author's decision of 2026-12-06, after rebasing onto `main`.
-- **Bundle comparison and publication baseline:** BUNDLE_PLACEHOLDER. The python-concepts publication baseline is re-baselined only for files whose diff is this plan's intended content change.
+- **Site checks** (vitest, e2e on one exercise per unit, dist leak test): run in the combined ci-local run — its GREEN result below covers them (vitest 600/600, Playwright 222 passed).
+- **`ci-local.sh`:** GREEN.
+  One combined `scripts/ci-local.sh` run, on the top of the stacked branches, after rebasing onto `main`, by the author's decision of 2026-12-06.
+  It ran on 2026-12-08 at `feature/cases-005` `67960bd3`, which contains this branch.
+  - Steps 1–6 passed:
+    - registry and lint;
+    - the unit tests;
+    - notebook execution and hygiene;
+    - curriculum and assets (register verification 437/437);
+    - the PDF build;
+    - the site: vitest 600/600, runner 33/33, Playwright 222 passed, e2e:pwa 25 passed (9 hooks-only skipped), pwa-hooks 10 passed, plus 5 more.
+  - Lighthouse medians: book page 0.97, lesson 0.98; accessibility and best practices 1.
+  - Step 7, the pre-merge guard, flagged duplicate `docs/plans/cases` numbers.
+    These came from the cases-003/004/005 companion files.
+    Those files moved under `docs/plans/cases/companions/` (a docs-only rename).
+    After the move, the guard passes on every branch, and `tests/test_guard.py` with the other plan-path tests passes 90/90.
+- **Bundle comparison and publication baseline:** PASS, exactly as C.3 allows.
+  The python-concepts bundle was exported with `python -m tools.cli --book python-concepts export` at the tip of `feature/cases-001` and at this branch, on 2026-12-08, and compared file by file and field by field.
+  - 4 of 46 files differ: `book.json` only in its `release.content_hash` digest, and the entries of units 1, 2 and 5.
+  - 70 items change (unit 1: 18, unit 2: 22, unit 5: 30), and each gains `given` and `cases`.
+    With U05 Ex 2, unchanged since cases-001, that is all 71 case-able exercises; the 3 unchanged items are U01 7 and 15 and U02 17 (self-check and predict).
+  - Under the general rule, on case-able exercises:
+    - `statement_md`: 41 items;
+    - `also_check`: 11 items;
+    - the check's `answer_format` hint only: U05 12, 13, 15, 16, 17, 29.
+  - On the rewritten exercises only:
+    - `starter`: U01 6, 14, 17, 18; U02 18; U05 3, 4, 7, 27, 28;
+    - `answer_md`: U02 21; U05 3, 7;
+    - the sample check's hash (with its `answer_format`): U01 18, U02 21;
+    - the item `concepts`, which the exporter derives from the rewritten starter and solution: U01 6 and 14 gain `string-concat`, U01 18 `f-string`, U02 21 `f-string` and `string-literal`.
+  - Nothing else differs in any unit or book: no other entry, item, field, or `files/` asset.
+
+  The python-concepts publication baseline is re-baselined only for files whose diff is this plan's intended content change.
 
 ### Coverage (per exercise, from `answers.case_runs`; every measured region fully covered, no `unreachable:`)
 | Unit | Ex | Title | Form | Distinct results | Lines covered |
