@@ -16,6 +16,8 @@ import { bundleValidator, SCHEMA_ID } from '../../src/lib/bundle';
 type Pointer = (string | number)[];
 export interface Read {
   file: string;
+  /** The document this read is in: every book has its own `book.json`, so the file name alone is not enough. */
+  root: unknown;
   pointer: Pointer;
   key: string;
 }
@@ -24,15 +26,13 @@ const IGNORED = new Set(['then', 'toJSON', 'constructor', '$$typeof', 'asymmetri
 
 export class Recorder {
   reads: Read[] = [];
-  raw = new Map<string, unknown>();
   private proxies = new WeakMap<object, unknown>();
 
   wrap = <T extends object>(data: T, file: string): T => {
-    this.raw.set(file, data);
-    return this.proxy(data, file, []) as T;
+    return this.proxy(data, file, [], data) as T;
   };
 
-  private proxy(value: unknown, file: string, pointer: Pointer): unknown {
+  private proxy(value: unknown, file: string, pointer: Pointer, root: unknown): unknown {
     if (value === null || typeof value !== 'object') return value;
     const known = this.proxies.get(value);
     if (known) return known;
@@ -43,15 +43,15 @@ export class Recorder {
         const result = Reflect.get(target, prop, receiver) as unknown;
         if (typeof prop !== 'string') return result;
         if (isArray) {
-          return /^\d+$/.test(prop) ? recorder.proxy(result, file, [...pointer, Number(prop)]) : result;
+          return /^\d+$/.test(prop) ? recorder.proxy(result, file, [...pointer, Number(prop)], root) : result;
         }
         if (!IGNORED.has(prop) && !(prop in Object.prototype && !Object.hasOwn(target, prop))) {
-          recorder.reads.push({ file, pointer, key: prop });
+          recorder.reads.push({ file, root, pointer, key: prop });
         }
-        return recorder.proxy(result, file, [...pointer, prop]);
+        return recorder.proxy(result, file, [...pointer, prop], root);
       },
       has(target, prop) {
-        if (!isArray && typeof prop === 'string') recorder.reads.push({ file, pointer, key: prop });
+        if (!isArray && typeof prop === 'string') recorder.reads.push({ file, root, pointer, key: prop });
         return Reflect.has(target, prop);
       },
     });
@@ -145,15 +145,18 @@ export const definitionOf = (file: string) => (file === 'book.json' ? 'book_file
 /** Every distinct read the schema does not declare, as `file pointer key` strings. */
 export function undeclaredReads(recorder: Recorder): string[] {
   const declared = makeDeclared();
-  const seen = new Set<string>();
-  const out: string[] = [];
+  const seen = new Map<unknown, Set<string>>();
+  const out = new Set<string>();
   for (const read of recorder.reads) {
     const id = `${read.file} /${read.pointer.join('/')} ${read.key}`;
-    if (seen.has(id)) continue;
-    seen.add(id);
-    if (!declared(definitionOf(read.file), recorder.raw.get(read.file), read.pointer, read.key)) out.push(id);
+    // Judge each read against its own document (a key may be declared in one book's file and not another's).
+    const done = seen.get(read.root) ?? new Set<string>();
+    seen.set(read.root, done);
+    if (done.has(id)) continue;
+    done.add(id);
+    if (!declared(definitionOf(read.file), read.root, read.pointer, read.key)) out.add(id);
   }
-  return out;
+  return [...out];
 }
 
 export function distinctReads(recorder: Recorder): number {
