@@ -2,7 +2,8 @@
  * The concept islands' fetch / skip / refresh behaviour (plan site-ux-001 Phase F, the load-time
  * skip; mastery-island.ts): with nothing of the book on the device the page load and a back-forward
  * restore skip `/<book>/mastery.json`; a card state, an event of the book, or an unreadable event
- * log fetch it; a progress import always fetches it. Uses the in-memory store, IndexedDB through
+ * log fetch it; a progress import always fetches it; of overlapping refreshes only the newest read
+ * reaches the page, whatever order the reads finish in. Uses the in-memory store, IndexedDB through
  * fake-indexeddb (the `book` index count), and plain `EventTarget`s for the page.
  */
 import { IDBFactory } from 'fake-indexeddb';
@@ -119,14 +120,28 @@ describe('islandData (the page load may skip the projection; nothing else does)'
   });
 });
 
-describe('bindIsland (which page events refresh, and whether they may skip)', () => {
+describe('bindIsland (which page events refresh, whether they may skip, and which read wins)', () => {
   const pageshow = (persisted: boolean) => Object.assign(new Event('pageshow'), { persisted });
+  /** An island over `read` that records what it applies and the errors it reports. */
+  function recorder<T>(read: (skipIfEmpty: boolean) => Promise<T>) {
+    const applied: T[] = [];
+    const failed: unknown[] = [];
+    return { applied, failed, island: { read, apply: (data: T) => applied.push(data), fail: (error: unknown) => failed.push(error) } };
+  }
+  /** A promise resolved (or rejected) from outside. */
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (error: unknown) => void;
+    const promise = new Promise<T>((res, rej) => ((resolve = res), (reject = rej)));
+    return { promise, resolve, reject };
+  }
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-  it('load and back-forward restore may skip; an import forces a fetch; a plain pageshow does nothing', () => {
+  it('load and back-forward restore may skip; an import forces a fetch; a plain pageshow does nothing', async () => {
     const doc = new EventTarget();
     const win = new EventTarget();
     const calls: boolean[] = [];
-    bindIsland(doc, win, (skipIfEmpty) => calls.push(skipIfEmpty));
+    bindIsland(doc, win, recorder(async (skipIfEmpty) => calls.push(skipIfEmpty)).island);
     expect(calls).toEqual([true]);
     win.dispatchEvent(pageshow(false));
     expect(calls).toEqual([true]);
@@ -136,18 +151,77 @@ describe('bindIsland (which page events refresh, and whether they may skip)', ()
     expect(calls).toEqual([true, true, false]);
   });
 
+  it('overlapping refreshes finishing out of order: the newest read wins, the older one is dropped', async () => {
+    const reads = [deferred<string>(), deferred<string>()];
+    let n = 0;
+    const r = recorder((_skip: boolean) => reads[n++]!.promise);
+    const doc = new EventTarget();
+    bindIsland(doc, new EventTarget(), r.island); // the load: waits on reads[0]
+    doc.dispatchEvent(new Event(PROGRESS_IMPORTED_EVENT)); // an import: reads[1]
+    reads[1]!.resolve('newer evidence');
+    await settle();
+    expect(r.applied).toEqual(['newer evidence']);
+    reads[0]!.resolve('older evidence'); // the slower, older read finishes last
+    await settle();
+    expect(r.applied).toEqual(['newer evidence']);
+  });
+
+  it('in order, each newest read is applied; a superseded read that fails is not reported', async () => {
+    const reads = [deferred<string>(), deferred<string>()];
+    let n = 0;
+    const r = recorder((_skip: boolean) => reads[n++]!.promise);
+    const refresh = bindIsland(new EventTarget(), new EventTarget(), r.island);
+    reads[0]!.resolve('first');
+    await settle();
+    const second = refresh(false);
+    reads[1]!.resolve('second');
+    await second;
+    expect(r.applied).toEqual(['first', 'second']);
+
+    const more = [deferred<string>(), deferred<string>()];
+    let m = 0;
+    const q = recorder((_skip: boolean) => more[m++]!.promise);
+    const again = bindIsland(new EventTarget(), new EventTarget(), q.island);
+    const newest = again(false);
+    more[0]!.reject(new Error('old read failed'));
+    more[1]!.resolve('newest');
+    await newest;
+    await settle();
+    expect(q.failed).toEqual([]);
+    expect(q.applied).toEqual(['newest']);
+  });
+
+  it('with the real store: an import during a slow load shows the import, not the load', async () => {
+    const store = new MemoryProgress();
+    const slow = deferred<MasteryProjection>();
+    let fetches = 0;
+    const load = (_book: string) => (++fetches === 1 ? slow.promise : Promise.resolve(PROJECTION));
+    await store.putCard(card()); // the load fetches (and waits on the slow projection)
+    const r = recorder((skip: boolean) => islandData(store, BOOK, load, skip));
+    const doc = new EventTarget();
+    bindIsland(doc, new EventTarget(), r.island);
+    await settle();
+    await store.putCard({ ...card(), box: 3 }); // an import writes a newer state
+    doc.dispatchEvent(new Event(PROGRESS_IMPORTED_EVENT));
+    await settle();
+    slow.resolve(PROJECTION);
+    await settle();
+    expect(r.applied.map((d) => d?.states.get(card().key)?.box)).toEqual([3]);
+  });
+
   it('end to end on a fresh device: load and restore fetch nothing, an import fetches', async () => {
     const store = new MemoryProgress();
     const { load, fetches } = loader();
     const doc = new EventTarget();
     const win = new EventTarget();
-    const renders: Promise<unknown>[] = [];
-    bindIsland(doc, win, (skip) => renders.push(islandData(store, BOOK, load, skip)));
+    const r = recorder((skip: boolean) => islandData(store, BOOK, load, skip));
+    bindIsland(doc, win, r.island);
     win.dispatchEvent(pageshow(true));
-    await Promise.all(renders);
+    await settle();
     expect(fetches).toEqual([]);
+    expect(r.applied).toEqual([null]); // the restore superseded the load: one skipped read applied
     doc.dispatchEvent(new Event(PROGRESS_IMPORTED_EVENT));
-    await Promise.all(renders);
+    await settle();
     expect(fetches).toEqual([BOOK]);
   });
 
@@ -155,13 +229,12 @@ describe('bindIsland (which page events refresh, and whether they may skip)', ()
     const store = new MemoryProgress();
     const { load, fetches } = loader();
     const win = new EventTarget();
-    const renders: Promise<unknown>[] = [];
-    bindIsland(new EventTarget(), win, (skip) => renders.push(islandData(store, BOOK, load, skip)));
-    await Promise.all(renders);
+    bindIsland(new EventTarget(), win, recorder((skip: boolean) => islandData(store, BOOK, load, skip)).island);
+    await settle();
     expect(fetches).toEqual([]);
     await store.putCard(card());
     win.dispatchEvent(pageshow(true));
-    await Promise.all(renders);
+    await settle();
     expect(fetches).toEqual([BOOK]);
   });
 });

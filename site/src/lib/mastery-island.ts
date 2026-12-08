@@ -58,15 +58,42 @@ export async function islandData(
   return { states, projection: await loadProjection(book) };
 }
 
+/** An island's read (store and projection) and how it shows a read on the page. */
+export interface Island<T> {
+  read(skipIfEmpty: boolean): Promise<T>;
+  /** Shows a read; called only for the newest refresh (a superseded read is dropped). */
+  apply(data: T): void;
+  /** A failed read of the newest refresh (the page keeps what it shows). */
+  fail(error: unknown): void;
+}
+
 /**
  * Wires an island's refreshes: the page load and a back-forward cache restore may skip the
  * projection (`refresh(true)`); a progress import always fetches it (`refresh(false)`), since it
  * just wrote to the store.
+ *
+ * Refreshes may overlap (an import while the load still waits for the projection), and their reads
+ * may finish out of order, so each refresh takes a generation number and only the newest one's
+ * result reaches the page: an older read, which may hold older evidence, never overwrites a newer
+ * one. Returns the refresh function (its promise settles once the read is applied or dropped).
  */
-export function bindIsland(doc: EventTarget, win: EventTarget, refresh: (skipIfEmpty: boolean) => unknown): void {
+export function bindIsland<T>(doc: EventTarget, win: EventTarget, island: Island<T>): (skipIfEmpty: boolean) => Promise<void> {
+  let newest = 0;
+  const refresh = async (skipIfEmpty: boolean): Promise<void> => {
+    const generation = ++newest;
+    let data: T;
+    try {
+      data = await island.read(skipIfEmpty);
+    } catch (error) {
+      if (generation === newest) island.fail(error);
+      return;
+    }
+    if (generation === newest) island.apply(data);
+  };
   void refresh(true);
   doc.addEventListener(PROGRESS_IMPORTED_EVENT, () => void refresh(false));
   win.addEventListener('pageshow', (event) => {
     if ((event as PageTransitionEvent).persisted) void refresh(true);
   });
+  return refresh;
 }

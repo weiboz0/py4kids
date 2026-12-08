@@ -37,15 +37,6 @@ function resolveAnchors(strip: HTMLElement): void {
   }
 }
 
-async function render(strip: HTMLElement, skipIfEmpty: boolean): Promise<void> {
-  const book = strip.dataset.book!;
-  const entry = strip.dataset.entry!;
-  const data = await islandData(await sharedProgress(), book, loadProjection, skipIfEmpty);
-  // null: nothing of this book on the device, and the build-time rows are already exact.
-  if (data) fill(strip, unitEvidence(data.projection, entry, data.states));
-  strip.dataset.ready = '';
-}
-
 function fill(strip: HTMLElement, evidence: ReturnType<typeof unitEvidence>): void {
   for (const row of strip.querySelectorAll<HTMLElement>('[data-strip-concept]')) {
     const e = evidence.get(row.dataset.stripConcept!);
@@ -66,9 +57,17 @@ function main(): void {
   const strip = document.querySelector<HTMLElement>('[data-concept-strip]');
   if (!strip) return;
   resolveAnchors(strip);
-  bindIsland(document, window, (skipIfEmpty) =>
-    render(strip, skipIfEmpty).catch((error: unknown) => console.warn('py4kids concept strip:', error)),
-  );
+  const book = strip.dataset.book!;
+  const entry = strip.dataset.entry!;
+  bindIsland(document, window, {
+    read: async (skipIfEmpty) => islandData(await sharedProgress(), book, loadProjection, skipIfEmpty),
+    apply: (data) => {
+      // null: nothing of this book on the device, and the build-time rows are already exact.
+      if (data) fill(strip, unitEvidence(data.projection, entry, data.states));
+      strip.dataset.ready = '';
+    },
+    fail: (error) => console.warn('py4kids concept strip:', error),
+  });
 }
 
 main();

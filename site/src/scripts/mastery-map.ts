@@ -23,15 +23,6 @@ function loadProjection(book: string): Promise<MasteryProjection> {
   return projection;
 }
 
-async function render(section: HTMLElement, skipIfEmpty: boolean): Promise<void> {
-  const book = section.dataset.book!;
-  const data = await islandData(await sharedProgress(), book, loadProjection, skipIfEmpty);
-  // null: nothing of this book on the device, and the build-time map is already exact (closed,
-  // every row "not started" or "no practice yet").
-  if (data) fill(section, data.projection, data.states);
-  section.dataset.ready = '';
-}
-
 function fill(section: HTMLElement, proj: MasteryProjection, states: Map<string, CardState>): void {
   const details = section.querySelector<HTMLDetailsElement>('[data-mastery-details]');
   if (details && states.size > 0) details.open = true;
@@ -54,9 +45,17 @@ function fill(section: HTMLElement, proj: MasteryProjection, states: Map<string,
 function main(): void {
   const section = document.querySelector<HTMLElement>('[data-mastery]');
   if (!section?.dataset.book) return;
-  bindIsland(document, window, (skipIfEmpty) =>
-    render(section, skipIfEmpty).catch((error: unknown) => console.warn('py4kids mastery:', error)),
-  );
+  const book = section.dataset.book;
+  bindIsland(document, window, {
+    read: async (skipIfEmpty) => islandData(await sharedProgress(), book, loadProjection, skipIfEmpty),
+    apply: (data) => {
+      // null: nothing of this book on the device, and the build-time map is already exact (closed,
+      // every row "not started" or "no practice yet").
+      if (data) fill(section, data.projection, data.states);
+      section.dataset.ready = '';
+    },
+    fail: (error) => console.warn('py4kids mastery:', error),
+  });
 }
 
 main();
