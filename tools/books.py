@@ -247,7 +247,9 @@ def book_flag(root: Path, book: str, flag: str) -> bool:
     ``site`` (the learning-website export: export, classify, site-check; design 012).
     ``labs`` (real-simulator labs: manifest ``lab:`` key, curriculum/labs.yaml, lab-check).
     ``teaching_markers`` (lesson ``teaches:`` cell markers and teaching-check; design 015 D4).
-    ``test_cases`` (a unit's ``cases.yaml`` and cases-check; design 015 D1-D3).
+    ``test_cases`` (a unit's ``cases.yaml`` and cases-check; design 015 D1-D3; in a ``judge``
+    book, the ``curriculum/fixture-cases.yaml`` opt-in list of units whose fixtures are the ten
+    cases, plan acsl-cases-001).
     """
     configured = book_entry(root, book).get(flag, False)
     return configured if isinstance(configured, bool) else False

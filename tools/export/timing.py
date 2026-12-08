@@ -1,4 +1,6 @@
-"""The fixture timing cache: `check.cpu_ms` of every `fixtures` item (plan 104 Phase C, "Budgets").
+"""The fixture timing cache: `check.cpu_ms` of every `fixtures` item (plan 104 Phase C, "Budgets"),
+and of every `stdin-cases` item (a converted fixtures item, plan acsl-cases-001: its entry is kept
+and refreshed the same way).
 
 The site gives each fixture case a budget of max(1 s, 10 x `cpu_ms`), capped at 10 s. `cpu_ms` is the
 reference solver's **maximum** CPython CPU time across the item's cases, rounded up to the next
@@ -39,6 +41,16 @@ def round_ms(measured_ms: float) -> int:
     """Up to the next 100 ms, clamped to [MIN_MS, MAX_MS]."""
     rounded = math.ceil(max(0.0, float(measured_ms)) / STEP_MS) * STEP_MS
     return int(min(MAX_MS, max(MIN_MS, rounded)))
+
+
+CASE_MIN_MS = 1000
+CASE_MAX_MS = 10_000
+
+
+def case_budget_ms(cpu_ms: int) -> int:
+    """One case's browser budget (`site/src/lib/check-model.ts` `caseBudget`): max(1 s, 10 x
+    `cpu_ms`), capped at 10 s."""
+    return int(min(CASE_MAX_MS, max(CASE_MIN_MS, round(cpu_ms * 10))))
 
 
 def _measure_hint(book: str) -> str:

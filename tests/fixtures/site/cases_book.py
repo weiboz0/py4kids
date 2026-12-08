@@ -2,7 +2,7 @@
 2.2.0 and the answer model's case checks).
 
 `build_cases_root(path)` is the plan-101 whole-bundle demo book (`demo_book.build_site_root`) with
-the `test_cases` flag and two more units:
+the `test_cases` flag (and, like python-concepts, without `judge`) and two more units:
 
 - `unit-03-cases` (`complete: true`): every case form the design names.
   1 *Medal Ladder* (given-values; its statement names every medal), 2 *Garden Border*
@@ -233,7 +233,10 @@ def build_cases_root(root: Path, bad: bool = False) -> Path:
     `bad`, which no export can pass)."""
     root = demo_book.build_site_root(root)
     books = root / "books.yaml"
-    books.write_text(books.read_text(encoding="utf-8") + "  test_cases: true\n", encoding="utf-8")
+    # Like python-concepts: `test_cases` without `judge` (plan acsl-cases-001 fixture rule 7: a
+    # judge book's cases are its fixtures, and a `cases.yaml` there fails).
+    text = books.read_text(encoding="utf-8").replace("  judge: true\n", "")
+    books.write_text(text + "  test_cases: true\n", encoding="utf-8")
     base = root / demo_book.BOOK
     unit_03_cases(base)
     syllabus = demo_book.SYLLABUS + "| 6 | `unit-03-cases` | Cases |\n"

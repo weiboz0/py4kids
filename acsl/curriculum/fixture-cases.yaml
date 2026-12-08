@@ -1,0 +1,10 @@
+# Fixtures as the ten cases (plan acsl-cases-001; design 015 D1-D3, recorded extension).
+# The per-unit opt-in: each listed unit's program exercises (assets/ex<N>.py) are ten-case items,
+# their judge fixtures assets/ex<N>/1..10.in|.out the cases, exported as the `stdin-cases` check
+# (schema 2.3.0) and held to the nine fixture case rules by cases-check. The list, never a pair
+# count, decides; unlisted units and every checkpoint keep the judge contract and the `fixtures`
+# export. Valid only in a book with both the `judge` and `test_cases` flags.
+#   converted: unit directory names, e.g. [unit-00-acsl-foundations, ...]
+#   complete:  true (the last conversion plan) requires every unit to be listed.
+converted: []
+complete: false

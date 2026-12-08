@@ -1,10 +1,13 @@
 """Check-kind classification (design 012 D4; plan 101 Phase D).
 
 A content plan confirms each item's check kind as a heading-cell tag (`check-fixtures`,
-`check-answer`, `check-asserts`, `check-expected-output`, `check-predict`, `check-self`). Until then
+`check-stdin-cases`, `check-answer`, `check-asserts`, `check-expected-output`, `check-predict`, `check-self`). Until then
 `propose_kind` proposes one, first match wins:
 
-1. `fixtures`: a judge book item with a solver `assets/<prefix>N.py` and fixture pairs.
+1. `fixtures`: a judge book item with a solver `assets/<prefix>N.py` and fixture pairs; a
+   program exercise of a unit the book's `fixture-cases.yaml` converts is `stdin-cases` instead
+   (plan acsl-cases-001: the opt-in list decides, and `cases-check` fixture rule 9 holds a
+   confirmed tag to it).
 2. `answer`: a `short-answer` heading tag.
 3. `predict`: the statement asks what code prints, and its program prints something.
 4. `asserts`: the solution's top-level asserts load only names the starter binds or the statement
@@ -27,13 +30,14 @@ from pathlib import Path
 import nbformat
 
 from tools.books import book_path
+from tools.cases import is_converted
 from tools.judge import SHORT_ANSWER_TAG
 from tools.publish import entries
 
 from . import answers
 from .items import Item, entry_content, entry_items
 
-KINDS = ("fixtures", "answer", "asserts", "expected-output", "predict", "self-check")
+KINDS = ("fixtures", "stdin-cases", "answer", "asserts", "expected-output", "predict", "self-check")
 TAG = {k: f"check-{'self' if k == 'self-check' else k}" for k in KINDS}
 KIND_OF_TAG = {tag: kind for kind, tag in TAG.items()}
 UNFIXED = "output not fixed by the statement"
@@ -74,7 +78,10 @@ def propose_kind(root: Path, book: str, item: Item) -> tuple[str, str]:
     """(kind, reason) by the ordered rules in the module docstring."""
     pairs = answers.fixture_pairs(root, book, item)
     if pairs:
-        return "fixtures", f"solver assets/{answers.solver_stem(item)}.py with {len(pairs)} fixture pair(s)"
+        solver = f"solver assets/{answers.solver_stem(item)}.py with {len(pairs)} fixture pair(s)"
+        if is_converted(root, book, item):
+            return "stdin-cases", f"{solver}, its unit in fixture-cases.yaml"
+        return "fixtures", solver
     if SHORT_ANSWER_TAG in item.heading_cell.metadata.get("tags", []):
         return "answer", "short-answer tag"
     skipped = []
