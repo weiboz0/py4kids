@@ -192,9 +192,34 @@ b4b4999d cases-003: plan v2.1 with its binding companion (plan gate closed, 2-wa
   - **Sample-text scan** (60 case-able exercises; case-1 given values (for the expression form, the literal arguments of case 1's calls) as whole tokens in the statement text before the worked sample, in `also_check` and in `answer_format`; titles skipped): unit 4 has no hit. Unit 7 has 12 hits, all exempt: Ex 6 "0, 1, 1, 2, 3, 5" (the sequence description); Ex 15 "0 for Sunday", "0–6" (domain); Ex 18 `print(area(5, 3))` and Ex 19 `print(triple(4))` prints `12` (the broken program's own call, kept by companion §2); Ex 23 `total = 100` (a program constant, kept by companion §2).
   - **Statement-block check:** all 34 unit-4 given-values statements open their first code block with exactly the case-1 given lines; the 5 items with a `no-exec` cell (U04 2, 20, 21, 22, 23) have a statement program block equal to it. No failure.
   - **Mutation checks:** this plan names none.
-- **Site checks** (vitest, e2e on one exercise per unit, dist leak test): run in the combined ci-local run — CI_RESULT_PLACEHOLDER covers them.
-- **`ci-local.sh`:** CI_RESULT_PLACEHOLDER. One combined run on the top of the stacked branches, by the author's decision of 2026-12-06, after rebasing onto `main`.
-- **Bundle comparison and publication baseline:** BUNDLE_PLACEHOLDER. The python-concepts publication baseline is re-baselined only for files whose diff is this plan's intended content change.
+- **Site checks** (vitest, e2e on one exercise per unit, dist leak test): run in the combined ci-local run — its GREEN result below covers them (vitest 600/600, Playwright 222 passed).
+- **`ci-local.sh`:** GREEN.
+  One combined `scripts/ci-local.sh` run, on the top of the stacked branches, after rebasing onto `main`, by the author's decision of 2026-12-06.
+  It ran on 2026-12-08 at `feature/cases-005` `67960bd3`, which contains this branch.
+  - Steps 1–6 passed:
+    - registry and lint;
+    - the unit tests;
+    - notebook execution and hygiene;
+    - curriculum and assets (register verification 437/437);
+    - the PDF build;
+    - the site: vitest 600/600, runner 33/33, Playwright 222 passed, e2e:pwa 25 passed (9 hooks-only skipped), pwa-hooks 10 passed, plus 5 more.
+  - Lighthouse medians: book page 0.97, lesson 0.98; accessibility and best practices 1.
+  - Step 7, the pre-merge guard, flagged duplicate `docs/plans/cases` numbers.
+    These came from the cases-003/004/005 companion files.
+    Those files moved under `docs/plans/cases/companions/` (a docs-only rename).
+    After the move, the guard passes on every branch, and `tests/test_guard.py` with the other plan-path tests passes 90/90.
+- **Bundle comparison and publication baseline:** PASS, exactly as C.3 allows.
+  The python-concepts bundle was exported with `python -m tools.cli --book python-concepts export` at the tip of `feature/cases-002` and at this branch, on 2026-12-08, and compared file by file and field by field.
+  - 3 of 46 files differ: `book.json` only in its `release.content_hash` digest, and the entries of units 4 and 7.
+  - Unit 4: all 34 items gain `given` and `cases`.
+    - Reworded: `statement_md` (18 items), `also_check` (Ex 25, 26, 29), and the unit's exercise header (the intro prose, Phase A's "produce the specified output for the given values").
+    - `starter`: the rewritten or reordered Ex 2, 19, 20, 21, 22, 23, 26 and 33 (Ex 22's answer cell emptied).
+    - `answer_md`: the rewritten or reordered Ex 9, 19, 21, 23 and 33, and Ex 25's real program, which now reads both givens (the real-version alignment under "What changed").
+    - No check changes.
+  - Unit 7: 26 items gain `cases` (the expression form, so no `given`), and `statement_md` changes for Ex 17, 23 and 24.
+  - Nothing else differs: no other entry, item, field, or `files/` asset.
+
+  The python-concepts publication baseline is re-baselined only for files whose diff is this plan's intended content change.
 
 ### Coverage (per exercise, from `answers.case_runs`; every measured region fully covered, no `unreachable:`)
 | Unit | Ex | Title | Form | Distinct results | Lines covered |
