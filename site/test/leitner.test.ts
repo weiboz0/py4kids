@@ -82,7 +82,7 @@ describe('early review (a card that is not due yet)', () => {
   });
 
   it('leaves mastery unchanged', () => {
-    const projection: MasteryProjection = { book: 'b', cards: { [card.key]: ['c1'] }, concepts: ['c1'], units: {} };
+    const projection: MasteryProjection = { book: 'b', cards: { [card.key]: ['c1'] }, concepts: ['c1'], units: {}, items: {}, unit_items: {}, entry_items: {} };
     const before = conceptMastery(projection, new Map([[card.key, box2]]));
     let state = box2;
     for (let i = 0; i < 5; i++) state = review(state, card, true, later(0.1 * (i + 1)));

@@ -11,11 +11,16 @@
  *   never puts them in the DOM).
  * - `fixtures`: each case's input and expected-output file URLs, fetched lazily per case; only the
  *   sample's input and expected output are ever shown.
+ * - `cases` (plan cases-001, design 015 D3): an item with test cases projects only their inputs
+ *   and hashes, its answer format, budget and files; never its single check's asserts or hash.
+ *   Each case runs in a fresh worker; the site normalises the raw observation with the format,
+ *   frames it and compares `caseHash` with the case's hash.
  */
 
+import { caseHash, frameObservation, normalise } from './normalise';
 import type { Segment } from './types';
 
-export type CheckKind = 'fixtures' | 'answer' | 'asserts' | 'expected-output' | 'predict' | 'self-check';
+export type CheckKind = 'fixtures' | 'answer' | 'asserts' | 'expected-output' | 'predict' | 'self-check' | 'cases';
 /** `practice` (an aio unit's practice item) and `mocktest` write `exercise` events (`eventKindOf`). */
 export type ItemKind = 'unit' | 'challenge' | 'checkpoint' | 'project' | 'practice' | 'mocktest';
 
@@ -47,6 +52,8 @@ interface Base {
   /** The item's global key (the hash salt and the progress key). */
   key: string;
   turtle: boolean;
+  /** The item's check revision (`revision.ts`, plan cases-001 D.1), recorded on every attempt. */
+  revision: string;
 }
 
 export interface FixturesCheck extends Base {
@@ -87,7 +94,45 @@ export interface SelfCheck extends Base {
   files: ClientFile[];
 }
 
-export type ClientCheck = FixturesCheck | AssertsCheck | OutputCheck | TypedCheck | SelfCheck;
+/**
+ * One test case as the client gets it (design 015 D3): the inputs of its form and its hash, never
+ * an expected text. `given` maps each declared name (in the starter's order) to its value as
+ * Python literal source.
+ */
+export interface ClientTestCase {
+  n: number;
+  given?: Record<string, string>;
+  setup?: string;
+  expr?: string;
+  stdin?: string[];
+  /** Files (name -> text) the case's directory starts with, beside the item's files. */
+  files?: Record<string, string>;
+  observe?: string;
+  hash: string;
+}
+
+/**
+ * An item with test cases (plan cases-001). Exactly these keys: no `turtle`, no asserts, no
+ * single-check hash (the dist test rejects any other key). `revision` is the item's own check
+ * revision (a hash of the bundle's check data: it reveals no expected text).
+ */
+export interface CasesCheck {
+  kind: 'cases';
+  key: string;
+  cases: ClientTestCase[];
+  /** The item's answer format: how each case's stdout is normalised before hashing. */
+  format: ClientFormat;
+  budget_ms: number;
+  files: ClientFile[];
+  /** The item's check revision (`revision.ts`), recorded on every attempt. */
+  revision: string;
+}
+
+/** The keys a `cases` projection carries, and each projected case's allowed keys. */
+export const CASES_CHECK_KEYS = ['kind', 'key', 'cases', 'format', 'budget_ms', 'files', 'revision'] as const;
+export const CASE_KEYS = ['n', 'given', 'setup', 'expr', 'stdin', 'files', 'observe', 'hash'] as const;
+
+export type ClientCheck = FixturesCheck | AssertsCheck | OutputCheck | TypedCheck | SelfCheck | CasesCheck;
 
 /** One drawing of an odd answer: its caption (plain text) and the drawing as inline SVG. */
 export interface ClientFigure {
@@ -133,7 +178,7 @@ export const CASE_MAX_MS = 10_000;
 
 /**
  * A fixture case's budget: max(1 s, 10x the reference solver's CPython time), capped at 10 s.
- * Schema 2.1.0 (since 1.1.0) requires `cpu_ms`; the 5 s default only guards a malformed or missing value.
+ * Schema 2.2.0 (since 1.1.0) requires `cpu_ms`; the 5 s default only guards a malformed or missing value.
  */
 export function caseBudget(cpuMs: number | undefined): number {
   if (cpuMs === undefined || !Number.isFinite(cpuMs) || cpuMs < 0) return DEFAULT_BUDGET_MS;
@@ -200,4 +245,134 @@ export function answerUnlocked(item: { gated: boolean; kind: CheckKind; unlock?:
   if (!item.gated) return false;
   if (item.kind === 'self-check') return history.checklistDone && (item.unlock === 'checklist' || history.runs > 0);
   return history.checks > 0 || history.answers > 0;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Test cases (plan cases-001; design 015 D2-D3)
+
+/** An item's number of cases; a Check event with fewer case results was stopped and never scores. */
+export const CASE_COUNT = 10;
+
+/** A Check's case results are a full run (not stopped): exactly `CASE_COUNT` of them (Phase D scores only these). */
+export const isFullCaseRun = (cases: { n: number }[]): boolean => cases.length === CASE_COUNT;
+
+/**
+ * A multi-case Check's outcome over all `total` cases: `pass` only when every case ran and passed,
+ * so a stopped Check (fewer results) is at best `partial`; `error` when no case ran.
+ */
+export function casesOutcome(cases: { pass: boolean }[], total: number): Outcome {
+  if (cases.length === 0) return 'error';
+  const passed = cases.filter((c) => c.pass).length;
+  return passed === total && cases.length === total ? 'pass' : passed === 0 ? 'fail' : 'partial';
+}
+
+/** A case's Given block: `name = value` per declared given, in the starter's order. */
+export function givenBlock(given: Record<string, string>): string {
+  return Object.entries(given)
+    .map(([name, value]) => `${name} = ${value}\n`)
+    .join('');
+}
+
+/** The envelope's `case` for one test case: its prelude and what is observed. */
+export interface CaseRequest {
+  n: number;
+  given_names?: string[];
+  given_block?: string;
+  stdin_lines?: string[];
+  setup?: string;
+  expr?: string;
+  observe?: string;
+  files?: { path: string; data: string; encoding: 'utf-8' }[];
+}
+
+export function caseRequest(c: ClientTestCase): CaseRequest {
+  const out: CaseRequest = { n: c.n };
+  if (c.given !== undefined) {
+    out.given_names = Object.keys(c.given);
+    out.given_block = givenBlock(c.given);
+  }
+  if (c.stdin !== undefined) out.stdin_lines = [...c.stdin];
+  if (c.setup !== undefined) out.setup = c.setup;
+  if (c.expr !== undefined) out.expr = c.expr;
+  if (c.observe !== undefined) out.observe = c.observe;
+  if (c.files !== undefined) out.files = Object.entries(c.files).map(([path, data]) => ({ path, data, encoding: 'utf-8' }));
+  return out;
+}
+
+/** What a row shows of a case's inputs: "score = 72", "border(8, 5)", "input: Sam, 12". */
+export function caseLabel(c: ClientTestCase): string {
+  if (c.given !== undefined) return Object.entries(c.given).map(([name, value]) => `${name} = ${value}`).join(', ');
+  if (c.expr !== undefined) {
+    const setup = (c.setup ?? '').split('\n').map((l) => l.trim()).filter((l) => l !== '');
+    return [...setup, c.expr].join('; ');
+  }
+  if (c.stdin !== undefined) return c.stdin.length === 0 ? 'no input' : `input: ${c.stdin.join(', ')}`;
+  return `case ${c.n}`;
+}
+
+/** The raw part of a runner result a case is judged on (version 3). */
+export interface CaseReply {
+  status: 'ok' | 'error' | 'timeout' | 'interrupted';
+  stdout: string;
+  observation?: { stdout: string; observed: boolean; canonical?: string };
+  redefines?: string[];
+}
+
+/**
+ * Does a case pass? Its status is ok and `caseHash(key, n, frame(normalise(stdout), observed,
+ * canonical))` equals the case's hash (the format's casefold and aliases touch stdout only).
+ */
+export async function casePasses(key: string, format: ClientFormat, c: ClientTestCase, reply: CaseReply): Promise<boolean> {
+  const obs = reply.observation;
+  if (reply.status !== 'ok' || obs === undefined) return false;
+  let framed: string;
+  try {
+    framed = frameObservation(normalise(obs.stdout, format), obs.observed, obs.observed ? (obs.canonical ?? null) : null);
+  } catch {
+    return false;
+  }
+  return (await caseHash(key, c.n, framed)) === c.hash;
+}
+
+/** One line of what a program printed, for a row ("(nothing)" when empty). */
+export function printedSummary(text: string, max = 200): string {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n').map((l) => l.trimEnd());
+  while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  if (lines.length === 0) return '(nothing)';
+  const joined = lines.join(' / ');
+  return joined.length <= max ? joined : `${joined.slice(0, max - 1)}…`;
+}
+
+/**
+ * A case's row: "Case 3: score = 72 — ✓", or "Case 3: score = 72 — ✗ — your code printed: Gold"
+ * ("returned: …" for an expression case). The expected result is never shown.
+ */
+export function caseRowText(c: ClientTestCase, pass: boolean, reply: CaseReply): string {
+  const head = `Case ${c.n}: ${caseLabel(c)}`;
+  if (pass) return `${head} — ✓`;
+  if (reply.status === 'timeout') return `${head} — ✗ — your code ran out of time`;
+  if (reply.status === 'interrupted') return `${head} — not run (stopped)`;
+  if (reply.status !== 'ok' || reply.observation === undefined) return `${head} — ✗ — your code stopped with an error`;
+  const obs = reply.observation;
+  if (c.expr !== undefined) {
+    const printed = obs.stdout.trim() === '' ? '' : ` (and printed: ${printedSummary(obs.stdout)})`;
+    return `${head} — ✗ — returned: ${obs.canonical ?? '(nothing)'}${printed}`;
+  }
+  const printed = `${head} — ✗ — your code printed: ${printedSummary(obs.stdout)}`;
+  return obs.observed ? `${printed}; ${c.observe ?? 'the value'} was ${obs.canonical ?? '(nothing)'}` : printed;
+}
+
+/** The verdict of a multi-case Check: "7/10 cases passed (70%)." */
+export function casesVerdictText(passed: number, total: number): string {
+  if (total === 0) return 'Nothing was checked.';
+  const percent = Math.round((100 * passed) / total);
+  return `${passed}/${total} cases passed (${percent}%).`;
+}
+
+/** D2: the message for a student's code that sets a given itself (no score is recorded). */
+export function redefinesMessage(names: string[]): string {
+  const list = names.map((n) => `\`${n}\``);
+  const what = list.length === 1 ? list[0]! : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]!}`;
+  const that = names.length === 1 ? 'that line' : 'those lines';
+  return `Your code sets ${what} itself; remove ${that} so each case can supply ${names.length === 1 ? 'it' : 'them'}.`;
 }

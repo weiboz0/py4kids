@@ -297,6 +297,12 @@
   font-size: 0.9em;
 }
 
+/* The unit status line (plan cases-001 D.6). */
+.strip-status {
+  margin: 0.5rem 0 0;
+  font-weight: 600;
+}
+
 .strip-practices .strip-name {
   font-weight: 400;
 }

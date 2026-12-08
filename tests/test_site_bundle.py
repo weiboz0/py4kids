@@ -347,6 +347,8 @@ def test_site_check_cache(site_root, monkeypatch):
     (site_root / ".gitignore").write_text("build/\n")
     (site_root / "tools").mkdir(exist_ok=True)  # the demo timing cache is under tools/
     (site_root / "tools" / "x.py").write_text("")
+    (site_root / "runner" / "py").mkdir(parents=True, exist_ok=True)  # part of the key (cases-001)
+    (site_root / "runner" / "py" / "case_norm.py").write_text("")
     git(site_root, "add", "-A")
     git(site_root, "commit", "-q", "-m", "fixture")
     first = site_check_findings(site_root, "demo")
@@ -362,6 +364,32 @@ def test_site_check_cache(site_root, monkeypatch):
         (site_root / "demo" / "syllabus.md").read_text() + "\n")
     with pytest.raises(AssertionError, match="despite a valid cache"):
         site_check_findings(site_root, "demo")
+
+
+def test_site_check_cache_key_covers_the_case_module(site_root):
+    """Plan cases-001 B.4: the findings cache is keyed by `runner/py/` too (the case module and
+    the fake turtle run every case observation), so a committed change to `case_norm.py` (or
+    `fake_turtle.py`) gives a new key and the export runs again."""
+    from tools.export.check import CACHE_VERSION, cache_key
+
+    assert CACHE_VERSION == 4
+    (site_root / ".gitignore").write_text("build/\n")
+    runner = site_root / "runner" / "py"
+    runner.mkdir(parents=True, exist_ok=True)
+    (runner / "case_norm.py").write_text("# v1\n")
+    (runner / "fake_turtle.py").write_text("# v1\n")
+    git(site_root, "add", "-A")
+    git(site_root, "commit", "-q", "-m", "fixture")
+    first = cache_key(site_root, "demo")
+    assert first is not None and first.startswith("v4;") and ";runner/py=" in first
+    (runner / "case_norm.py").write_text("# v2\n")
+    assert cache_key(site_root, "demo") is None  # dirty: never read or write the cache
+    git(site_root, "commit", "-qam", "case module change")
+    second = cache_key(site_root, "demo")
+    assert second is not None and second != first
+    (runner / "fake_turtle.py").write_text("# v2\n")
+    git(site_root, "commit", "-qam", "fake turtle change")
+    assert cache_key(site_root, "demo") not in (None, first, second)
 
 
 def test_report_lists_single_token_outputs():

@@ -4,7 +4,11 @@
  * IndexedDB database `py4kids`, with no identifiers and nothing sent anywhere:
  * - `events`: D11 progress events, each validated against
  *   `tools/export/schema/progress-event.schema.json` before it is written (UUID `event_id`,
- *   UTC `Z` timestamps). Part B writes `slide`, `card` and `self-check` events; part C (plan 104)
+ *   UTC `Z` timestamps). New events are 1.1.0 (plan cases-001 Phase D): an attempt at an item
+ *   carries the item's check `revision` (site/src/lib/revision.ts), and the store keeps accepting
+ *   1.0.0 events (written before revisions existed, or imported), which carry none. Per-revision
+ *   bests are derived from these events (mastery-score.ts `itemProgress`), so there is no
+ *   separate score store and the database stays at version 2 (design 015 D6, v7.3). Part B writes `slide`, `card` and `self-check` events; part C (plan 104)
  *   adds `lesson-run` (a Run in the reading view) and `exercise`, `checkpoint` and `project`
  *   (a Check, with `detail.cases`). An event holds results only, never code or a typed answer.
  * - `cards`: the Leitner state per card key (box 1..5, due date, updated_at). Every record stores
@@ -28,7 +32,11 @@ import { review, type CardState } from './leitner';
 
 export const DB_NAME = 'py4kids';
 export const DB_VERSION = 2;
-export const EVENT_SCHEMA = 'py4kids/progress-event/1.0.0';
+/** The schema id new events are written with (plan cases-001: 1.1.0 adds the optional `revision`). */
+export const EVENT_SCHEMA = 'py4kids/progress-event/1.1.0';
+/** The schema id of events written before revisions existed; still valid in the store and in imports. */
+export const LEGACY_EVENT_SCHEMA = 'py4kids/progress-event/1.0.0';
+export type EventSchema = typeof EVENT_SCHEMA | typeof LEGACY_EVENT_SCHEMA;
 
 export type EventKind = 'lesson-run' | 'slide' | 'card' | 'exercise' | 'checkpoint' | 'project' | 'self-check';
 export type EventResult = 'pass' | 'fail' | 'partial' | 'done' | 'seen' | 'error';
@@ -45,7 +53,7 @@ export interface EventDetail {
 }
 
 export interface ProgressEvent {
-  schema: typeof EVENT_SCHEMA;
+  schema: EventSchema;
   event_id: string;
   book: string;
   item_key: string;
@@ -55,6 +63,8 @@ export interface ProgressEvent {
   duration_ms: number;
   timestamp: string;
   content_hash: string;
+  /** 1.1.0 only: the item's check revision when the attempt was made (an attempt at an item). */
+  revision?: string;
 }
 
 export interface EventInput {
@@ -65,6 +75,8 @@ export interface EventInput {
   duration_ms?: number;
   /** The bundle's `release.content_hash`. */
   content_hash: string;
+  /** The item's check revision (`revision.ts`), on every attempt at an item. */
+  revision?: string;
 }
 
 /** One attempt at an item, kept on this device only (the `attempts` store). */
@@ -102,7 +114,8 @@ const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const SHA256 = /^sha256:[0-9a-f]{64}$/;
 const KINDS = new Set<string>(['lesson-run', 'slide', 'card', 'exercise', 'checkpoint', 'project', 'self-check']);
 const RESULTS = new Set<string>(['pass', 'fail', 'partial', 'done', 'seen', 'error']);
-const EVENT_KEYS = new Set(['schema', 'event_id', 'book', 'item_key', 'kind', 'result', 'detail', 'duration_ms', 'timestamp', 'content_hash']);
+const REQUIRED_EVENT_KEYS = ['schema', 'event_id', 'book', 'item_key', 'kind', 'result', 'detail', 'duration_ms', 'timestamp', 'content_hash'];
+const EVENT_KEYS = new Set([...REQUIRED_EVENT_KEYS, 'revision']);
 const DETAIL_KEYS = new Set(['cases', 'self_grade', 'box', 'checklist']);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -115,12 +128,14 @@ export function validateEvent(event: unknown): string[] {
   const errors: string[] = [];
   // Own keys only: the event may come from an imported file (plan 105 Phase C).
   const has = (o: object, key: string) => Object.hasOwn(o, key);
-  for (const key of EVENT_KEYS) if (!has(event, key)) errors.push(`/: missing ${key}`);
+  for (const key of REQUIRED_EVENT_KEYS) if (!has(event, key)) errors.push(`/: missing ${key}`);
   for (const key of Object.keys(event)) if (!EVENT_KEYS.has(key)) errors.push(`/: unexpected ${key}`);
+  // A 1.0.0 event predates revisions: it never carries one.
+  if (has(event, 'revision') && event.schema === LEGACY_EVENT_SCHEMA) errors.push('/: unexpected revision');
   const check = (key: string, ok: (v: unknown) => boolean) => {
     if (has(event, key) && !ok(event[key])) errors.push(`/${key}: invalid`);
   };
-  check('schema', (v) => v === EVENT_SCHEMA);
+  check('schema', (v) => v === EVENT_SCHEMA || v === LEGACY_EVENT_SCHEMA);
   check('event_id', (v) => isStr(v) && UUID.test(v));
   check('book', (v) => isStr(v) && BOOK.test(v));
   check('item_key', (v) => isStr(v) && ITEM_KEY.test(v));
@@ -129,6 +144,7 @@ export function validateEvent(event: unknown): string[] {
   check('duration_ms', (v) => isInt(v) && v >= 0);
   check('timestamp', (v) => isStr(v) && TIMESTAMP.test(v));
   check('content_hash', (v) => isStr(v) && SHA256.test(v));
+  check('revision', (v) => isStr(v) && SHA256.test(v));
   const detail = has(event, 'detail') ? event.detail : undefined;
   if (has(event, 'detail')) {
     if (!isObject(detail)) errors.push('/detail: must be an object');
@@ -185,6 +201,7 @@ export function makeEvent(input: EventInput, now: Date = new Date()): ProgressEv
     timestamp: now.toISOString(),
     content_hash: input.content_hash,
   };
+  if (input.revision !== undefined) event.revision = input.revision;
   const errors = validateEvent(event);
   if (errors.length > 0) throw new InvalidEventError(errors);
   return event;
@@ -202,6 +219,8 @@ export interface ProgressStore {
    * load-time skip).
    */
   hasEvents(book: string): Promise<boolean>;
+  /** One book's events, oldest first: a read of the events store's `book` index, not the whole log. */
+  bookEvents(book: string): Promise<ProgressEvent[]>;
   /** The newest event for an item (and kind, if given). */
   latestEvent(itemKey: string, kind?: EventKind): Promise<ProgressEvent | undefined>;
   getCard(key: string): Promise<CardState | undefined>;
@@ -258,6 +277,9 @@ export class MemoryProgress implements ProgressStore {
   }
   async hasEvents(book: string): Promise<boolean> {
     return this.log.some((e) => e.book === book);
+  }
+  async bookEvents(book: string): Promise<ProgressEvent[]> {
+    return this.log.filter((e) => e.book === book).sort(byTime);
   }
   async latestEvent(itemKey: string, kind?: EventKind): Promise<ProgressEvent | undefined> {
     return (await this.events(itemKey)).filter((e) => kind === undefined || e.kind === kind).pop();
@@ -350,6 +372,9 @@ export class IdbProgress implements ProgressStore {
   async hasEvents(book: string): Promise<boolean> {
     // The `book` index exists since version 1 (upgrade); count reads index keys, not the events.
     return (await this.read<number>('events', (s) => s.index('book').count(book))) > 0;
+  }
+  async bookEvents(book: string): Promise<ProgressEvent[]> {
+    return (await this.read<ProgressEvent[]>('events', (s) => s.index('book').getAll(book))).sort(byTime);
   }
   async latestEvent(itemKey: string, kind?: EventKind): Promise<ProgressEvent | undefined> {
     return (await this.events(itemKey)).filter((e) => kind === undefined || e.kind === kind).pop();
@@ -509,16 +534,21 @@ export async function recordCardReview(
   return { state, event };
 }
 
-/** A self-check item's checklist: `done` when every box is ticked, else `partial`. */
+/**
+ * A self-check item's checklist (or an `also_check` list): `done` when every box is ticked, else
+ * `partial`. `revision` is the item's check revision (plan cases-001: every attempt producer
+ * records it; a `check-self` marked done scores 1 on its current revision).
+ */
 export function recordChecklist(
   store: ProgressStore,
   itemKey: string,
   checklist: boolean[],
   contentHash: string,
   now: Date = new Date(),
+  revision?: string,
 ): Promise<ProgressEvent> {
   const result = checklist.length > 0 && checklist.every(Boolean) ? 'done' : 'partial';
-  return store.addEvent({ item_key: itemKey, kind: 'self-check', result, detail: { checklist }, content_hash: contentHash }, now);
+  return store.addEvent({ item_key: itemKey, kind: 'self-check', result, detail: { checklist }, content_hash: contentHash, revision }, now);
 }
 
 /** One slide viewed, keyed by the slide's identifier (`slides.ts` `slideKeys`). */
@@ -526,7 +556,11 @@ export function recordSlide(store: ProgressStore, slideKey: string, contentHash:
   return store.addEvent({ item_key: slideKey, kind: 'slide', result: 'seen', content_hash: contentHash }, now);
 }
 
-/** One Check of an item: an `exercise`, `checkpoint` or `project` event with its cases' results. */
+/**
+ * One Check of an item (or a typed answer): an `exercise`, `checkpoint` or `project` event with its
+ * cases' results and the item's check revision. A multi-case Check that was stopped records the
+ * cases it ran (fewer than 10), and is never scored (mastery-score.ts).
+ */
 export function recordCheck(
   store: ProgressStore,
   input: {
@@ -536,12 +570,21 @@ export function recordCheck(
     cases: { n: number; pass: boolean }[];
     duration_ms: number;
     content_hash: string;
+    revision?: string;
   },
   now: Date = new Date(),
 ): Promise<ProgressEvent> {
   const detail: EventDetail = input.cases.length > 0 ? { cases: input.cases.map((c) => ({ n: c.n, pass: c.pass })) } : {};
   return store.addEvent(
-    { item_key: input.item_key, kind: input.kind, result: input.result, detail, duration_ms: input.duration_ms, content_hash: input.content_hash },
+    {
+      item_key: input.item_key,
+      kind: input.kind,
+      result: input.result,
+      detail,
+      duration_ms: input.duration_ms,
+      content_hash: input.content_hash,
+      revision: input.revision,
+    },
     now,
   );
 }

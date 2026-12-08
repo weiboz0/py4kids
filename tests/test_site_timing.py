@@ -309,7 +309,7 @@ def test_stale_cache_fails_the_timing_tie(turtle_demo, tmp_path):
 
 
 def test_schema_version_is_2_1_0():
-    assert SCHEMA_VERSION == "2.1.0"
+    assert SCHEMA_VERSION == "2.2.0"
 
 
 # --- the real books -----------------------------------------------------------------------------

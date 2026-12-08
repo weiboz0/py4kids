@@ -8,10 +8,12 @@ import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { gunzipSync } from 'node:zlib';
 import { loadBooks, repoRoot } from '../src/lib/bundle';
-import { itemRoutes, shipsAnswer, splitAsserts } from '../src/lib/checks';
+import { hasCases, itemRoutes, shipsAnswer, splitAsserts } from '../src/lib/checks';
+import { CASE_KEYS, CASES_CHECK_KEYS } from '../src/lib/check-model';
 import { CSP, parseHeaders } from './helpers/headers';
 import { pagefindDir } from '../scripts/offline-manifest';
 import { lessonBlocks } from '../src/lib/lesson-blocks';
+import { itemRevision } from '../src/lib/revision';
 
 const DIST = join(import.meta.dirname, '..', 'dist');
 const built = existsSync(join(DIST, 'index.html'));
@@ -143,7 +145,8 @@ describe.skipIf(!built)('site/dist', () => {
     for (const r of routes) {
       const check = JSON.parse(read(join(DIST, r.book, r.entry, 'practice', 'check', `${r.anchor}.json`))) as { key: string; kind: string };
       expect(check.key).toBe(r.item.key);
-      expect(check.kind).toBe(r.item.check.kind);
+      // An item with test cases (plan cases-001) projects the cases kind; every other its own check.
+      expect(check.kind).toBe(hasCases(r.item) ? 'cases' : r.item.check.kind);
       if (shipsAnswer(r.item)) {
         // An aio book ships its Set A answers after an attempt (plan aio-003 Global constraints); Set B and C never.
         if (r.item.kind === 'practice') expect(r.item.set, r.item.key).toBe('A');
@@ -156,15 +159,45 @@ describe.skipIf(!built)('site/dist', () => {
     expect([...answers].sort()).toEqual([...expected].sort());
   });
 
+  const casedRoutes = routes.filter((r) => hasCases(r.item));
+  it.skipIf(casedRoutes.length === 0)('projects an item with test cases as exactly its cases\' inputs and hashes (cases-001, design 015 D3)', () => {
+    for (const r of casedRoutes) {
+      const check = JSON.parse(read(join(DIST, r.book, r.entry, 'practice', 'check', `${r.anchor}.json`))) as Record<string, unknown>;
+      expect(Object.keys(check).sort(), r.item.key).toEqual([...CASES_CHECK_KEYS].sort());
+      const cases = check.cases as Record<string, unknown>[];
+      expect(cases.length).toBe(r.item.cases!.length);
+      for (const c of cases) {
+        for (const key of Object.keys(c)) expect(CASE_KEYS as readonly string[], `${r.item.key} case key ${key}`).toContain(key);
+        expect(c.hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+      }
+      // Never the item's single check: its asserts or its sample hash.
+      const text = JSON.stringify(check);
+      if (r.item.check.kind === 'expected-output' || r.item.check.kind === 'answer') expect(text).not.toContain(r.item.check.hash);
+      if (r.item.check.kind === 'asserts') expect(text).not.toContain('assert ');
+    }
+  });
+
   it.skipIf(routes.length === 0)('renders no hash, no assert source and no answer in a practice page', () => {
     const byPage = new Map<string, typeof routes>();
     for (const r of routes) byPage.set(join(r.book, r.entry), [...(byPage.get(join(r.book, r.entry)) ?? []), r]);
     for (const [dir, items] of byPage) {
       const html = read(join(DIST, dir, 'practice', 'index.html'));
-      // The release content hash (on <body>, and in report links) is public; no item hash may be here.
-      expect(html.replaceAll(releaseHash.get(items[0]!.book)!, ''), dir).not.toMatch(/sha256:[0-9a-f]{64}/);
+      // Two digests are public and may be here: the release content hash (on <body>, and in
+      // report links) and each item's check revision (its `data-revision`, plan cases-001 D.1: a
+      // one-way content-version id over the check data, never a check hash). Each is removed
+      // exactly (its own items' attributes, which must be there; items with the same check data,
+      // such as two plain self-checks, share one); no other digest may remain.
+      let rest = html.replaceAll(releaseHash.get(items[0]!.book)!, '');
+      const attrs = new Set(items.map((r) => `data-revision="${itemRevision(r.item)}"`));
+      for (const r of items) expect(rest.includes(`data-revision="${itemRevision(r.item)}"`), `${r.item.key} data-revision`).toBe(true);
+      for (const attr of attrs) rest = rest.replaceAll(attr, '');
+      expect(rest, dir).not.toMatch(/sha256:[0-9a-f]{64}/);
       for (const r of items) {
         const check = r.item.check;
+        // Neither the item's own check hash nor any of its test cases' hashes is in the page.
+        const hashes = [...(r.item.cases ?? []).map((c) => c.hash)];
+        if (check.kind === 'expected-output' || check.kind === 'answer' || check.kind === 'predict') hashes.push(check.hash);
+        for (const h of hashes) expect(html.includes(h.replace(/^sha256:/, '')), `${r.item.key} hash ${h}`).toBe(false);
         if (check.kind === 'asserts') for (const statement of splitAsserts(check.source)) expect(html.includes(statement), `${r.item.key} assert`).toBe(false);
         if (r.item.answer_md && r.item.answer_md.trim().length > 40) expect(html.includes(r.item.answer_md.trim()), `${r.item.key} answer`).toBe(false);
       }

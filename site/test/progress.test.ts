@@ -10,7 +10,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { repoRoot } from '../src/lib/bundle';
 import {
   DB_NAME,
+  DB_VERSION,
+  EVENT_SCHEMA,
   InvalidEventError,
+  LEGACY_EVENT_SCHEMA,
+  recordCheck,
   makeEvent,
   MemoryProgress,
   onceUnsaved,
@@ -23,6 +27,7 @@ import {
   sharedProgress,
   uuid,
   validateEvent,
+  type ProgressEvent,
   type ProgressStore,
 } from '../src/lib/progress';
 
@@ -33,6 +38,7 @@ const CARD = { key: 'python-concepts/unit-03-decisions/lesson/u03l003#predict', 
 const ITEM = 'python-projects/unit-02-x/exercises/e7';
 const BLOCK = 'acsl/unit-08-boolean/lesson/l-003#2';
 const now = new Date('2026-10-07T12:34:56.789Z');
+const REV = `sha256:${'c'.repeat(64)}`;
 
 function assertSchemaValid(event: unknown): void {
   const ok = ajvValidate(event);
@@ -54,7 +60,8 @@ describe('events', () => {
     expect(event.timestamp).toBe('2026-10-07T12:34:56.789Z');
     expect(event.event_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(event.book).toBe('python-concepts');
-    expect(event.schema).toBe('py4kids/progress-event/1.0.0');
+    expect(event.schema).toBe('py4kids/progress-event/1.1.0');
+    expect('revision' in event).toBe(false);
   });
 
   it('makes distinct UUIDs, also without crypto.randomUUID', () => {
@@ -102,6 +109,13 @@ describe('events', () => {
       { detail: { cases: [{ n: 1, pass: true, extra: 1 }] } },
       { detail: { code: 'print(1)' } },
       { extra: true },
+      // Progress-event 1.1.0 (plan cases-001 D.2): the optional revision, and 1.0.0 events.
+      { revision: REV },
+      { revision: 'sha256:xyz' },
+      { revision: 7 },
+      { schema: LEGACY_EVENT_SCHEMA },
+      { schema: LEGACY_EVENT_SCHEMA, revision: REV },
+      { schema: 'py4kids/progress-event/1.2.0', revision: REV },
     ];
     for (const change of mutations) {
       const event = { ...base, ...change };
@@ -113,6 +127,62 @@ describe('events', () => {
       expect(validateEvent(event).length > 0, key).toBe(true);
       expect(ajvValidate(event)).toBe(false);
     }
+  });
+});
+
+describe('progress events 1.1.0 (plan cases-001 D.2)', () => {
+  it('writes 1.1.0 events, with the revision when the attempt names one', () => {
+    const event = makeEvent({ item_key: ITEM, kind: 'exercise', result: 'pass', content_hash: HASH, revision: REV }, now);
+    assertSchemaValid(event);
+    expect(event).toMatchObject({ schema: EVENT_SCHEMA, revision: REV });
+    expect(() => makeEvent({ item_key: ITEM, kind: 'exercise', result: 'pass', content_hash: HASH, revision: 'v1' })).toThrow(InvalidEventError);
+  });
+
+  it('accepts a 1.0.0 event (no revision) and refuses a 1.0.0 event with one', () => {
+    const legacy = { ...makeEvent({ item_key: ITEM, kind: 'exercise', result: 'pass', content_hash: HASH }, now), schema: LEGACY_EVENT_SCHEMA };
+    assertSchemaValid(legacy);
+    expect(validateEvent({ ...legacy, revision: REV })).toEqual(['/: unexpected revision']);
+    expect(ajvValidate({ ...legacy, revision: REV })).toBe(false);
+  });
+
+  it('records the revision from every attempt producer: a Check, a typed answer and a checklist', async () => {
+    const store = new MemoryProgress();
+    const cases = Array.from({ length: 10 }, (_, i) => ({ n: i + 1, pass: i < 7 }));
+    const check = await recordCheck(store, { item_key: ITEM, kind: 'exercise', result: 'partial', cases, duration_ms: 5, content_hash: HASH, revision: REV }, now);
+    const typed = await recordCheck(store, { item_key: ITEM, kind: 'exercise', result: 'pass', cases: [{ n: 1, pass: true }], duration_ms: 0, content_hash: HASH, revision: REV }, now);
+    const list = await recordChecklist(store, ITEM, [true, true], HASH, now, REV);
+    for (const event of [check, typed, list]) {
+      assertSchemaValid(event);
+      expect(event.revision).toBe(REV);
+    }
+    expect(check.detail.cases).toHaveLength(10);
+    // A producer without a revision (a slide, a card) writes none.
+    expect((await recordSlide(store, BLOCK, HASH, now)).revision).toBeUndefined();
+  });
+
+  it('keeps the IndexedDB store unchanged at version 2: legacy events stay beside new ones', async () => {
+    expect(DB_VERSION).toBe(2);
+    const factory = new IDBFactory();
+    const store = await openProgress({ indexedDB: factory });
+    const legacy: ProgressEvent = { ...makeEvent({ item_key: ITEM, kind: 'exercise', result: 'pass', content_hash: HASH }, now), schema: LEGACY_EVENT_SCHEMA };
+    await store.putRecords({ events: [legacy], cards: [], resume: [], attempts: [] });
+    await recordCheck(store, { item_key: ITEM, kind: 'exercise', result: 'fail', cases: [{ n: 1, pass: false }], duration_ms: 0, content_hash: HASH, revision: REV }, new Date(now.getTime() + 1000));
+    resetSharedProgress();
+    const reopened = await openProgress({ indexedDB: factory });
+    const events = await reopened.events(ITEM);
+    expect(events.map((e) => [e.schema, e.revision])).toEqual([
+      [LEGACY_EVENT_SCHEMA, undefined],
+      [EVENT_SCHEMA, REV],
+    ]);
+    const version = await new Promise<number>((resolve) => {
+      const req = factory.open(DB_NAME);
+      req.onsuccess = () => {
+        resolve(req.result.version);
+        req.result.close();
+      };
+    });
+    expect(version).toBe(2);
+    expect(await allEventsValid(reopened)).toBe(2);
   });
 });
 

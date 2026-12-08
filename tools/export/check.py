@@ -19,7 +19,9 @@ this order:
 9. `WARN:` per over-budget fixture item, per unmatched sample, per probe `mismatch`.
 
 Only `FAIL:` lines fail. The findings are cached in `build/site-check/<book>/findings.json`, keyed
-by the committed git tree hashes of `<book>/`, `tools/`, `books.yaml` and `site/ids/<book>*`; the
+by the committed git tree hashes of `<book>/`, `tools/`, `runner/py/` (the case module
+`case_norm.py` and `fake_turtle.py`, which the case observations run), `books.yaml` and
+`site/ids/<book>*`; the
 cache is read and written only when `git status --porcelain` shows those paths clean.
 """
 
@@ -34,7 +36,8 @@ from tools.books import content_model, site_config, site_config_errors
 from .bundle import ExportError, dumps, export_book
 from .ids import continuity_findings
 
-CACHE_VERSION = 3  # 2: the answer-model checks (plan 101 F); 3: the statement tie (plan 102)
+CACHE_VERSION = 4  # 2: the answer-model checks (plan 101 F); 3: the statement tie (plan 102);
+# 4: runner/py joins the key (the case module and the fake turtle; plan cases-001 B.4)
 
 
 def answer_model_findings(root: Path, book: str, bundle_dir: Path) -> list[str]:
@@ -53,7 +56,7 @@ def _git(root: Path, *args: str) -> str | None:
 
 def cache_key(root: Path, book: str) -> str | None:
     """The committed tree hashes the findings depend on, or None when a path is dirty (or no git)."""
-    paths = [book, "tools", "books.yaml", "site/ids"]
+    paths = [book, "tools", "runner/py", "books.yaml", "site/ids"]
     status = _git(root, "status", "--porcelain", "--untracked-files=all", "--", *paths)
     if status is None:
         return None
@@ -62,7 +65,7 @@ def cache_key(root: Path, book: str) -> str | None:
         if not path.startswith("site/ids/") or Path(path).name.startswith(book):
             return None
     parts = []
-    for path in (book, "tools", "books.yaml"):
+    for path in (book, "tools", "runner/py", "books.yaml"):
         tree = _git(root, "rev-parse", f"HEAD:{path}")
         if tree is None:
             return None

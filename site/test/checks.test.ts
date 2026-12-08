@@ -29,6 +29,7 @@ import {
   splitAsserts,
 } from '../src/lib/checks';
 import { practiceView, readingView, renderBlock } from '../src/lib/entry';
+import { itemRevision } from '../src/lib/revision';
 import type { Block, Item } from '../src/lib/types';
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'bundles', 'demo');
@@ -172,6 +173,7 @@ describe('check projections', () => {
       kind: 'predict',
       hash: `sha256:${'a'.repeat(64)}`,
       format: { case: 'sensitive', hint: 'one line', aliases: { '^': '↑' }, whitespace: 'exact' },
+      revision: itemRevision(typed),
     });
     expect(JSON.stringify(projection)).not.toMatch(/answer_md|program|It prints/);
   });

@@ -1,0 +1,17 @@
+# Unit 5 test cases (design 015 D1-D3; plan cases-001 Phase E): a pilot of one no-input rewrite.
+complete: false
+exercises:
+  2:   # Stop-Bound Inspector: end is inclusive; start == end (one pass), negatives, zero
+    given: [start, end]
+    cases:
+      - {start: 3, end: 8}
+      - {start: 1, end: 10}
+      - {start: 0, end: 4}
+      - {start: 5, end: 6}
+      - {start: 7, end: 7}
+      - {start: -4, end: -1}
+      - {start: -3, end: 2}
+      - {start: 0, end: 25}
+      - {start: 10, end: 99}
+      - {start: 2, end: 3}
+try-its: {}

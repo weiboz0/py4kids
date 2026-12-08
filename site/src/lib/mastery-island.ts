@@ -8,8 +8,18 @@
 
 import { PROGRESS_IMPORTED_EVENT } from './dom-events';
 import type { CardState } from './leitner';
-import { evidenceText, type Evidence, type MasteryProjection } from './mastery-score';
-import type { ProgressStore } from './progress';
+import {
+  bookEvidence,
+  evidenceText,
+  itemsProgress,
+  unitEvidence,
+  unitStatus,
+  type Evidence,
+  type MasteryProjection,
+  type UnitStatus,
+} from './mastery-score';
+import type { ConceptRef } from './types';
+import type { ProgressEvent, ProgressStore } from './progress';
 
 /**
  * Whether the device may hold progress for `book`: a card state of the book, or any event of the
@@ -36,26 +46,52 @@ export async function hasBookProgress(
   }
 }
 
-/** What an island renders from: the book's card states and its projection. */
+/** What an island renders from: the book's card states, its projection and its events (item evidence). */
 export interface IslandData {
   states: Map<string, CardState>;
   projection: MasteryProjection;
+  /** The book's events, read only on the fetch path. */
+  events: ProgressEvent[];
 }
 
 /**
  * Reads the store and, unless `skipIfEmpty` and the device holds nothing of the book
- * (hasBookProgress), fetches the projection. `null` means "skipped: the build-time rows are
- * exact". A card read that fails rejects (the island keeps its build-time rows, as before the skip).
+ * (hasBookProgress), fetches the projection and reads the event log (the items' evidence, plan
+ * cases-001 D.5). `null` means "skipped: the build-time rows are exact". A card read that fails
+ * or an event-log read that fails rejects the whole read: nothing of it is shown, the page keeps
+ * what it shows, and any other complete read (older or newer) may still apply (bindIsland), so the
+ * rows never mix a read's cards with another read's items.
  */
 export async function islandData(
-  store: Pick<ProgressStore, 'cards' | 'hasEvents'>,
+  store: Pick<ProgressStore, 'cards' | 'hasEvents' | 'bookEvents'>,
   book: string,
   loadProjection: (book: string) => Promise<MasteryProjection>,
   skipIfEmpty: boolean,
 ): Promise<IslandData | null> {
   const states = await store.cards(book);
   if (skipIfEmpty && !(await hasBookProgress(store, book, states))) return null;
-  return { states, projection: await loadProjection(book) };
+  const [projection, events] = await Promise.all([
+    loadProjection(book),
+    store.bookEvents(book),
+  ]);
+  return { states, projection, events };
+}
+
+/** What the concept strip writes from a read: each concept's evidence and the unit status line. */
+export function stripView(data: IslandData, entryId: string): { evidence: Map<ConceptRef, Evidence>; status: UnitStatus } {
+  const { projection, states, events } = data;
+  const progress = itemsProgress(projection, events);
+  return { evidence: unitEvidence(projection, entryId, states, progress), status: unitStatus(projection, entryId, states, progress) };
+}
+
+/** What the map writes from a read: each concept's evidence, and whether to open it (a reviewed card or an attempted item). */
+export function mapView(data: IslandData): { evidence: Map<ConceptRef, Evidence>; open: boolean } {
+  const { projection, states, events } = data;
+  const progress = itemsProgress(projection, events);
+  return {
+    evidence: bookEvidence(projection, states, progress),
+    open: states.size > 0 || [...progress.values()].some((p) => p.attempted),
+  };
 }
 
 /** An island's read (store and projection) and how it shows a read on the page. */

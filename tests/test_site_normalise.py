@@ -1,21 +1,36 @@
-"""Answer normalisation and hashing (design 012 D5; plan 101 B, Review Focus 3).
+"""Answer normalisation and hashing (design 012 D5; plan 101 B, Review Focus 3), and the test-case
+observation hash (plan cases-001 Phase A).
 
 `tools/export/hash_vectors.json` pins every case below for part C's JavaScript port. Each
-vector's expected normalised text is written out here by hand, so the code and the committed
-file are both checked against an independent statement of the rule.
+vector's expected normalised text (and each case vector's framed observation) is written out here
+by hand, so the code and the committed file are both checked against an independent statement of
+the rule. Answer vectors come first; case vectors follow, each marked `"kind": "case"`.
 Regenerate the file (only when VECTORS change) with `uv run python tests/test_site_normalise.py`.
 """
 
 import hashlib
+import importlib.util
 import json
 import re
 from pathlib import Path
 
 import pytest
 
-from tools.export.normalise import answer_hash, normalise
+from tools.export.normalise import answer_hash, case_hash, normalise
 
 REPO = Path(__file__).resolve().parents[1]
+
+
+def _load_case_norm():
+    """runner/py/case_norm.py under a unique module name, as the exporter loads it."""
+    spec = importlib.util.spec_from_file_location(
+        "py4kids_case_norm_vectors", REPO / "runner" / "py" / "case_norm.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+case_norm = _load_case_norm()
 
 VECTORS_PATH = REPO / "tools" / "export" / "hash_vectors.json"
 NBSP = " "
@@ -87,6 +102,71 @@ VECTORS = [
 ]
 
 
+U03E05 = "python-concepts/unit-03-decisions/exercises/u03e05"
+
+# Case vectors (plan cases-001, the observation encoding): (item key, case number, raw stdout,
+# case, whitespace, aliases, observed, canonical or None, the framed text written out by hand).
+CASE_VECTORS = [
+    # multi-line stdout
+    (U03E05, 1, "Gold\nSilver\n", "sensitive", "collapse", {}, False, None,
+     "o1\n11\nGold\nSilver\n0"),
+    # trailing (and leading) blank lines are normalised away before framing
+    (U03E05, 2, "\n  Go  \n\n\n", "sensitive", "collapse", {}, False, None, "o1\n2\nGo\n0"),
+    # an observed None differs from no observation
+    (U03E05, 3, "", "sensitive", "collapse", {}, True, "None", "o1\n0\n\n1\nNone"),
+    (U03E05, 3, "", "sensitive", "collapse", {}, False, None, "o1\n0\n\n0"),
+    # stdout that contains the framing characters
+    (U03E05, 4, "o1\n3\nabc\n0", "sensitive", "collapse", {}, False, None,
+     "o1\n10\no1\n3\nabc\n0\n0"),
+    # the collision pair: naive `stdout + "\n" + ("1\n" + canonical | "0")` gives "a\n1\n0" for
+    # both; the length frame tells them apart
+    (U03E05, 5, "a", "sensitive", "collapse", {}, True, "0", "o1\n1\na\n1\n0"),
+    (U03E05, 5, "a\n1", "sensitive", "collapse", {}, False, None, "o1\n3\na\n1\n0"),
+    # casefold and aliases touch stdout only, never the canonical value
+    (U03E05, 6, "GOLD ^", "insensitive", "collapse", {"^": "↑"}, True, "'Gold ^'",
+     "o1\n6\ngold ↑\n1\n'Gold ^'"),
+    # the length counts code points (Python len), not UTF-16 units: 🎉 is one
+    (U03E05, 7, "🎉 Gold", "sensitive", "collapse", {}, False, None, "o1\n6\n🎉 Gold\n0"),
+    # exact whitespace keeps a tab; a turtle drawing observed as a canonical list of tuples
+    (U03E05, 8, "\ta  b\n", "sensitive", "exact", {}, True,
+     "[(0.0, 0.0, 100.0, 0.0, 'black', 1)]",
+     "o1\n5\n\ta  b\n1\n[(0.0, 0.0, 100.0, 0.0, 'black', 1)]"),
+]
+CASE_FIELDS = {"kind", "item_key", "n", "stdout", "case", "whitespace", "aliases", "observed",
+               "canonical", "framed", "hash"}
+
+
+def _frame(row: tuple) -> str:
+    _key, _n, stdout, case, whitespace, aliases, observed, canonical, _framed = row
+    text = normalise(stdout, case=case, whitespace=whitespace, aliases=aliases)
+    return case_norm.frame_observation(text, observed, canonical)
+
+
+def build_case_vectors() -> list[dict]:
+    out = []
+    for row in CASE_VECTORS:
+        key, n, stdout, case, whitespace, aliases, observed, canonical, _framed = row
+        framed = _frame(row)
+        out.append({
+            "kind": "case",
+            "item_key": key,
+            "n": n,
+            "stdout": stdout,
+            "case": case,
+            "whitespace": whitespace,
+            "aliases": aliases,
+            "observed": observed,
+            "canonical": canonical,
+            "framed": framed,
+            "hash": case_hash(key, n, framed),
+        })
+    return out
+
+
+def _answer_vectors(vectors: list[dict]) -> list[dict]:
+    return [vector for vector in vectors if "kind" not in vector]
+
+
 def _options(row: tuple) -> tuple[str, dict]:
     """(whitespace, aliases) of a vector row, with the defaults."""
     whitespace = row[4] if len(row) > 4 else "collapse"
@@ -109,7 +189,7 @@ def build_vectors() -> list[dict]:
             "item_key": key,
             "hash": answer_hash(key, text, case=case, whitespace=whitespace, aliases=aliases),
         })
-    return out
+    return out + build_case_vectors()
 
 
 def write_vectors() -> None:
@@ -130,7 +210,7 @@ def test_vector_file_matches_code():
 
 
 def test_vector_file_pins_every_case():
-    vectors = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
+    vectors = _answer_vectors(json.loads(VECTORS_PATH.read_text(encoding="utf-8")))
     assert [vector["normalised"] for vector in vectors] == [row[2] for row in VECTORS]
     assert {vector["case"] for vector in vectors} == {"sensitive", "insensitive"}
     assert {vector["whitespace"] for vector in vectors} == {"collapse", "exact"}
@@ -219,6 +299,50 @@ def test_hash_payload_is_pinned():
     assert answer_hash("a/b/c/d", "  5 ", case="sensitive") == expected
 
 
+@pytest.mark.parametrize("row", CASE_VECTORS)
+def test_case_vector_frames(row):
+    assert _frame(row) == row[-1]
+
+
+def test_case_vectors_in_the_file():
+    vectors = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
+    cases = [vector for vector in vectors if vector.get("kind") == "case"]
+    assert [vector["framed"] for vector in cases] == [row[-1] for row in CASE_VECTORS]
+    assert {vector.get("kind", "answer") for vector in vectors} == {"answer", "case"}
+    for vector in cases:
+        assert set(vector) == CASE_FIELDS
+        assert re.fullmatch(r"sha256:[0-9a-f]{64}", vector["hash"])
+    # every case vector hashes differently (the observed-None pair and the collision pair too)
+    assert len({vector["hash"] for vector in cases}) == len(cases)
+
+
+def test_case_hash_payload_is_pinned():
+    framed = "o1\n4\nGold\n0"
+    payload = f"py4kids-case-v1\n{U03E05}\n1\n{framed}"
+    assert case_hash(U03E05, 1, framed) == (
+        "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest())
+
+
+def test_case_hash_is_salted_by_key_and_case_number():
+    framed = "o1\n4\nGold\n0"
+    assert case_hash(U03E05, 1, framed) != case_hash(U03E05, 2, framed)
+    assert case_hash(U03E05, 1, framed) != case_hash("a/b/c/d", 1, framed)
+
+
+def test_case_hash_does_not_normalise_again():
+    """The canonical part is never casefolded or collapsed: only stdout was normalised."""
+    assert case_hash(U03E05, 1, "o1\n0\n\n1\n'Gold'") != case_hash(
+        U03E05, 1, "o1\n0\n\n1\n'gold'")
+    assert case_hash(U03E05, 1, "o1\n0\n\n1\n'a  b'") != case_hash(
+        U03E05, 1, "o1\n0\n\n1\n'a b'")
+
+
+@pytest.mark.parametrize("n", [0, -1, True, 1.0])
+def test_case_hash_rejects_a_bad_case_number(n):
+    with pytest.raises(ValueError):
+        case_hash(U03E05, n, "o1\n0\n\n0")
+
+
 if __name__ == "__main__":
     write_vectors()
-    print(f"wrote {VECTORS_PATH.relative_to(REPO)} ({len(VECTORS)} vectors)")
+    print(f"wrote {VECTORS_PATH.relative_to(REPO)} ({len(VECTORS)} answer and {len(CASE_VECTORS)} case vectors)")

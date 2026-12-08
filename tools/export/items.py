@@ -446,6 +446,21 @@ def entry_items(root: Path, book: str, entry_dir: Path, kind: str) -> list[Item]
 # --- the exported item -------------------------------------------------------------------------
 
 
+def _case_one_guard(item: Item, entry, check: dict, cases) -> None:
+    """The export-time guard (plan cases-001 B.2): the item's own check, computed from the
+    verbatim solution, keeps verifying case 1, the worked sample. An expected-output check's hash
+    must be case 1's output (an unobserved given-values or stdin case); an asserts check has
+    already run the verbatim solution's sample asserts."""
+    if check.get("kind") != "expected-output":
+        return
+    run = cases.runs[0]
+    if entry.form == "expression" or run.observed:
+        return
+    if answers.format_hash(item.key, run.stdout, check.get("answer_format", {})) != check["hash"]:
+        raise ValueError(f"FAIL: {item.key}: case 1 does not give the item's checked sample "
+                         "output (the worked sample and case 1 differ)")
+
+
 @dataclass
 class ItemExport:
     """An item as the bundle ships it (`data`, a schema `item`), with its classification and the
@@ -473,6 +488,15 @@ def export_item(root: Path, book: str, item: Item, timings=None) -> ItemExport:
     }
     if kind != "self-check" and answers.also_check(item):
         data["also_check"] = answers.also_check(item)  # plan 102 Phase 0
+    entry = answers.case_entry(root, book, item)
+    if entry is not None:  # schema 2.2.0: ten test cases (plan cases-001 B.2)
+        if kind == "predict":
+            raise ValueError(f"FAIL: {item.key}: a predict item takes no cases")
+        cases = answers.case_export(item, entry, check)
+        _case_one_guard(item, entry, check, cases)
+        if cases.given is not None:
+            data["given"] = cases.given
+        data["cases"] = cases.cases
     if kind == "self-check":
         notes = [f"self-check: {reason}", *notes]
     item_notes = [note for note in item.notes

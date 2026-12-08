@@ -142,8 +142,14 @@
 }
 
 .jump-status[data-state='tried'],
+.jump-status[data-state='earlier'],
 .jump-status[data-state='checking'] {
   color: var(--muted);
+}
+
+/* A partial case score ("70%", plan cases-001 D.4). */
+.jump-status[data-state='percent'] {
+  font-size: 0.8em;
 }
 
 /* Previous / Next. */

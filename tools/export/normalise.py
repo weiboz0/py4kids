@@ -57,3 +57,17 @@ def answer_hash(item_key: str, canonical: str, *, case: str, whitespace: str = "
     text = normalise(canonical, case=case, whitespace=whitespace, aliases=aliases)
     payload = f"py4kids-answer-v1\n{item_key}\n{text}"
     return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def case_hash(item_key: str, n: int, framed: str) -> str:
+    """One test case's hash (plan cases-001; design 015 D3).
+
+    `framed` is `runner/py/case_norm.py`'s `frame_observation` of the case's stdout, already
+    normalised with the item's `answer_format`, and its optional observed value. It is hashed as
+    it is, with no second normalisation, so the format's casefold and aliases apply to stdout
+    only, never to the canonical value.
+    """
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ValueError(f"a case number is a positive integer, not {n!r}")
+    payload = f"py4kids-case-v1\n{item_key}\n{n}\n{framed}"
+    return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()

@@ -2,13 +2,15 @@
  * normalise.ts against every pinned vector in tools/export/hash_vectors.json (plan 103 Phase D),
  * including the Python-vs-JavaScript `\s` cases, plus plan 102 rule 3's `whitespace` and
  * `aliases` and an exhaustive casefold comparison with Python when one is available.
+ * Plan cases-001 adds the case vectors (`"kind": "case"`): the length-framed observation and
+ * `caseHash`.
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from '../src/lib/bundle';
-import { answerHash, casefold, normalise, type NormaliseOptions } from '../src/lib/normalise';
+import { answerHash, caseHash, casefold, frameObservation, normalise, type NormaliseOptions } from '../src/lib/normalise';
 
 interface Vector {
   input: string;
@@ -20,7 +22,24 @@ interface Vector {
   hash: string;
 }
 
-const vectors = JSON.parse(readFileSync(join(repoRoot(), 'tools', 'export', 'hash_vectors.json'), 'utf-8')) as Vector[];
+interface CaseVector {
+  kind: 'case';
+  item_key: string;
+  n: number;
+  stdout: string;
+  case: 'sensitive' | 'insensitive';
+  whitespace: 'collapse' | 'exact';
+  aliases: Record<string, string>;
+  observed: boolean;
+  canonical: string | null;
+  framed: string;
+  hash: string;
+}
+
+const all = JSON.parse(readFileSync(join(repoRoot(), 'tools', 'export', 'hash_vectors.json'), 'utf-8')) as (Vector | CaseVector)[];
+// Answer vectors carry no `kind`; case vectors (plan cases-001) are `kind: 'case'`.
+const vectors = all.filter((v): v is Vector => !('kind' in v));
+const caseVectors = all.filter((v): v is CaseVector => 'kind' in v && v.kind === 'case');
 const opts = (v: Vector): NormaliseOptions => ({
   case: v.case,
   ...(v.whitespace ? { whitespace: v.whitespace } : {}),
@@ -71,6 +90,48 @@ describe('parity with Python: every hash_vectors.json vector, all fields', () =>
     }
     expect(failures).toEqual([]);
     console.log(`hash_vectors.json parity: ${vectors.length} vectors, ${vectors.filter((v) => v.whitespace).length} with whitespace, ${vectors.filter((v) => v.aliases).length} with aliases`);
+  });
+});
+
+describe('case vectors: the length-framed observation and caseHash (plan cases-001)', () => {
+  it('has the case vectors and no other kind', () => {
+    expect(caseVectors.length).toBeGreaterThanOrEqual(10);
+    expect(all.length).toBe(vectors.length + caseVectors.length);
+  });
+
+  it('reproduces every case vector\'s framed text and hash', async () => {
+    const failures: string[] = [];
+    for (const v of caseVectors) {
+      const stdout = normalise(v.stdout, { case: v.case, whitespace: v.whitespace, aliases: v.aliases });
+      const framed = frameObservation(stdout, v.observed, v.canonical);
+      if (framed !== v.framed) failures.push(`${v.item_key}#${v.n}: framed ${JSON.stringify(framed)} != ${JSON.stringify(v.framed)}`);
+      const hash = await caseHash(v.item_key, v.n, framed);
+      if (hash !== v.hash) failures.push(`${v.item_key}#${v.n}: hash ${hash} != ${v.hash}`);
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('covers multi-line stdout, an observed None, the framing characters and a non-BMP character', () => {
+    expect(caseVectors.some((v) => v.framed.split('\n').length > 5 && !v.observed)).toBe(true);
+    expect(caseVectors.some((v) => v.observed && v.canonical === 'None')).toBe(true);
+    expect(caseVectors.some((v) => v.stdout.startsWith('o1\n'))).toBe(true);
+    expect(caseVectors.some((v) => [...v.stdout].length !== v.stdout.length)).toBe(true);
+  });
+
+  it('frames an observed None differently from no observation', () => {
+    expect(frameObservation('', true, 'None')).toBe('o1\n0\n\n1\nNone');
+    expect(frameObservation('', false, null)).toBe('o1\n0\n\n0');
+  });
+
+  it('counts code points, not UTF-16 units', () => {
+    expect(frameObservation('🎉', false, null)).toBe('o1\n1\n🎉\n0');
+  });
+
+  it('rejects an inconsistent observation and a bad case number', async () => {
+    expect(() => frameObservation('', true, null)).toThrow();
+    expect(() => frameObservation('', false, 'None')).toThrow();
+    await expect(caseHash('a/b/c/d', 0, 'o1\n0\n\n0')).rejects.toThrow();
+    await expect(caseHash('a/b/c/d', 1.5, 'o1\n0\n\n0')).rejects.toThrow();
   });
 });
 

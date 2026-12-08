@@ -1,9 +1,12 @@
 /**
- * The concept strip's island (plan site-ux-001 Phase F.4): fills each row of the strip under the
- * entry's title from `/<book>/mastery.json` and the on-device Leitner boxes, with design 015 D5's
- * formula over the entry's own cards (an unreviewed card scores 0).
+ * The concept strip's island (plan site-ux-001 Phase F.4; plan cases-001 D.5-D.6): fills each row
+ * of the strip under the entry's title from `/<book>/mastery.json`, the on-device Leitner boxes
+ * and the progress events, with design 015 D5's formula over the entry's own cards and items (an
+ * unreviewed card and an unattempted item score 0; an item scores its current-revision best), and
+ * the unit status line (done / in progress).
  *
- * - Card reviews happen on the deck page, so the strip reads the store on every page load (and
+ * - Card reviews happen on the deck page and Checks and checklists on the practice page, never on
+ *   the reading page that holds the strip, so the strip reads the store on every page load (and
  *   on a back-forward cache restore), and skips `/<book>/mastery.json` then when the device holds
  *   nothing of the book (mastery-island.ts `hasBookProgress`); it re-renders, fetching it, after a
  *   progress import (`PROGRESS_IMPORTED_EVENT`).
@@ -11,8 +14,9 @@
  *   holds the marked block, when the reading view renders one.
  */
 
-import { bindIsland, islandData, rowWrites, writeRows } from '../lib/mastery-island';
-import { unitEvidence, type MasteryProjection } from '../lib/mastery-score';
+import { fillStrip } from '../lib/mastery-fill';
+import { bindIsland, islandData } from '../lib/mastery-island';
+import type { MasteryProjection } from '../lib/mastery-score';
 import { sharedProgress } from '../lib/progress';
 
 let projection: Promise<MasteryProjection> | null = null;
@@ -47,12 +51,8 @@ function main(): void {
     read: async (skipIfEmpty) => islandData(await sharedProgress(), book, loadProjection, skipIfEmpty),
     apply: (data) => {
       // null: nothing of this book on the device, and the build-time rows are already exact.
-      // Every value first, then the writes (bindIsland counts a read as shown once this returns).
-      if (data) {
-        const rows = strip.querySelectorAll<HTMLElement>('[data-strip-concept]');
-        const writes = rowWrites(rows, (row) => row.dataset.stripConcept, unitEvidence(data.projection, entry, data.states));
-        writeRows(writes, '[data-strip-bar]', '[data-strip-text]');
-      }
+      // Every value first, then the writes (fillStrip); bindIsland counts a read as shown once this returns.
+      if (data) fillStrip(strip, entry, data);
       strip.dataset.ready = '';
     },
     fail: (error) => console.warn('py4kids concept strip:', error),

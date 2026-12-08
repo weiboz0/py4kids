@@ -3,7 +3,11 @@
  *
  * The export file is one JSON object, `tools/export/schema/progress-export.schema.json`:
  *
- *     {schema: "py4kids/progress-export/1.0.0", exported_at, events, cards, resume, attempts?}
+ *     {schema: "py4kids/progress-export/1.1.0", exported_at, events, cards, resume, attempts?}
+ *
+ * Version 1.1.0 (plan cases-001 Phase D.2) carries events of either progress-event version: 1.1.0
+ * (an attempt at an item records its check `revision`) and 1.0.0 (written before revisions
+ * existed; history only). Import still reads a 1.0.0 export, and keeps both histories.
  *
  * - `events`: the D11 progress events (results only, never code);
  * - `cards`: the Leitner state per card key; `resume`: the last position per book;
@@ -29,14 +33,19 @@
 import type { CardState } from './leitner';
 import { validateEvent, type Attempt, type ProgressEvent, type ProgressStore, type ResumeState, type StoreRecords } from './progress';
 
-export const EXPORT_SCHEMA = 'py4kids/progress-export/1.0.0';
+/** The schema id "Export my progress" writes. */
+export const EXPORT_SCHEMA = 'py4kids/progress-export/1.1.0';
+/** The export written before revisions existed: still imported. */
+export const LEGACY_EXPORT_SCHEMA = 'py4kids/progress-export/1.0.0';
+export type ExportSchema = typeof EXPORT_SCHEMA | typeof LEGACY_EXPORT_SCHEMA;
+const isExportSchema = (v: unknown): v is ExportSchema => v === EXPORT_SCHEMA || v === LEGACY_EXPORT_SCHEMA;
 /** The largest file "Import progress" reads: 20 MB. */
 export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 /** The `updated_at` a legacy record without one is given: the oldest possible. */
 export const EPOCH = '1970-01-01T00:00:00.000Z';
 
 export interface ProgressExport {
-  schema: typeof EXPORT_SCHEMA;
+  schema: ExportSchema;
   exported_at: string;
   events: ProgressEvent[];
   cards: CardState[];
@@ -110,7 +119,7 @@ const ATTEMPT_RULES: Rules = rules({
   timestamp: isTimestamp,
 });
 const TOP_RULES: Rules = rules({
-  schema: (v) => v === EXPORT_SCHEMA,
+  schema: isExportSchema,
   exported_at: isTimestamp,
   events: Array.isArray,
   cards: Array.isArray,
@@ -178,7 +187,7 @@ export function parseExport(text: string, size: number = new TextEncoder().encod
       `That file is not a py4kids progress file. Choose the file that "Export my progress" saved. ${NOTHING_CHANGED}`,
     );
   }
-  if (data.schema !== EXPORT_SCHEMA) {
+  if (!isExportSchema(data.schema)) {
     throw new ImportError(
       'unknown-schema',
       `That progress file comes from a different version of py4kids, so this page cannot read it. ${NOTHING_CHANGED}`,

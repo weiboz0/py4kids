@@ -6,8 +6,11 @@
  *
  * The rows and their links are static (unitStrip, site/src/lib/mastery.ts). The island
  * (src/scripts/concept-strip.ts) fills each bar from the on-device Leitner boxes over the entry's
- * own cards, on every page load and after a progress import. Without script a row shows "no
- * practice yet" (no attributed card) or "not started".
+ * own cards and items (each item's best on its current check revision, plan cases-001 D.5), on
+ * every page load and after a progress import (a Check happens on the practice page, so the next
+ * visit here shows it). Without script a row shows "no
+ * practice yet" (no attributed card or item) or "not started". The unit status line (done: every
+ * core exercise at 80% or more; in progress once anything is attempted) is filled by the island.
  */
 import type { LoadedBook } from '../lib/bundle';
 import { getBooks } from '../lib/bundle';
@@ -52,6 +55,7 @@ const linkText = (row: StripRow) => (row.role === 'introduces' ? 'Where it is ta
         </ul>
       </div>
     ))}
+    <p class="strip-status" data-unit-status hidden></p>
   </section>
 )}
 <script>

@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "py4kids/bundle/2.1.0",
+ "$id": "py4kids/bundle/2.2.0",
  "title": "py4kids site content bundle",
  "description": "A file of a site bundle (design 012 D3; plan 101): book.json or an entry file. Validate one kind with $defs/book_file or $defs/entry_file.",
  "oneOf": [
@@ -687,6 +687,168 @@
     }
    ]
   },
+  "given": {
+   "type": "object",
+   "description": "An item's declared givens (design 015 D2; schema 2.2.0): the starter's leading assignments to `names`, shown as a locked Given panel (`block`, case 1's values) above an editor holding `body`.",
+   "properties": {
+    "names": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+     },
+     "minItems": 1,
+     "uniqueItems": true
+    },
+    "block": {
+     "type": "string",
+     "minLength": 1
+    },
+    "body": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "names",
+    "block",
+    "body"
+   ],
+   "additionalProperties": false
+  },
+  "case": {
+   "type": "object",
+   "description": "One of an item's 10 test cases (design 015 D3; schema 2.2.0): the inputs of its form and the hash of the reference observation, never an expected text. Exactly one form: `given` (given-values), `expr` with an optional `setup` (expression), or `stdin`.",
+   "properties": {
+    "n": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 10
+    },
+    "given": {
+     "type": "object",
+     "description": "Each declared given's value as Python literal source text (its repr).",
+     "propertyNames": {
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+     },
+     "additionalProperties": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minProperties": 1
+    },
+    "setup": {
+     "type": "string",
+     "minLength": 1
+    },
+    "expr": {
+     "type": "string",
+     "minLength": 1
+    },
+    "stdin": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^[^\\r\\n]*$"
+     }
+    },
+    "files": {
+     "type": "object",
+     "description": "Files (relative path -> text) the case's working directory starts with.",
+     "propertyNames": {
+      "pattern": "^(?!/)(?!.*(^|/)\\.)(?!.*//)[^\\\\]+$"
+     },
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "observe": {
+     "type": "string",
+     "minLength": 1
+    },
+    "hash": {
+     "$ref": "#/$defs/sha256"
+    }
+   },
+   "required": [
+    "n",
+    "hash"
+   ],
+   "additionalProperties": false,
+   "oneOf": [
+    {
+     "required": [
+      "given"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "setup"
+        ]
+       },
+       {
+        "required": [
+         "expr"
+        ]
+       },
+       {
+        "required": [
+         "stdin"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "required": [
+      "expr"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "given"
+        ]
+       },
+       {
+        "required": [
+         "stdin"
+        ]
+       },
+       {
+        "required": [
+         "observe"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "required": [
+      "stdin"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "given"
+        ]
+       },
+       {
+        "required": [
+         "setup"
+        ]
+       },
+       {
+        "required": [
+         "expr"
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
   "item": {
    "type": "object",
    "description": "An exercise, challenge, checkpoint question or project problem/milestone.",
@@ -819,6 +981,19 @@
     "runnable": {
      "type": "boolean",
      "description": "False: the site shows no Run."
+    },
+    "given": {
+     "$ref": "#/$defs/given",
+     "description": "The declared givens (schema 2.2.0): only on a given-values item with cases."
+    },
+    "cases": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/case"
+     },
+     "minItems": 10,
+     "maxItems": 10,
+     "description": "The item's 10 test cases (design 015 D1-D3; schema 2.2.0). When present they are the item's check; `check` stays as the export-time guard."
     }
    },
    "required": [
@@ -1075,7 +1250,12 @@
       }
      }
     }
-   ]
+   ],
+   "dependentRequired": {
+    "given": [
+     "cases"
+    ]
+   }
   },
   "predict_card": {
    "type": "object",
@@ -1208,7 +1388,7 @@
    "description": "book.json: the book manifest.",
    "properties": {
     "schema_version": {
-     "const": "2.1.0"
+     "const": "2.2.0"
     },
     "book": {
      "type": "object",
@@ -1465,7 +1645,7 @@
    "description": "entries/<entry-id>.json: one unit, checkpoint or project.",
    "properties": {
     "schema_version": {
-     "const": "2.1.0"
+     "const": "2.2.0"
     },
     "entry": {
      "type": "object",

@@ -10,6 +10,9 @@
  * item (`readOnly`) has no Run or Check of code: it says so (design 012 D4) and, when it has a
  * starter, shows it in a scratch editor kept on this device. A self-check item whose answer
  * unlocks on its checklist alone carries `data-unlock="checklist"`.
+ * An item with declared givens (plan cases-001, design 015 D2) shows them in a locked, labelled
+ * Given panel above the editor, which holds only the code below them; Run sends the panel's text
+ * as its prelude, and Check supplies each case's values in its place.
  * All bundle data comes through the PracticeItem view model (site/src/lib/entry.ts).
  */
 import type { PracticeItem } from '../lib/entry';
@@ -30,6 +33,7 @@ const Heading = level === 3 ? 'h3' : 'h2';
   data-item-key={item.key}
   data-check-kind={item.checkKind}
   data-check-href={item.checkHref}
+  data-revision={item.revision}
   data-answer-href={item.answerHref ?? undefined}
   data-event-kind={item.eventKind}
   data-unlock={item.unlock ?? undefined}
@@ -57,6 +61,12 @@ const Heading = level === 3 ? 'h3' : 'h2';
   {item.formatHint && <p class="format-hint" id={`${item.anchor}-hint`}>Answer format: {item.formatHint}</p>}
   {item.editor && (
     <div class="work" data-work>
+      {item.givenBlock !== null && (
+        <div class="given" data-given>
+          <p class="given-label" id={`${item.anchor}-given`}>Given <span class="given-note">(locked: each test case puts its own values here)</span></p>
+          <pre class="given-code" tabindex="0" aria-labelledby={`${item.anchor}-given`} data-given-block><code>{item.givenBlock}</code></pre>
+        </div>
+      )}
       <label class="work-label" for={`${item.anchor}-code`}>Your code</label>
       <textarea
         id={`${item.anchor}-code`}

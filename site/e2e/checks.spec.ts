@@ -336,37 +336,46 @@ test('the turtle rule: three verdicts and the drawing; an open path fails "close
 // ---------------------------------------------------------------------------------------------
 // Answer gating
 
-test('an odd exercise\'s answer: absent before an attempt and after opening the editor, shown after a FAILED Check', async ({ page }) => {
-  const found = findItem((f) => f.item.answer_visibility === 'after-attempt' && f.item.check.kind === 'asserts' && f.item.kind === 'unit', 'an odd asserts exercise');
-  const answers: string[] = [];
-  page.on('request', (r) => {
-    if (r.url().includes('/practice/answer/')) answers.push(r.url());
+// A single asserts Check, and a multi-case Check (plan cases-001): a failed run of either is an attempt.
+for (const [variant, cases] of [['an asserts Check', false], ['a 10-case Check', true]] as const) {
+  test(`an odd exercise's answer: absent before an attempt and after opening the editor, shown after a FAILED Check (${variant})`, async ({ page }) => {
+    const found = findItem(
+      (f) =>
+        f.item.answer_visibility === 'after-attempt' &&
+        f.item.kind === 'unit' &&
+        (cases ? (f.item.cases?.length ?? 0) > 0 && !(f.item.given?.names ?? []).includes('x') : f.item.check.kind === 'asserts' && (f.item.cases?.length ?? 0) === 0),
+      `an odd exercise with ${variant}`,
+    );
+    const answers: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/practice/answer/')) answers.push(r.url());
+    });
+    const item = await open(page, found);
+    const slot = item.locator('[data-answer-slot]');
+    await expect(slot).toBeHidden();
+    await expect(slot).toBeEmpty();
+    // Open the editor and type: still no answer.
+    await setCode(page, item, 'x = 1\n');
+    await page.waitForTimeout(300);
+    await expect(slot).toBeEmpty();
+    expect(answers).toEqual([]);
+    const answerUrl = (await item.getAttribute('data-answer-href'))!;
+    const projection = (await (await page.request.get(answerUrl)).json()) as { html: string };
+    const text = projection.html.replace(/<[^>]+>/g, '').trim().slice(0, 40);
+    expect((await page.content()).includes(text)).toBe(false);
+
+    expect(await check(item)).toMatch(cases ? /^\d\/10 cases passed/ : /^Not yet/);
+    await expect(slot).toBeVisible();
+    await expect(slot.locator('h3')).toHaveText('Answer');
+    expect(answers).toHaveLength(1);
+    await expect(slot.locator('.answer-body')).toContainText(text.slice(0, 20));
+
+    // It stays unlocked on this device after a reload (the attempt is stored).
+    await page.reload();
+    await page.locator('body[data-checks-ready]').waitFor({ state: 'attached' });
+    await expect(section(page, found).locator('[data-answer-slot]')).toBeVisible();
   });
-  const item = await open(page, found);
-  const slot = item.locator('[data-answer-slot]');
-  await expect(slot).toBeHidden();
-  await expect(slot).toBeEmpty();
-  // Open the editor and type: still no answer.
-  await setCode(page, item, 'x = 1\n');
-  await page.waitForTimeout(300);
-  await expect(slot).toBeEmpty();
-  expect(answers).toEqual([]);
-  const answerUrl = (await item.getAttribute('data-answer-href'))!;
-  const projection = (await (await page.request.get(answerUrl)).json()) as { html: string };
-  const text = projection.html.replace(/<[^>]+>/g, '').trim().slice(0, 40);
-  expect((await page.content()).includes(text)).toBe(false);
-
-  expect(await check(item)).toMatch(/^Not yet/);
-  await expect(slot).toBeVisible();
-  await expect(slot.locator('h3')).toHaveText('Answer');
-  expect(answers).toHaveLength(1);
-  await expect(slot.locator('.answer-body')).toContainText(text.slice(0, 20));
-
-  // It stays unlocked on this device after a reload (the attempt is stored).
-  await page.reload();
-  await page.locator('body[data-checks-ready]').waitFor({ state: 'attached' });
-  await expect(section(page, found).locator('[data-answer-slot]')).toBeVisible();
-});
+}
 
 test('an even exercise never shows an answer, even after a Check', async ({ page }) => {
   const found = findItem((f) => f.item.answer_visibility === 'none' && f.item.kind === 'unit' && f.item.check.kind === 'asserts', 'an even asserts exercise');
@@ -451,7 +460,9 @@ test('a Check writes an event with its cases and keeps the code only in the atte
   const db = await stores(page);
   const events = db.events!.filter((e) => e.item_key === found.item.key);
   expect(events).toHaveLength(1);
-  expect(events[0]).toMatchObject({ kind: 'checkpoint', schema: 'py4kids/progress-event/1.0.0' });
+  expect(events[0]).toMatchObject({ kind: 'checkpoint', schema: 'py4kids/progress-event/1.1.0' });
+  // Plan cases-001 D.1: the event records the item's check revision.
+  expect(events[0]!.revision).toMatch(/^sha256:[0-9a-f]{64}$/);
   expect(Array.isArray((events[0]!.detail as { cases: unknown }).cases)).toBe(true);
   expect(JSON.stringify(db.events)).not.toContain('secret_marker_value');
   const attempts = db.attempts!.filter((a) => a.item_key === found.item.key);

@@ -62,7 +62,7 @@
   "content_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
   "tag": "unreleased"
  },
- "schema_version": "2.1.0",
+ "schema_version": "2.2.0",
  "settings": {
   "lesson_heading": ""
  }

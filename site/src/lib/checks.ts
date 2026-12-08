@@ -5,7 +5,11 @@
  * - `/<book>/<entry>/practice/check/<anchor>.json` (every item): what its check needs
  *   (`check-model.ts` `ClientCheck`): a salted hash and the answer format, the shipped asserts
  *   (for the runner only), or the fixture cases' file URLs. Never `answer_md`, never a predict
- *   item's `program`, never a fixture's expected output (only its URL).
+ *   item's `program`, never a fixture's expected output (only its URL). An item with test cases
+ *   (plan cases-001) projects the `cases` kind only (its cases' inputs and hashes, its format,
+ *   budget and files); its own single check (asserts, sample hash) is never projected.
+ *   Every projection carries the item's check `revision` (`revision.ts`, plan cases-001 D.1), which
+ *   the island records on each attempt's progress event.
  * - `/<book>/<entry>/practice/answer/<anchor>.json`: only for an odd unit exercise or an aio Set A
  *   practice item (`answer_visibility: after-attempt`), `answer_md` rendered (`{=latex}` dropped) with its
  *   turtle drawings; fetched only after a genuine attempt, so it is never in the DOM before one.
@@ -21,17 +25,20 @@ import {
   caseBudget,
   DEFAULT_BUDGET_MS,
   orderCases,
+  type CasesCheck,
   type ClientAnswer,
   type ClientCheck,
   type ClientFile,
   type ClientFormat,
+  type ClientTestCase,
   type LessonRun,
   type RunBlock,
 } from './check-model';
 import { lessonBlocks } from './lesson-blocks';
+import { itemRevision } from './revision';
 import { focusableMath, renderMarkdown } from './markdown';
 import { turtleSvg } from './turtle';
-import type { AnswerFormat, Block, BundlePath, Item } from './types';
+import type { AnswerFormat, Block, BundlePath, Case, Item } from './types';
 
 // ---------------------------------------------------------------------------------------------
 // Anchors and URLs
@@ -144,11 +151,56 @@ function clientFormat(format: AnswerFormat): ClientFormat {
   return out;
 }
 
-/** What the item's check island needs (see the module comment). */
+/** The format a case's stdout is normalised with when the item's check has none (asserts items). */
+export const DEFAULT_CASE_FORMAT: ClientFormat = { case: 'sensitive', hint: '' };
+
+/** Does the item carry test cases (plan cases-001)? Then they are its check. */
+export const hasCases = (item: Item): boolean => item.cases !== undefined && item.cases.length > 0;
+
+/** One case as the client gets it: only its form's inputs and its hash, givens in declared order. */
+function clientCase(c: Case, names: string[]): ClientTestCase {
+  const out: ClientTestCase = { n: c.n, hash: c.hash };
+  if (c.given !== undefined) {
+    const given: Record<string, string> = {};
+    const order = [...names.filter((n) => Object.hasOwn(c.given!, n)), ...Object.keys(c.given).filter((n) => !names.includes(n))];
+    for (const name of order) given[name] = c.given[name]!;
+    out.given = given;
+  }
+  if (c.setup !== undefined) out.setup = c.setup;
+  if (c.expr !== undefined) out.expr = c.expr;
+  if (c.stdin !== undefined) out.stdin = [...c.stdin];
+  if (c.files !== undefined) out.files = { ...c.files };
+  if (c.observe !== undefined) out.observe = c.observe;
+  return out;
+}
+
+/**
+ * A converted item's projection (design 015 D3): exactly `kind`, `key`, `cases`, `format`,
+ * `budget_ms` and `files`. The item's own check (its asserts or sample hash) stays in the bundle.
+ */
+export function casesProjection(book: string, item: Item): CasesCheck {
+  const check = item.check;
+  const format =
+    check.kind === 'expected-output' || check.kind === 'answer' || check.kind === 'predict'
+      ? clientFormat(check.answer_format)
+      : { ...DEFAULT_CASE_FORMAT };
+  return {
+    kind: 'cases',
+    key: item.key,
+    cases: (item.cases ?? []).map((c) => clientCase(c, item.given?.names ?? [])),
+    format,
+    budget_ms: DEFAULT_BUDGET_MS,
+    files: item.files.map((f) => clientFile(book, f)),
+    revision: itemRevision(item),
+  };
+}
+
+/** What the item's check island needs (see the module comment). Cases take precedence. */
 export function checkProjection(book: string, item: Item): ClientCheck {
+  if (hasCases(item)) return casesProjection(book, item);
   const check = item.check;
   const files = item.files.map((f) => clientFile(book, f));
-  const base = { key: item.key, turtle: check.turtle };
+  const base = { key: item.key, turtle: check.turtle, revision: itemRevision(item) };
   switch (check.kind) {
     case 'fixtures': {
       const skipped = new Set(check.over_budget);

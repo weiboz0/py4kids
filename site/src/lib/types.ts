@@ -1,6 +1,6 @@
 /**
  * Types for the plan-101 site bundle, hand-written to
- * `tools/export/schema/bundle.schema.json` (schema_version 2.1.0; design 012 D3, D11).
+ * `tools/export/schema/bundle.schema.json` (schema_version 2.2.0; design 012 D3, D11).
  *
  * The schema is the authority: the loader validates every file against it with Ajv, and
  * `site/test/schema-keys.test.ts` proves every key the site's code reads is declared there.
@@ -160,6 +160,47 @@ export type ItemKind = 'unit' | 'challenge' | 'checkpoint' | 'project' | 'practi
 export type PracticeSet = 'A' | 'B' | 'C';
 export type Difficulty = 'intro' | 'core' | 'advanced';
 
+/**
+ * An item's declared givens (design 015 D2; schema 2.2.0): the starter's leading assignments,
+ * shown as a locked Given panel above an editor that holds only `body`.
+ */
+export interface Given {
+  /** The declared given names, in the starter's order. */
+  names: string[];
+  /** The starter's given lines (case 1's values), ending with a newline. */
+  block: string;
+  /** The starter below the given lines: what the editor holds. */
+  body: string;
+}
+
+/**
+ * One of an item's 10 test cases (design 015 D3; schema 2.2.0). It carries the inputs of its
+ * form and the hash of the reference observation, never an expected text. Exactly one form:
+ * `given` (given-values), `setup?` + `expr` (expression; `setup` may be absent), or `stdin`.
+ */
+export interface Case {
+  /** 1..10; case 1 is the statement's worked sample. */
+  n: number;
+  /**
+   * given-values: each declared name's value as Python literal source text (its `repr`, e.g.
+   * `"95"`, `"'Gold'"`, `"(1, 2)"`). The case's Given block is `${name} = ${text}\n` for each
+   * name of `Item.given.names`, in that order.
+   */
+  given?: Record<string, string>;
+  /** expression: reference-authored code run after the student's code, before `expr`. */
+  setup?: string;
+  /** expression: the Python expression whose canonical value is observed. */
+  expr?: string;
+  /** stdin: the lines fed to `input()`, one per call, with no prompt echoed. */
+  stdin?: string[];
+  /** Files (name -> text) the case's working directory starts with, beside the item's files. */
+  files?: Record<string, string>;
+  /** given-values or stdin: an expression evaluated after the program, observed with stdout. */
+  observe?: string;
+  /** `case_hash(key, n, framed observation)`: `sha256:` + 64 hex digits. */
+  hash: string;
+}
+
 export interface Item {
   key: Key;
   kind: ItemKind;
@@ -190,6 +231,10 @@ export interface Item {
   day?: number;
   /** False: the site shows no Run. */
   runnable?: boolean;
+  /** The declared givens (schema 2.2.0; only on a given-values item with cases). */
+  given?: Given;
+  /** The item's 10 test cases (schema 2.2.0); when present they are the item's check. */
+  cases?: Case[];
 }
 
 export interface PredictCard {
@@ -240,7 +285,7 @@ export interface GlossaryTerm {
 export type PdfEdition = 'student-print' | 'student' | 'answer-key' | 'teacher';
 
 export interface BookFile {
-  schema_version: '2.1.0';
+  schema_version: '2.2.0';
   book: {
     id: string;
     title: string;
@@ -294,7 +339,7 @@ export interface EntryConcepts {
 }
 
 export interface EntryFile {
-  schema_version: '2.1.0';
+  schema_version: '2.2.0';
   entry: { id: EntryId; kind: EntryKind; title: string; concepts?: EntryConcepts };
   lesson: Lesson | null;
   intro: SideBlock[];

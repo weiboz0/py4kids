@@ -25,6 +25,14 @@
    `answer_hash(key, canonical, case=..., whitespace=..., aliases=...)` under its shipped
    `answer_format` (`answers.format_hash`; plan 102 Phase 0 adds `whitespace` and `aliases`).
 5. **Visibility.** No `none` item carries `answer_md`.
+7. **Cases** (schema 2.2.0; plan cases-001 B.5). Every item's `cases` are re-derived from the repo
+   (`answers.case_export`: its `cases.yaml` entry run on the reference solution): each case's
+   inputs must equal its entry's and its hash the re-derived observation's; a case carries only
+   the typed projection's keys (`CASE_KEYS`: never an expected text); and an item ships cases
+   exactly when its `cases.yaml` entry exists. The leak check is provenance-scoped: a case-k
+   (k >= 2) expected text (its normalised stdout, or its observed value) found in the item's
+   shipped page fails unless it also appears in the item's own statement or starter. A single
+   short token (`PUBLIC_WORD`: `4`, `True`, `Gold`) is public vocabulary and never flagged.
 6. **Leak, prose.** Every hidden solution Markdown paragraph (`fenced_paragraphs`) of at least 40
    characters (whitespace-normalised), or holding its item's canonical text, is counted like check 2
    over every bundle string and copied file against the same baseline.
@@ -74,6 +82,7 @@ from . import answers
 from .bundle import UNRELEASED, _settings, dumps, pdf_links, schema_findings
 from .concepts import QualificationError, Registry, book_registry, entry_concepts, resolves
 from .lesson import ROUTE_TYPES
+from .normalise import normalise
 from .timing import CACHE_DIR, TimingCache
 
 # Every string field of the bundle is either counted by check 2 or held by a named tie check (plan 101
@@ -111,6 +120,10 @@ TIES = {
     "glossary cards": "a concept card's term and definition are its glossary record's and its "
                       "distractors are glossary terms",
     "timings": "a fixtures item's cpu_ms is its current entry in the committed timing cache",
+    "given split": "an item's `given` is its own shipped starter split at its `cases.yaml` "
+                   "entry's declared givens (`split_given`)",
+    "case inputs": "an item's `cases` inputs (given values, setup, expr, stdin, files, observe) "
+                   "are its `cases.yaml` entry's, in order (check 7)",
     "concept lists": "an entry's `entry.concepts` equals its manifest's lists after the exporter's "
                      "deterministic qualification, and a block's `teaches` equals its source "
                      "cell's `metadata.teaches` (on the cell's first block only)",
@@ -135,11 +148,22 @@ FIELD_TIES = {
     "entries": "ids", "images": "paths",
     # schema 2.1.0 (plan site-ux-001 C): concept ids; the `concept lists` tie checks their paths.
     "introduces": "registry", "practices": "registry", "teaches": "registry",
+    # schema 2.2.0 (plan cases-001 B): an item's given and cases (`tie_of` routes by pointer).
+    "names": "given split", "body": "given split",
+    "setup": "case inputs", "expr": "case inputs", "stdin": "case inputs", "observe": "case inputs",
+    "given": "case inputs",
 }
 TREE_TIES = {"release": "release", "pdfs": "release", "settings": "settings"}  # book.json config
 CARD_TIED = frozenset({"definition_md", "term"})  # a concept card repeats its glossary record
 # Fields that repeat another bundle field by design: check 1 skips them, the tie holds them.
-REPEATS = frozenset({"predict program", "assert functions", "glossary cards"})
+REPEATS = frozenset({"predict program", "assert functions", "glossary cards", "given split"})
+CASE_KEYS = frozenset({"n", "given", "setup", "expr", "stdin", "files", "observe", "hash"})
+CASE_FORMS = ({"given"}, {"expr"}, {"setup", "expr"}, {"stdin"})
+PUBLIC_WORD = 5  # a single word token this short is public vocabulary (`4`, `True`, `Gold`)
+# Item fields that are not its page: the released answer (shown after an attempt by design), the
+# check data the client never projects for a cased item, and the case inputs themselves.
+CASE_LEAK_SKIP = ("answer_md", "answer_figures", "check/source", "check/program", "cases",
+                  "given", "statement_md", "starter")
 HASHED_KINDS = ("answer", "predict", "expected-output")
 STEM = {"unit": "exercises", "checkpoint": "checkpoint", "project": "brief"}
 STEMS = frozenset({"lesson", *STEM.values()})
@@ -183,6 +207,8 @@ def tie_of(string: BundleString) -> str | None:
     pointer = _pointer(string)
     if string.field in ("hash", "content_hash"):
         return "schema"  # a sha256 pattern holds no text
+    if len(pointer) >= 3 and pointer[0] == "items" and pointer[2] in ("cases", "given"):
+        return "case inputs" if pointer[2] == "cases" else "given split"  # schema 2.2.0
     if pointer[0] in TREE_TIES:
         return TREE_TIES[pointer[0]]
     if pointer[0] == "cards" and string.field in CARD_TIED:
@@ -556,6 +582,10 @@ class AnswerModel:
                 except (OSError, UnicodeDecodeError):
                     continue
                 out.append(Source(self._rel(source), text))
+            cases_file = entry_dir / "cases.yaml"
+            if any("cases" in item for item in document["items"]) and cases_file.is_file():
+                # The case inputs ship by design (D3); cases.yaml holds no expected text.
+                out.append(Source(self._rel(cases_file), cases_file.read_text(encoding="utf-8")))
             released = [item for item in document["items"]
                         if item.get("answer_visibility") == "after-attempt"
                         and item["kind"] == "unit" and isinstance(item.get("number"), int)]
@@ -616,6 +646,7 @@ class AnswerModel:
         findings += run("check 3", self._odd_findings, bundle)
         findings += run("check 4", self._hash_findings, bundle)
         findings += run("check 5", self._visibility_findings, bundle)
+        findings += run("check 7", self._case_findings, bundle)
         if not problem:
             findings += run("check 6", self._prose_findings, bundle, baseline)
         findings += run("the tie checks", self._tie_findings, bundle)
@@ -744,6 +775,131 @@ class AnswerModel:
         out += [f"FAIL: {key}: canonical text for an item the bundle does not hash"
                 for key in sorted(set(self.canonicals) - seen)]
         return out
+
+    # -- check 7: the cases (plan cases-001 B.5) --
+
+    @cached_property
+    def case_exports(self) -> dict[str, tuple]:
+        """item key -> (repo item, its `cases.yaml` entry, its `CaseExport` or the `ValueError`
+        deriving it raised) for every unit exercise with an entry."""
+        from tools.cases import FLAG
+
+        from .classify import item_kind
+        from .items import entry_items
+
+        out: dict[str, tuple] = {}
+        if not book_flag(self.root, self.book, FLAG):
+            return out
+        for entry_id, entry_dir in self.entry_dirs.items():
+            if not entry_id.startswith("unit-") or not (entry_dir / "cases.yaml").is_file():
+                continue
+            for item in entry_items(self.root, self.book, entry_dir, "unit"):
+                try:
+                    entry = answers.case_entry(self.root, self.book, item)
+                except ValueError as error:
+                    out[item.key] = (item, None, error)
+                    continue
+                if entry is None:
+                    continue
+                kind = item_kind(self.root, self.book, item)[0]
+                try:
+                    check = {}
+                    if kind in HASHED_KINDS:
+                        fmt, _ = answers.answer_format(item, answers.canonical_text(item, kind))
+                        check = {"answer_format": fmt}
+                    out[item.key] = (item, entry, answers.case_export(item, entry, check))
+                except ValueError as error:
+                    out[item.key] = (item, entry, error)
+        return out
+
+    def _case_findings(self, bundle: Bundle) -> list[str]:
+        out: list[str] = []
+        derived = self.case_exports
+        for record, index, item in _items(bundle):
+            key = item["key"]
+            if "cases" not in item and "given" not in item:
+                if key in derived:
+                    out.append(f"FAIL: {key}: its cases.yaml entry ships no cases")
+                continue
+            if key not in derived:
+                out.append(f"FAIL: {key}: ships cases without a cases.yaml entry")
+                continue
+            _item, _entry, export = derived[key]
+            if isinstance(export, Exception):
+                out.append(f"FAIL: {key}: its cases cannot be re-derived: {export}")
+                continue
+            out += self._case_projection(key, item, export)
+            out += self._case_leaks(bundle, record, index, item, export)
+        return out
+
+    @staticmethod
+    def _case_projection(key: str, item: dict, export) -> list[str]:
+        out = []
+        cases = item.get("cases")
+        if not isinstance(cases, list) or len(cases) != len(export.cases):
+            shipped = len(cases) if isinstance(cases, list) else "no"
+            return [(f"FAIL: {key}: ships {shipped} cases, its cases.yaml entry has "
+                     f"{len(export.cases)}")]
+        if item.get("given") != export.given:
+            out.append(f"FAIL: {key}: `given` is not its starter split at its declared givens")
+        for shipped, expected in zip(cases, export.cases, strict=True):
+            n = expected["n"]
+            if not isinstance(shipped, dict):
+                out.append(f"FAIL: {key}: case {n} is not an object")
+                continue
+            extra = sorted(set(shipped) - CASE_KEYS)
+            if extra:
+                out.append(f"FAIL: {key}: case {n} carries {', '.join(extra)} (the typed case "
+                           f"projection admits only {', '.join(sorted(CASE_KEYS))})")
+            form = set(shipped) & {"given", "setup", "expr", "stdin"}
+            if form not in CASE_FORMS:
+                out.append(f"FAIL: {key}: case {n} has no single form ({sorted(form)})")
+            inputs = {k: v for k, v in shipped.items() if k != "hash"}
+            if inputs != {k: v for k, v in expected.items() if k != "hash"}:
+                out.append(f"FAIL: {key}: case {n}'s inputs are not its cases.yaml entry's")
+            if shipped.get("hash") != expected["hash"]:
+                out.append(f"FAIL: {key}: case {n}'s hash does not match its re-derived "
+                           "observation")
+        return out
+
+    def _case_leaks(self, bundle: Bundle, record: dict, index: int, item: dict,
+                    export) -> list[str]:
+        key = item["key"]
+        prefix = f"{record['file']}:items/{index}/"
+        page = [s for s in bundle.strings if s.where.startswith(prefix) and counted(s)
+                and not any(s.where[len(prefix):].startswith(skip) for skip in CASE_LEAK_SKIP)]
+        own = "\n".join([item.get("statement_md", ""), item.get("starter", "")])
+        fmt = item["check"].get("answer_format") or {"case": "sensitive"}
+        out = []
+        for run in export.runs[1:]:
+            texts = [normalise(run.stdout, case="sensitive",
+                               whitespace=fmt.get("whitespace", "collapse"))]
+            if run.observed and run.canonical is not None:
+                texts.append(run.canonical)
+            for text in texts:
+                words = _canonical_words(text)
+                if not words or (len(words) == 1 and len(words[0]) <= PUBLIC_WORD):
+                    continue
+                folded = fmt.get("case") == "insensitive"
+                case = "insensitive" if folded else "sensitive"
+                if _contains_canonical(own, text, case):
+                    continue
+                where = [s.where for s in page if _contains_canonical(s.value, text, case)]
+                if where:
+                    out.append(f"FAIL: {key}: case {run.n}'s expected result leaked into "
+                               f"{', '.join(where[:3])}")
+        return out
+
+    def _tie_given_split(self, bundle: Bundle) -> list[str]:
+        """Held by check 7 (`_case_projection` compares `given` with the re-derived split); here
+        only the shape: every `given` string sits on an item that also ships cases."""
+        return [f"FAIL: {item['key']}: ships `given` without cases"
+                for _record, _index, item in _items(bundle) if "given" in item
+                and "cases" not in item]
+
+    def _tie_case_inputs(self, bundle: Bundle) -> list[str]:
+        """Held by check 7 (`_case_projection` compares every case's inputs with its entry's)."""
+        return []
 
     def _visibility_findings(self, bundle: Bundle) -> list[str]:
         return [f"FAIL: {item['key']}: answer_visibility none but answer_md ships"

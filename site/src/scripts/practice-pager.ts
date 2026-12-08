@@ -13,9 +13,10 @@
  *   `hashchange`, which drives the view); Previous / Next replace the current entry.
  * - Focus: a control or list choice moves focus to the shown item's heading, which carries a
  *   visually hidden position ("4 of 12").
- * - Status: each list entry shows passed / tried, always read back from the progress store
- *   (src/lib/pager.ts `stepStatus`) on `py4kids:check` and `py4kids:checklist`, and "checking…"
- *   between `py4kids:check-start` and `py4kids:check`. A check that ends on a hidden item is
+ * - Status: each list entry shows passed / a percentage / "passed an earlier version" / tried, on
+ *   the item's current check revision (`data-revision`, plan cases-001 D.4), always read back from
+ *   the progress store (src/lib/pager.ts `stepStatus`) on `py4kids:check` and `py4kids:checklist`,
+ *   and "checking…" between `py4kids:check-start` and `py4kids:check`. A check that ends on a hidden item is
  *   announced by the page's polite live region.
  * - Every shown step dispatches `py4kids:step` (the progress island records the resume position).
  */
@@ -31,7 +32,8 @@ import {
   type ChecklistEventDetail,
   type StepEventDetail,
 } from '../lib/dom-events';
-import { announcement, hashId, neighbours, positionText, STATUS_TEXT, stepForHash, stepStatus, type StepStatus } from '../lib/pager';
+import { scoringOf, type Scoring } from '../lib/mastery-score';
+import { announcement, hashId, neighbours, positionText, statusText, stepForHash, stepStatus, type ItemStatus } from '../lib/pager';
 import { sharedProgress } from '../lib/progress';
 
 interface Step {
@@ -41,11 +43,13 @@ interface Step {
   anchor: string;
   label: string;
   key: string;
-  selfCheck: boolean;
+  /** The item's current check revision and how it is scored (plan cases-001 D.4). */
+  revision: string;
+  scoring: Scoring;
   link: HTMLAnchorElement | null;
   status: HTMLElement | null;
   checking: boolean;
-  state: StepStatus;
+  state: ItemStatus;
 }
 
 /** Wide screens: the list is an always-open side column (LessonLayout's, plan site-ux-001 E.4). */
@@ -93,11 +97,12 @@ function start(layout: HTMLElement, stepEls: HTMLElement[]): void {
       anchor,
       label: el.dataset.label ?? anchor,
       key: section.dataset.itemKey ?? '',
-      selfCheck: section.dataset.checkKind === 'self-check',
+      revision: section.dataset.revision ?? '',
+      scoring: scoringOf(section.dataset.checkKind ?? ''),
       link,
       status: link?.querySelector<HTMLElement>('[data-jump-status]') ?? null,
       checking: false,
-      state: 'none',
+      state: { state: 'none', pct: 0 },
     };
   });
   const byKey = new Map(steps.map((s) => [s.key, s]));
@@ -257,8 +262,8 @@ function start(layout: HTMLElement, stepEls: HTMLElement[]): void {
   const render = (step: Step) => {
     if (!step.status) return;
     const which = step.checking ? 'checking' : step.state;
-    const text = STATUS_TEXT[which];
-    step.status.dataset.state = which;
+    const text = statusText(which);
+    step.status.dataset.state = which === 'checking' ? which : which.state;
     if (!text) return step.status.replaceChildren();
     const glyph = document.createElement('span');
     glyph.className = 'jump-glyph';
@@ -272,7 +277,7 @@ function start(layout: HTMLElement, stepEls: HTMLElement[]): void {
   const refresh = async (step: Step) => {
     try {
       const store = await storeReady;
-      step.state = stepStatus(await store.events(step.key), step.selfCheck);
+      step.state = stepStatus(await store.events(step.key), step);
     } catch (error) {
       warn(error);
     }

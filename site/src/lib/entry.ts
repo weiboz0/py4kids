@@ -19,10 +19,11 @@ import { deckProjection } from './cards';
 import { bookPage, glossaryView, notationView, referenceView } from './book-page';
 import { slideDecks } from './slide-view';
 import { buildLessonSlides } from './slides';
-import { answerProjection, answerUrl, checkUrl, fileUrl, isRunnable, itemAnchors, itemRoutes, runUrl, shipsAnswer } from './checks';
+import { answerProjection, answerUrl, checkUrl, fileUrl, hasCases, isRunnable, itemAnchors, itemRoutes, runUrl, shipsAnswer } from './checks';
 import { eventKindOf, type CheckKind, type EventKind } from './check-model';
 import { groupLabels, saysChallenge } from './pager';
 import { lessonBlocks, lessonParts } from './lesson-blocks';
+import { itemRevision } from './revision';
 import { chips as conceptChips, contentModel, lessonTree, stepBadges, tocOf, type LessonTree, type SectionBand, type SectionCard, type TocView } from './sections';
 import type { Block, Check, ConceptRef, EntryKind, Item } from './types';
 
@@ -389,8 +390,13 @@ export interface PracticeItem {
   checkKind: CheckKind;
   /** The student writes code (an editor prefilled with `starterCode`, Run and Check). */
   editor: boolean;
-  /** The editor's initial text: the item's starter. */
+  /** The editor's initial text: the item's starter (below its Given block, when it has one). */
   starterCode: string;
+  /**
+   * The item's locked Given block (plan cases-001, design 015 D2): the starter's given lines,
+   * case 1's values, shown above the editor and sent as the Run's prelude; null without givens.
+   */
+  givenBlock: string | null;
   /** A typed answer (answer, predict); `exact`: whitespace is kept, Tab types a tab. */
   typed: boolean;
   exact: boolean;
@@ -398,6 +404,8 @@ export interface PracticeItem {
   turtle: boolean;
   /** The check projection's URL (fetched when Check is pressed). */
   checkHref: string;
+  /** The item's check revision (`revision.ts`, plan cases-001 D.1): status and checklist events read it. */
+  revision: string;
   /** The answer projection's URL: an odd unit exercise only, fetched after a genuine attempt. */
   answerHref: string | null;
   /** The D11 event kind its checks write. */
@@ -450,6 +458,23 @@ export function jumpEntries(items: Pick<PracticeItem, 'group' | 'groupStart'>[])
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/**
+ * The "How this is checked" line for an item with test cases (plan cases-001): "10 cases", by
+ * form. Reads no hidden field (only the cases' count and forms).
+ */
+export function casesCheckLine(item: Item): string {
+  const cases = item.cases ?? [];
+  const count = plural(cases.length, 'case');
+  const first = cases[0];
+  const names = (item.given?.names ?? []).map((n) => `\`${n}\``);
+  if (first?.expr !== undefined)
+    return `Checked by running your code, then trying it on ${count} and comparing what comes back with the expected results.`;
+  if (first?.stdin !== undefined)
+    return `Checked by running your program on ${count}, each with its own typed input, and comparing what it prints with the expected output.`;
+  const given = names.length === 0 ? 'its own given values' : `its own value${names.length === 1 ? '' : 's'} for ${names.join(', ')}`;
+  return `Checked by running your code on ${count}, each with ${given} in the Given panel's place, and comparing what it prints with the expected output.`;
+}
+
 /** The "How this is checked" line for a check kind. Reads no hidden field. */
 export function checkLine(check: Check): string {
   const turtle = check.turtle ? ' The turtle drawing is checked from the moves your program makes.' : '';
@@ -478,7 +503,7 @@ export function checkLine(check: Check): string {
 
 const divisionName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
-const EDITOR_KINDS = new Set<CheckKind>(['fixtures', 'asserts', 'expected-output', 'self-check']);
+const EDITOR_KINDS = new Set<CheckKind>(['fixtures', 'asserts', 'expected-output', 'self-check', 'cases']);
 
 function practiceItem(book: string, entry: string, item: Item, anchor: string, contentHash: string, aio = false): PracticeItem {
   const check = item.check;
@@ -488,8 +513,12 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
   const also = item.also_check;
   const alsoCheck = check.kind !== 'self-check' && also !== undefined && also.length > 0 ? requirements(also, 'also') : null;
   const readOnly = item.runnable === false;
+  // Test cases (plan cases-001) take precedence over the item's single check.
+  const cased = hasCases(item);
+  const checkKind: CheckKind = cased ? 'cases' : check.kind;
+  const given = cased && item.given !== undefined && item.given.names.length > 0 ? item.given : null;
   // A read-only item has no Run: its starter opens in a scratch editor instead (when it has one).
-  const editor = !readOnly && EDITOR_KINDS.has(check.kind);
+  const editor = !readOnly && EDITOR_KINDS.has(checkKind);
   const scratch = readOnly && item.starter.trim() !== '';
   const typedFormat = check.kind === 'answer' || check.kind === 'predict' ? check.answer_format : null;
   // Narrow by kind, never with `in`: the schema-key test records every probe.
@@ -510,17 +539,19 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     groupStart: false,
     statement: aio ? focusableMath(renderMarkdown(item.statement_md)) : renderMarkdown(item.statement_md),
     starter: editor || scratch || item.starter.trim() === '' ? null : highlightCode(item.starter, 'python'),
-    checkLine: renderInline(checkLine(check)),
+    checkLine: renderInline(cased ? casesCheckLine(item) : checkLine(check)),
     formatHint: hint || null,
     selfCheck,
     alsoCheck,
-    checkKind: check.kind,
+    checkKind,
     editor,
-    starterCode: editor || scratch ? item.starter : '',
+    starterCode: editor && given ? given.body : editor || scratch ? item.starter : '',
+    givenBlock: editor && given ? given.block : null,
     typed: typedFormat !== null,
     exact: typedFormat?.whitespace === 'exact',
     turtle: check.turtle,
     checkHref: checkUrl(book, entry, anchor),
+    revision: itemRevision(item),
     answerHref: shipsAnswer(item) ? answerUrl(book, entry, anchor) : null,
     eventKind: eventKindOf(item.kind),
     reportHref: reportHref(item.key, contentHash),

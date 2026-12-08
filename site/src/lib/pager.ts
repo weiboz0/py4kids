@@ -5,6 +5,8 @@
  * practice view (src/lib/entry.ts) computes the groups at build time. No DOM, no store here.
  */
 
+import { itemProgress, type ItemProgress, type ScoreEvent, type Scoring } from './mastery-score';
+
 // ---------------------------------------------------------------------------------------------
 // Addressing
 
@@ -48,40 +50,56 @@ export const positionText = (index: number, count: number) => `${index + 1} of $
 // ---------------------------------------------------------------------------------------------
 // Status
 
-export type StepStatus = 'passed' | 'tried' | 'none';
-
-/** The fields of a progress event the status reads. */
-export interface StatusEvent {
-  kind: string;
-  result: string;
-}
-
-/** The kinds a Check writes (the automatic check). */
-const CHECK_KINDS = new Set(['exercise', 'checkpoint', 'project']);
-
 /**
- * An item's status from its recorded events (oldest first):
- * - passed: an automatic-check item with **any** recorded check `pass` (a later failed experiment
- *   does not take it away); a self-check item whose latest self-check event is `done`;
- * - tried: any other event, including an `also_check` checklist (which is not the automatic check);
+ * An item's status in the jump list (plan cases-001 D.4), on its **current check revision**:
+ * - passed: its best is 100%;
+ * - percent: a partial best (a case item's 1..9 of 10), shown as its percentage;
+ * - earlier: nothing scored on the current revision, but a pass (a done checklist) on an earlier
+ *   one, or on a revisionless event recorded before revisions existed ("passed an earlier version");
+ * - tried: any other event (a failed or stopped Check, an `also_check` checklist);
  * - none: no event.
  */
-export function stepStatus(events: readonly StatusEvent[], selfCheck: boolean): StepStatus {
-  if (events.length === 0) return 'none';
-  if (selfCheck) {
-    const last = events.filter((e) => e.kind === 'self-check').at(-1);
-    return last?.result === 'done' ? 'passed' : 'tried';
-  }
-  return events.some((e) => CHECK_KINDS.has(e.kind) && e.result === 'pass') ? 'passed' : 'tried';
+export type StepStatus = 'passed' | 'percent' | 'earlier' | 'tried' | 'none';
+
+export interface ItemStatus {
+  state: StepStatus;
+  /** The best as a whole percentage (0..100). */
+  pct: number;
+}
+
+/** The fields of a progress event the status reads. */
+export type StatusEvent = ScoreEvent;
+
+/** An item's status from its recorded events (oldest first), its revision and how it is scored. */
+export function stepStatus(events: readonly StatusEvent[], item: { revision: string; scoring: Scoring }): ItemStatus {
+  return statusOf(itemProgress(events, item));
+}
+
+/** The status an item's progress shows. */
+export function statusOf(progress: ItemProgress): ItemStatus {
+  const pct = Math.round(progress.best * 100);
+  if (progress.best >= 1) return { state: 'passed', pct: 100 };
+  if (progress.best > 0) return { state: 'percent', pct };
+  if (progress.earlier) return { state: 'earlier', pct: 0 };
+  return { state: progress.touched ? 'tried' : 'none', pct: 0 };
 }
 
 /** A status's glyph and its visually hidden text equivalent (none: nothing). */
-export const STATUS_TEXT: Record<StepStatus | 'checking', { glyph: string; text: string } | null> = {
-  passed: { glyph: '✓', text: 'passed' },
-  tried: { glyph: '•', text: 'tried' },
-  checking: { glyph: '…', text: 'checking…' },
-  none: null,
-};
+export function statusText(status: ItemStatus | 'checking'): { glyph: string; text: string } | null {
+  if (status === 'checking') return { glyph: '…', text: 'checking…' };
+  switch (status.state) {
+    case 'passed':
+      return { glyph: '✓', text: 'passed' };
+    case 'percent':
+      return { glyph: `${status.pct}%`, text: `${status.pct}% of the test cases passed` };
+    case 'earlier':
+      return { glyph: '↺', text: 'passed an earlier version' };
+    case 'tried':
+      return { glyph: '•', text: 'tried' };
+    case 'none':
+      return null;
+  }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Announcements

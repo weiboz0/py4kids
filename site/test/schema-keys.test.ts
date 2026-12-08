@@ -148,11 +148,13 @@ describe('the site reads only declared keys', () => {
     }
   });
 
+  // Every consumer renders every real book through recording proxies: about a minute once the
+  // test cases (plan cases-001) grew the bundles, so it gets a budget well past the default.
   it.skipIf(!hasRealBundles)('on every real bundle under site/content', () => {
     const recorder = new Recorder();
     const books = loadBooks({ contentDir: CONTENT, wrap: recorder.wrap });
     run(books);
     expect(undeclaredReads(recorder)).toEqual([]);
     expect(distinctReads(recorder)).toBeGreaterThan(10 * books.length);
-  });
+  }, 300_000);
 });

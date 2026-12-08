@@ -18,6 +18,7 @@ import {
   exportProgress,
   ImportError,
   importProgress,
+  LEGACY_EXPORT_SCHEMA,
   MAX_IMPORT_BYTES,
   parseExport,
   planMerge,
@@ -26,7 +27,19 @@ import {
   validateExport,
   type ProgressExport,
 } from '../src/lib/progress-io';
-import { MemoryProgress, openProgress, recordCardReview, recordSlide, type ProgressStore, type StoreRecords } from '../src/lib/progress';
+import {
+  EVENT_SCHEMA,
+  LEGACY_EVENT_SCHEMA,
+  makeEvent,
+  MemoryProgress,
+  openProgress,
+  recordCardReview,
+  recordCheck,
+  recordSlide,
+  type ProgressEvent,
+  type ProgressStore,
+  type StoreRecords,
+} from '../src/lib/progress';
 
 const SCHEMA_DIR = join(repoRoot(), 'tools', 'export', 'schema');
 const load = (name: string) => JSON.parse(readFileSync(join(SCHEMA_DIR, name), 'utf-8')) as object;
@@ -266,6 +279,60 @@ describe('import refuses a bad file with a student-friendly message', () => {
     // Exactly 20 MB is allowed (then fails as not JSON, not as too big).
     expect(reasonOf(() => parseExport(' '.repeat(10) + 'x', MAX_IMPORT_BYTES))).toBe('not-json');
   });
+});
+
+describe('mixed-version progress (plan cases-001 D.2)', () => {
+  const REV = `sha256:${'d'.repeat(64)}`;
+  /** A 1.0.0 event, as a store written before revisions existed holds it. */
+  const legacyEvent = (minutes: number): ProgressEvent => ({
+    ...makeEvent({ item_key: ITEM, kind: 'exercise', result: 'pass', detail: { cases: [{ n: 1, pass: true }] }, content_hash: HASH }, at(minutes)),
+    schema: LEGACY_EVENT_SCHEMA,
+  });
+
+  it('reads a 1.0.0 export (1.0.0 events) and writes 1.1.0', async () => {
+    const old = { schema: LEGACY_EXPORT_SCHEMA, exported_at: t0.toISOString(), events: [legacyEvent(0)], cards: [], resume: [] };
+    assertValid(old);
+    expect(parseExport(JSON.stringify(old)).events[0]!.schema).toBe(LEGACY_EVENT_SCHEMA);
+    const store = new MemoryProgress();
+    expect((await importProgress(store, parseExport(JSON.stringify(old)))).events).toBe(1);
+    const again = JSON.parse(await exportProgress(store, {}, at(10))) as ProgressExport;
+    expect(again.schema).toBe(EXPORT_SCHEMA);
+    expect(EXPORT_SCHEMA).toBe('py4kids/progress-export/1.1.0');
+    assertValid(again);
+  });
+
+  it('refuses a 1.0.0 event that carries a revision, in either export version', () => {
+    for (const schema of [LEGACY_EXPORT_SCHEMA, EXPORT_SCHEMA]) {
+      const bad = { schema, exported_at: t0.toISOString(), events: [{ ...legacyEvent(0), revision: REV }], cards: [], resume: [] };
+      expect(ajvValidate(bad)).toBe(false);
+      expect(validateExport(bad)).toEqual(['/events/0/: unexpected revision']);
+    }
+  });
+
+  for (const kind of ['IndexedDB', 'memory'] as const) {
+    it(`round-trips legacy and new events, keeping both histories (${kind})`, async () => {
+      const factory = new IDBFactory();
+      const open = () => (kind === 'IndexedDB' ? openProgress({ indexedDB: factory, name: `mixed-${Math.random()}` }) : Promise.resolve(new MemoryProgress()));
+      const source = await open();
+      await source.putRecords({ events: [legacyEvent(0)], cards: [], resume: [], attempts: [] });
+      const cases = Array.from({ length: 10 }, (_, i) => ({ n: i + 1, pass: i < 7 }));
+      await recordCheck(source, { item_key: ITEM, kind: 'exercise', result: 'partial', cases, duration_ms: 9, content_hash: HASH, revision: REV }, at(5));
+      const text = await exportProgress(source, {}, at(10));
+      const file = JSON.parse(text) as ProgressExport;
+      assertValid(file);
+      expect(file.events.map((e) => [e.schema, e.revision])).toEqual([
+        [LEGACY_EVENT_SCHEMA, undefined],
+        [EVENT_SCHEMA, REV],
+      ]);
+      const target = await open();
+      expect((await importProgress(target, parseExport(text))).events).toBe(2);
+      const events = await target.events(ITEM);
+      expect(events).toEqual(await source.events(ITEM));
+      expect(events.map((e) => e.schema)).toEqual([LEGACY_EVENT_SCHEMA, EVENT_SCHEMA]);
+      // Re-exported, the file is byte-identical: both histories are kept as they were.
+      expect(await exportProgress(target, {}, at(10))).toBe(text);
+    });
+  }
 });
 
 for (const kind of ['IndexedDB', 'memory'] as const) {

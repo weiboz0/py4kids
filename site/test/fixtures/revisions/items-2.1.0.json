@@ -1,0 +1,203 @@
+{
+ "schema_version": "2.1.0",
+ "items": [
+  {
+   "key": "python-concepts/unit-03-decisions/exercises/e1",
+   "kind": "unit",
+   "number": 1,
+   "label": "Exercise 1",
+   "title": "T",
+   "division": [],
+   "stretch": false,
+   "concepts": [
+    "if-statement"
+   ],
+   "statement_md": "Do it.",
+   "starter": "",
+   "files": [],
+   "check": {
+    "kind": "expected-output",
+    "hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "answer_format": {
+     "case": "sensitive",
+     "hint": "two lines",
+     "whitespace": "exact",
+     "aliases": {
+      "Gold!": "Gold"
+     }
+    },
+    "turtle": false,
+    "confirmed": true
+   },
+   "answer_visibility": "none",
+   "before": []
+  },
+  {
+   "key": "python-concepts/unit-03-decisions/exercises/e2",
+   "kind": "unit",
+   "number": 1,
+   "label": "Exercise 1",
+   "title": "T",
+   "division": [],
+   "stretch": false,
+   "concepts": [
+    "if-statement"
+   ],
+   "statement_md": "Do it.",
+   "starter": "",
+   "files": [],
+   "check": {
+    "kind": "expected-output",
+    "hash": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "answer_format": {
+     "case": "insensitive",
+     "hint": ""
+    },
+    "turtle": false,
+    "confirmed": true
+   },
+   "answer_visibility": "none",
+   "before": []
+  },
+  {
+   "key": "python-concepts/unit-03-decisions/exercises/e3",
+   "kind": "unit",
+   "number": 1,
+   "label": "Exercise 1",
+   "title": "T",
+   "division": [],
+   "stretch": false,
+   "concepts": [
+    "if-statement"
+   ],
+   "statement_md": "Do it.",
+   "starter": "",
+   "files": [
+    "files/unit-03-decisions/data.txt"
+   ],
+   "check": {
+    "kind": "asserts",
+    "source": "assert f(2) == 4\n",
+    "functions": [
+     "f"
+    ],
+    "turtle": false,
+    "confirmed": true
+   },
+   "answer_visibility": "none",
+   "before": []
+  },
+  {
+   "key": "python-concepts/unit-03-decisions/exercises/e4",
+   "kind": "unit",
+   "number": 1,
+   "label": "Exercise 1",
+   "title": "T",
+   "division": [],
+   "stretch": false,
+   "concepts": [
+    "if-statement"
+   ],
+   "statement_md": "Do it.",
+   "starter": "",
+   "files": [],
+   "check": {
+    "kind": "fixtures",
+    "cases": [
+     {
+      "n": 1,
+      "in_file": "files/unit-03-decisions/fixtures/q1/1.in",
+      "out_file": "files/unit-03-decisions/fixtures/q1/1.out",
+      "sample": true
+     }
+    ],
+    "match": "line",
+    "over_budget": [],
+    "cpu_ms": 100,
+    "turtle": false,
+    "confirmed": true
+   },
+   "answer_visibility": "none",
+   "before": []
+  },
+  {
+   "key": "python-concepts/unit-03-decisions/exercises/e5",
+   "kind": "unit",
+   "number": 1,
+   "label": "Exercise 1",
+   "title": "T",
+   "division": [],
+   "stretch": false,
+   "concepts": [
+    "if-statement"
+   ],
+   "statement_md": "Do it.",
+   "starter": "",
+   "files": [],
+   "check": {
+    "kind": "answer",
+    "hash": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+    "answer_format": {
+     "case": "sensitive",
+     "hint": "a number"
+    },
+    "turtle": false,
+    "confirmed": true
+   },
+   "answer_visibility": "none",
+   "before": []
+  },
+  {
+   "key": "python-concepts/unit-03-decisions/exercises/e6",
+   "kind": "unit",
+   "number": 1,
+   "label": "Exercise 1",
+   "title": "T",
+   "division": [],
+   "stretch": false,
+   "concepts": [
+    "if-statement"
+   ],
+   "statement_md": "Do it.",
+   "starter": "",
+   "files": [],
+   "check": {
+    "kind": "self-check",
+    "requirements": [
+     "It works."
+    ],
+    "turtle": false,
+    "confirmed": true
+   },
+   "answer_visibility": "none",
+   "before": []
+  },
+  {
+   "key": "python-concepts/unit-03-decisions/exercises/medal",
+   "kind": "unit",
+   "number": 1,
+   "label": "Exercise 1",
+   "title": "T",
+   "division": [],
+   "stretch": false,
+   "concepts": [
+    "if-statement"
+   ],
+   "statement_md": "Do it.",
+   "starter": "score = 95\n",
+   "files": [],
+   "check": {
+    "kind": "expected-output",
+    "hash": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+    "answer_format": {
+     "case": "sensitive",
+     "hint": "one line"
+    },
+    "turtle": false,
+    "confirmed": true
+   },
+   "answer_visibility": "none",
+   "before": []
+  }
+ ]
+}
