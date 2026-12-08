@@ -26,11 +26,9 @@ const IGNORED = new Set(['then', 'toJSON', 'constructor', '$$typeof', 'asymmetri
 
 export class Recorder {
   reads: Read[] = [];
-  raw = new Map<string, unknown>();
   private proxies = new WeakMap<object, unknown>();
 
   wrap = <T extends object>(data: T, file: string): T => {
-    this.raw.set(file, data);
     return this.proxy(data, file, [], data) as T;
   };
 

@@ -122,8 +122,9 @@ describe('the site reads only declared keys', () => {
     const recorder = new Recorder();
     const fixture = JSON.parse(readFileSync(join(FIXTURE, 'book.json'), 'utf8')) as Record<string, unknown>;
     const pdfs = Object.fromEntries(['student-print', 'student', 'answer-key', 'teacher'].map((e) => [e, `https://example.org/demo-${e}.pdf`]));
-    const withLinks = recorder.wrap({ ...fixture, pdfs }, 'book.json');
-    recorder.wrap({ ...fixture, pdfs: null }, 'book.json');
+    // Separate copies, as loadBook parses each file: two documents never share an object.
+    const withLinks = recorder.wrap({ ...structuredClone(fixture), pdfs }, 'book.json');
+    recorder.wrap({ ...structuredClone(fixture), pdfs: null }, 'book.json');
     void (withLinks.pdfs as Record<string, string>).student;
     expect(undeclaredReads(recorder)).toEqual([]);
   });
