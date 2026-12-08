@@ -370,8 +370,52 @@ This plan ships content (unit-3 case sets and rewrites), so Phase F is its named
 
      Also checks, concept-strip, progress-io, pager, sections and a11y: 126 passed.
    - The no-network and isolation suites pass: `isolation.spec.ts`, including "no network: a Check sends no code or answers in any request", plus `recorder.spec.ts` and `journey.spec.ts`, 13 passed.
-3. **`ci-local.sh`:** CI_RESULT_PLACEHOLDER
-4. **Bundle comparison:** BUNDLE_PLACEHOLDER
+3. **`ci-local.sh`:** GREEN.
+   One combined `scripts/ci-local.sh` run, on the top of the stacked branches, by the author's decision of 2026-12-06.
+   It ran on 2026-12-08 at `feature/cases-005` `67960bd3`, which contains this branch.
+   - Steps 1–6 passed:
+     - registry and lint;
+     - the unit tests;
+     - notebook execution and hygiene;
+     - curriculum and assets (register verification 437/437);
+     - the PDF build;
+     - the site: vitest 600/600, runner 33/33, Playwright 222 passed, e2e:pwa 25 passed (9 hooks-only skipped), pwa-hooks 10 passed, plus 5 more.
+   - Lighthouse medians: book page 0.97, lesson 0.98; accessibility and best practices 1.
+   - Step 7, the pre-merge guard, flagged duplicate `docs/plans/cases` numbers.
+     These came from the cases-003/004/005 companion files.
+     Those files moved under `docs/plans/cases/companions/` (a docs-only rename).
+     After the move, the guard passes on every branch, and `tests/test_guard.py` with the other plan-path tests passes 90/90.
+
+   Earlier combined runs forced these fixes:
+   - **Site vitest:** 3 tests were stale against the case-check format: the dist practice-page hash ban vs `data-revision`, the leak test's per-case hashes, and the schema-keys timeout.
+     Fixed on this branch (`45a46134`).
+   - **Stale e2e specs:** 9 specs were stale after units became multi-case.
+     All were stale tests, not site bugs.
+     Fixed on this branch (`33b8a3e9`, the odd-answer test) and on cases-002 (unit 1's checks, pager and sections specs).
+   - **Lighthouse regression:** the new concept-strip and mastery-map islands fetched a 272 KB `mastery.json` on every load.
+     Lesson performance dropped from 0.98 to 0.89 against the 0.90 budget.
+     Fixed on site-ux-001 and mirrored into this branch (`7bb2990c`, `22dec72e`, `3d332c7e`), so the page load skips that fetch when the device has no progress for the book (cheap `hasEvents` index count, build-time `data-state` rows, monotonic refresh apply, atomic fill).
+     Here the islands read the book's events by its index, and a failed event-log read fails the whole read, so rows and the unit status are always shown from one complete read.
+   - **Review of the Lighthouse fix:** post-gate, by the 2-way roster over 5 rounds (the history is in site-ux-001's report, "Lighthouse fix review").
+     Final round: [codex] gpt-6.1-terra APPROVE, [opus] Opus 5.5 APPROVE WITH NITS.
+   - **Nits left as follow-ups (open):**
+     - no test that a throwing view computation inside the real `fillStrip`/`fillMap` leaves every row untouched;
+     - a run-on doc line in `mastery-island.ts` near line 121;
+     - apply failures are reported even when a newer refresh is pending, while read failures are reported only for the newest.
+4. **Bundle comparison:** PASS, exactly as Phase F.1 allows.
+   The python-concepts bundle was exported with `python -m tools.cli --book python-concepts export` at the tip of `feature/site-ux-001` and at this branch, on 2026-12-08, and compared file by file and field by field.
+   - 20 of 46 files differ.
+     `book.json` differs only in `schema_version` (2.1.0 → 2.2.0) and its `release.content_hash` digest.
+     17 of the 19 entry files differ only in `schema_version`.
+   - Unit 3: all 21 items gain `given` and `cases`.
+     Only the five rewrites change anything else:
+     - `statement_md` and `starter`: Ex 4, 6, 12, 15, 19;
+     - `also_check`: Ex 12, 15, 19;
+     - `answer_md`: Ex 15, 19;
+     - the sample check's hash: Ex 4, 12, 15;
+     - the item `concepts`, which the exporter derives from the rewritten starter and solution: Ex 4 gains `boolean`, Ex 6 `elif-else`, Ex 12 `f-string`, Ex 19 `comparison`.
+   - Unit 5: only Ex 2 changes: `given`, `cases`, `statement_md`, `starter` and `also_check`.
+   - Nothing else differs: no other entry, item, field, or `files/` asset.
 
 ### Rewrites (design 015 D1; listed in the plan before writing)
 - Unit-3 Ex 4 *Weekend Label*: + `is_holiday`; `Day off` for a weekend day or a holiday.
