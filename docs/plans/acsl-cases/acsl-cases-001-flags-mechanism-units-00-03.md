@@ -61,40 +61,69 @@ The brief forbids editing design 015, so this section is the record. A later des
   - a fixtures revision hashes paths, not contents (`site/src/lib/revision.ts:66-69`);
   - the bundle's book `flags` carry only `acsl` and `judge` (`tools/export/bundle.py:361-365`; a closed schema object).
 
-## Decision: converted fixtures export as design 015 `cases` items
+## Decision: converted fixtures export as design 015 cases, through a new bundle check kind
 
 **Per-unit opt-in.** `acsl/curriculum/fixture-cases.yaml` lists the converted units: `converted: [unit-00-…, …]`.
 - The last conversion plan sets `complete: true`, after which every unit must be listed.
-- Valid only in a book carrying both `judge` and `test_cases`.
-- The list, never a pair count, decides everything below. Unlisted units and every checkpoint keep today's judge contract (at least 2 pairs) and today's `fixtures` export and scoring unchanged.
+- The file is valid only in a book carrying both `judge` and `test_cases`.
+- The list, never a pair count, decides everything below. Unlisted units and every checkpoint keep today's judge contract (at least 2 pairs) and today's `fixtures` export, tag and scoring, byte for byte.
 
-**For a converted unit's program exercise (`ex<N>.py`):**
-- **CI, the *fixture case rules*:**
-  1. exactly 10 pairs `1..10.in|.out`, whose inputs are distinct after the judge's line normalisation (lines right-stripped, trailing blank lines dropped);
-  2. the reference solver's output matches each `.out` under the judge's `match` rule on **two** runs (hash seeds 0 and 1);
-  3. the 10 expected outputs are not all identical (same normalisation);
-  4. **coverage:** the 10 runs together execute every executable line of the solver file (`co_lines`, recursively over nested code objects, trace events filtered to that file, isolated and time-bounded runs), less `unreachable:` lines with reasons in `assets/<stem>/unreachable.yaml`, which the content gate must accept. The run reuses `answers.case_runs` with a stdin entry built from the fixtures, so the tracer and the `input` override are the ones `cases-001` uses;
-  5. `1.in`/`1.out` equal the statement's sample blocks: `answers.sample_input` (the first fence of `### Sample Input`) and a matching `sample_output` helper, compared under the judge's normalisation. unit-15 ex17 has prose before its fence;
-  6. **no case is over the site's fixture budget** (`fixture_budget_kb`), so all 10 always run in the browser;
-  7. a `cases.yaml` in a `judge` + `test_cases` book fails: fixtures are the only case store there.
-- **Export:** the item ships as check kind **`cases`**, stdin form (the existing schema field), with:
-  - each case's input lines and the **hash** of its expected observation, computed from the reference solver's run and asserted equal to the committed `.out` under the judge rule;
-  - **no `.out` text** for cases 1–10. Case 1's expected output is already in the statement;
-  - the existing provenance-scoped leak check, extended to these items (a case k ≥ 2 expected text must not appear in the item's pages unless it is in its statement), tested on the built `dist/` files and projections.
-- **The observation:**
-  - a **new whitespace mode `lines`** in the shared normaliser (`tools/export/normalise.py`, `site/src/lib/normalise.ts`, the case module): right-strip every line and drop trailing blank lines, exactly the judge's line-exact rule (`tools/judge.py` `_output_lines`);
-  - converted items use `answer_format: {case: sensitive, whitespace: lines}`;
-  - token-match books are not converted by this plan;
-  - shared hash vectors pin `lines` in Python and TypeScript;
-  - **an equivalence test:** for every converted fixture and a mutation corpus of near-misses (a joined line, an extra blank line inside, trailing spaces, one changed character), judge `outputs_match` and observation-hash equality agree.
-- **What follows from the `cases` kind, from cases-001 unchanged:**
-  - the revision covers the case inputs and hashes, so a changed `.in` or `.out` changes it and old passes stop counting;
-  - scoring is passes/10 over current-revision events with exactly 10 results, used by every reader (`mastery.ts`, `mastery-score.ts`, `pager.ts`, `practice-pager.ts`, `practice.ts`);
-  - the result rows show a failed case's input lines and what the program printed, and cases 2–10 never show the expected output.
+**One program, one source.** For a converted item, the program that is run, traced, hashed and exported is the **judge solver `assets/ex<N>.py`**:
+- `answers.case_solution` gains a fixture-entry branch that returns the solver file's text, under its own filename;
+- the existing mirror rule (`tools/judge.py`, plan 094) keeps the notebook solution cell identical to it, so the two cannot diverge.
 
-  Without this, every one of those readers would need a second, fixtures-specific rule.
-- **The timing cache** (`tools/export/timings/acsl.json`) is refreshed for changed fixtures. A stale entry already fails the export.
-- **Schema:** if the `cases` stdin projection needs any new field (for example, the `lines` mode in `answer_format`'s whitespace enum), the bundle schema takes a minor step, **2.3.0**, with its readers. Other books' bundles stay byte-identical **apart from the schema version string**, as cases-001 measured. No book flag is added to the bundle: the per-item check kind carries everything.
+**Fixture case rules (CI, `tools/cases.py` `cases-check`)** for a converted unit's program exercise:
+1. exactly 10 pairs `1..10.in|.out`, with inputs distinct as line lists (the `.in` → lines rule below);
+2. `case_runs` on the solver succeeds on both seeded runs, and each run's stdout matches its `.out` under the judge's `outputs_match(line_exact=True)`. This replaces a separate double run;
+3. the 10 expected observations (the `lines` normal form) are not all identical;
+4. **coverage:** the 10 runs together execute every executable line of the solver file (`co_lines`, recursively over nested code objects, the trace filtered to the solver's filename), less `unreachable:` lines with reasons in `assets/<stem>/unreachable.yaml`, which the content gate must accept;
+5. `1.in`/`1.out` equal the statement's sample blocks. The input comes from `answers.sample_input` (the first fence of `### Sample Input`); the output from a matching `sample_output` helper (the first fence of `### Sample Output`, so unit-15 ex17's prose before its fence is skipped). Both are compared in the `lines` normal form;
+6. no case's `.in` or `.out` is over `fixture_budget_kb`, and the measured solver time per case fits the case budget (below);
+7. a `cases.yaml` in a `judge` + `test_cases` book fails: fixtures are the only case store there.
+
+**Design 015 D3's `input`-concept rule** (a stdin entry needs `input` among the item's concepts) does **not** apply to fixture-built entries. ACSL's concept registry holds only its own 19 ids, and reading stdin is the contest format itself, not a concept being practised. `entry_rule_findings` skips that rule for fixture-built entries only; python-concepts' stdin entries keep it. This is part of the recorded extension above.
+
+**How a `.in` becomes input lines:** the file's text is split on `\n` and one final empty string is dropped; inner blank lines and leading spaces are kept. EOF follows the last line.
+
+**Stdin semantics.** A stdin case today overrides only `input`, and runs the program with `sys.stdin` empty (`runner/py/harness.py:222-224,266`; `answers.py` `_CASE_DRIVER`). A correct program reading `sys.stdin.read()`, `sys.stdin.readline()` or `open(0)` would then fail, where today's fixture runner passes it.
+So for **every** stdin case, in both runtimes:
+- `sys.stdin` is bound to an in-memory stream of the case's joined lines, and `input()` reads from that same stream;
+- `open(0)` is routed to it too, where the runtime allows (Pyodide); otherwise that limit is recorded;
+- input prompts are still not part of the observed output (design 015 D3). This is more lenient than the judge, which would see a printed prompt. ACSL statements never ask for prompts, and the difference is recorded;
+- python-concepts' existing stdin case hashes stay unchanged, and a test proves it;
+- end-to-end tests cover `input()`, `sys.stdin.readline()`, `sys.stdin.read()`, a blank input line and reading past EOF (an `EOFError` from `input()` and `""` from `readline()`, as in CPython).
+
+**The bundle shape (schema 2.3.0, a required step).** A converted item's own `check` becomes a new kind, **`stdin-cases`**:
+```
+check: { kind: "stdin-cases", match: "line", cpu_ms: <measured>,
+         answer_format: { case: "sensitive", whitespace: "lines", hint: "" } }
+cases: [ { n, stdin: [lines], hash }, … ×10 ]          # the existing top-level cases array
+```
+- No `.in` or `.out` file of a converted item is copied into the site (`bundle.py`'s fixture copier skips `stdin-cases`). The inputs travel inside `cases`; expected outputs exist only as hashes. Case 1's expected output is in the statement.
+- The heading tag that classification confirms becomes `check-stdin-cases` for these items (`classify.item_kind`), and the confirmation logs follow.
+- **Schema 2.3.0** adds:
+  - the `stdin-cases` check kind;
+  - the `lines` whitespace value.
+
+  Its readers are `tools/export/__init__.py` and `check.py`, `answers._valid_answer_format`, `normalise.py`'s `WHITESPACE_MODES`, `bundle.ts`, `types.ts`, `check-model.ts`, `checks.ts` and `normalise.ts`. Other books' bundles are byte-identical apart from the version string, and a test proves it.
+- **The projection:** `casesProjection` takes `answer_format` from a `stdin-cases` check, so hashing uses `lines`, never a silent fallback to `collapse`. The per-case time budget is `caseBudget(cpu_ms)`, the fixtures rule (10× the measured solver time, at least 1 s, capped). The exporter keeps measuring converted items into `tools/export/timings/acsl.json`, so their entries are refreshed, not dropped.
+  A Playwright test runs each converted unit 00–03 item's **reference solver** in the browser and requires 10/10.
+
+**The `lines` mode copies the judge exactly.** It is `_output_lines` (`tools/judge.py:166-170`): Python `str.splitlines()` (every separator it knows: `\n`, `\r`, `\r\n`, `\v`, `\f`, `\x1c`–`\x1e`, `\x85`, U+2028, U+2029), each line `str.rstrip()`-ed (Python's whitespace set), trailing empty lines dropped, joined with `\n`.
+- Leading blank lines are kept, unlike `exact`.
+- The TypeScript port reimplements Python's `splitlines` and `rstrip` sets; JavaScript's `trimEnd` differs on `\x1c`–`\x1f`.
+- Shared hash vectors cover leading and trailing blank lines, indentation, every separator and the `rstrip` edge characters.
+- **The equivalence test:** for every converted fixture, plus a mutation corpus of near-misses (a joined line, an inner blank line, trailing spaces, one changed character, a Unicode separator), judge `outputs_match` and observation-hash equality agree.
+
+**What follows from cases-001, unchanged:**
+- **Revision.** It is derived from the item's check data and its cases' inputs and hashes. Changed input lines, or a changed *normalised* expected observation, change it, and old passes stop counting. A `.out` edit that only touches judge-ignored trailing whitespace changes neither the hash nor the revision. Both cases are tested.
+- **Scoring.** passes/10 over current-revision events with exactly 10 results, in every reader (`mastery.ts`, `mastery-score.ts`, `pager.ts`, `practice-pager.ts`, `practice.ts`); `checkProjection`, `revision.ts` and `projectedItem` already prefer `cases`.
+- **Result rows.** A failed case shows its input lines and what the program printed. Cases 2–10 never show the expected output.
+
+**The independent verifier and the leak check** (`tools/export/answer_model.py`):
+- independent case derivation reads the opt-in fixture source as well as `cases.yaml`, so a shipped `stdin-cases` item is matched to its derived entry, in the same `lines` format;
+- **structural leak checks** on the built `dist/`: no fixture `.out` (or `.in`) file of a converted item is present, and no converted item's projection carries an expected-output field. Structural checks avoid false alarms on common short numbers that legitimately appear in statements and inputs;
+- negative tests plant a forbidden `.out` file and an expected field in a converted projection, one of them a short numeric output, and both must fail.
 
 ## Global constraints
 
@@ -105,10 +134,12 @@ The brief forbids editing design 015, so this section is the record. A later des
 - **Short answers stay single-check**, scored 0 or 1 (`answer` is already single-check in `mastery-score.ts`).
   `answer` joins `SINGLE_CHECK_KINDS` in `tools/cases.py` only for consistency; python-concepts has no `answer` items.
 - **Short-answer concepts, keyed on `test_cases`:**
-  - a short-answer item whose detected concepts are empty is attributed, at export, to its unit's `introduces:` concepts;
-  - in a unit that introduces none, it goes to the unit's `practices:` concepts that the book itself owns in `acsl/curriculum/concepts.yaml`: the WDTPD units give `code-tracing` and `acsl-pseudocode`, and unit 10 adds `grid-2d`;
-  - checkpoint short answers use the concepts their question's checkpoint covers (`season.yaml`), or fall back to the unit rule. The exact rule is listed in the post-execution report with its per-concept item counts;
-  - authored `concepts:` metadata on a heading still wins.
+  - **Default:** a **unit** short-answer item whose detected concepts are empty is attributed, at export, to its unit's `introduces:` concepts. A unit that introduces none uses the book-owned concepts in its `practices:` (the registry `acsl/curriculum/concepts.yaml`): units 06 and 14 give `code-tracing` and `acsl-pseudocode`; unit 10 adds `grid-2d`.
+  - **Authored overrides:** heading metadata `concepts: [ids]` (`concepts: []` for "practises none of them") wins over the default. Phase A authors them wherever the default is wrong. Known cases:
+    - unit-00, where only *Tuple Trouble* fits `tuple`, and "Quotient and Remainder", "Glue or Add?", "Trace the Sentinel Loop" and "Count the Tens" fit none;
+    - unit-03's non-grid traces: `code-tracing` and `acsl-pseudocode`, without `grid-2d`.
+  - **The full per-item attribution table** (units 00–15, each item's concepts and whether default or override) is produced in Phase A, committed as `docs/plans/acsl-cases/companions/acsl-cases-001-attribution.md` and reviewed in the content gate.
+  - **Checkpoint short answers are deferred** to `acsl-cases-005` and keep today's attribution (none).
 - **Expected outputs are computed, never typed.** A helper writes missing `.out` files from the reference solver and refuses to overwrite an existing `.out` that differs.
 - **Content law:**
   - new inputs are original test data, never ACSL contest text;
@@ -121,24 +152,30 @@ The brief forbids editing design 015, so this section is the record. A later des
 - **Phase A: flags, heading splits, markers and concepts.**
   1. **Flags.** `books.yaml`: `acsl` gains `teaching_markers: true` and `test_cases: true`. The `test_cases` comment gains the fixtures meaning.
      `acsl-check` and the design 009 season structure are unaffected: `tools/acsl.py` reads only `season.yaml`, the manifest `acsl:` block, the heading-cell ladder tags and the checkpoint shape. The judge's at-least-2 rule stays for unlisted units.
-  2. **Heading splits** (text-preserving, design 015 D7's migration as site-ux-001 did it):
-     - every embedded `###` line in the 11 units' `lesson.ipynb` opens its own markdown cell, 69 lines in all, the opening-hook problem statements included;
-     - new cells get stable new ids, and split cells keep theirs;
-     - any id retired or moved is reconciled for the site (progress, deep links), with design 015's retired-ID rule followed;
+  2. **Heading splits** (text-preserving, design 015 D7's migration as site-ux-001 Phase A did it):
+     - the 69 embedded `###` lines in 46 cells of 11 units' `lesson.ipynb` each open their own markdown cell, the opening-hook problem statements included;
+     - a split cell keeps its id; new cells get stable new ids;
+     - `site/ids/acsl.json` holds 82 lesson part keys (`#2` ×65, `#3` ×12, `#4` ×4, `#5` ×1) on the affected cells. Each moved key maps in a new `site/ids/acsl-retired.yaml` to its new cell key, as `tools/export/ids.py` requires. Part keys created by boundaries other than `###` are left as the ID check reports them;
+     - none of the 46 cells carries metadata, and no `acsl/site.yaml` `slides.allow` key names a `#k` part (checked again at implementation);
      - a split changes no character of text, proved by a test that joins the cells back;
      - the slide audit and the PDF build pass after the splits.
   3. **Teaching markers:** one `teaches: [id]` per `introduces:` id (19), on the heading cell that opens the concept's teaching section, after the hook. `teaching-check` passes with no `FAIL:`. Each `WARN:` is reviewed and listed in the report.
-  4. **Short-answer concepts** (the rule above), with a test of its per-unit attribution.
+  4. **Short-answer concepts:** the default, the authored overrides and the attribution table (above), with a test of the default rule and of an override.
 - **Phase B: tooling (an Opus subagent).**
-  1. The opt-in list, its loader and its validity rule (both flags present, listed units exist, `complete: true` requires every unit).
-  2. Fixture case rules 1–7 in `tools/cases.py` (`cases-check`, so ci-local runs them where it runs `cases-check`), each failing on its own test fixture.
-  3. The `.out` writer.
-  4. The `lines` whitespace mode in the shared normaliser (Python, TypeScript, the case module) with hash vectors, and the judge-equivalence test.
+  1. The opt-in list, its loader and its validity rule: both flags present, the listed units exist, and `complete: true` requires every unit.
+  2. Fixture case rules 1–7 in `tools/cases.py` (`cases-check`), each failing on its own test fixture:
+     - the fixture-entry branch of `case_solution` (the solver file);
+     - the `.in` → lines rule;
+     - the `input`-concept exemption for fixture-built entries only.
+  3. The `.out` writer, from `case_runs` stdout, refusing to overwrite a differing `.out`.
+  4. Stdin semantics: `sys.stdin` (and `open(0)` where possible) bound to the case's lines in both runtimes (`runner/py/case_norm.py` and `harness.py`, and `answers._CASE_DRIVER`), with python-concepts' stdin case hashes unchanged.
+  5. The `lines` whitespace mode, copying `_output_lines` exactly, in `normalise.py`, `normalise.ts` and the case module, with shared hash vectors and the judge-equivalence corpus.
+  6. The independent verifier's fixture source and the structural leak checks, with their negative tests.
 - **Phase C: export and site (an Opus subagent).**
-  1. Converted items export as `cases` stdin items, with no `.out` shipped for them. Unconverted fixtures items are unchanged.
-  2. The leak check extended and tested on `dist/`.
-  3. The schema step, only if needed, with every reader. Other books are byte-identical apart from the version string, and a test proves it.
-  4. Any place that still decides by check kind treats these items as `cases`. Nothing new is needed if they are `cases`; vitest proves each reader: the mastery map, the concept strip, the pager glyph, the result rows.
+  1. **Schema 2.3.0** (the `stdin-cases` kind, the `lines` value) and every reader listed in the Decision.
+  2. Export: converted items get the `stdin-cases` check and the `cases` array, with no fixture files copied. The classification tag `check-stdin-cases` and the confirmation logs follow. Unconverted fixtures items are unchanged.
+  3. `casesProjection` reads `answer_format` and `cpu_ms` from a `stdin-cases` check, with the budget `caseBudget(cpu_ms)`. Timings are measured and kept for converted items.
+  4. vitest for each reader on a `stdin-cases` item: the projection's format and budget, the revision, the mastery map, the concept strip, the pager glyph and the result rows.
 - **Phase D: units 00–03 to ten cases (content).**
   1. A fresh Opus subagent writes the 105 new `.in` files, boundary-aware: each constraint's edges, the smallest and largest sizes, each branch of the statement.
   2. The `.out` files are written by the reference solvers.
@@ -150,20 +187,28 @@ The brief forbids editing design 015, so this section is the record. A later des
     - each fixture case rule failing on its own fixture;
     - the opt-in validity rules;
     - unlisted units and checkpoints keeping the at-least-2 judge rule and the `fixtures` export;
-    - `lines` normalisation vectors and the judge-equivalence corpus;
+    - the `input`-concept exemption applying to fixture-built entries only;
+    - the `.in` → lines rule;
+    - stdin semantics end to end (`input()`, `sys.stdin.readline()`, `sys.stdin.read()`, a blank line, past EOF) in the exporter and the browser runner;
+    - python-concepts' stdin case hashes and `cases-check` findings unchanged;
+    - `lines` vectors and the judge-equivalence corpus;
     - the `.out` writer refusing a differing overwrite;
-    - short-answer concept attribution;
-    - the heading-split text-preservation test;
-    - python-concepts' findings and usaco-bronze's fixtures and export unchanged.
+    - short-answer attribution (the default and an override);
+    - heading-split text preservation and the retired-ID mapping;
+    - usaco-bronze's fixtures, export and site behaviour unchanged.
+  - **Schema and bundles:**
+    - 2.3.0 validates a `stdin-cases` item and rejects an expected-output field on it;
+    - other books' bundles are byte-identical apart from the version string.
   - **Revision stability:**
-    - changing one `.in` or one `.out` of a converted item changes its revision;
-    - an unconverted ACSL item, a short answer and a usaco-bronze item keep theirs byte-for-byte.
-  - **Site (vitest and Playwright, on an ACSL converted exercise):**
-    - a wrong program shows "k of 10" and the percentage, a failed case's input and the student's output, and no expected output for cases 2–10;
-    - the hidden `.out` texts are absent from `dist/`;
+    - a changed `.in` line, or a semantically changed `.out`, changes a converted item's revision; a trailing-whitespace-only `.out` edit does not;
+    - unconverted items, short answers and usaco-bronze items keep theirs byte for byte.
+  - **Leak, on `dist/`:** no fixture file of a converted item, and no expected field in its projection. The negative tests (a planted `.out`, and an expected field with a short numeric output) fail as they must.
+  - **Site (Playwright, on ACSL converted exercises):**
+    - each converted unit 00–03 item's reference solver scores 10/10 in the browser;
+    - a wrong program shows "k of 10" and the percentage, a failed case's input lines and the student's output, and no expected output for cases 2–10;
     - a usaco-bronze exercise still shows today's sample-only rows;
     - **the 80% rule:** 7/10 on a core program exercise blocks "done"; 8/10 satisfies it; a wrong core short answer blocks it; a stretch item never blocks it;
-    - the concept strip and mastery map move after a passing check and after a correct short answer;
+    - the concept strip and the mastery map move after a passing check and after a correct short answer;
     - axe on the result rows.
   - `teaching-check`, the slide audit and the PDF build pass for `acsl`.
   - `scripts/ci-local.sh` solo on the final commit, once `pgrep -f ci-local.sh` is empty.
@@ -211,6 +256,30 @@ The brief forbids editing design 015, so this section is the record. A later des
     - "distinct" defined, two runs, and `case_runs` reused;
     - `sample_input` plus a sample-output helper for rule 5;
     - Phase E gains the slide audit, PDF build, revision stability, the unconverted-path test, the schema readers and the budget rule.
+
+
+### Round 2 (77a608a8)
+
+- `[codex]` **REJECT** (gpt-6.2-sol). Folded:
+  - MUST, the bundle representation → the `stdin-cases` check kind, schema 2.3.0 (required), `answer_format` with `hint`, and no fixture files copied.
+  - MUST, execution was bound to the notebook cell rather than the judge solver → `case_solution`'s fixture branch runs the solver file, and coverage, hashes and `unreachable` all refer to it.
+  - MUST, input override is not fixture stdin → `sys.stdin` (and `open(0)`) bound in both runtimes; prompts recorded as unobserved; tests for blank lines and EOF.
+  - MUST, the timing budget → `caseBudget(cpu_ms)` and kept timing entries, with a browser 10/10 test of each reference solver.
+  - MUST, the independent verifier and leak → the fixture source in `answer_model.py`, plus structural leak checks with negative tests (including a short numeric output).
+  - MUST, the checkpoint attribution → deferred to `acsl-cases-005`.
+  - NITs folded:
+    - revisions follow normalised observations, and a whitespace-only edit is tested;
+    - `lines` pinned to `_output_lines` with full vectors.
+- `[opus]` **REJECT** (Opus 5.5). Folded:
+  - MUST, the bundle shape → as above, plus the `check-stdin-cases` tag.
+  - MUST, the D3 `input`-concept rule would fail every entry → the recorded exemption for fixture-built entries only.
+  - MUST, a `sys.stdin` regression → stdin binding as above; the `.in` → lines rule.
+  - MUST, short-answer misattribution and an undefined checkpoint rule → authored overrides (unit-00, unit-03 named), the attribution table through the content gate, and checkpoints deferred.
+  - MUST, the schema step is required and `lines` must be pinned → both, with the Python separator and `rstrip` sets ported.
+  - NITs folded:
+    - the split migration's 82 part keys and `acsl-retired.yaml`;
+    - the budget rule;
+    - rule 2 restated as `case_runs` plus `outputs_match`.
 
 ## Content Review
 
