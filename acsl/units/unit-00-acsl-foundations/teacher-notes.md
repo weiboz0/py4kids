@@ -40,6 +40,8 @@ Budget: three lessons of 60–90 minutes.
 
 **60-minute cut:** keep Lesson 1's terminal run and Lesson 2's fixed-count and sentinel readers. Move the tuple swap and the edge-test discussion in Lesson 3 to homework reading.
 
+**Website:** Program exercises now have ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - Adding strings instead of numbers: `input()` returns text, so `"40" + "2"` is `402`. Convert every number token with `int()` before doing arithmetic.

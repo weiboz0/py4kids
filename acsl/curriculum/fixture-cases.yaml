@@ -6,5 +6,6 @@
 # export. Valid only in a book with both the `judge` and `test_cases` flags.
 #   converted: unit directory names, e.g. [unit-00-acsl-foundations, ...]
 #   complete:  true (the last conversion plan) requires every unit to be listed.
-converted: []
+converted:
+  - unit-00-acsl-foundations
 complete: false
