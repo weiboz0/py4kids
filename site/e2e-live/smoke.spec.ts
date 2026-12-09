@@ -55,5 +55,8 @@ test('the deployed site: isolation, a lesson run, two checks, an offline downloa
   expect(alias.status()).toBe(301);
   expect(alias.headers()['location']).toBe(`${BASE_URL}/python-projects/`);
 
-  expect(errors.filter((e) => !/release\.json/.test(e))).toEqual([]);
+  // Cloudflare injects its Web Analytics beacon into served pages; the site's CSP blocks it (the
+  // author chose to ignore it, 2026-12-08). Only that blocked load is ignored, nothing else.
+  const ignored = [/release\.json/, /'https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\/[^']*' violates the following Content Security Policy/];
+  expect(errors.filter((e) => !ignored.some((re) => re.test(e)))).toEqual([]);
 });
