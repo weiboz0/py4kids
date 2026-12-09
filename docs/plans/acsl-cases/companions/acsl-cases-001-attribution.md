@@ -8,9 +8,9 @@ A unit that introduces none takes the book-owned concepts of its `practices:` (t
 Where that default is wrong, the item's heading cell carries `metadata.concepts`, which `tools/export/items.py` (`_attribute_concepts`) takes as is and `item_concept_findings` checks against this book's registry.
 Checkpoint short answers are out of scope (`acsl-cases-005`).
 
-**Counts.** 256 unit short answers: 215 take the default and 41 carry an override (unit-00 4, unit-03 13, unit-09 13, unit-10 11).
-Every short answer measured today has no detected concepts, so the default applies to all 215 others.
-`tests/test_acsl_short_answer_concepts.py` pins the 41 overrides and checks the exporter honours them.
+**Counts.** 256 unit short answers: 202 take the default and 54 carry an override (unit-00 4, unit-03 14, unit-06 5, unit-09 13, unit-10 13, unit-14 5).
+Every short answer measured today has no detected concepts, so the default applies to all 202 others.
+`tests/test_acsl_short_answer_concepts.py` pins the 54 overrides, checks the exporter honours them, and checks that `acsl-pseudocode` goes exactly to the short answers that show an ACSL pseudocode program.
 
 **How the overrides were chosen.**
 - **unit-00** introduces `input-parse`, `str-split`, `tuple` and `complete-search`.
@@ -18,14 +18,15 @@ Every short answer measured today has no detected concepts, so the default appli
   *Count the Tens* uses all four (it splits and parses a line, tries every pair, and keeps a tuple), so it takes the default.
 - **unit-03** introduces `code-tracing`, `grid-2d` and `acsl-pseudocode`.
   A trace with no 2D array drops `grid-2d`.
-  Python traces keep `acsl-pseudocode`: in the *What does this program do?* units the Python and ACSL versions are read side by side, and the book's own program items already carry both ids for Python programs (unit-14's authored `concepts`).
+  A short answer gets `acsl-pseudocode` only when the student must read ACSL pseudocode; a Python-only trace takes `code-tracing` (plus `grid-2d` for a 2D grid). This reverses the first table's choice (content review, [codex] MUST 4).
 - **unit-09** introduces `acsl-data-structures` and `tree-traversal`.
   Only the three items that ask for a traversal (11, 12, 20) keep `tree-traversal`.
 - **unit-10** introduces nothing, so its default is `code-tracing`, `acsl-pseudocode` and `grid-2d`.
   A trace of a one-dimensional array drops `grid-2d`.
 - **Units with one introduced concept** (01, 02, 04, 05, 07, 08, 11, 12, 13, 15) take it by default: every short answer there is a question on that concept.
   unit-04's conversions (infix, prefix and postfix) fall under `postfix-eval`, its only concept for the notation family.
-- **Units 06 and 14** introduce nothing; every short answer is a trace with no 2D array, so the default fits.
+- **Units 06 and 14** introduce nothing, so their default is `code-tracing` and `acsl-pseudocode`. It fits each ACSL pseudocode trace; each Python-only trace (unit-06 2, 5, 9, 13, 15; unit-14 2, 5, 9, 12, 15) carries an override, `code-tracing` alone.
+- **unit-10**'s Python-only traces likewise drop `acsl-pseudocode` (2, 5, 9; 12 and 15 keep `grid-2d`).
 
 **A departure from the plan text.**
 The plan names "Quotient and Remainder", "Glue or Add?", "Trace the Sentinel Loop" and "Count the Tens" as fitting none of unit-00's concepts (`concepts: []`).
@@ -67,21 +68,21 @@ They are attributed by what each traced program uses (table below), for the cont
 | 02 | 12 | Around Zero | `recursion` | default |  |
 | 02 | 13 | Counting the Calls | `recursion` | default |  |
 | 02 | 15 | Three Ways Down (stretch) | `recursion` | default |  |
-| 03 | 1 | First True Branch | `code-tracing`, `acsl-pseudocode` | override | It traces code with no array, so `grid-2d` does not apply. |
+| 03 | 1 | First True Branch | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 03 | 2 | Nested Decisions | `code-tracing`, `acsl-pseudocode` | override | It traces code with no array, so `grid-2d` does not apply. |
-| 03 | 3 | Shuffled Digits | `code-tracing`, `acsl-pseudocode` | override | It traces code with no array, so `grid-2d` does not apply. |
+| 03 | 3 | Shuffled Digits | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 03 | 4 | Quotient and Leftover | `code-tracing`, `acsl-pseudocode` | override | It traces code with no array, so `grid-2d` does not apply. |
-| 03 | 5 | Counting the True Tests | `code-tracing`, `acsl-pseudocode` | override | It traces code with no array, so `grid-2d` does not apply. |
+| 03 | 5 | Counting the True Tests | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 03 | 7 | One IF After Another | `code-tracing`, `acsl-pseudocode` | override | It traces code with no array, so `grid-2d` does not apply. |
 | 03 | 8 | Stepping Down | `code-tracing`, `acsl-pseudocode` | override | It traces code with no array, so `grid-2d` does not apply. |
-| 03 | 9 | Digit Sums Until One Digit | `code-tracing`, `acsl-pseudocode` | override | It traces code with no array, so `grid-2d` does not apply. |
+| 03 | 9 | Digit Sums Until One Digit | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 03 | 10 | Round Down, Even Below Zero | `code-tracing`, `acsl-pseudocode` | override | It traces code with no array, so `grid-2d` does not apply. |
 | 03 | 11 | One Pass of Swaps | `code-tracing`, `acsl-pseudocode` | override | It traces a one-dimensional array, not a 2D grid, so `grid-2d` does not apply. |
-| 03 | 12 | Checkerboard Total | `code-tracing`, `grid-2d`, `acsl-pseudocode` | default |  |
+| 03 | 12 | Checkerboard Total | `code-tracing`, `grid-2d` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4); it walks a 2D grid. |
 | 03 | 13 | Filling a Grid | `code-tracing`, `grid-2d`, `acsl-pseudocode` | default |  |
-| 03 | 14 | Slices and Swaps | `code-tracing`, `acsl-pseudocode` | override | It traces code with no array, so `grid-2d` does not apply. |
+| 03 | 14 | Slices and Swaps | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 03 | 15 | Backwards and Pieces | `code-tracing`, `acsl-pseudocode` | override | It traces code with no array, so `grid-2d` does not apply. |
-| 03 | 17 | Perfect Squares Only (stretch) | `code-tracing`, `acsl-pseudocode` | override | It traces code with no array, so `grid-2d` does not apply. |
+| 03 | 17 | Perfect Squares Only (stretch) | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 03 | 18 | A Walk on the Grid (stretch) | `code-tracing`, `grid-2d`, `acsl-pseudocode` | default |  |
 | 04 | 1 | Evaluate Postfix | `postfix-eval` | default |  |
 | 04 | 2 | Evaluate Prefix | `postfix-eval` | default |  |
@@ -120,18 +121,18 @@ They are attributed by what each traced program uses (table below), for the cont
 | 05 | 18 | Spin and Mask | `bitwise-ops` | default |  |
 | 05 | 20 | Two Copies of x (stretch) | `bitwise-ops` | default |  |
 | 06 | 1 | Up in Threes | `code-tracing`, `acsl-pseudocode` | default |  |
-| 06 | 2 | Range Stops Early | `code-tracing`, `acsl-pseudocode` | default |  |
+| 06 | 2 | Range Stops Early | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 06 | 3 | Counting Down | `code-tracing`, `acsl-pseudocode` | default |  |
 | 06 | 4 | Zero Passes or More? | `code-tracing`, `acsl-pseudocode` | default |  |
-| 06 | 5 | Digits Backwards | `code-tracing`, `acsl-pseudocode` | default |  |
+| 06 | 5 | Digits Backwards | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 06 | 6 | The Best Remainder | `code-tracing`, `acsl-pseudocode` | default |  |
 | 06 | 8 | Distance From the Line | `code-tracing`, `acsl-pseudocode` | default |  |
-| 06 | 9 | Floor Division Below Zero | `code-tracing`, `acsl-pseudocode` | default |  |
+| 06 | 9 | Floor Division Below Zero | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 06 | 10 | Halving Past Zero | `code-tracing`, `acsl-pseudocode` | default |  |
 | 06 | 12 | Pairs That Add to Threes | `code-tracing`, `acsl-pseudocode` | default |  |
-| 06 | 13 | Stepping Down Inside | `code-tracing`, `acsl-pseudocode` | default |  |
+| 06 | 13 | Stepping Down Inside | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 06 | 14 | Powers of Three | `code-tracing`, `acsl-pseudocode` | default |  |
-| 06 | 15 | Biggest Jump | `code-tracing`, `acsl-pseudocode` | default |  |
+| 06 | 15 | Biggest Jump | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 06 | 16 | Doubling and Shrinking | `code-tracing`, `acsl-pseudocode` | default |  |
 | 06 | 18 | Divisors Counted Down (stretch) | `code-tracing`, `acsl-pseudocode` | default |  |
 | 06 | 19 | Odd Digit Sums (stretch) | `code-tracing`, `acsl-pseudocode` | default |  |
@@ -192,18 +193,18 @@ They are attributed by what each traced program uses (table below), for the cont
 | 09 | 19 | Next in Line | `acsl-data-structures` | override | Heap insertions and removals: no tree traversal. |
 | 09 | 20 | A New Branch (stretch) | `acsl-data-structures`, `tree-traversal` | default |  |
 | 10 | 1 | Squares Minus Threes | `code-tracing`, `acsl-pseudocode` | override | It traces a one-dimensional array, not a 2D grid, so `grid-2d` does not apply. |
-| 10 | 2 | Bigger Than Its Position | `code-tracing`, `acsl-pseudocode` | override | It traces a one-dimensional array, not a 2D grid, so `grid-2d` does not apply. |
+| 10 | 2 | Bigger Than Its Position | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4); a one-dimensional array, so no `grid-2d`. |
 | 10 | 3 | Mirror Differences | `code-tracing`, `acsl-pseudocode` | override | It traces a one-dimensional array, not a 2D grid, so `grid-2d` does not apply. |
 | 10 | 4 | Highest and Lowest From Zero | `code-tracing`, `acsl-pseudocode` | override | It traces a one-dimensional array, not a 2D grid, so `grid-2d` does not apply. |
-| 10 | 5 | One Pass of Swaps | `code-tracing`, `acsl-pseudocode` | override | It traces a one-dimensional array, not a 2D grid, so `grid-2d` does not apply. |
+| 10 | 5 | One Pass of Swaps | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4); a one-dimensional array, so no `grid-2d`. |
 | 10 | 6 | Round the Circle | `code-tracing`, `acsl-pseudocode` | override | It traces a one-dimensional array, not a 2D grid, so `grid-2d` does not apply. |
 | 10 | 7 | Shifting the Wrong Way | `code-tracing`, `acsl-pseudocode` | override | It traces a one-dimensional array, not a 2D grid, so `grid-2d` does not apply. |
-| 10 | 9 | Tally of Values | `code-tracing`, `acsl-pseudocode` | override | It traces a one-dimensional array, not a 2D grid, so `grid-2d` does not apply. |
+| 10 | 9 | Tally of Values | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4); a one-dimensional array, so no `grid-2d`. |
 | 10 | 10 | Running Totals in Place | `code-tracing`, `acsl-pseudocode` | override | It traces a one-dimensional array, not a 2D grid, so `grid-2d` does not apply. |
 | 10 | 11 | Reverse, Then Weigh | `code-tracing`, `acsl-pseudocode` | override | It traces a one-dimensional array, not a 2D grid, so `grid-2d` does not apply. |
-| 10 | 12 | The Heaviest Row | `code-tracing`, `acsl-pseudocode`, `grid-2d` | default |  |
+| 10 | 12 | The Heaviest Row | `code-tracing`, `grid-2d` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4); it walks a 2D grid. |
 | 10 | 13 | Both Diagonals | `code-tracing`, `acsl-pseudocode`, `grid-2d` | default |  |
-| 10 | 15 | Mirror Across the Diagonal | `code-tracing`, `acsl-pseudocode`, `grid-2d` | default |  |
+| 10 | 15 | Mirror Across the Diagonal | `code-tracing`, `grid-2d` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4); it walks a 2D grid. |
 | 10 | 16 | Equal Neighbours | `code-tracing`, `acsl-pseudocode`, `grid-2d` | default |  |
 | 10 | 18 | Marking Multiples (stretch) | `code-tracing`, `acsl-pseudocode` | override | It traces a one-dimensional array, not a 2D grid, so `grid-2d` does not apply. |
 | 10 | 19 | The Snake Grid (stretch) | `code-tracing`, `acsl-pseudocode`, `grid-2d` | default |  |
@@ -262,18 +263,18 @@ They are attributed by what each traced program uses (table below), for the cont
 | 13 | 20 | Two Layers of NAND | `logic-gates` | default |  |
 | 13 | 21 | Six Gates Deep (stretch) | `logic-gates` | default |  |
 | 14 | 1 | Three Pieces | `code-tracing`, `acsl-pseudocode` | default |  |
-| 14 | 2 | Python's Own Slices | `code-tracing`, `acsl-pseudocode` | default |  |
+| 14 | 2 | Python's Own Slices | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 14 | 3 | The Same Word, ACSL's Rules | `code-tracing`, `acsl-pseudocode` | default |  |
 | 14 | 4 | From the Middle | `code-tracing`, `acsl-pseudocode` | default |  |
-| 14 | 5 | Esses and Eyes | `code-tracing`, `acsl-pseudocode` | default |  |
+| 14 | 5 | Esses and Eyes | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 14 | 6 | Backwards, Then Pieces | `code-tracing`, `acsl-pseudocode` | default |  |
 | 14 | 7 | Mirror Pairs | `code-tracing`, `acsl-pseudocode` | default |  |
-| 14 | 9 | The Latest Letter | `code-tracing`, `acsl-pseudocode` | default |  |
+| 14 | 9 | The Latest Letter | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 14 | 10 | Chopping From the Front | `code-tracing`, `acsl-pseudocode` | default |  |
 | 14 | 11 | Two-Letter Pieces | `code-tracing`, `acsl-pseudocode` | default |  |
-| 14 | 12 | Front or Back | `code-tracing`, `acsl-pseudocode` | default |  |
+| 14 | 12 | Front or Back | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 14 | 14 | Front Equals Back | `code-tracing`, `acsl-pseudocode` | default |  |
-| 14 | 15 | Closing In From Both Ends | `code-tracing`, `acsl-pseudocode` | default |  |
+| 14 | 15 | Closing In From Both Ends | `code-tracing` | override | It traces a Python program only, so it reads no ACSL pseudocode (content review, [codex] MUST 4). |
 | 14 | 16 | Pairs in Order | `code-tracing`, `acsl-pseudocode` | default |  |
 | 14 | 18 | Hidden Palindromes (stretch) | `code-tracing`, `acsl-pseudocode` | default |  |
 | 14 | 19 | The Perfect Shuffle (stretch) | `code-tracing`, `acsl-pseudocode` | default |  |
