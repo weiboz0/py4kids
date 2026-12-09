@@ -337,4 +337,69 @@ cases: [ { n, stdin: [lines], hash }, … ×10 ]          # the existing top-lev
 
 ## Content Review
 
+### Review 1 (bebbcaf7)
+
+- **Blind solving** (both reviewers wrote solutions from the statements alone and judged them line-exact on all 10 pairs): [opus] 9 items (unit-00 ex13, ex15; unit-01 ex16, ex17; unit-02 ex11, ex14, ex16; unit-03 ex6, ex16) and [codex] 4 items (unit-00 ex2; unit-01 ex15; unit-02 ex5; unit-03 ex6). All passed 10/10, with no disagreements.
+- [opus] validated all 210 inputs against their statements' constraints: canonical, distinct and boundary-aware. Both reviewers confirmed the two `unreachable.yaml` excuses.
+- `[opus]` **REJECT** (Opus 5.5):
+  1. `[FIXED]` MUST: the opener layout regressed in units 00/02 (the 9 split hook cells). → The cells are re-merged to their exact original text and ids. `tools/teaching.py` exempts cell 0 (the opener, rendered whole), and python-concepts' output is unchanged. The never-released keys were dropped.
+  2. `[FIXED]` MUST: the result-row input label was unbounded (up to 2,207 characters) and joined with ", ". → `inputLabel` joins with " / ", truncates at 200 characters and shows a line count.
+  3. `[FIXED]` NIT: a naive Double Palindromes solution could time out in the browser. → Case 9 is narrowed to 73737..100000 and case 4 to 1..50000; outputs come from the solver, and `cpu_ms` is unchanged.
+  4. `[FIXED]` NIT: an `unreachable` excuse could match several lines. → A unique match is required in both paths.
+  5. `[FIXED]` NIT: record the unit-00 deviation. → Recorded in the Post-Execution Report.
+  6. `[FIXED]` NIT: the "Ran on the sample input." note was missing for `stdin-cases` items. → Added.
+- `[codex]` **REJECT** (gpt-6.1-terra):
+  1. `[FIXED]` MUST: binary stdin (`sys.stdin.buffer`, `open(0,'rb')`). → `case_norm.stdin_stream`, a TextIOWrapper over BytesIO, is bound in both runtimes and tested against CPython's piped behaviour.
+  2. `[FIXED]` MUST: Python-only short answers were credited to `acsl-pseudocode`. → 22 items now take `code-tracing` (plus `grid-2d` where they walk a grid). There are 54 overrides, and a test enforces the rule.
+  - It judged the opener split acceptable; [opus]'s restoration was taken instead, and both reviewers approved it in round 2.
+
+### Review 2 (086c64e0) — CONSENSUS
+
+- `[opus]` **APPROVE** (Opus 5.5): every round-1 finding is verified, its blind solution still scores 10/10 on the narrowed cases, all 210 inputs are still valid, and there are no new findings.
+- `[codex]` **APPROVE** (gpt-6.1-terra): no open findings. It checked all 19 marker placements, sampled overrides across units 00, 03, 09, 10 and 14, and spot-checked fixture inputs against their constraints.
+
 ## Post-Execution Report
+
+**Shipped: design 015 for ACSL, part 1.** The flags, the per-unit fixture conversion and teaching markers, and units 00–03 converted to ten cases per program exercise.
+
+- **Flags.** `acsl` gains `teaching_markers` and `test_cases`; `acsl-check` and the season structure are unaffected.
+- **Lessons.**
+  - 60 embedded `###` lines are split into their own cells, in 44 cells across 11 units, without changing their text. Openers are exempt and stay whole, and 61 site part keys are mapped in `site/ids/acsl-retired.yaml`.
+  - There are 19 `teaches:` markers. `teaching-check` passes, with 14 `WARN:` lines, each reviewed (code scans finding a concept in a later Python section).
+- **Short-answer concepts.**
+  - The default is the unit's `introduces:`, or, for units that introduce none, its book-owned `practices:`.
+  - There are 54 authored overrides; `acsl-pseudocode` goes only to items that show ACSL pseudocode.
+  - The table is `companions/acsl-cases-001-attribution.md`. Checkpoints are deferred to `acsl-cases-005`.
+- **The mechanism** (keyed on the `judge` and `test_cases` flags and the opt-in list `acsl/curriculum/fixture-cases.yaml`):
+  - fixture case rules 1–9 in `cases-check`;
+  - the `stdin-cases` bundle check, under schema 2.3.0;
+  - each converted program exercise ships ten stdin cases with hashed observations, and no fixture files;
+  - the `lines` whitespace mode, an exact copy of the judge's line-exact rule, in Python, TypeScript and the case module, shown equivalent to the judge on every fixture plus near-miss mutations;
+  - verbatim runs of the judge solver;
+  - stdin semantics (text, `readline`, binary `buffer` and `open(0)`) bound in both runtimes;
+  - an independent verifier with structural leak checks.
+- **Unchanged.** usaco-bronze, python-projects and python-concepts: their bundles are byte-identical once the schema version and `release.content_hash` are normalised, every item revision is the same, and python-concepts' case hashes are pinned.
+- **Content.** 105 new `.in` files bring all 21 program exercises in units 00–03 to exactly 10 cases. The outputs come from the reference solvers. Two `unreachable.yaml` excuses were accepted in the content gate.
+  Double Palindromes (unit-01 ex17): case 9 is narrowed to 73737..100000 and existing case 4 to 1..50000, so that a correct but naive solution fits the browser budget.
+- **Accepted deviation** (content gate, [opus] r1 #5): unit-00 short answers 1, 3, 6 and 9 are attributed by the code each one traces (`input-parse`/`str-split`, plus `tuple` for 9), not `concepts: []` as the plan text said. All four trace Lesson 2's `input().split()`/`int()` reading, so the attribution is accurate for the mastery map; *Count the Tens* (12) keeps the full default.
+- **Other deviations:**
+  - rule 6's size limit is the per-case `.in` + `.out` sum, the same measure as `over_budget`;
+  - `cases_book.py` drops `judge`, because rule 7 rejects a `cases.yaml` in a judge book;
+  - `io.open(0)`, `builtins.open(0)` and `os.read(0)` bypass the stdin binding; this is recorded.
+- **Release note.** Students' earlier passes on the 21 converted items show as "passed an earlier version". Each converted unit's teacher notes say so.
+- **Verification:**
+  - pytest (the stdin-cases, cases, split, concept, teaching, normalise, runner and case-norm suites, and the slow python-concepts pin);
+  - vitest: 657;
+  - Playwright:
+    - every converted item's reference solver scores 10/10 in the browser;
+    - wrong-program rows, the 80% rule, the concept strip and mastery map, and axe;
+    - the usaco-bronze rows are unchanged;
+    - the structural leak check on the served site;
+    - acsl offline;
+  - acsl `cases-check`, `teaching-check`, `judge-check`, `site-check`, the slide audit and `build-pdf`.
+  - `scripts/ci-local.sh` solo on the final commit: see the PR.
+- **Follow-ups:**
+  - `acsl-cases-002…`: units 04–15, including the three items with more than 10 cases;
+  - `acsl-cases-005`: the checkpoints, with short-answer attribution;
+  - `acsl-tryit-…`: Try-its, after `tryit-001`;
+  - "Practice more" drills: a design 016, if the author wants one.
