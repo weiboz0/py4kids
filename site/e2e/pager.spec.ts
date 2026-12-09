@@ -14,7 +14,7 @@ import { answerHash, type NormaliseOptions } from '../src/lib/normalise';
 import { allItems, CONTENT, type Found } from './helpers/content';
 import { watchCsp } from './helpers/csp';
 import { RUNNER_URL } from './helpers/env';
-import { setCode } from './helpers/practice';
+import { passingProjection, setCode } from './helpers/practice';
 import { search, stores } from './helpers/site';
 
 test.describe.configure({ mode: 'parallel' });
@@ -24,8 +24,15 @@ const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 /** The items of one practice page, in order. */
 const itemsOf = (book: string, entry: string): Found[] => allItems().filter((f) => f.book === book && f.entry === entry);
 
-/** python-concepts unit 01: 20 items, the first five expected-output items without files. */
+/**
+ * python-concepts unit 01: 20 items, the first five expected-output items without files. Once a
+ * unit has its case sets (plan cases-002) they are multi-case items: `passWith` then serves every
+ * case's hash, and a pass reads "10/10 cases passed (100%)." (`passedText`).
+ */
 const U01 = itemsOf('python-concepts', 'unit-01-output-and-variables');
+const isCases = (f: Found) => (f.item.cases?.length ?? 0) > 0;
+/** A passing Check's verdict line for the item: one check, or all of its ten cases. */
+const passedText = (f: Found) => (isCases(f) ? '10/10 cases passed (100%).' : 'Passed.');
 const U01_PAGE = U01[0]!.page;
 /** python-projects unit 03: 12 items (the "4 of 12" page). */
 const U03 = itemsOf('python-projects', 'unit-03-turtle-art-studio');
@@ -59,17 +66,16 @@ async function expectShown(page: Page, anchor: string): Promise<void> {
 }
 
 /**
- * Serve an expected-output item's projection with the hash of `output` (so a program printing it
- * passes), optionally held until `gate` resolves (to keep the check running).
+ * Serve an item's projection with the expected answer of `output` (`passingProjection`: an
+ * expected-output hash, or every case's hash for a multi-case item), so a program printing it
+ * passes, optionally held until `gate` resolves (to keep the check running).
  */
 async function passWith(page: Page, found: Found, output: string, gate?: Promise<void>): Promise<void> {
-  const format = (found.item.check as { answer_format: NormaliseOptions }).answer_format;
-  const hash = await answerHash(found.item.key, output, { case: format.case });
   await page.route(`**${found.page}check/${found.anchor}.json`, async (route: Route) => {
     if (gate) await gate;
     const response = await route.fetch();
     const check = (await response.json()) as ClientCheck;
-    await route.fulfill({ response, json: { ...check, hash } });
+    await route.fulfill({ response, json: await passingProjection(found, check, output) });
   });
 }
 
@@ -208,7 +214,7 @@ test('a Check passed on item 2 survives a jump to item 5 and back; the list show
   await setCode(page, item, code);
   await pressCheck(page, two);
   await checkDone(page, two);
-  await expect(item.locator('[data-result] .verdict')).toHaveText('Passed.');
+  await expect(item.locator('[data-result] .verdict')).toHaveText(passedText(two));
   await expect(status(page, two.anchor)).toHaveAttribute('data-state', 'passed');
   await expect(status(page, two.anchor)).toContainText('passed');
   await jump(page, five.anchor).click();
@@ -216,13 +222,13 @@ test('a Check passed on item 2 survives a jump to item 5 and back; the list show
   await jump(page, two.anchor).click();
   await expectShown(page, two.anchor);
   await expect(item.locator('.cm-content')).toHaveText(code.trim());
-  await expect(item.locator('[data-result] .verdict')).toHaveText('Passed.');
+  await expect(item.locator('[data-result] .verdict')).toHaveText(passedText(two));
   await expect(status(page, two.anchor)).toHaveAttribute('data-state', 'passed');
   // A failed re-check keeps the ✓ (any recorded pass counts).
   await setCode(page, item, 'print("something else")\n');
   await pressCheck(page, two);
   await checkDone(page, two);
-  await expect(item.locator('[data-result] .verdict')).toHaveText(/^Not yet/);
+  await expect(item.locator('[data-result] .verdict')).toHaveText(isCases(two) ? '0/10 cases passed (0%).' : /^Not yet/);
   await expect(status(page, two.anchor)).toHaveAttribute('data-state', 'passed');
   await expect(status(page, two.anchor).locator('[aria-hidden="true"]')).toHaveText('✓');
 });
@@ -243,7 +249,7 @@ test('a check started on item 2, then a jump to item 5: "checking…" in the lis
   await expect(status(page, two.anchor)).toHaveAttribute('data-state', 'passed');
   // Item 5 is still the one shown; item 2's result is there for when the student returns.
   await expectShown(page, five.anchor);
-  await expect(step(page, two.anchor).locator('[data-result] .verdict')).toHaveText('Passed.');
+  await expect(step(page, two.anchor).locator('[data-result] .verdict')).toHaveText(passedText(two));
 });
 
 test('Stop pressed on item 2 after a jump away and back: "checking…" clears and the outcome is said', async ({ page }) => {
@@ -256,15 +262,23 @@ test('Stop pressed on item 2 after a jump away and back: "checking…" clears an
   const item = step(page, two.anchor);
   await setCode(page, item, 'while True:\n    pass\n');
   await pressCheck(page, two);
-  // The program is running (the island says "Checking…" just before it starts the run).
-  await expect(item.locator('[data-result] .check-status')).toHaveText('Checking…', { timeout: 60_000 });
+  // The program is running (the island says "Checking…" just before it starts the run; a
+  // multi-case Check says which case is running).
+  await expect(item.locator('[data-result] .check-status')).toHaveText(isCases(two) ? /^Running case 1 of 10/ : 'Checking…', { timeout: 60_000 });
   await jump(page, five.anchor).click();
   await expect(status(page, two.anchor)).toHaveAttribute('data-state', 'checking');
   await jump(page, two.anchor).click();
   await expectShown(page, two.anchor);
   await item.locator('[data-stop]').click();
   await checkDone(page, two, 30_000);
-  await expect(item.locator('[data-result]')).toHaveText('Stopped before the check finished.');
+  if (isCases(two)) {
+    await expect(item.locator('[data-result] .check-status')).toHaveText(
+      `${two.item.cases!.length} not run (stopped). A stopped Check does not count toward your score.`,
+    );
+    await expect(item.locator('[data-result] .case-list > li').first()).toHaveText('Case 1: stopped');
+  } else {
+    await expect(item.locator('[data-result]')).toHaveText('Stopped before the check finished.');
+  }
   await expect(status(page, two.anchor)).not.toHaveAttribute('data-state', 'checking');
   await expect(status(page, two.anchor)).not.toContainText('checking…');
 });
@@ -327,7 +341,7 @@ test('a passing check whose save fails: no ✓, the not-saved note on the item, 
   await setCode(page, item, 'print("unsaved pass")\n');
   await pressCheck(page, two);
   await checkDone(page, two);
-  await expect(item.locator('[data-result] .verdict')).toHaveText('Passed.');
+  await expect(item.locator('[data-result] .verdict')).toHaveText(passedText(two));
   await expect(item.locator('[data-result] .not-saved')).toHaveText(NOT_SAVED);
   await expect(status(page, two.anchor)).toHaveAttribute('data-state', 'none');
   // Hidden item: the announcement says it was not saved.

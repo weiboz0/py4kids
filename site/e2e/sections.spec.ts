@@ -13,13 +13,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import type { ClientCheck } from '../src/lib/check-model';
-import { answerHash, type NormaliseOptions } from '../src/lib/normalise';
 import { lessonTree, stepLabels, tocOf, type LessonTree } from '../src/lib/sections';
 import { lessonBlocks } from '../src/lib/lesson-blocks';
 import type { BookFile, EntryFile } from '../src/lib/types';
 import { allItems, CONTENT, isAioBook, type Found } from './helpers/content';
 import { watchCsp } from './helpers/csp';
-import { setCode } from './helpers/practice';
+import { passingProjection, setCode } from './helpers/practice';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -216,14 +215,12 @@ async function openPractice(page: Page, path: string): Promise<void> {
   await page.locator('body[data-checks-ready]').waitFor({ state: 'attached' });
 }
 
-/** Serve an expected-output item's check with the hash of `output` (as pager.spec.ts does). */
+/** Serve an item's check with the expected answer of `output` (`passingProjection`, as pager.spec.ts does). */
 async function passWith(page: Page, found: Found, output: string): Promise<void> {
-  const format = (found.item.check as { answer_format: NormaliseOptions }).answer_format;
-  const hash = await answerHash(found.item.key, output, { case: format.case });
   await page.route(`**${found.page}check/${found.anchor}.json`, async (route: Route) => {
     const response = await route.fetch();
     const check = (await response.json()) as ClientCheck;
-    await route.fulfill({ response, json: { ...check, hash } });
+    await route.fulfill({ response, json: await passingProjection(found, check, output) });
   });
 }
 
