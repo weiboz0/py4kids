@@ -55,6 +55,7 @@ __all__ = [
     "split_given",
     "stdin_binding",
     "stdin_lines",
+    "stdin_stream",
     "stdin_text",
     "strip_top_level_asserts",
     "turtle_binding",
@@ -419,7 +420,8 @@ def stdin_binding(real_open=None) -> dict[str, Callable[..., object]]:
     ``input`` reads one line from ``sys.stdin`` at call time, without its newline, writes no
     prompt (the prompt is not part of the observed output, D3) and raises ``EOFError`` at end of
     input as CPython does; mixed ``input()`` and ``sys.stdin.readline()`` calls share the stream.
-    ``open(0)`` (file descriptor 0) returns that stream; every other ``open`` is the builtin.
+    ``open(0)`` (file descriptor 0) returns that stream, and ``open(0, "rb")`` its binary
+    ``buffer`` (``stdin_stream``); every other ``open`` is the builtin.
     """
     import builtins as _builtins
     import sys as _sys
@@ -435,10 +437,27 @@ def stdin_binding(real_open=None) -> dict[str, Callable[..., object]]:
 
     def open(file, *args, **kwargs):  # replaces the builtin on purpose
         if type(file) is int and file == 0:
+            mode = args[0] if args else kwargs.get("mode", "r")
+            if isinstance(mode, str) and "b" in mode:
+                buffer = getattr(_sys.stdin, "buffer", None)
+                if buffer is None:
+                    raise OSError("stdin has no binary buffer")
+                return _SharedStdin(buffer)
             return _SharedStdin(_sys.stdin)
         return opener(file, *args, **kwargs)
 
     return {"input": input, "open": open}
+
+
+def stdin_stream(text: str):
+    """The ``sys.stdin`` of a run: ``text`` as CPython's own stdin holds a piped file, a UTF-8
+    ``io.TextIOWrapper`` (universal newlines, as a ``subprocess`` child's stdin, so the judge's
+    view) over an ``io.BytesIO``, so ``sys.stdin.buffer`` reads the same bytes in binary
+    (``sys.stdin.buffer.read()``, ``readline()``). Text and binary reads share the input as they
+    do in CPython: the text layer reads ahead in chunks."""
+    import io as _io
+
+    return _io.TextIOWrapper(_io.BytesIO(text.encode("utf-8")), encoding="utf-8")
 
 
 # --- the ``lines`` normal form (plan acsl-cases-001) ----------------------------------------------

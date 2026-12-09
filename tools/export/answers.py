@@ -1148,11 +1148,11 @@ if spec["install_turtle"]:
 sys.path.insert(0, os.getcwd())
 namespace = {"__name__": "__main__", "__builtins__": builtins}
 namespace.update(case_norm.turtle_binding(fake_turtle))
-stdin = io.StringIO("")
+stdin = case_norm.stdin_stream("")
 if spec["stdin"] is not None:
     # One stream, as the browser harness binds it: sys.stdin holds the case's text, and input()
     # and open(0) read that same stream (case_norm.stdin_binding).
-    stdin = io.StringIO(case_norm.stdin_text(spec["stdin"]))
+    stdin = case_norm.stdin_stream(case_norm.stdin_text(spec["stdin"]))
     namespace.update(case_norm.stdin_binding())
 lines = set()
 

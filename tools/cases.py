@@ -563,6 +563,12 @@ def entry_rule_findings(item, entry: CaseEntry, runs=None, root: Path | None = N
         if not matched:
             findings.append(_fail(scope, f"rule 5: unreachable line {text!r} is not in the "
                                          "solution"))
+        elif len(matched) > 1:
+            findings.append(_fail(scope, f"rule 5: unreachable line {text!r} matches "
+                                         f"{len(matched)} lines of the solution (lines "
+                                         f"{', '.join(map(str, sorted(matched)))}); an excuse "
+                                         "must name exactly one line"))
+            continue
         excused |= matched
     ran = set().union(*(run.lines for run in runs))
     missed = sorted(region - ran - excused)
@@ -837,6 +843,12 @@ def fixture_rule_findings(root: Path, item, entry: CaseEntry, runs=None) -> list
         if not matched:
             findings.append(_fail(scope, f"fixture rule 4: unreachable line {text!r} is not in "
                                          "the solver"))
+        elif len(matched) > 1:
+            findings.append(_fail(scope, f"fixture rule 4: unreachable line {text!r} matches "
+                                         f"{len(matched)} lines of the solver (lines "
+                                         f"{', '.join(map(str, sorted(matched)))}); an excuse "
+                                         "must name exactly one line"))
+            continue
         excused |= matched
     ran = set().union(*(run.lines for run in runs))
     missed = sorted(every - ran - excused)

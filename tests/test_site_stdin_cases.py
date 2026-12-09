@@ -303,6 +303,49 @@ def test_browser_rejects_a_multi_line_stdin_entry(harness):
     assert reply["status"] == "error"
 
 
+# Binary stdin (content review, [codex] MUST 3): sys.stdin has a working `.buffer` and open(0,
+# "rb") is binary, in both runtimes, and every program reads as a real CPython child does when the
+# judge pipes it the fixture (`subprocess.run(..., input=text, text=True)`).
+BINARY_PROGRAMS = [
+    "import sys\nprint(sys.stdin.buffer.read())\n",
+    "import sys\nprint(sys.stdin.buffer.readline())\nprint(sys.stdin.buffer.readline())\n",
+    "print(open(0, 'rb').read())\n",
+    "with open(0, mode='rb') as f:\n    print(f.readline(), f.read())\n",
+    "import sys\ndata = sys.stdin.buffer.read().decode()\nprint(data.split())\n",
+    # Mixed text and binary reads: the text layer reads ahead, as CPython's stdin does.
+    "import sys\nprint(repr(input()))\nprint(sys.stdin.buffer.read())\n",
+    "import sys\nprint(sys.stdin.buffer.readline())\nprint(repr(sys.stdin.read()))\n",
+    "import sys\nprint(type(sys.stdin.buffer.read(2)).__name__)\nprint(repr(input()))\n",
+]
+BINARY_LINES = ["3 4", "", "héllo", "  last"]
+
+
+def _cpython(program: str, text: str) -> str:
+    import subprocess
+
+    result = subprocess.run([sys.executable, "-c", program], input=text, text=True,
+                            capture_output=True, check=False)
+    return result.stdout
+
+
+@pytest.mark.parametrize("program", BINARY_PROGRAMS)
+def test_binary_stdin_matches_cpython_in_the_exporter_and_the_harness(harness, program):
+    text = case_norm.stdin_text(BINARY_LINES)
+    expected = _cpython(program, text)
+    exported = _export_stdin(program, BINARY_LINES)
+    assert exported["status"] == "ok", exported
+    assert exported["stdout"] == expected
+    reply = _browser(harness, program, BINARY_LINES)
+    assert reply["status"] == "ok", reply["stderr"]
+    assert reply["observation"]["stdout"] == expected
+
+
+def test_binary_buffer_reads_the_case_bytes(harness):
+    program = "import sys\nprint(sys.stdin.buffer.read() == 'a\\n\\nb\\n'.encode())\n"
+    assert _export_stdin(program, ["a", "", "b"])["stdout"] == "True\n"
+    assert _browser(harness, program, ["a", "", "b"])["observation"]["stdout"] == "True\n"
+
+
 def test_case_norm_lines_is_the_judge_rule_verbatim():
     """`case_norm.output_lines` is `tools/judge.py`'s `_output_lines`, copied (the source agrees
     after the name)."""
@@ -411,6 +454,16 @@ def test_rule_4_unreachable_excuses_a_line(bad, tmp_path):
     entry, _ = fixture_entry(item)
     found = entry_rule_findings(item, entry, root=copy)
     assert any("unreachable line 'no such line' is not in the solver" in f for f in found)
+    # An excuse must name exactly one line: `print(n * 2)`-like duplicates are refused.
+    solver = folder.parent / "ex7.py"
+    solver.write_text(solver.read_text() + "if n == -99:\n    print(\"negative\")\n")
+    (folder / "unreachable.yaml").write_text(yaml.safe_dump(
+        {"unreachable": [{"line": "print(\"negative\")", "reason": "r"}]}))
+    answers.clear_caches()
+    entry, _ = fixture_entry(item)
+    found = entry_rule_findings(item, entry, root=copy)
+    assert any("unreachable line 'print(\"negative\")' matches 2 lines of the solver" in f
+               for f in found), found
     (folder / "unreachable.yaml").write_text(yaml.safe_dump({"unreachable": [{"line": "x"}]}))
     assert any("each `unreachable` item is {line, reason}" in f for f in fixture_entry(item)[1])
 

@@ -4,7 +4,8 @@ The worker loads this module into Pyodide once per worker and calls ``handle(req
 every ``run``; it returns the result fields as JSON. It runs under plain CPython too, which is how
 ``tests/test_runner_harness.py`` checks it. Per request it:
 
-- sets up stdin as an ``io.StringIO`` (``input()`` reads from it; at end of input ``input()``
+- sets up stdin as CPython holds a piped file (``case_norm.stdin_stream``: a UTF-8 text stream
+  with a binary ``.buffer``; ``input()`` reads from it; at end of input ``input()``
   raises ``EOFError`` and ``sys.stdin.read*`` returns ``''``, as in CPython);
 - uses one working directory per ``session`` (lesson cells keep the files they write; a check
   gets a fresh one) and writes the mounted ``files`` there;
@@ -354,7 +355,7 @@ class Harness:
         status = "ok"
         value = None
         try:
-            sys.stdin, sys.stdout, sys.stderr = io.StringIO(stdin), out, err
+            sys.stdin, sys.stdout, sys.stderr = case_norm.stdin_stream(stdin), out, err
             sys.modules["__main__"] = module
             os.chdir(cwd)
             if cwd not in sys.path:
