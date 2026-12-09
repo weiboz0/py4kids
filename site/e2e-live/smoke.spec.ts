@@ -1,6 +1,6 @@
 /**
  * Plan 105 Phase F smoke test against the deployed origins: headers and isolation, a lesson run,
- * an expected-output check, a fixtures check, the offline download, and the alias redirect.
+ * a ten-case expected-output check, a fixtures check, the offline download, and the alias redirect.
  */
 import { expect, test } from '@playwright/test';
 import { BASE_URL, RUNNER_URL } from '../e2e/helpers/env';
@@ -33,6 +33,7 @@ test('the deployed site: isolation, a lesson run, two checks, an offline downloa
   // An expected-output check with ten cases (plan cases-002): the poem's lines are givens and a
   // real tab passes every case.
   const output = findItem((f) => f.item.key === 'python-concepts/unit-01-output-and-variables/exercises/u01e14a', 'u01e14a');
+  expect(output.item.given?.names).toEqual(['first_line', 'second_line', 'ending']);
   let item = await open(page, output);
   await setCode(page, item, '# Print the poem.\npoem = first_line + "\\n" + second_line + "\\n\\t" + ending\nprint(poem)\n');
   expect(await check(item)).toBe('10/10 cases passed (100%).');
