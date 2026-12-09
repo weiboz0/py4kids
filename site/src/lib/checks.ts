@@ -182,10 +182,13 @@ function clientCase(c: Case, names: string[]): ClientTestCase {
  */
 export function casesProjection(book: string, item: Item): CasesCheck {
   const check = item.check;
-  const format =
-    check.kind === 'expected-output' || check.kind === 'answer' || check.kind === 'predict' || check.kind === 'stdin-cases'
-      ? clientFormat(check.answer_format)
-      : { ...DEFAULT_CASE_FORMAT };
+  // A `stdin-cases` format is exactly {case, whitespace, hint} (the schema has no aliases on it).
+  const format: ClientFormat =
+    check.kind === 'stdin-cases'
+      ? { case: check.answer_format.case, hint: check.answer_format.hint, whitespace: check.answer_format.whitespace }
+      : check.kind === 'expected-output' || check.kind === 'answer' || check.kind === 'predict'
+        ? clientFormat(check.answer_format)
+        : { ...DEFAULT_CASE_FORMAT };
   return {
     kind: 'cases',
     key: item.key,

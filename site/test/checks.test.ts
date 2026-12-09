@@ -367,7 +367,7 @@ describe('the practice view', () => {
           const source = entry.data.items[i]!;
           expect(it.alsoCheck?.length ?? 0).toBe(source.check.kind === 'self-check' ? 0 : (source.also_check?.length ?? 0));
           // A read-only item (aio, `runnable: false`) has no Run, so no code editor (its starter is a scratch editor).
-          expect(it.editor).toBe(source.runnable !== false && ['fixtures', 'asserts', 'expected-output', 'self-check'].includes(source.check.kind));
+          expect(it.editor).toBe(source.runnable !== false && ['fixtures', 'stdin-cases', 'asserts', 'expected-output', 'self-check'].includes(source.check.kind));
           expect(it.scratch).toBe(source.runnable === false && source.starter.trim() !== '');
           expect(it.typed).toBe(['answer', 'predict'].includes(source.check.kind));
         });

@@ -23,7 +23,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import { CONTENT, cpython, fixturePairs, lookupProgram, allItems, type Found } from '../e2e/helpers/content';
+import { CONTENT, cpython, fixturePairs, lookupProgram, allItems, REPO, type Found } from '../e2e/helpers/content';
 import { lessonParts } from '../src/lib/lesson-blocks';
 import type { EntryFile } from '../src/lib/types';
 import { loadClient, type Browserside } from '../e2e/helpers/runner';
@@ -96,6 +96,16 @@ async function checkOffline(page: Page, kind: string, found: Found): Promise<str
       const verdict = await check(item);
       expect(verdict, `${found.item.key}: every case passes, each in a fresh worker`).toMatch(/^Passed/);
       await expect(item.locator('[data-result] .case-list > li')).toHaveCount(pairs.length);
+      return verdict;
+    }
+    case 'stdin-cases': {
+      // A converted contest program (plan acsl-cases-001): its reference solver, read from the
+      // repository, scores 10/10 offline, each case in a fresh worker.
+      const solver = readFileSync(join(REPO, found.book, 'units', found.entry, 'assets', `ex${found.item.number}.py`), 'utf-8');
+      await setCode(page, item, solver);
+      const verdict = await check(item);
+      expect(verdict, `${found.item.key}: the reference solver offline`).toBe('10/10 cases passed (100%).');
+      await expect(item.locator('[data-result] .case-list > li')).toHaveCount(10);
       return verdict;
     }
     case 'asserts': {
