@@ -21,11 +21,9 @@ UNITS = REPO / "acsl" / "units"
 
 # (unit, original cell id, number of new cells, sha256 of the original cell source)
 SPLITS = [
-    ("unit-00-acsl-foundations", "e036fb67", 5, "f0561d33c604dfc82cdb339c102dc0dbd12a7b13fcf37d2328dfd727b2fffef7"),
     ("unit-01-computer-number-systems", "l-002", 1, "b083b883e7515e8dfda073e2e24881fe10027b5e19c5c04aa2675a39553dea4a"),
     ("unit-01-computer-number-systems", "l-016", 1, "c3a6319536ba44b243bfdd2d54e8d6558efdc3ab9b7f7a0d9bf7bd2e1069890e"),
     ("unit-01-computer-number-systems", "l-028", 1, "619b01c699cf783c37dcb2243e82e81864a5da50600b42165c77aa3991f04284"),
-    ("unit-02-recursive-functions", "ee5c4a01", 4, "f4f564483e43a86412a39a88e554a59bc10ccc4827d68cbc6bbef37936cc9a88"),
     ("unit-02-recursive-functions", "5f63a1b4", 1, "26ae332a8901923eed44d3a6db1560dbd9b2fdc98723c9d724f53fb7ceeb2f38"),
     ("unit-04-prefix-infix-postfix", "l-002", 2, "54ba927d4de63258f29140a571ee95989c9c4ced70bd8b42e549cb21f1ab8538"),
     ("unit-04-prefix-infix-postfix", "l-007", 1, "ee385fab03bf3e1714fdc30dbe08ce62ee9daadd3e88f14405576ac8e8d80195"),
@@ -79,9 +77,27 @@ def _new_ids(cell_id: str, count: int) -> list[str]:
     return [cell_id + ("h" if n == 1 else f"h{n}") for n in range(1, count + 1)]
 
 
+# The two opening hooks (unit-00 e036fb67, unit-02 ee5c4a01) were split too, then re-merged: cell 0
+# is the opener, rendered whole as one panel (`opener_hook`, `render_chapter`), so its `###` lines
+# stay inside it and teaching-check exempts it (content review, [opus] MUST 1).
+OPENERS = [("unit-00-acsl-foundations", "e036fb67", "f0561d33c604dfc82cdb339c102dc0dbd12a7b13fcf37d2328dfd727b2fffef7"),
+           ("unit-02-recursive-functions", "ee5c4a01", "f4f564483e43a86412a39a88e554a59bc10ccc4827d68cbc6bbef37936cc9a88")]
+
+
 def test_split_counts():
-    assert len(SPLITS) == 46
-    assert sum(count for _unit, _cell, count, _sha in SPLITS) == 69
+    assert len(SPLITS) == 44
+    assert sum(count for _unit, _cell, count, _sha in SPLITS) == 60
+
+
+@pytest.mark.parametrize(("unit", "cell_id", "sha"), OPENERS)
+def test_openers_are_whole_original_cells(unit, cell_id, sha):
+    cells = _cells(unit)
+    assert cells[0]["id"] == cell_id
+    assert hashlib.sha256("".join(cells[0]["source"]).encode("utf-8")).hexdigest() == sha
+    assert not any(cell["id"].startswith(cell_id + "h") for cell in cells)
+    ledger = json.loads((REPO / "site" / "ids" / "acsl.json").read_text("utf-8"))
+    assert f"acsl/{unit}/lesson/{cell_id}" in ledger
+    assert not [key for key in ledger if key.startswith(f"acsl/{unit}/lesson/{cell_id}h")]
 
 
 @pytest.mark.parametrize(("unit", "cell_id", "count", "sha"), SPLITS,
@@ -110,3 +126,26 @@ def test_retired_keys_map_within_their_split_cell():
         assert (unit, cell_id) in split, old
         new_cell = new.split("/")[3].split("#")[0]
         assert new_cell in _new_ids(cell_id, split[(unit, cell_id)]), (old, new)
+
+
+@pytest.mark.parametrize(("unit", "cell_id", "_sha"), OPENERS)
+def test_the_opener_renders_whole_in_the_book_and_on_the_site(unit, cell_id, _sha):
+    """The opener panel holds all of cell 0 (Input, Sample, Constraints and its closing paragraph)
+    in the book chapter (`render_chapter`) and in the site's lesson export, as before the splits."""
+    from tools.books import publication_config
+    from tools.export.lesson import lesson_export
+    from tools.publish import render_chapter
+
+    source = "".join(_cells(unit)[0]["source"])
+    hook = source.split("\n", 1)[1].strip()
+    assert "### Constraints" in hook or "### Input" in hook
+    body = render_chapter(UNITS / unit, "unit", "student", publication_config(REPO, "acsl"))[0]
+    text = body if isinstance(body, str) else "\n".join(body)
+    opener = text.split("::: {.opener}\n", 1)[1].split("\n:::\n", 1)[0]
+    last = hook.rstrip().rsplit("\n\n", 1)[1]
+    assert opener.startswith(hook.split("\n", 1)[0]) and last in opener
+    blocks = lesson_export(REPO, "acsl", UNITS / unit).blocks
+    first = blocks[0]
+    assert first["type"] == "opener" and first["key"] == f"acsl/{unit}/lesson/{cell_id}"
+    assert last in first["md"] and "Constraints" in first["md"]
+    assert not any(block["key"].startswith(f"acsl/{unit}/lesson/{cell_id}h") for block in blocks)

@@ -142,6 +142,18 @@ def test_a_mid_cell_section_heading_fails(tmp_path):
     assert any("must sit on a markdown cell that begins with" in f for f in found)
 
 
+def test_the_opener_cell_may_hold_section_headings(tmp_path):
+    """Cell 0 is the opener: one panel in the site and the book, so its `###` sections (Input,
+    Sample, Constraints) stay inside it; any other cell's mid-cell `###` still fails."""
+    cells = default_cells()
+    cells[0] = md(cells[0].source + "\n\n### Input\n\nOne line.\n\n### Constraints\n\nSmall.",
+                  teaches=None)
+    assert fails(teaching_findings(build(tmp_path, cells), BOOK)) == []
+    cells[1] = md(cells[1].source + "\n\n### Sample\n\nx", teaches=None)
+    found = fails(teaching_findings(build(tmp_path, cells), BOOK))
+    assert any("`###` heading not at the start of its cell" in f for f in found)
+
+
 def test_a_hash_comment_inside_a_fence_is_not_a_heading(tmp_path):
     cells = default_cells()
     cells.insert(4, md("Read this program:\n\n```python\n### a comment\nx = 1\n```"))

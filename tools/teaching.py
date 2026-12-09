@@ -10,7 +10,8 @@ Each lesson cell that opens a concept's teaching section carries cell metadata
 - a marker comes after the unit's opening hook (every cell before the first `## Lesson N`
   heading, which holds `### You will learn`) and is never on `### You will learn`;
 - every `###` heading opens its cell (no `###` line after a markdown cell's first line,
-  fenced code excluded).
+  fenced code excluded), except in cell 0, the opener, which the export and the book render
+  whole as one panel (plan acsl-cases-001 content review).
 
 Concept detection (`tools.export.concepts.cell_concepts`, the scan the site export attributes
 lesson blocks with) is a cross-check only: when it first finds an introduced concept in a
@@ -104,8 +105,9 @@ def _unit_findings(unit_dir: Path, registry) -> list[str]:
         return [_fail(scope, "missing lesson.ipynb")]
     cells = read_nb(lesson).cells
 
-    # Every `###` heading opens its cell.
-    for cell in cells:
+    # Every `###` heading opens its cell, except in cell 0: the opener, which the export and the
+    # book render whole as one panel (`opener_hook`, `render_chapter`), its own headings inside it.
+    for cell in cells[1:]:
         if cell.cell_type != "markdown":
             continue
         later = _strip_markdown_fences(cell.source).split("\n")[1:]
