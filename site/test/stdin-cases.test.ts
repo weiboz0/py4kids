@@ -184,9 +184,9 @@ describe('result rows (design 015 D3: inputs and the student\'s output, never th
     const projection = checkProjection(BOOK, stdinItem(await stdinCases())) as CasesCheck;
     const c: ClientTestCase = projection.cases[3]!;
     const row = caseRowText(c, false, ok('31\ndone\n'));
-    expect(row).toBe('Case 4: input: 10, 20 — ✗ — your code printed: 31 / done');
+    expect(row).toBe('Case 4: input: 10 / 20 — ✗ — your code printed: 31 / done');
     expect(row).not.toContain('30');
-    expect(caseRowText(c, true, ok('30\ndone\n'))).toBe('Case 4: input: 10, 20 — ✓');
+    expect(caseRowText(c, true, ok('30\ndone\n'))).toBe('Case 4: input: 10 / 20 — ✓');
     expect(casesVerdictText(7, 10)).toBe('7/10 cases passed (70%).');
   });
 });

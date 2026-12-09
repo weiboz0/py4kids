@@ -302,14 +302,30 @@ export function caseRequest(c: ClientTestCase): CaseRequest {
   return out;
 }
 
-/** What a row shows of a case's inputs: "score = 72", "border(8, 5)", "input: Sam, 12". */
+/** How many characters of a stdin case's input lines a row shows (as `printedSummary`'s output). */
+export const INPUT_LABEL_MAX = 200;
+
+/**
+ * A stdin case's input lines for a row: "input: Sam / 12", joined with " / " like
+ * `printedSummary`. A long input is cut at `INPUT_LABEL_MAX` characters with "…" and names its
+ * line count: "input (101 lines): 100 / 1 / 2 / …".
+ */
+export function inputLabel(lines: string[], max = INPUT_LABEL_MAX): string {
+  if (lines.length === 0) return 'no input';
+  const joined = lines.join(' / ');
+  if (joined.length <= max) return `input: ${joined}`;
+  const count = lines.length === 1 ? '1 line' : `${lines.length} lines`;
+  return `input (${count}): ${joined.slice(0, max - 1)}…`;
+}
+
+/** What a row shows of a case's inputs: "score = 72", "border(8, 5)", "input: Sam / 12". */
 export function caseLabel(c: ClientTestCase): string {
   if (c.given !== undefined) return Object.entries(c.given).map(([name, value]) => `${name} = ${value}`).join(', ');
   if (c.expr !== undefined) {
     const setup = (c.setup ?? '').split('\n').map((l) => l.trim()).filter((l) => l !== '');
     return [...setup, c.expr].join('; ');
   }
-  if (c.stdin !== undefined) return c.stdin.length === 0 ? 'no input' : `input: ${c.stdin.join(', ')}`;
+  if (c.stdin !== undefined) return inputLabel(c.stdin);
   return `case ${c.n}`;
 }
 

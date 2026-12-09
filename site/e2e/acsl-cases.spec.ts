@@ -20,7 +20,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { CASE_KEYS, CASES_CHECK_KEYS } from '../src/lib/check-model';
+import { CASE_KEYS, CASES_CHECK_KEYS, inputLabel } from '../src/lib/check-model';
 import { validateExport } from '../src/lib/progress-io';
 import { itemRevision } from '../src/lib/revision';
 import type { Item } from '../src/lib/types';
@@ -106,7 +106,7 @@ test(`a wrong program on ${target.item.key} shows k/10, the failed inputs and it
   expect(verdict).toBe('7/10 cases passed (70%).');
   expect(rows).toHaveLength(10);
   for (const c of target.item.cases!) {
-    const label = `Case ${c.n}: input: ${c.stdin!.join(', ')}`;
+    const label = `Case ${c.n}: ${inputLabel(c.stdin!)}`;
     expect(rows[c.n - 1]).toBe(WRONG.includes(c.n) ? `${label} — ✗ — your code printed: nope` : `${label} — ✓`);
   }
   // No expected output in the result: no expected block, and no failed case's expected text.
@@ -125,6 +125,16 @@ test(`a wrong program on ${target.item.key} shows k/10, the failed inputs and it
   }
   await expect(item.locator('.how-checked')).toContainText('line by line');
   await expect(item.locator('[data-run-item]')).toHaveText('Run on the sample');
+});
+
+test('Run on the sample runs a converted item on case 1 and says so', async ({ page }) => {
+  test.setTimeout(120_000);
+  const item = await open(page, target);
+  await setCode(page, item, solverOf(target));
+  await item.locator('[data-run-item]').click();
+  await expect(item.locator('[data-result] .run-note')).toHaveText('Ran on the sample input.', { timeout: 90_000 });
+  const sample = expectedOutputs(target)[0]!.replace(/\n$/, '');
+  await expect(item.locator('[data-result] .io-output code')).toHaveText(sample);
 });
 
 /** WCAG 2.2 A/AA tags: any violation carrying one fails (as e2e/a11y.spec.ts). */

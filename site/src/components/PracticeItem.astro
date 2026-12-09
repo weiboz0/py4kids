@@ -37,6 +37,7 @@ const Heading = level === 3 ? 'h3' : 'h2';
   data-answer-href={item.answerHref ?? undefined}
   data-event-kind={item.eventKind}
   data-unlock={item.unlock ?? undefined}
+  data-sample-run={item.sampleRun ? '' : undefined}
   aria-labelledby={`${item.anchor}-h`}
 >
   {item.group && !item.groupStart && <p class="step-kicker">{item.group}</p>}

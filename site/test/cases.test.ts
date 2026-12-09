@@ -140,7 +140,20 @@ describe('case requests', () => {
     expect(caseLabel({ n: 1, given: { w: '3', h: '4' }, hash: 'h' })).toBe('w = 3, h = 4');
     expect(caseLabel({ n: 1, setup: 'pts = [(1, 2)]\n', expr: 'closest(pts)', hash: 'h' })).toBe('pts = [(1, 2)]; closest(pts)');
     expect(caseLabel({ n: 1, expr: 'border(8, 5)', hash: 'h' })).toBe('border(8, 5)');
-    expect(caseLabel({ n: 1, stdin: ['Sam', '12'], hash: 'h' })).toBe('input: Sam, 12');
+    expect(caseLabel({ n: 1, stdin: ['Sam', '12'], hash: 'h' })).toBe('input: Sam / 12');
+    expect(caseLabel({ n: 1, stdin: [], hash: 'h' })).toBe('no input');
+  });
+
+  it('cuts a long stdin input at 200 characters with its line count (as printedSummary)', () => {
+    const lines = ['100', ...Array.from({ length: 100 }, (_, i) => String(i * 1000))];
+    const label = caseLabel({ n: 1, stdin: lines, hash: 'h' });
+    expect(label.startsWith('input (101 lines): 100 / 0 / 1000 / ')).toBe(true);
+    expect(label.endsWith('…')).toBe(true);
+    expect(label.length).toBe('input (101 lines): '.length + 200);
+    const one = caseLabel({ n: 1, stdin: ['x'.repeat(2207)], hash: 'h' });
+    expect(one).toBe(`input (1 line): ${'x'.repeat(199)}…`);
+    const exact = 'y'.repeat(200 - 'a / '.length);
+    expect(caseLabel({ n: 1, stdin: ['a', exact], hash: 'h' })).toBe(`input: a / ${exact}`);
   });
 });
 
