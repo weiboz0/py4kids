@@ -1,0 +1,292 @@
+# Unit 2 test cases (design 015 D1-D3; plan cases-002 Phase B).
+# Each entry: the declared givens in starter order and exactly 10 distinct cases; case 1 is the
+# worked sample. Cases cover every branch and every numeric boundary in the statement.
+complete: true
+exercises:
+  1:   # Supply Total: product with 0 packs, 1 x 1, one-pencil packs and larger values
+    given: [packs, pencils_per_pack]
+    cases:
+      - {packs: 6, pencils_per_pack: 8}
+      - {packs: 1, pencils_per_pack: 1}
+      - {packs: 1, pencils_per_pack: 12}
+      - {packs: 10, pencils_per_pack: 10}
+      - {packs: 3, pencils_per_pack: 7}
+      - {packs: 25, pencils_per_pack: 4}
+      - {packs: 0, pencils_per_pack: 8}
+      - {packs: 9, pencils_per_pack: 9}
+      - {packs: 100, pencils_per_pack: 12}
+      - {packs: 7, pencils_per_pack: 1}
+  2:   # Trip Time: boundaries 0, 59/60/61, 119/120, a day less one minute
+    given: [total_minutes]
+    cases:
+      - {total_minutes: 185}
+      - {total_minutes: 0}
+      - {total_minutes: 59}
+      - {total_minutes: 60}
+      - {total_minutes: 61}
+      - {total_minutes: 119}
+      - {total_minutes: 120}
+      - {total_minutes: 1}
+      - {total_minutes: 600}
+      - {total_minutes: 1439}
+  3:   # Equal Share: exact-float shares only (whole, .5, .25, .125, 0.0), teammates 1 and up
+    given: [ribbon_meters, teammates]
+    cases:
+      - {ribbon_meters: 14, teammates: 4}
+      - {ribbon_meters: 12, teammates: 4}
+      - {ribbon_meters: 9, teammates: 2}
+      - {ribbon_meters: 1, teammates: 8}
+      - {ribbon_meters: 0, teammates: 3}
+      - {ribbon_meters: 10, teammates: 1}
+      - {ribbon_meters: 5, teammates: 8}
+      - {ribbon_meters: 7, teammates: 5}
+      - {ribbon_meters: 100, teammates: 8}
+      - {ribbon_meters: 3, teammates: 4}
+  4:   # Next-Year Age: digit text 0, 9/10, 99/100
+    given: [age_text]
+    cases:
+      - {age_text: "12"}
+      - {age_text: "0"}
+      - {age_text: "9"}
+      - {age_text: "10"}
+      - {age_text: "99"}
+      - {age_text: "1"}
+      - {age_text: "13"}
+      - {age_text: "5"}
+      - {age_text: "100"}
+      - {age_text: "42"}
+  5:   # Compare Two Scores: greater, equal (> False, >= True) and less, around 0
+    given: [first_score, second_score]
+    cases:
+      - {first_score: 18, second_score: 15}
+      - {first_score: 15, second_score: 18}
+      - {first_score: 15, second_score: 15}
+      - {first_score: 0, second_score: 0}
+      - {first_score: 100, second_score: 99}
+      - {first_score: 99, second_score: 100}
+      - {first_score: 0, second_score: 1}
+      - {first_score: 1, second_score: 0}
+      - {first_score: 50, second_score: 50}
+      - {first_score: 7, second_score: 3}
+  6:   # Two-Digit Report: range 10..99 ends, zero ones, equal digits
+    given: [number]
+    cases:
+      - {number: 73}
+      - {number: 10}
+      - {number: 99}
+      - {number: 11}
+      - {number: 19}
+      - {number: 20}
+      - {number: 90}
+      - {number: 50}
+      - {number: 45}
+      - {number: 98}
+  7:   # Repair the Age Label: ages 0, one and two and three digits
+    given: [age]
+    cases:
+      - {age: 12}
+      - {age: 0}
+      - {age: 1}
+      - {age: 9}
+      - {age: 10}
+      - {age: 13}
+      - {age: 99}
+      - {age: 100}
+      - {age: 7}
+      - {age: 45}
+  8:   # Price Calculator: decimal and whole-number text; doubles print without float noise
+    given: [price_text]
+    cases:
+      - {price_text: "3.5"}
+      - {price_text: "0.5"}
+      - {price_text: "1.25"}
+      - {price_text: "10"}
+      - {price_text: "0.1"}
+      - {price_text: "2.75"}
+      - {price_text: "4.99"}
+      - {price_text: "100.5"}
+      - {price_text: "0.0"}
+      - {price_text: "6.4"}
+  9:   # Coin Change: 0, each coin's boundary (4/5, 9/10, 24/25), 99, one of each (41)
+    given: [cents]
+    cases:
+      - {cents: 83}
+      - {cents: 0}
+      - {cents: 4}
+      - {cents: 5}
+      - {cents: 9}
+      - {cents: 10}
+      - {cents: 24}
+      - {cents: 25}
+      - {cents: 99}
+      - {cents: 41}
+  10:   # Seconds Breakdown: 0, 59/60, 3599/3600, 61, 3661, 7200, a day less one second
+    given: [seconds]
+    cases:
+      - {seconds: 4000}
+      - {seconds: 0}
+      - {seconds: 59}
+      - {seconds: 60}
+      - {seconds: 3599}
+      - {seconds: 3600}
+      - {seconds: 3661}
+      - {seconds: 86399}
+      - {seconds: 7200}
+      - {seconds: 61}
+  11:   # Boolean Report: >= 60 boundary (59/60), == 100 (99/100), != 0 (0/1)
+    given: [score]
+    cases:
+      - {score: 66}
+      - {score: 60}
+      - {score: 59}
+      - {score: 100}
+      - {score: 99}
+      - {score: 0}
+      - {score: 1}
+      - {score: 30}
+      - {score: 85}
+      - {score: 75}
+  12:   # Three-Digit Sum: 100 and 999 ends, zero digits, repeated digits
+    given: [number]
+    cases:
+      - {number: 468}
+      - {number: 100}
+      - {number: 999}
+      - {number: 101}
+      - {number: 909}
+      - {number: 111}
+      - {number: 550}
+      - {number: 123}
+      - {number: 789}
+      - {number: 307}
+  13:   # Power Pair: 0, 1, 2 and larger sides
+    given: [side]
+    cases:
+      - {side: 7}
+      - {side: 0}
+      - {side: 1}
+      - {side: 2}
+      - {side: 3}
+      - {side: 10}
+      - {side: 5}
+      - {side: 12}
+      - {side: 20}
+      - {side: 9}
+  14:   # Clock Arithmetic: hour 1 and 12 ends, added 0, wrap 11+1 -> 12, 12+1 -> 1, full turns (12, 24, 100)
+    given: [hour, added]
+    cases:
+      - {hour: 10, added: 5}
+      - {hour: 12, added: 0}
+      - {hour: 1, added: 0}
+      - {hour: 12, added: 1}
+      - {hour: 11, added: 1}
+      - {hour: 1, added: 11}
+      - {hour: 1, added: 12}
+      - {hour: 6, added: 24}
+      - {hour: 3, added: 100}
+      - {hour: 9, added: 3}
+  15:   # Progress Bar: 0 and 100 ends, 9/10 and 99/100 slot boundaries
+    given: [score]
+    cases:
+      - {score: 38}
+      - {score: 0}
+      - {score: 9}
+      - {score: 10}
+      - {score: 99}
+      - {score: 100}
+      - {score: 50}
+      - {score: 1}
+      - {score: 91}
+      - {score: 60}
+  16:   # Box Banner: every title has 8 characters (the fixed 10-wide border); letters, digits, punctuation
+    given: [title]
+    cases:
+      - {title: "STAR LAB"}
+      - {title: "CODE FUN"}
+      - {title: "MATH LAB"}
+      - {title: "ROBOTICS"}
+      - {title: "ART ROOM"}
+      - {title: "12345678"}
+      - {title: "Go Team!"}
+      - {title: "SCIENCE!"}
+      - {title: "TECH HUB"}
+      - {title: "MUSIC 01"}
+  18:   # Read the ValueError: decimal text only (3.0 and 8.0 are whole-valued); float prints without noise
+    given: [price_text]
+    cases:
+      - {price_text: "6.25"}
+      - {price_text: "0.5"}
+      - {price_text: "3.0"}
+      - {price_text: "10.75"}
+      - {price_text: "1.5"}
+      - {price_text: "99.99"}
+      - {price_text: "0.1"}
+      - {price_text: "12.5"}
+      - {price_text: "7.125"}
+      - {price_text: "8.0"}
+  19:   # Reverse Two Digits: 10..99 ends, zero ones (10, 90, 50 -> one digit), equal digits
+    given: [number]
+    cases:
+      - {number: 42}
+      - {number: 10}
+      - {number: 99}
+      - {number: 11}
+      - {number: 90}
+      - {number: 21}
+      - {number: 50}
+      - {number: 19}
+      - {number: 73}
+      - {number: 98}
+  20:   # Three-Digit Places: 100 and 999 ends, zero tens or ones
+    given: [number]
+    cases:
+      - {number: 582}
+      - {number: 100}
+      - {number: 999}
+      - {number: 101}
+      - {number: 909}
+      - {number: 110}
+      - {number: 123}
+      - {number: 500}
+      - {number: 654}
+      - {number: 370}
+  21:   # 1089 Trick: hundreds > ones; differences 99 (312, 201, 100 -> 99 + 990) through 891; leading-zero reverses (210, 100, 980)
+    given: [number]
+    cases:
+      - {number: 841}
+      - {number: 312}
+      - {number: 201}
+      - {number: 210}
+      - {number: 100}
+      - {number: 980}
+      - {number: 901}
+      - {number: 321}
+      - {number: 762}
+      - {number: 852}
+  22:   # :.2f Receipt Line: sums padded to two places (5 -> 5.00, 0 -> 0.00), float noise hidden; none near a half cent
+    given: [first_price, second_price]
+    cases:
+      - {first_price: 2.4, second_price: 3.15}
+      - {first_price: 1.0, second_price: 2.0}
+      - {first_price: 0.99, second_price: 0.01}
+      - {first_price: 10.5, second_price: 0.25}
+      - {first_price: 0.0, second_price: 0.0}
+      - {first_price: 1.1, second_price: 2.2}
+      - {first_price: 19.99, second_price: 5.01}
+      - {first_price: 0.5, second_price: 0.75}
+      - {first_price: 3.333, second_price: 1.0}
+      - {first_price: 100.0, second_price: 0.1}
+  23:   # Framed Title: width == len(title) + 4 in every case; one-letter to long titles
+    given: [title, width]
+    cases:
+      - {title: "GO TEAM", width: 11}
+      - {title: "A", width: 5}
+      - {title: "CODE", width: 8}
+      - {title: "HELLO WORLD", width: 15}
+      - {title: "WIN", width: 7}
+      - {title: "TEAM BLUE", width: 13}
+      - {title: "OK", width: 6}
+      - {title: "ROBOTICS", width: 12}
+      - {title: "GO!", width: 7}
+      - {title: "BE KIND", width: 11}
+try-its: {}

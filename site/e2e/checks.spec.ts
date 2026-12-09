@@ -225,21 +225,27 @@ test('answer with aliases (acsl unit 4 e-024): `^` typed for `↑` is accepted',
 });
 
 test('expected-output with whitespace: exact (python-concepts u01e14a): printing a real tab passes; a literal backslash-t or spaces fail', async ({ page }) => {
+  test.setTimeout(240_000); // four 10-case Checks
   const found = findItem(
     (f) => f.item.key === 'python-concepts/unit-01-output-and-variables/exercises/u01e14a',
     'python-concepts u01e14a, an exact-whitespace expected-output item',
   );
   expect((found.item.check as { answer_format: NormaliseOptions }).answer_format.whitespace).toBe('exact');
+  // Plan cases-002 gave it ten cases: the poem's lines are givens (the locked Given panel), so the
+  // program builds the poem from them, and each case's output is compared exactly.
+  expect(found.item.given?.names).toEqual(['first_line', 'second_line', 'ending']);
+  const poem = (sep2: string) => `# Print the poem.\npoem = first_line + "\\n" + second_line + "${sep2}" + ending\nprint(poem)\n`;
   const item = await open(page, found);
-  await setCode(page, item, '# Print the poem.\npoem = "Sun comes up\\nBirds sing\\n\\tThe end"\nprint(poem)\n');
-  expect(await check(item)).toBe('Passed.');
+  await setCode(page, item, poem('\\n\\t'));
+  expect(await check(item)).toBe('10/10 cases passed (100%).');
   // The program's output is graded, so printing the two characters `\` and `t` is not a tab.
-  await setCode(page, item, '# Print the poem.\npoem = "Sun comes up\\nBirds sing\\n\\\\tThe end"\nprint(poem)\n');
-  expect(await check(item)).toMatch(/^Not yet/);
-  await setCode(page, item, '# Print the poem.\npoem = "Sun comes up\\nBirds sing\\n    The end"\nprint(poem)\n');
-  expect(await check(item)).toMatch(/^Not yet/);
-  await setCode(page, item, '# Print the poem.\npoem = "Sun comes up\\nBirds  sing\\n\\tThe end"\nprint(poem)\n');
-  expect(await check(item)).toMatch(/^Not yet/);
+  await setCode(page, item, poem('\\n\\\\t'));
+  expect(await check(item)).toBe('0/10 cases passed (0%).');
+  // Spaces for the tab fail, and so does a tab doubled (whitespace is not collapsed).
+  await setCode(page, item, poem('\\n    '));
+  expect(await check(item)).toBe('0/10 cases passed (0%).');
+  await setCode(page, item, poem('\\n\\t\\t'));
+  expect(await check(item)).toBe('0/10 cases passed (0%).');
 });
 
 test('answer with whitespace: exact — Tab types a tab, spacing counts, Escape then Tab leaves the box', async ({ page }) => {
@@ -520,14 +526,19 @@ test('the reading view: Run shows output, a prelude block replays its prelude, R
 });
 
 test('a check that runs out of time says so (expected-output and asserts), not "stopped with an error"', async ({ page }) => {
-  const output = findItem((f) => f.item.key === 'python-concepts/unit-01-output-and-variables/exercises/u01e14a', 'u01e14a');
+  // Single checks (a multi-case item's timed-out case is cases.spec.ts's "a timed-out case fails alone").
+  const single = (f: Found) => (f.item.cases?.length ?? 0) === 0;
+  const output = findItem(
+    (f) => f.book === 'python-concepts' && f.item.check.kind === 'expected-output' && !f.item.check.turtle && f.item.files.length === 0 && single(f),
+    'a python-concepts single expected-output item',
+  );
   await patchCheck(page, output, (c) => ({ ...c, budget_ms: 1_000 }) as ClientCheck);
   let item = await open(page, output);
   await setCode(page, item, 'while True:\n    pass\n');
   await check(item);
   await expect(item.locator('[data-result]')).toContainText('Output: ');
   await expect(item.locator('[data-result]')).toContainText('the program ran out of time');
-  const asserts = findItem((f) => f.book === 'python-concepts' && f.item.check.kind === 'asserts', 'a python-concepts asserts item');
+  const asserts = findItem((f) => f.book === 'python-concepts' && f.item.check.kind === 'asserts' && single(f), 'a python-concepts single asserts item');
   await patchCheck(page, asserts, (c) => ({ ...c, budget_ms: 1_000 }) as ClientCheck);
   item = await open(page, asserts);
   await setCode(page, item, 'while True:\n    pass\n');

@@ -1,7 +1,7 @@
 /** Driving the practice page's check islands (plan 104 Phases B and D). */
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import type { ClientCheck } from '../../src/lib/check-model';
-import { answerHash, type NormaliseOptions } from '../../src/lib/normalise';
+import { answerHash, caseHash, frameObservation, normalise, type NormaliseOptions } from '../../src/lib/normalise';
 import { findItem, type Found } from './content';
 
 export const section = (page: Page, found: Found) => page.locator(`section.practice-item[data-item-key="${found.item.key}"]`);
@@ -61,6 +61,27 @@ export async function patchCheck(page: Page, found: Found, change: (check: Clien
   });
 }
 
+/**
+ * The item's check projection with its expected answer replaced, so a program printing `output`
+ * passes: an expected-output item's hash, or (a multi-case item, plan cases-001) every case's hash
+ * of `output` as that case's stdout, with no observed value. Pager and progress tests use it where
+ * a pass is needed, whatever the item's check is.
+ */
+export async function passingProjection(found: Found, check: ClientCheck, output: string): Promise<ClientCheck> {
+  if (check.kind === 'cases') {
+    const framed = frameObservation(normalise(output, check.format), false, null);
+    const cases = await Promise.all(
+      check.cases.map(async (c) => {
+        if (c.expr !== undefined || c.observe !== undefined) throw new Error(`${found.item.key} case ${c.n} observes a value`);
+        return { ...c, hash: await caseHash(check.key, c.n, framed) };
+      }),
+    );
+    return { ...check, cases };
+  }
+  if (check.kind !== 'expected-output') throw new Error(`${found.item.key} is a ${check.kind} item`);
+  const format = (found.item.check as { answer_format: NormaliseOptions }).answer_format;
+  return { ...check, hash: await answerHash(found.item.key, output, { case: format.case }) };
+}
 
 /**
  * A turtle-checked item. Plan 102 (rule 1) made every real turtle item a self-check, so none is
