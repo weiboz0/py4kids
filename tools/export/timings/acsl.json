@@ -100,8 +100,8 @@
   "acsl/unit-01-computer-number-systems/exercises/e-072": {
    "cases": 10,
    "cpu_ms": 100,
-   "fingerprint": "sha256:ee96ab32ad0d7a39aed5927b9bf872e1ac15e872a95a1e23c7fa65bf484ed29d",
-   "measured_ms": 65
+   "fingerprint": "sha256:89300bd7200fcde8b9d098fcc528d4db2f682215b2bc551a8afd86e9792c11f9",
+   "measured_ms": 70
   },
   "acsl/unit-02-recursive-functions/exercises/16adc68e": {
    "cases": 10,
