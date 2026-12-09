@@ -5,13 +5,13 @@
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:8c784815774e11b8e2cb935d25c869060622066ade327bb245dbd4694e37a993",
-   "measured_ms": 78
+   "measured_ms": 88
   },
   "acsl/checkpoint-02-contest-2-practice/checkpoint/e48f5127": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:2bf760421473ec306347d767a13902825aa31408aa715c1172cc56bea75533bf",
-   "measured_ms": 16
+   "measured_ms": 15
   },
   "acsl/checkpoint-03-contest-3-practice/checkpoint/8e43f595": {
    "cases": 10,
@@ -23,103 +23,103 @@
    "cases": 8,
    "cpu_ms": 100,
    "fingerprint": "sha256:94676093744441253b6e41d4e1a6be19bdcf81a2d1277ab483463d4bb2478c8b",
-   "measured_ms": 31
+   "measured_ms": 32
   },
   "acsl/unit-00-acsl-foundations/exercises/11f3abc1": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:1c187986cf31aeaba2aa0b921f9690dd0c5c00defa67cdb0dc55c4d12fd94ecb",
-   "measured_ms": 42
+   "measured_ms": 41
   },
   "acsl/unit-00-acsl-foundations/exercises/18eca952": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:5cf76608cbfe06ef4132497e712e5e995ad0f8298b0988c64d4b044a8b44b746",
-   "measured_ms": 14
+   "measured_ms": 15
   },
   "acsl/unit-00-acsl-foundations/exercises/1c6142c9": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:6d68720ab44ac7888033c65900463ce332e7a95f65a5d5b176889c5b2c8a5788",
-   "measured_ms": 14
+   "measured_ms": 18
   },
   "acsl/unit-00-acsl-foundations/exercises/36167514": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:da9607b6e3f939d0ee1ac187cf2e858cd627e88ce3dee10d0e3eed82612304ec",
-   "measured_ms": 14
+   "measured_ms": 15
   },
   "acsl/unit-00-acsl-foundations/exercises/3c8111d7": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:ea02cf324d31abc0312c89ad5036e0c2bfe7ed7578f69fc281f7bc97e375eae3",
-   "measured_ms": 38
+   "measured_ms": 41
   },
   "acsl/unit-00-acsl-foundations/exercises/5d48a286": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:75c42b5603c502d8dad38599215615b328bd3af257e7e0b242f6fcba34a167a6",
-   "measured_ms": 14
+   "measured_ms": 15
   },
   "acsl/unit-00-acsl-foundations/exercises/8a4028a4": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:926109eff337763e944b570f7b889f5dfc32420d5b5f5d3604d472a016865d85",
-   "measured_ms": 14
+   "measured_ms": 15
   },
   "acsl/unit-00-acsl-foundations/exercises/9fe063e5": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:ab9b16f18069b935a1c62f9393cc586ccdd6a9a0820bc905cf9f94dd898959b2",
-   "measured_ms": 38
+   "measured_ms": 40
   },
   "acsl/unit-00-acsl-foundations/exercises/c1650251": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:5867da45a85083a0959f832bf1a06350bd04b1254a623d33254a06c880ffd5fd",
-   "measured_ms": 14
+   "measured_ms": 15
   },
   "acsl/unit-00-acsl-foundations/exercises/e261d5d8": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:a36f0ec565c1ea15011464bb59d9a01233b55b121972948b9fc70b77b62eeefc",
-   "measured_ms": 33
+   "measured_ms": 35
   },
   "acsl/unit-01-computer-number-systems/exercises/e-068": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:de65eb168bc8bef2dc468c5d7ac598013a9aee72e66b06fad73870bc6c8fbe19",
-   "measured_ms": 14
+   "measured_ms": 17
   },
   "acsl/unit-01-computer-number-systems/exercises/e-070": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:e4c9c75181b7f3b475dbe5d9357e5543077c9d5de936989130e6eae7d2e3f80d",
-   "measured_ms": 14
+   "measured_ms": 16
   },
   "acsl/unit-01-computer-number-systems/exercises/e-072": {
    "cases": 10,
    "cpu_ms": 100,
-   "fingerprint": "sha256:89300bd7200fcde8b9d098fcc528d4db2f682215b2bc551a8afd86e9792c11f9",
-   "measured_ms": 70
+   "fingerprint": "sha256:bdacd38024a2aaed3147382bd0c14b122722d2453f162b414ae9fa41f4d316e8",
+   "measured_ms": 44
   },
   "acsl/unit-02-recursive-functions/exercises/16adc68e": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:1833e62edb40203e7afc107064ba2cf9c98a29aa071f933abf03d26d4444bf3b",
-   "measured_ms": 18
+   "measured_ms": 17
   },
   "acsl/unit-02-recursive-functions/exercises/4001d04c": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:fc181a1d125b1def97d96ecc6cda65dc74ce8df5d42d5b3d56bcb518deec52b4",
-   "measured_ms": 14
+   "measured_ms": 15
   },
   "acsl/unit-02-recursive-functions/exercises/63f51404": {
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:d149dd0e3bf1b0f10254ce1608b1042644c5288fe6f4d826b67d767332189635",
-   "measured_ms": 15
+   "measured_ms": 16
   },
   "acsl/unit-02-recursive-functions/exercises/69eef4bb": {
    "cases": 10,
@@ -137,7 +137,7 @@
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:5977586cc58b7ac4ca519c9bc056ff9582db65151cf600f25e6a34cfc8b3be4e",
-   "measured_ms": 15
+   "measured_ms": 17
   },
   "acsl/unit-03-wdtpd-branching/exercises/8629bc34": {
    "cases": 10,
@@ -149,7 +149,7 @@
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:c1d96cdb434e420581e150c54abc0ee48fe4bb47a0d4063362b35fa9ac619852",
-   "measured_ms": 16
+   "measured_ms": 15
   },
   "acsl/unit-04-prefix-infix-postfix/exercises/e-032": {
    "cases": 7,
@@ -161,13 +161,13 @@
    "cases": 7,
    "cpu_ms": 100,
    "fingerprint": "sha256:285afccdbe14670fdaea3a02061da3ec4b79e1aacd01b98ae1a13c5cdb03dc9b",
-   "measured_ms": 14
+   "measured_ms": 17
   },
   "acsl/unit-04-prefix-infix-postfix/exercises/e-042": {
    "cases": 9,
    "cpu_ms": 100,
    "fingerprint": "sha256:5f4b3183cb4ed00047b6550bd62fd5145e2fff21f9ae586f4c5e43bbeeacca9e",
-   "measured_ms": 16
+   "measured_ms": 15
   },
   "acsl/unit-04-prefix-infix-postfix/exercises/e-046": {
    "cases": 5,
@@ -179,7 +179,7 @@
    "cases": 4,
    "cpu_ms": 100,
    "fingerprint": "sha256:4fd9603773601e62f8d0c75297aacaee6e72acebda8c2527d5e94a7a32d965ec",
-   "measured_ms": 14
+   "measured_ms": 16
   },
   "acsl/unit-05-bit-string-flicking/exercises/e-028": {
    "cases": 6,
@@ -191,7 +191,7 @@
    "cases": 8,
    "cpu_ms": 100,
    "fingerprint": "sha256:d257edbb00ad2f63bc4d4a23aafb4fc45e4218f97ae2a97cea3869432d9be0ee",
-   "measured_ms": 56
+   "measured_ms": 58
   },
   "acsl/unit-05-bit-string-flicking/exercises/e-042": {
    "cases": 6,
@@ -203,25 +203,25 @@
    "cases": 6,
    "cpu_ms": 100,
    "fingerprint": "sha256:8685ef10b1f4a8058f1276ed604d56adc6fc672cfd2c3cae50afd23d4ebd3560",
-   "measured_ms": 18
+   "measured_ms": 20
   },
   "acsl/unit-06-wdtpd-looping/exercises/93a42355": {
    "cases": 5,
    "cpu_ms": 100,
    "fingerprint": "sha256:31b2ad30809e8ebd391e6ad60c617a11bcca2f35ae5b0bcf177c1df54b50858f",
-   "measured_ms": 14
+   "measured_ms": 15
   },
   "acsl/unit-06-wdtpd-looping/exercises/9ccd01ab": {
    "cases": 5,
    "cpu_ms": 100,
    "fingerprint": "sha256:8cf278b169750a8b305471e4e563af07b3dffa11e7e14121f3aae5a9c009f5e4",
-   "measured_ms": 14
+   "measured_ms": 15
   },
   "acsl/unit-07-lisp/exercises/534096c6": {
    "cases": 4,
    "cpu_ms": 100,
    "fingerprint": "sha256:0cc21c4c29894181080c1f6e103e82d3bf8d285ae3fd3e7daaee130d4d9df1bb",
-   "measured_ms": 14
+   "measured_ms": 16
   },
   "acsl/unit-07-lisp/exercises/77163cb4": {
    "cases": 13,
@@ -233,7 +233,7 @@
    "cases": 7,
    "cpu_ms": 100,
    "fingerprint": "sha256:a11e7b4e9c19d0f467ad23bf5dc96a50b01c35de5fff96b73891dafa237b94a9",
-   "measured_ms": 16
+   "measured_ms": 15
   },
   "acsl/unit-07-lisp/exercises/cc0952ba": {
    "cases": 3,
@@ -245,7 +245,7 @@
    "cases": 7,
    "cpu_ms": 100,
    "fingerprint": "sha256:bd06d31e767c288231df0037ed78f9752e812471a3816dbb75643c7f07725fe7",
-   "measured_ms": 16
+   "measured_ms": 17
   },
   "acsl/unit-08-boolean-algebra/exercises/e-038": {
    "cases": 8,
@@ -257,13 +257,13 @@
    "cases": 8,
    "cpu_ms": 100,
    "fingerprint": "sha256:72865c58119c1c6b824e7dc56eaf1db65b09c459f35fd0fa411bb9eb14a12eae",
-   "measured_ms": 15
+   "measured_ms": 16
   },
   "acsl/unit-08-boolean-algebra/exercises/e-054": {
    "cases": 7,
    "cpu_ms": 100,
    "fingerprint": "sha256:5caaa5571990bd5dd3c5110151e9279d606ebeec250e09c53d6a9b19e92bf7b0",
-   "measured_ms": 15
+   "measured_ms": 16
   },
   "acsl/unit-09-data-structures/exercises/e-014": {
    "cases": 7,
@@ -275,13 +275,13 @@
    "cases": 6,
    "cpu_ms": 100,
    "fingerprint": "sha256:97e7d4a8d40225962fc21b238af0daebc9bb4db865694f33bfa6898e6c5b82e2",
-   "measured_ms": 15
+   "measured_ms": 16
   },
   "acsl/unit-09-data-structures/exercises/e-032": {
    "cases": 5,
    "cpu_ms": 100,
    "fingerprint": "sha256:855336781076e6723e48a8bb39f81a440456777281daa314949c2abe36f2b493",
-   "measured_ms": 15
+   "measured_ms": 16
   },
   "acsl/unit-09-data-structures/exercises/e-034": {
    "cases": 6,
@@ -293,43 +293,43 @@
    "cases": 12,
    "cpu_ms": 100,
    "fingerprint": "sha256:b52a6dcaa8c1e4e5baf033c598ee9d68d8476e767012108ba61091e83f9cf5e1",
-   "measured_ms": 14
+   "measured_ms": 16
   },
   "acsl/unit-10-wdtpd-arrays/exercises/63ede1d0": {
    "cases": 6,
    "cpu_ms": 100,
    "fingerprint": "sha256:6e6bbf12b5ba15d610a82558508855cf37720de631808dbc615063b52be22af9",
-   "measured_ms": 14
+   "measured_ms": 15
   },
   "acsl/unit-10-wdtpd-arrays/exercises/76cd9bb9": {
    "cases": 6,
    "cpu_ms": 100,
    "fingerprint": "sha256:f3bc2410b712031fd84ce7223c6cbe09c20b49b3e477f2a36487713c4779c2dd",
-   "measured_ms": 14
+   "measured_ms": 16
   },
   "acsl/unit-10-wdtpd-arrays/exercises/a55eadbb": {
    "cases": 6,
    "cpu_ms": 100,
    "fingerprint": "sha256:b18e231c3e602ca21d3938afaa1deca277aa2ac61dad4ef6f5fac3cf161caf2f",
-   "measured_ms": 15
+   "measured_ms": 17
   },
   "acsl/unit-11-fsas-regular-expressions/exercises/4e2439c4": {
    "cases": 5,
    "cpu_ms": 100,
    "fingerprint": "sha256:7502ca03692e7952574e75166f03805a210a369410554d8c7ca7e4db25555080",
-   "measured_ms": 14
+   "measured_ms": 15
   },
   "acsl/unit-11-fsas-regular-expressions/exercises/5f561f5c": {
    "cases": 6,
    "cpu_ms": 100,
    "fingerprint": "sha256:35e8866355fd65ee73149c868b5549a09dd91e05636607a8a2539ca2d0157d4e",
-   "measured_ms": 15
+   "measured_ms": 16
   },
   "acsl/unit-11-fsas-regular-expressions/exercises/bc325c67": {
    "cases": 5,
    "cpu_ms": 100,
    "fingerprint": "sha256:1b4901460e31add15a1ea2c45b9264a24c55b3bbacce47bef2624fa30e741a24",
-   "measured_ms": 16
+   "measured_ms": 15
   },
   "acsl/unit-12-graph-theory/exercises/e-034": {
    "cases": 6,
@@ -341,7 +341,7 @@
    "cases": 5,
    "cpu_ms": 100,
    "fingerprint": "sha256:d3e237f115f8fbfc9a612174944eb4abebc22eddda57acac45c646533dfce0a6",
-   "measured_ms": 17
+   "measured_ms": 15
   },
   "acsl/unit-12-graph-theory/exercises/e-046": {
    "cases": 7,
@@ -353,19 +353,19 @@
    "cases": 5,
    "cpu_ms": 100,
    "fingerprint": "sha256:026c89044ed4e3997ddf4d8d3ff0641a2c57e634278917af8a1e8fda8bb04654",
-   "measured_ms": 16
+   "measured_ms": 15
   },
   "acsl/unit-13-digital-electronics/exercises/e-020": {
    "cases": 4,
    "cpu_ms": 100,
    "fingerprint": "sha256:efe47c46e845885238ae6927ee058ef465e28ef7013460cc5d49116173bad1d2",
-   "measured_ms": 15
+   "measured_ms": 19
   },
   "acsl/unit-13-digital-electronics/exercises/e-022": {
    "cases": 6,
    "cpu_ms": 100,
    "fingerprint": "sha256:13a01219415e347556422a23ffcb36a4e2b8a2ea5432355c4c3356a59f781351",
-   "measured_ms": 16
+   "measured_ms": 17
   },
   "acsl/unit-13-digital-electronics/exercises/e-024": {
    "cases": 6,
@@ -383,19 +383,19 @@
    "cases": 6,
    "cpu_ms": 100,
    "fingerprint": "sha256:d4fbcbd09808cd6b19f153a06f6e83133b6d01d9a08aa1d64fbec142cbb789cd",
-   "measured_ms": 15
+   "measured_ms": 16
   },
   "acsl/unit-14-wdtpd-strings/exercises/04282687": {
    "cases": 9,
    "cpu_ms": 100,
    "fingerprint": "sha256:142fff178d439f64b666f00478c4213b0c069a072bb0d6c1e57bc5cfdb8ec013",
-   "measured_ms": 14
+   "measured_ms": 15
   },
   "acsl/unit-14-wdtpd-strings/exercises/22ad4d5d": {
    "cases": 8,
    "cpu_ms": 100,
    "fingerprint": "sha256:75a125bc04786cbd3659b6ac88f5ddc5560c73f4ce297c3de95f4e204467c546",
-   "measured_ms": 16
+   "measured_ms": 15
   },
   "acsl/unit-14-wdtpd-strings/exercises/44940476": {
    "cases": 7,
@@ -413,25 +413,25 @@
    "cases": 8,
    "cpu_ms": 100,
    "fingerprint": "sha256:c3b714b395a699d8f99926d2449311084aa9e68d4a017215870229c9acdef64d",
-   "measured_ms": 16
+   "measured_ms": 15
   },
   "acsl/unit-15-assembly-language/exercises/a22bb998": {
    "cases": 7,
    "cpu_ms": 100,
    "fingerprint": "sha256:a7f433896a4067e715f86c63aa36ea843c0348a23b2aaa6ca68dd52a52ffc4dc",
-   "measured_ms": 15
+   "measured_ms": 16
   },
   "acsl/unit-15-assembly-language/exercises/b9df026e": {
    "cases": 6,
    "cpu_ms": 100,
    "fingerprint": "sha256:73a5ba2fae73174c806e772e63525f1090335239fd3880609b5d470f6fc5c123",
-   "measured_ms": 16
+   "measured_ms": 15
   },
   "acsl/unit-15-assembly-language/exercises/cd7889f5": {
    "cases": 11,
    "cpu_ms": 100,
    "fingerprint": "sha256:6e6610093e1981cad4a00217a24ac7d7f4a6e5479cfe70ff2cfccbd979c162b9",
-   "measured_ms": 16
+   "measured_ms": 18
   }
  },
  "version": 1
