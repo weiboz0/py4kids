@@ -33,8 +33,10 @@ export function isAioBook(book: string): boolean {
  * Every item of every exported book. The aio books' items (read-only, self-checked or MC; plan
  * aio-003) are left out unless `aio` is set: the py4kids suites pick their items from here and test
  * py4kids behaviour (Run, asserts, odd answers); e2e/aio.spec.ts picks the aio items.
+ * In-class Try-its (plan tryit-001) are left out unless `tryits` is set: they are in their lesson's
+ * reading view, not on the practice page `page` names; e2e/tryit.spec.ts picks them.
  */
-export function allItems(options: { aio?: boolean } = {}): Found[] {
+export function allItems(options: { aio?: boolean; tryits?: boolean } = {}): Found[] {
   const out: Found[] = [];
   for (const book of readdirSync(CONTENT).sort()) {
     if (!options.aio && isAioBook(book)) continue;
@@ -42,9 +44,10 @@ export function allItems(options: { aio?: boolean } = {}): Found[] {
     for (const file of readdirSync(dir).sort()) {
       const entry = JSON.parse(readFileSync(join(dir, file), 'utf-8')) as EntryFile;
       const anchors = itemAnchors(entry.items);
-      entry.items.forEach((item, i) =>
-        out.push({ book, entry: entry.entry.id, item, page: `/${book}/${entry.entry.id}/practice/`, anchor: anchors[i]! }),
-      );
+      entry.items.forEach((item, i) => {
+        if (!options.tryits && item.kind === 'try-it') return;
+        out.push({ book, entry: entry.entry.id, item, page: `/${book}/${entry.entry.id}/practice/`, anchor: anchors[i]! });
+      });
     }
   }
   return out;

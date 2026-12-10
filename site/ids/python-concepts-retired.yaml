@@ -29,3 +29,8 @@ python-concepts/unit-13-objects/lesson/u13l041#2: python-concepts/unit-13-object
 python-concepts/unit-13-objects/lesson/u13l043#2: python-concepts/unit-13-objects/lesson/u13l043h
 python-concepts/unit-13-objects/lesson/u13l045#2: python-concepts/unit-13-objects/lesson/u13l045h
 python-concepts/unit-13-objects/lesson/u13l047#2: python-concepts/unit-13-objects/lesson/u13l047h
+# Keys retired by plan tryit-001 Phase E: unit 6's Lesson-1 "Try it yourself" cells (input()
+# square) became the D4 Try-it u06t01, whose panel and item keys are new.
+python-concepts/unit-06-turtle-geometry/lesson/u06l1try1: retired
+python-concepts/unit-06-turtle-geometry/lesson/u06l1try2: retired
+python-concepts/unit-06-turtle-geometry/lesson/u06l1try3: retired

@@ -106,7 +106,7 @@ def _mutate(path: list, value=None, delete: bool = False) -> dict:
     (_mutate(["exercises"], [1, 2]), "`exercises` must map"),
     (_mutate(["exercises", "five"], _given_entry()), "is not an exercise number"),
     (_mutate(["exercises", 0], _given_entry()), "is not an exercise number"),
-    (_mutate(["try-its"], {"t1": {}}), "reserved for tryit-001"),
+    (_mutate(["try-its"], {"t1": {}}), "a Try-it entry needs `concept:`"),
     (_mutate(["try-its"], []), "`try-its` must be a mapping"),
     (_mutate(["exercises", 5], "entry"), "an entry must be a mapping"),
 ])

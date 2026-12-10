@@ -177,11 +177,14 @@ describe.skipIf(!built)('site/dist', () => {
     }
   });
 
-  it.skipIf(routes.length === 0)('renders no hash, no assert source and no answer in a practice page', () => {
+  // A Try-it (plan tryit-001) is rendered in its lesson's reading view, never on the practice page.
+  const pageOf = (r: (typeof routes)[number]): string =>
+    r.item.kind === 'try-it' ? join(r.book, r.entry, 'index.html') : join(r.book, r.entry, 'practice', 'index.html');
+  it.skipIf(routes.length === 0)('renders no hash, no assert source and no answer in a practice page or a Try-it\'s reading view', () => {
     const byPage = new Map<string, typeof routes>();
-    for (const r of routes) byPage.set(join(r.book, r.entry), [...(byPage.get(join(r.book, r.entry)) ?? []), r]);
+    for (const r of routes) byPage.set(pageOf(r), [...(byPage.get(pageOf(r)) ?? []), r]);
     for (const [dir, items] of byPage) {
-      const html = read(join(DIST, dir, 'practice', 'index.html'));
+      const html = read(join(DIST, dir));
       // Two digests are public and may be here: the release content hash (on <body>, and in
       // report links) and each item's check revision (its `data-revision`, plan cases-001 D.1: a
       // one-way content-version id over the check data, never a check hash). Each is removed
@@ -198,6 +201,12 @@ describe.skipIf(!built)('site/dist', () => {
         const hashes = [...(r.item.cases ?? []).map((c) => c.hash)];
         if (check.kind === 'expected-output' || check.kind === 'answer' || check.kind === 'predict') hashes.push(check.hash);
         for (const h of hashes) expect(html.includes(h.replace(/^sha256:/, '')), `${r.item.key} hash ${h}`).toBe(false);
+        // A Try-it's hashes are not on its entry's practice page either, when it has one.
+        const practicePage = join(DIST, r.book, r.entry, 'practice', 'index.html');
+        if (r.item.kind === 'try-it' && existsSync(practicePage)) {
+          const practiceHtml = read(practicePage);
+          for (const h of hashes) expect(practiceHtml.includes(h.replace(/^sha256:/, '')), `${r.item.key} hash ${h} on the practice page`).toBe(false);
+        }
         if (check.kind === 'asserts') for (const statement of splitAsserts(check.source)) expect(html.includes(statement), `${r.item.key} assert`).toBe(false);
         if (r.item.answer_md && r.item.answer_md.trim().length > 40) expect(html.includes(r.item.answer_md.trim()), `${r.item.key} answer`).toBe(false);
       }
@@ -240,7 +249,8 @@ describe.skipIf(!built)('site/dist', () => {
       for (const entry of book.entries) {
         expect(existsSync(page(book.id, entry.record.id)), `${book.id}/${entry.record.id}/`).toBe(true);
         const practice = page(book.id, entry.record.id, 'practice');
-        expect(existsSync(practice), `${book.id}/${entry.record.id}/practice/`).toBe(entry.data.items.length > 0);
+        // A Try-it is in the reading view (plan tryit-001): an entry with only Try-its has no practice page.
+        expect(existsSync(practice), `${book.id}/${entry.record.id}/practice/`).toBe(entry.data.items.some((item) => item.kind !== 'try-it'));
       }
     }
   });
@@ -320,7 +330,7 @@ describe.skipIf(!built)('site/dist', () => {
       books.flatMap((b) =>
         b.entries.flatMap((e) => [
           join(b.id, e.record.id, 'index.html'),
-          ...(e.data.items.length > 0 ? [join(b.id, e.record.id, 'practice', 'index.html')] : []),
+          ...(e.data.items.some((item) => item.kind !== 'try-it') ? [join(b.id, e.record.id, 'practice', 'index.html')] : []),
         ]),
       ),
     );

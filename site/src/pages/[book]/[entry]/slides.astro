@@ -59,6 +59,11 @@ const count = deck.slides.length;
                 <div class={`slide-md slide-md-${part.type}`} set:html={part.html} />
               ) : part.kind === 'title' ? (
                 <h2 class="slide-part-title">{part.title}</h2>
+              ) : part.kind === 'tryit' ? (
+                <section class="slide-tryit-panel" data-kind="try-it">
+                  <p class="slide-label">{part.label}</p>
+                  <div class="slide-md" set:html={part.html} />
+                </section>
               ) : (
                 <figure class={`slide-block slide-block-${part.type}`}>
                   {part.label && <figcaption class="slide-label">{part.label}</figcaption>}

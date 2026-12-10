@@ -258,9 +258,10 @@ describe('the reading view renders the tree', () => {
           id: 'lesson-1-printing',
           title: 'Lesson 1: Printing',
           cards: [
-            { id: 'say-hello', title: 'Say hello', concept: true },
-            { id: 'recap', title: 'Recap', concept: false },
+            { id: 'say-hello', title: 'Say hello', concept: true, tryits: [] },
+            { id: 'recap', title: 'Recap', concept: false, tryits: [] },
           ],
+          tryits: [],
         },
       ],
     });

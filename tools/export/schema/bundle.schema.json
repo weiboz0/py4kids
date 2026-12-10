@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "py4kids/bundle/2.2.0",
+ "$id": "py4kids/bundle/3.0.0",
  "title": "py4kids site content bundle",
  "description": "A file of a site bundle (design 012 D3; plan 101): book.json or an entry file. Validate one kind with $defs/book_file or $defs/entry_file.",
  "oneOf": [
@@ -19,7 +19,7 @@
   "key": {
    "type": "string",
    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*/[^/#\\s]+/[^/#\\s]+/[^/#\\s]+(#\\S+)?$",
-   "description": "A global key `book/entry/notebook/cell_id`, plus `#<part>` for a part split out of one cell (`#2`, `#asset:<name>`, `#predict`)."
+   "description": "A global key `book/entry/notebook/cell_id`, plus `#<part>` for a part split out of one cell (`#2`, `#asset:<name>`, `#predict`, a Try-it panel's `#panel`)."
   },
   "book_id": {
    "type": "string",
@@ -171,7 +171,7 @@
   },
   "block": {
    "type": "object",
-   "description": "A lesson or entry block.",
+   "description": "A lesson or entry block. A `tryit-panel` (schema 3.0.0; design 015 D4) is an in-class Try-it in the lesson: `md` its statement cell, `code` its starter; its key is the statement cell's key plus `#panel`, and exactly one `try-it` item of the entry names it in `block`.",
    "properties": {
     "key": {
      "$ref": "#/$defs/key"
@@ -190,7 +190,8 @@
       "turtle-figure",
       "program",
       "starter",
-      "answer-reveal"
+      "answer-reveal",
+      "tryit-panel"
      ]
     },
     "md": {
@@ -385,6 +386,24 @@
       "required": [
        "md",
        "summary"
+      ]
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "tryit-panel"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "required": [
+       "md",
+       "code"
       ]
      }
     }
@@ -851,7 +870,7 @@
   },
   "item": {
    "type": "object",
-   "description": "An exercise, challenge, checkpoint question or project problem/milestone.",
+   "description": "An exercise, challenge, checkpoint question, project problem/milestone, or (schema 3.0.0) an in-class Try-it of a unit's lesson.",
    "properties": {
     "key": {
      "$ref": "#/$defs/key"
@@ -863,7 +882,8 @@
       "checkpoint",
       "project",
       "practice",
-      "mocktest"
+      "mocktest",
+      "try-it"
      ]
     },
     "number": {
@@ -994,6 +1014,10 @@
      "minItems": 10,
      "maxItems": 10,
      "description": "The item's 10 test cases (design 015 D1-D3; schema 2.2.0). When present they are the item's check; `check` stays as the export-time guard."
+    },
+    "block": {
+     "$ref": "#/$defs/key",
+     "description": "A Try-it's lesson panel block (schema 3.0.0): its own key plus `#panel`. Only on a `try-it` item, which requires it."
     }
    },
    "required": [
@@ -1249,6 +1273,45 @@
        ]
       }
      }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "try-it"
+       }
+      },
+      "required": [
+       "kind"
+      ]
+     },
+     "then": {
+      "required": [
+       "block"
+      ],
+      "properties": {
+       "answer_visibility": {
+        "const": "none"
+       },
+       "number": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "before": {
+        "maxItems": 0
+       },
+       "block": {
+        "pattern": "#panel$"
+       }
+      }
+     },
+     "else": {
+      "not": {
+       "required": [
+        "block"
+       ]
+      }
+     }
     }
    ],
    "dependentRequired": {
@@ -1388,7 +1451,7 @@
    "description": "book.json: the book manifest.",
    "properties": {
     "schema_version": {
-     "const": "2.2.0"
+     "const": "3.0.0"
     },
     "book": {
      "type": "object",
@@ -1645,7 +1708,7 @@
    "description": "entries/<entry-id>.json: one unit, checkpoint or project.",
    "properties": {
     "schema_version": {
-     "const": "2.2.0"
+     "const": "3.0.0"
     },
     "entry": {
      "type": "object",

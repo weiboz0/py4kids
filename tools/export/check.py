@@ -14,7 +14,8 @@ this order:
 6. the answer-model findings (`answer_model_findings`, plan 101 Phase F); skipped for an aio
    book, whose export runs the D.10 leak guard instead (plan aio-003 H.5);
 7. classification coverage: with `classification: confirmed`, a `FAIL:` per item without a
-   `check-*` tag; then one `INFO:` line with the confirmed/total count and the kinds;
+   `check-*` tag; then one `INFO:` line with the confirmed/total count and the kinds (Try-its stay
+   out of it: their kind is `cases.yaml`'s, `report["tryits"]`);
 8. a `FAIL:` per real-lesson probe `error` or `timeout`, naming the cell key;
 9. `WARN:` per over-budget fixture item, per unmatched sample, per probe `mismatch`.
 
@@ -36,8 +37,9 @@ from tools.books import content_model, site_config, site_config_errors
 from .bundle import ExportError, dumps, export_book
 from .ids import continuity_findings
 
-CACHE_VERSION = 4  # 2: the answer-model checks (plan 101 F); 3: the statement tie (plan 102);
+CACHE_VERSION = 5  # 2: the answer-model checks (plan 101 F); 3: the statement tie (plan 102);
 # 4: runner/py joins the key (the case module and the fake turtle; plan cases-001 B.4)
+# 5: schema 3.0.0, Try-it items and panels (plan tryit-001 B)
 
 
 def answer_model_findings(root: Path, book: str, bundle_dir: Path) -> list[str]:

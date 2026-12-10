@@ -11,7 +11,14 @@
  * - Below 1100 px the list is a disclosure under a "Contents" button (`aria-expanded`), closed at
  *   start and after a link is followed; at 1100 px and over it is always shown.
  * Without JavaScript the list shows in full and every link works.
+ * - Plan tryit-001 C.3 (design 015 D8): each in-class Try-it's link (`data-toc-tryit`) shows its
+ *   best score on its current check revision (`itemProgress`, as the strip and the map score it)
+ *   once attempted, on load, after a Check, a checklist and a progress import.
  */
+
+import { CHECK_EVENT, CHECKLIST_EVENT, PROGRESS_IMPORTED_EVENT } from '../lib/dom-events';
+import { itemProgress, type Scoring } from '../lib/mastery-score';
+import { sharedProgress } from '../lib/progress';
 
 const WIDE = '(min-width: 1100px)';
 
@@ -22,6 +29,40 @@ if (nav) {
   } catch (error) {
     console.warn('py4kids toc:', error);
   }
+  tryitScores(nav);
+}
+
+/** The text beside an attempted Try-it: its best score on the current revision. */
+export const tryitScoreText = (best: number): string => `best ${Math.round(best * 100)}%`;
+
+/** Fill each Try-it link's best score from the store, now and after every recorded attempt. */
+function tryitScores(nav: HTMLElement): void {
+  const links = [...nav.querySelectorAll<HTMLAnchorElement>('a[data-toc-tryit]')];
+  if (links.length === 0) return;
+  const render = async () => {
+    const events = await (await sharedProgress()).events();
+    for (const link of links) {
+      const key = link.dataset.tocTryit!;
+      const progress = itemProgress(
+        events.filter((e) => e.item_key === key).sort((a, b) => a.timestamp.localeCompare(b.timestamp)),
+        { revision: link.dataset.revision ?? '', scoring: (link.dataset.scoring ?? 'check') as Scoring },
+      );
+      const score = link.querySelector<HTMLElement>('[data-toc-score]');
+      if (!score) continue;
+      score.hidden = !progress.attempted;
+      score.textContent = progress.attempted ? tryitScoreText(progress.best) : '';
+      link.dataset.state = progress.attempted ? 'attempted' : 'not-started';
+    }
+    nav.dataset.tocScoresReady = '';
+  };
+  const refresh = () => void render().catch((error: unknown) => console.warn('py4kids toc scores:', error));
+  refresh();
+  document.addEventListener(CHECK_EVENT, refresh);
+  document.addEventListener(CHECKLIST_EVENT, refresh);
+  document.addEventListener(PROGRESS_IMPORTED_EVENT, refresh);
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) refresh();
+  });
 }
 
 interface Target {
@@ -130,5 +171,3 @@ function start(nav: HTMLElement): void {
   nav.dataset.tocReady = '';
 }
 
-// A module (its names stay local).
-export {};

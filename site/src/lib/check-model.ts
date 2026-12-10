@@ -21,8 +21,11 @@ import { caseHash, frameObservation, normalise } from './normalise';
 import type { Segment } from './types';
 
 export type CheckKind = 'fixtures' | 'answer' | 'asserts' | 'expected-output' | 'predict' | 'self-check' | 'cases';
-/** `practice` (an aio unit's practice item) and `mocktest` write `exercise` events (`eventKindOf`). */
-export type ItemKind = 'unit' | 'challenge' | 'checkpoint' | 'project' | 'practice' | 'mocktest';
+/**
+ * `practice` (an aio unit's practice item), `mocktest` and `try-it` (an in-class Try-it, schema
+ * 3.0.0) write `exercise` events (`eventKindOf`): a Try-it is an item attempt under its own key.
+ */
+export type ItemKind = 'unit' | 'challenge' | 'checkpoint' | 'project' | 'practice' | 'mocktest' | 'try-it';
 
 /** How a typed answer (or a program's stdout) is normalised before hashing. */
 export interface ClientFormat {

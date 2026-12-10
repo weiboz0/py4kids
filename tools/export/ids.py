@@ -4,6 +4,11 @@ Every block, item and card has a global key `book/entry/notebook/cell_id`, plus 
 part split out of one cell. Cards derived from a block add `#predict`; concept cards are
 `book/back-matter/glossary/<concept-id>`. Keys are unique across blocks, items and cards together.
 
+An in-class Try-it (design 015 D4; schema 3.0.0) has two keys: its item `…/lesson/<id>` (the `try-it`
+statement cell's id) and its lesson panel block `…/lesson/<id>#panel` (`PANEL`, `panel_key`). Its
+starter is part of the panel and has no key of its own, so a starter cell's former block key (and
+any other key a conversion removes) must be mapped in the retired file below.
+
 The ledger `site/ids/<book>.json` is the sorted key list of the last release. A key that vanishes
 from the bundle must be mapped in `site/ids/<book>-retired.yaml` (`<old key>: <new key>` or
 `<old key>: retired`), so progress stored under it can follow or be marked stale.
@@ -41,6 +46,14 @@ def item_key(book: str, entry: str, notebook: str, cell_id: str, part: int | Non
     if not isinstance(part, int) or isinstance(part, bool) or part < 1:
         raise ValueError(f"bad part for a global key: {part!r}")
     return f"{key}#{part}"
+
+
+PANEL = "panel"
+
+
+def panel_key(item_key_: str) -> str:
+    """The key of a Try-it's `tryit-panel` block: its item key plus `#panel`."""
+    return f"{item_key_}#{PANEL}"
 
 
 def card_key(block_key: str) -> str:

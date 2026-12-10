@@ -349,17 +349,36 @@ export function chips(book: LoadedBook, ids: readonly ConceptRef[]): Chip[] {
 // ---------------------------------------------------------------------------------------------
 // The on-page contents (LessonToc.astro)
 
+/**
+ * An in-class Try-it in the contents (design 015 D8; plan tryit-001 C.3): a link to its panel,
+ * with its best score once attempted (filled on the device by src/scripts/toc.ts).
+ */
+export interface TocTryit {
+  /** The panel's anchor on the reading view. */
+  id: string;
+  /** "Try it: <title>". */
+  title: string;
+  /** The item key, its current check revision and how it is scored (the score's inputs). */
+  key: string;
+  revision: string;
+  scoring: 'cases' | 'check' | 'self';
+}
+
 export interface TocCard {
   id: string;
   title: string;
   /** The card begins a concept's teaching (it carries chips). */
   concept: boolean;
+  /** The Try-its in the card, in order. */
+  tryits: TocTryit[];
 }
 
 export interface TocBand {
   id: string;
   title: string;
   cards: TocCard[];
+  /** The Try-its in the band outside a titled card (its lead, or its single untitled card). */
+  tryits: TocTryit[];
 }
 
 export interface TocView {
@@ -376,15 +395,17 @@ export function lessonToc(book: LoadedBook, entryId: string): TocView | null {
   return tocOf(lessonTree(entry.data.lesson, contentModel(book)));
 }
 
-export function tocOf(tree: LessonTree): TocView | null {
+export function tocOf(tree: LessonTree, tryits: ReadonlyMap<string, TocTryit> = new Map()): TocView | null {
   if (tree.flat) return null;
+  const of = (blocks: readonly Block[]) => blocks.flatMap((b) => (b.type === 'tryit-panel' && tryits.has(b.key) ? [tryits.get(b.key)!] : []));
   return {
     bands: tree.bands.map((band) => ({
       id: band.id,
       title: band.title,
       cards: band.cards
         .filter((c): c is SectionCard & { title: string } => c.title !== null)
-        .map((c) => ({ id: c.id, title: c.title, concept: c.teaches.length > 0 })),
+        .map((c) => ({ id: c.id, title: c.title, concept: c.teaches.length > 0, tryits: of(c.blocks) })),
+      tryits: [...of(band.lead), ...band.cards.filter((c) => c.title === null).flatMap((c) => of(c.blocks))],
     })),
   };
 }

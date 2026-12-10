@@ -92,6 +92,14 @@
   borderline west={1.4pt}{0pt}{Goldenrod},before upper={\textbf{\scriptsize\color{Goldenrod}Notice}\enspace}}
 \newtcolorbox{pubtryit}{pubbase,colback=green!3,colframe=green!22,
   before upper={\textbf{\scriptsize\color{DarkGreen}Try it yourself}\par\smallskip}}
+% An in-class Try-it (design 015 D4): a heavier frame and a thick left rule, so it reads as a box to do,
+% not a demo to read, in colour and in greyscale print. Its first line is its bold "Try it: <title>"; its
+% starter sits in an ordinary code frame inside it. The solution box sits inside it in the Teacher's
+% Edition only.
+\newtcolorbox{pubtryitbox}{pubbase,colback=Teal!4,colframe=Teal!70!black,boxrule=.9pt,
+  borderline west={3pt}{0pt}{Teal!80!black},left=10pt}
+\newtcolorbox{pubtryitsolution}{pubbase,colback=white,colframe=Teal!35,
+  before upper={\textbf{\scriptsize\color{Teal!80!black}Solution (Teacher's Edition)}\par\smallskip}}
 \newtcolorbox{puberrordemo}{pubbase,colback=red!3,colframe=red!20,
   before upper={\textbf{\scriptsize\color{FireBrick}Read the error}\par\smallskip}}
 \newtcolorbox{pubhangdemo}{pubbase,colback=orange!5,colframe=orange!25,
