@@ -14,15 +14,19 @@ times.
 ## Pacing
 
 Budget: three lessons of 60–90 minutes.
+Each concept closes with a boxed **Try-it** (about 5 minutes each), scored on 10 cases on the site;
+the score counts toward that concept but never gates progress, so let a stuck student move on and revisit
+it. The older cells that read typed input are **real-input cells**, run as programs at home or live.
 
 - **Lesson 1 — Chance (`random-module`).** Three single-idea rungs open the unit: `import random`, then
   `random.seed(4)`, then `print(random.randint(1, 6))` (inclusive of both ends); then
   `random.choice(range(...))` and the new rung `random.choice("HT")` (a coin from a string);
   **`random.seed(4)`** so a run can be repeated and tested (why every solution
-  here seeds). A try-it cell reads the number of rolls. A dice-and-coin game that keeps a cumulative
+  here seeds). The **Coin String** Try-it seeds with a given seed, then flips coins; a solution that
+  forgets `random.seed(seed)` scores lower. A real-input cell reads the number of rolls. A dice-and-coin game that keeps a cumulative
   score across rolls.
 - **Lesson 2 — Simulate & Estimate.** Count how often an outcome happens over many trials (a running total
-  inside a function; a try-it cell reads the number of trials), report it as a percentage (`round`),
+  inside a function; a real-input cell reads the number of trials), report it as a percentage (`round`),
   then — after a new rung that tests ONE fixed point `(0.3, 0.4)` against the quarter circle — a
   Monte-Carlo estimate of π: throw random
   points into a square and count how many land inside the quarter-circle (`x*x + y*y <= 1000*1000`); the
@@ -32,10 +36,11 @@ Budget: three lessons of 60–90 minutes.
   grid.")
 - **Lesson 3 — Random Turtle Walk.** A turtle that steps forward and turns left or right based on
   `random.randint(0, 1)`, seeded so the drawing is reproducible; run as `assets/*.py` from the terminal
-  (an open path — it does not close). A try-it cell reads the number of coin flips.
+  (an open path — it does not close). A real-input cell reads the number of coin flips.
 
 **60-minute cut (any lesson):** in Lesson 2, teach the counting simulation and the percentage report live and
-leave the π estimate as a "try it"; it is the least essential and the most math-heavy.
+leave the π estimate to self-serve; it is the least essential and the most math-heavy. Keep the unit's one
+Try-it, Coin String, in Lesson 1: it is the clearest check that students seed before choosing.
 
 ## Exercises — core vs. More Practice vs. challenge
 

@@ -354,3 +354,83 @@ exercises:
       - {expr: "to_number(\"4.5\")"}
       - {expr: "to_number(\" 7\")"}
       - {expr: "to_number(\"99\")"}
+try-its:
+  u09t01:   # Key Letters (string-index): nonempty; lengths 1, 2, 3, odd and even, spaces and symbols
+    concept: string-index
+    cases:
+      - {expr: 'key_letters("ROCKET")'}
+      - {expr: 'key_letters("comet")'}
+      - {expr: 'key_letters("A")'}
+      - {expr: 'key_letters("ab")'}
+      - {expr: 'key_letters("xyz")'}
+      - {expr: 'key_letters("Blue Fox")'}
+      - {expr: 'key_letters("1234567")'}
+      - {expr: 'key_letters("moon rover")'}
+      - {expr: 'key_letters("orbit")'}
+      - {expr: 'key_letters("Zebra!")'}
+  u09t02:   # Swap Halves (string-slice): nonempty; lengths 1, 2, 3, odd and even, a space at the middle
+    concept: string-slice
+    cases:
+      - {expr: 'swap_halves("rocket")'}
+      - {expr: 'swap_halves("orbit")'}
+      - {expr: 'swap_halves("a")'}
+      - {expr: 'swap_halves("ab")'}
+      - {expr: 'swap_halves("abc")'}
+      - {expr: 'swap_halves("moonbase")'}
+      - {expr: 'swap_halves("Go!")'}
+      - {expr: 'swap_halves("12345678")'}
+      - {expr: 'swap_halves("sun up")'}
+      - {expr: 'swap_halves("galaxy")'}
+  u09t03:   # Read a Field (string-methods): line has a colon; spaces or none around it, inner spaces kept, later colons kept, colon first, last or alone, labels of different lengths
+    concept: string-methods
+    cases:
+      - {expr: 'field_value("fuel: 75")'}
+      - {expr: 'field_value("  Pilot :  Mira Stone ")'}
+      - {expr: 'field_value("time: 10:45")'}
+      - {expr: 'field_value(":")'}
+      - {expr: 'field_value("x:")'}
+      - {expr: 'field_value(":ready")'}
+      - {expr: 'field_value("speed:12")'}
+      - {expr: 'field_value("a: b c ")'}
+      - {expr: 'field_value("note::x")'}
+      - {expr: 'field_value("Code: ORBIT-739")'}
+  u09t04:   # Alert Level (in-operator): each branch, both words in either order and case (fire wins), near misses, empty
+    concept: in-operator
+    cases:
+      - {expr: 'alert_level("Smoke near the lab")'}
+      - {expr: 'alert_level("FIRE drill")'}
+      - {expr: 'alert_level("All clear")'}
+      - {expr: 'alert_level("smoke and fire")'}
+      - {expr: 'alert_level("")'}
+      - {expr: 'alert_level("fireworks tonight")'}
+      - {expr: 'alert_level("SMOKE then Fire")'}
+      - {expr: 'alert_level("Smoky kitchen")'}
+      - {expr: 'alert_level("fir e")'}
+      - {expr: 'alert_level("No sMoKe today")'}
+  u09t05:   # Badge Code (transform-each): letters, digits, dropped characters, empty, each kind alone
+    concept: transform-each
+    cases:
+      - {expr: 'badge_code("Gate 7b!")'}
+      - {expr: 'badge_code("r2-d2")'}
+      - {expr: 'badge_code("")'}
+      - {expr: 'badge_code("abc")'}
+      - {expr: 'badge_code("123")'}
+      - {expr: 'badge_code("!?.")'}
+      - {expr: 'badge_code("Hi there")'}
+      - {expr: 'badge_code("a1 b2 c3")'}
+      - {expr: 'badge_code("SPACE-X 9")'}
+      - {expr: 'badge_code("x")'}
+  u09t06:   # Spot the Typo (linear-search): same lengths; a difference first, middle and last, several (the first wins), none, empty, case and space
+    concept: linear-search
+    cases:
+      - {expr: 'first_difference("ORBIT-739", "ORBIT-789")'}
+      - {expr: 'first_difference("moon", "moon")'}
+      - {expr: 'first_difference("Xray", "xray")'}
+      - {expr: 'first_difference("", "")'}
+      - {expr: 'first_difference("a", "b")'}
+      - {expr: 'first_difference("abc", "abd")'}
+      - {expr: 'first_difference("abcd", "xbcy")'}
+      - {expr: 'first_difference("hello", "hxllx")'}
+      - {expr: 'first_difference("a b", "a-b")'}
+      - {expr: 'first_difference("rocket", "rockeT")'}
+try-its-complete: true

@@ -20,6 +20,9 @@ works back up to it.
 ## Pacing
 
 Budget: three lessons of 60–90 minutes; ladders with a *Notice* per rung.
+Each concept closes with a boxed **Try-it** (about 5 minutes each), scored on 10 cases on the site;
+the score counts toward that concept but never gates progress, so let a stuck student move on and revisit
+it. The older cells that read typed input are **real-input cells**, run as programs at home or live.
 
 - **Lesson 1 — Move & Draw (`import-statement`, `turtle-basics`).**
   Open with the gallery teaser, then the reachable question "what turn makes a square? predict, then run."
@@ -34,6 +37,9 @@ Budget: three lessons of 60–90 minutes; ladders with a *Notice* per rung.
   Show the two errors students WILL hit, and read them together: calling `forward(100)` without the
   `turtle.` prefix raises `NameError: name 'forward' is not defined` (module-level style means every call is
   `turtle.forward`), and running from the wrong folder prints `can't open file '.../l1_square.py'`.
+  Try-its (~18 min: about 5 each, and ~8 for the last): **Step Up** (write the `import turtle` and the `turtle.` prefixes yourself) after the
+  `NameError` beat, and **Open Box** (a given colour and pen size) after the square loop; then **Gap, Then
+  Square** after `penup`/`pendown`.
 - **Lesson 2 — Any Polygon (`turtle-drawing`).**
   The exterior-angle insight as the GENERAL rule: `angle = 360 / n`, drawn with
   `for corner in range(n): turtle.forward(side); turtle.left(angle)`.
@@ -59,7 +65,8 @@ Budget: three lessons of 60–90 minutes; ladders with a *Notice* per rung.
 run is this unit's core skill and is introduced here; drop the `penup`/`pendown` travel rung instead.
 In Lesson 2 the `360 / n` polygon loop is non-negotiable core; defer the colour/`pensize` flourishes and the
 `//` contrast Notice.
-In Lesson 3 run the ring live and leave the growing spiral as a "try it."
+In Lesson 3 run the ring live and leave the growing spiral to self-serve. Of Lesson 1's three Try-its, Open
+Box goes home first.
 
 ## Exercises — core vs. More Practice vs. challenge
 
@@ -74,7 +81,8 @@ Lesson 1 ends with the **Gap, Then Square** Try-it (~8 min): given `side` and `g
 the pen up, then draw the square. On the site its Check compares the drawn lines on 10 cases; in class,
 students save it as a `.py` file and run it like the other lesson files.
 Lessons 2 and 3 still have a "Try it yourself" input program (`assets/l2_polygon_input.py`,
-`assets/l3_ring_input.py`), run the same way.
+`assets/l3_ring_input.py`), run the same way. They stay as they are: a Try-it belongs to the concept taught
+just before it, and Lessons 2 and 3 introduce no new concept (they practise `turtle-drawing` and loops).
 For the Colour-Alternating Ring's real program, a count that divides 360 (3, 4, 5, 6, 8, 9, 10, 12 …) turns
 by a whole number; other counts turn by a decimal, and adding decimals can leave the total a hair under 360,
 so the printed whole-number total can read 359 (it does for 13 squares).

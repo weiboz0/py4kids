@@ -212,3 +212,18 @@ exercises:
       - {expr: "random_password(32)"}
       - {expr: "(random_password(6), random_password(6))"}
       - {expr: "random_password(50)"}
+try-its:
+  u08t01:   # Coin String (random-module): flips >= 1; seeds and flips vary (seed 4 recurs with other flips), one-flip cases with each outcome; a double-call case (a seed outside the function fails)
+    concept: random-module
+    cases:
+      - {expr: 'coin_string(4, 5)'}
+      - {expr: 'coin_string(4, 1)'}
+      - {expr: 'coin_string(1, 5)'}
+      - {expr: 'coin_string(2, 5)'}
+      - {expr: 'coin_string(5, 1)'}
+      - {expr: 'coin_string(7, 8)'}
+      - {expr: 'coin_string(10, 3)'}
+      - {expr: 'coin_string(4, 12)'}
+      - {expr: 'coin_string(3, 10)'}
+      - {expr: '(coin_string(42, 4), coin_string(42, 4))'}
+try-its-complete: true

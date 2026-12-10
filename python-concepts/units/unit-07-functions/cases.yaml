@@ -318,3 +318,73 @@ exercises:
       - {expr: "collatz_steps(7)"}
       - {expr: "collatz_steps(16)"}
       - {expr: "longest_collatz_below(30)"}
+try-its:
+  u07t01:   # Team Cheer (def-function): times >= 0; zero calls prints only the last line
+    concept: def-function
+    given: [times]
+    cases:
+      - {times: 2}
+      - {times: 0}
+      - {times: 1}
+      - {times: 3}
+      - {times: 4}
+      - {times: 5}
+      - {times: 6}
+      - {times: 7}
+      - {times: 8}
+      - {times: 10}
+  u07t02:   # Fence Report (parameters): prints, returns None; whole and decimal sizes, a square, either order
+    concept: parameters
+    cases:
+      - {expr: 'fence_report(8, 5)'}
+      - {expr: 'fence_report(3, 3)'}
+      - {expr: 'fence_report(7.5, 2)'}
+      - {expr: 'fence_report(1, 1)'}
+      - {expr: 'fence_report(10, 2)'}
+      - {expr: 'fence_report(2, 10)'}
+      - {expr: 'fence_report(100, 1)'}
+      - {expr: 'fence_report(12, 12)'}
+      - {expr: 'fence_report(6, 9)'}
+      - {expr: 'fence_report(0.5, 1.5)'}
+  u07t03:   # Race Time (return-value): 0 minutes, 0 seconds, both 0; the result used in arithmetic
+    concept: return-value
+    cases:
+      - {expr: 'total_seconds(2, 5)'}
+      - {expr: 'total_seconds(0, 59)'}
+      - {expr: 'total_seconds(2, 5) + 10'}
+      - {expr: 'total_seconds(0, 0)'}
+      - {expr: 'total_seconds(1, 0)'}
+      - {expr: 'total_seconds(10, 30)'}
+      - {expr: 'total_seconds(3, 45)'}
+      - {expr: 'total_seconds(1, 30) * 2'}
+      - {expr: 'total_seconds(59, 59)'}
+      - {expr: 'total_seconds(100, 1)'}
+  u07t04:   # Test Report (builtin-functions): scores 0..100; min and max in each position, ties, an average rounding down and up (no exact half: total / 3)
+    concept: builtin-functions
+    given: [test1, test2, test3]
+    cases:
+      - {test1: 85, test2: 90, test3: 78}
+      - {test1: 80, test2: 81, test3: 81}
+      - {test1: 100, test2: 100, test3: 100}
+      - {test1: 0, test2: 0, test3: 1}
+      - {test1: 0, test2: 1, test3: 1}
+      - {test1: 50, test2: 75, test3: 100}
+      - {test1: 99, test2: 98, test3: 97}
+      - {test1: 10, test2: 60, test3: 35}
+      - {test1: 72, test2: 70, test3: 71}
+      - {test1: 1, test2: 100, test3: 50}
+  u07t05:   # Plant Growth (scope): height, days >= 0; zero days (the one case a no-save answer passes)
+    concept: scope
+    given: [height, days]
+    cases:
+      - {height: 10, days: 4}
+      - {height: 10, days: 0}
+      - {height: 0, days: 1}
+      - {height: 5, days: 1}
+      - {height: 12, days: 3}
+      - {height: 1, days: 10}
+      - {height: 40, days: 2}
+      - {height: 7, days: 7}
+      - {height: 25, days: 5}
+      - {height: 3, days: 20}
+try-its-complete: true
