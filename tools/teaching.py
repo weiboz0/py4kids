@@ -47,7 +47,12 @@ from pathlib import Path
 import yaml
 
 from tools.books import book_flag, known_baseline
-from tools.concept_scan import MANUAL_ONLY, _python_fences
+from tools.concept_scan import (
+    MANUAL_ONLY,
+    _exact_counter_statement,
+    _is_accumulator_statement,
+    _python_fences,
+)
 from tools.notebooks import _fail, _strip_markdown_fences, read_nb, unit_dirs
 
 LESSON_HEADING = re.compile(r"## Lesson \d+\s*[:—–-]")
@@ -156,6 +161,22 @@ def _reads_input(source: str) -> bool:
     return False
 
 
+def _only_exact_counters(text: str) -> bool:
+    """True when `text` has read-modify-write statements and every one is `name = name + 1`.
+
+    The K2 exact-counter rule (concept_scan) for Try-it closure: such a counter is
+    `loop-counter`, not `accumulator` (plan tryit-002 Phase 0).
+    """
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return False
+    nodes = [node for node in ast.walk(tree)
+             if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.NamedExpr))
+             and _is_accumulator_statement(node)]
+    return bool(nodes) and all(_exact_counter_statement(node) for node in nodes)
+
+
 def _tryit_findings(unit_dir: Path, cells, marked: dict[str, list[int]], tryits, registry,
                     known: set[str], first_unit: bool) -> list[str]:
     """Placement, ordered closure and exact stdin for the unit's Try-its (plan tryit-001 A.4)."""
@@ -203,6 +224,8 @@ def _tryit_findings(unit_dir: Path, cells, marked: dict[str, list[int]], tryits,
         if registry is not None:
             for source_where, text in sources:
                 found = set(cell_concepts(registry.profile, registry.ids, text))
+                if "loop-counter" in allowed and _only_exact_counters(text):
+                    found.discard("accumulator")
                 early = sorted(found - allowed - MANUAL_ONLY)
                 if early:
                     findings.append(_fail(scope, f"{where}: its {source_where} uses "

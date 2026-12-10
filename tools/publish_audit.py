@@ -1,6 +1,7 @@
 """Audit generated publication projects against notebook sources and rendered PDFs."""
 from __future__ import annotations
 
+import io
 import json
 import re
 import subprocess
@@ -349,6 +350,48 @@ def printed_code(qmd: str) -> list[tuple]:
     return result
 
 
+def tryit_box_spans(qmd: str) -> list[tuple[int, int]]:
+    """Each `::: {.tryitbox}` panel's span (to its own closing fence: nested panels close first)."""
+    out = []
+    for match in re.finditer(r'(?m)^::: \{\.tryitbox\}\n', qmd):
+        depth = 1
+        for line in re.finditer(r'(?m)^:::(.*)$', qmd[match.end():]):
+            depth += 1 if line[1].strip() else -1
+            if depth == 0:
+                out.append((match.start(), match.end() + line.end()))
+                break
+    return out
+
+
+def without_own_starter(qmd: str, title: str, starter_source: str) -> str:
+    """The chapter text less the Try-it's own starter block, as the publisher prints it in its own box
+    (`tools.publish.tryit_box`: the box headed `**Try it: <title>**`, the starter's `code_block` the last
+    part before any solution panel). Only that one exact rendered block is removed; everything else
+    (prose, the statement and any fence in it, every other box) stays, for the comment guard."""
+    heading = f'**Try it: {title}**'
+    rendered = code_block(starter_source).rstrip()
+    for start, end in tryit_box_spans(qmd):
+        box = qmd[start:end]
+        if box.split('\n', 2)[1:2] != [heading]:
+            continue
+        cut = box.rfind('\n\n' + rendered + '\n')
+        if cut < 0:
+            return qmd
+        kept = box[:cut] + box[cut + len(rendered) + 2:]
+        return qmd[:start] + kept + qmd[end:]
+    return qmd
+
+
+def comment_texts(source: str) -> list[str]:
+    """Each comment's text, stripped of `#` and whitespace, non-empty; none for untokenizable code."""
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
+    except (tokenize.TokenError, SyntaxError):
+        return []
+    texts = (token.string.lstrip('#').strip() for token in tokens if token.type == tokenize.COMMENT)
+    return [text for text in texts if text]
+
+
 def _tokenize_if_complete(source: str) -> tuple:
     try:
         return code_tokens(source)
@@ -366,11 +409,14 @@ def leak_findings(root: Path, book_id: str, chapters: list[dict], project: Path,
     kind and id (e.g. `unit unit-01-x`), so a body-scan leak points at the chapter that holds it.
     """
     located = []  # (where, printed code blocks) per scanned chapter, in chapter order
+    located_text = []  # (where, the whole printed chapter text), for the Try-it comment guard
     for chapter in chapters:
         if chapter['kind'] not in kinds:
             continue
         where = 'answers' if chapter['kind'] == 'answers' else f"{chapter['kind']} {chapter['id']}"
-        located.append((where, printed_code((project / chapter['file']).read_text(encoding='utf-8'))))
+        qmd = (project / chapter['file']).read_text(encoding='utf-8')
+        located.append((where, printed_code(qmd)))
+        located_text.append((where, qmd))
     findings = []
     for id_, entry in entries(book_path(root, book_id), 'student'):
         kind = id_.split('-', 1)[0]
@@ -400,10 +446,26 @@ def leak_findings(root: Path, book_id: str, chapters: list[dict], project: Path,
         if kind != 'unit':
             continue
         # A Try-it's solution (its lesson-solutions.ipynb cell and any solutions_tryit_<id>.py asset)
-        # prints in no student-family edition (plan tryit-001 Phase D).
-        for tryit_id, sources in tryit_solution_sources(entry).items():
-            for where in dict.fromkeys(where for where, blocks in located
-                                       if any(solution_leak(block, sources) for block in blocks)):
+        # prints in no student-family edition (plan tryit-001 Phase D). A solution CELL whose tokens
+        # equal its own starter's is public code plus comments: it alone is left out of the token
+        # comparison (an asset stream is always compared), and its comments are guarded instead,
+        # against the whole printed chapter text less the starter in its own box (plan tryit-002 Phase 0.3).
+        tryit_sources = tryit_solution_sources(entry)
+        starters = tryit_starter_streams(entry) if tryit_sources else {}
+        titles = _lesson_titles(entry) if tryit_sources else {}
+        starter_sources = _lesson_starters(entry) if tryit_sources else {}
+        for tryit_id, sources in tryit_sources.items():
+            starter = starters.get(tryit_id, ())
+            compared = [stream for origin, stream in sources
+                        if not (origin == 'cell' and stream and stream == starter)]
+            comments = tryit_skipped_comments(entry, tryit_id, starter) if len(compared) < len(sources) else []
+            leaked = [where for where, blocks in located if any(solution_leak(block, compared) for block in blocks)]
+            if comments:
+                leaked += [where for where, text in located_text
+                           if any(comment in without_own_starter(text, titles.get(tryit_id, ''),
+                                                                   starter_sources.get(tryit_id, ''))
+                                  for comment in comments)]
+            for where in dict.fromkeys(leaked):
                 findings.append(f'FAIL: {edition}: {where}: solution leak from {id_} Try-it {tryit_id}')
         # Unnumbered challenges print no answer in any student-family edition (plan 098 A3).
         for challenge in unit_challenges(solutions.cells)[1]:
@@ -418,9 +480,10 @@ def leak_findings(root: Path, book_id: str, chapters: list[dict], project: Path,
     return findings
 
 
-def tryit_solution_sources(entry: Path) -> dict[str, list[tuple]]:
-    """Each Try-it's hidden solution code (`lesson-solutions.ipynb`), as token streams: its solution
-    cell and, for a turtle Try-it, its `assets/solutions_tryit_<id>.py`."""
+def tryit_solution_sources(entry: Path) -> dict[str, list[tuple[str, tuple]]]:
+    """Each Try-it's hidden solution code (`lesson-solutions.ipynb`), as `(origin, token stream)`
+    pairs: its solution cell (`'cell'`) and, for a turtle Try-it, its
+    `assets/solutions_tryit_<id>.py` (`'asset'`)."""
     path = entry / LESSON_SOLUTIONS
     if not path.is_file():
         return {}
@@ -429,13 +492,46 @@ def tryit_solution_sources(entry: Path) -> dict[str, list[tuple]]:
     for group in groups:
         if group.id is None:
             continue
-        sources = [_tokenize_if_complete(cell.source) for cell in group.code]
+        sources = [('cell', _tokenize_if_complete(cell.source)) for cell in group.code]
         if any(RUN_ASSET.search(cell.source) for cell in group.code):
             asset = asset_path(entry, group.id)
             if asset.is_file():
-                sources.append(_tokenize_if_complete(asset.read_text(encoding='utf-8')))
+                sources.append(('asset', _tokenize_if_complete(asset.read_text(encoding='utf-8'))))
         out[group.id] = sources
     return out
+
+
+def _lesson_starters(entry: Path) -> dict[str, str]:
+    found, _ = lesson_tryits(notebook(entry / 'lesson.ipynb', 'student').cells)
+    return {t.id: t.starter.source for t in found if t.starter is not None}
+
+
+def _lesson_titles(entry: Path) -> dict[str, str]:
+    found, _ = lesson_tryits(notebook(entry / 'lesson.ipynb', 'student').cells)
+    return {t.id: t.title for t in found}
+
+
+def tryit_starter_streams(entry: Path) -> dict[str, tuple]:
+    """Each lesson Try-it's starter as a token stream (`()` when empty or untokenizable)."""
+    return {tryit_id: _tokenize_if_complete(source) for tryit_id, source in _lesson_starters(entry).items()}
+
+
+def tryit_skipped_comments(entry: Path, tryit_id: str, starter: tuple) -> list[str]:
+    """The comments of a Try-it's solution cells that equal its own non-empty starter stream, less
+    the starter's own comments (which print in its box by design)."""
+    if not starter:
+        return []
+    path = entry / LESSON_SOLUTIONS
+    groups, _ = solution_groups(notebook(path, 'teacher').cells)
+    public = set(comment_texts(_lesson_starters(entry).get(tryit_id, '')))
+    out = []
+    for group in groups:
+        if group.id != tryit_id:
+            continue
+        for cell in group.code:
+            if _tokenize_if_complete(cell.source) == starter:
+                out += [text for text in comment_texts(cell.source) if text not in public]
+    return list(dict.fromkeys(out))
 
 
 def lesson_tryit_ids(entry: Path) -> tuple[list[str], set[str], set[str]]:

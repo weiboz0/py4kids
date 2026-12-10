@@ -20,26 +20,38 @@ program written to read its input, the way a contest problem does.
 Budget: three lessons of 60–90 minutes. Ten concepts land here — the year's joint-heaviest introduction
 load — so each is taught as a short **worked-example ladder** (minimal → one twist → realistic, with a
 *Notice* line per rung). Every code cell adds **one** new idea. The lesson-count is advisory.
+Each concept closes with a boxed **Try-it** (2–5 minutes each, about 35 in all; ten in this unit).
+Five are quick single checks: Lunch Menu (`print`) and Pet Day Notice (string literals) check the exact
+output; Countdown in Order (running a program), Science Fair Sign (comments) and Rename the Vague
+Variables (naming) end in a short self-check list. The others run 10 cases.
+Students type the answer in the boxed cell and press Check on the site;
+the score counts toward that concept but never gates progress, so let a stuck student move on and
+revisit it. The older interactive cells, headed **Try it yourself**, are separate: real programs
+students run at home or with you live.
 
 - **Lesson 1 — Make Output Appear (run-program, print, comment, string-literal).**
   Open on the fact-card thread. `print(...)`; then the new **Printing several things** ladder:
   `print("Name:", "Maya")` (a comma adds a space) → `sep=" / "` → `end=""` (one cell, two prints on one
   line). Comments; quotes; the new **Special characters** ladder: `\n`, `\t`, `\"`, then a triple-quoted
   three-line picture. No input yet (Lesson 1 is exempt from the real-input rule).
+  Try-its (~12 min): Countdown in Order, Lunch Menu, Science Fair Sign, Pet Day Notice.
 - **Lesson 2 — Save Values (variable, naming, input).**
-  Assign values; choose clear names; then `input()` — the three "Try it yourself" cells are real programs
+  Assign values (the **Pet Card** Try-it); choose clear names (**Rename the Vague Variables**); then
+  `input()` — the three "Try it yourself" cells are real programs
   students run at home or with you live (e.g. `name = input("Name: ")`, then `print("Hello,", name)` —
   the comma form, because `+` comes in Lesson 3).
   Close the `input()` section with the **Welcome Reply** Try-it (~5 min): students read a name and print
   a fixed welcome line, then the name. On the site its Check runs 10 typed replies; in the notebook the
   cell is not run, so students try it as a program, the same way as the "Try it yourself" cells.
 - **Lesson 3 — Assemble the Card (string-concat, f-string, error-messages).**
-  `+`, then f-strings; the "real card" try-it cell reads two values and prints one f-string line.
-  Finish with the deliberate broken/fixed traceback cells and the **Final build**.
+  `+` (the **Username Maker** Try-it), then f-strings (**Library Reminder**); the "real card" Try it
+  yourself cell reads two values and prints one f-string line. Then the deliberate broken/fixed
+  traceback cells and **Repair the Snack Sign** (fix an unclosed `print(`), and the **Final build**.
 
-60-MINUTE CUT (any lesson): teach rungs 1–2 of each ladder live and leave the last rung as a "try it";
-the *Notice* lines let students self-serve it. In Lesson 1, `sep=`/`end=` and the triple-quoted picture
-are the natural "try it" rungs.
+60-MINUTE CUT (any lesson): teach rungs 1–2 of each ladder live and leave the last rung to self-serve;
+the *Notice* lines make that possible. In Lesson 1, `sep=`/`end=` and the triple-quoted picture are the
+natural self-serve rungs. Try-its go to homework first: Lesson 1's four, then Pet Card and
+Library Reminder; keep Repair the Snack Sign in class, next to the traceback cells.
 
 ## Exercises — core vs. More Practice vs. challenge
 

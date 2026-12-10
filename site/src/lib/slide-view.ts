@@ -88,7 +88,7 @@ export function renderSlideMarkdown(units: readonly MdUnit[], focusMath = false)
 }
 
 const LABELS: Partial<Record<BlockType, string>> = {
-  tryit: 'Try it',
+  tryit: 'Try it yourself',
   'error-demo': 'Error demo: this code stops with an error',
   'hang-demo': 'Hang demo: this code never finishes',
   'turtle-figure': 'Drawing',

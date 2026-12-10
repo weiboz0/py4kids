@@ -21,6 +21,7 @@ import {
 } from '../src/lib/slides';
 import type { Block, BlockType } from '../src/lib/types';
 import { makeEvent } from '../src/lib/progress';
+import { fakeBook } from './helpers/fake-book';
 import { lessonBlocks } from '../src/lib/lesson-blocks';
 
 let n = 0;
@@ -127,6 +128,12 @@ describe('buildSlides', () => {
     ]);
     expect(slides.map((s) => s.kind)).toEqual(['prose', 'prose', 'prose', 'code', 'prose', 'tryit', 'demo', 'figure', 'prose']);
     expect(slides[2]!.parts).toHaveLength(2);
+  });
+
+  it("labels an old `tryit` code slide 'Try it yourself'", () => {
+    const deck = slideDecks(fakeBook('demo', [], [{ id: 'unit-01-demo', blocks: [block('tryit', 'input()')] }]))[0]!;
+    const part = deck.slides.find((s) => s.kind === 'tryit')!.parts[0]!;
+    expect(part).toMatchObject({ kind: 'code', type: 'tryit', label: 'Try it yourself' });
   });
 
   it('packs up to max_words; a heading starts a slide and is not counted', () => {

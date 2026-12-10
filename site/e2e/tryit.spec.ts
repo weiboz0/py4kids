@@ -8,7 +8,11 @@
  * - **unit 6:** a turtle Try-it scores 10/10 with a correct drawing and lower with a wrong side;
  * - each 10/10 with the reference solution is the browser/export parity of its form (the export
  *   computed every case's hash from that same solution under CPython);
- * - axe on a lesson with a Try-it, in both themes, and no horizontal scroll at 360 px.
+ * - axe on a lesson with a Try-it, in both themes, and no horizontal scroll at 360 px;
+ * - **units 1, 2 and 4 (plan tryit-002 Phase D.3):** one case-backed Try-it per unit, in the
+ *   reading view, scores 10/10 with its reference solution and lower with a wrong answer: on units 1
+ *   and 2 a hard-coded answer (case 1's output); on unit 4 a loop that never stops (the reference
+ *   without its loop's step), whose timed-out cases score below 10/10.
  *
  * The Try-its arrive with plan tryit-001 Phase E (the pilot content). Until the exported bundle
  * carries them, each group is skipped. The reference solutions are read from the repo's
@@ -195,6 +199,83 @@ test.describe('unit 6: a turtle Try-it', () => {
     const verdict = await check(item);
     expect(verdict).toMatch(/^\d+\/10 cases passed/);
     expect(verdict).not.toBe(TEN);
+  });
+});
+
+/**
+ * Plan tryit-002 (units 1, 2 and 4). Unit 1's and unit 2's Try-it: the first case-backed one with
+ * given values that tryit-001 did not ship (so not `u01t01`), where a hard-coded answer is meaningful.
+ */
+const isNew = (f: Found) => !['u01t01'].includes(tryitId(f));
+const unit1Given = tryits('unit-01').find((f) => f.item.given !== undefined && isNew(f)) ?? null;
+const unit2Given = tryits('unit-02').find((f) => f.item.given !== undefined) ?? null;
+
+/**
+ * The reference without its `while` loop's step (`page = page + 1`), so the loop never stops, or
+ * null when it has no such step, or its loop prints (a never-ending print would flood the output
+ * instead of running out of time quietly).
+ */
+function neverStops(f: Found): string | null {
+  const lines = solution(f).split('\n');
+  const at = lines.findIndex((l) => /^\s*while\s+\w+\s*(<=|<|>=|>|!=)/.test(l));
+  if (at < 0) return null;
+  const name = /^\s*while\s+(\w+)/.exec(lines[at]!)![1]!;
+  const indent = (l: string) => l.length - l.trimStart().length;
+  let end = at + 1;
+  while (end < lines.length && (lines[end]!.trim() === '' || indent(lines[end]!) > indent(lines[at]!))) end++;
+  const body = lines.slice(at + 1, end);
+  if (body.some((l) => /\bprint\s*\(/.test(l))) return null;
+  const step = body.findIndex((l) => new RegExp(`^\\s*${name}\\s*=\\s*${name}\\s*\\+\\s*1\\s*$`).test(l));
+  if (step < 0) return null;
+  lines.splice(at + 1 + step, 1);
+  return lines.join('\n');
+}
+const unit4Loop =
+  tryits('unit-04').find((f) => {
+    try {
+      return neverStops(f) !== null;
+    } catch {
+      return false;
+    }
+  }) ?? null;
+
+for (const [unit, found, plan] of [
+  ['unit 1', unit1Given, 'a given-values Try-it beyond u01t01'],
+  ['unit 2', unit2Given, 'a given-values Try-it'],
+] as const) {
+  test.describe(`${unit}: a case-backed Try-it in the reading view (plan tryit-002)`, () => {
+    test.skip(found === null, `needs ${unit}'s Try-its: ${plan} (plan tryit-002 Phase A)`);
+
+    test('the reference scores 10/10, and a hard-coded answer lower', async ({ page }) => {
+      const item = await openTryit(page, found!);
+      await setCode(page, item, solution(found!));
+      expect(await check(item)).toBe(TEN);
+      expect(await caseRows(item)).toHaveLength(10);
+      await setCode(page, item, hardCoded(found!));
+      const verdict = await check(item);
+      expect(verdict).toMatch(/^\d+\/10 cases passed/);
+      expect(verdict).not.toBe(TEN);
+    });
+  });
+}
+
+test.describe('unit 4: a loop Try-it in the reading view (plan tryit-002)', () => {
+  test.skip(unit4Loop === null, 'needs a unit-4 while-loop Try-it (plan tryit-002 Phase A)');
+
+  test('the reference scores 10/10, and a loop that never stops scores lower', async ({ page }) => {
+    // Every case whose loop runs never ends: each one runs until its budget, then the next starts.
+    test.setTimeout(300_000);
+    const item = await openTryit(page, unit4Loop!);
+    await setCode(page, item, solution(unit4Loop!));
+    expect(await check(item)).toBe(TEN);
+    const wrong = neverStops(unit4Loop!)!;
+    await setCode(page, item, wrong);
+    const verdict = await check(item, 280_000);
+    expect(verdict).toMatch(/^\d+\/10 cases passed/);
+    expect(verdict).not.toBe(TEN);
+    const rows = await caseRows(item);
+    expect(rows).toHaveLength(10);
+    expect(rows.some((r) => /your code ran out of time$/.test(r))).toBe(true);
   });
 });
 

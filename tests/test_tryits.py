@@ -567,6 +567,59 @@ def test_the_lesson_one_exception_covers_only_its_concepts(root):
     assert any("Try-it u01t1: its starter u1l06 uses string-literal" in f for f in found), found
 
 
+COUNTER = "i = 0\nwhile i < 3:\n    i = i + 1\n"
+
+
+def _loop_counter_fixture(root: Path, marker_cell: str, solution_head: str) -> None:
+    """Register `loop-counter`, `while-loop` and `accumulator`; open the first two at
+    `marker_cell` of unit 2 (with `if-statement` at u2l03, `elif-else` at u2l07); and prefix
+    u02t1's solution with `solution_head`. `accumulator` is never taught."""
+    path = root / BOOK / "curriculum" / "concepts.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["concepts"] += [{"id": c, "name": c, "category": "x"}
+                         for c in ("loop-counter", "while-loop", "accumulator")]
+    path.write_text(yaml.safe_dump(data))
+    manifest = unit_dir(root, U2) / "manifest.yaml"
+    data = yaml.safe_load(manifest.read_text())
+    data["concepts"]["introduces"] += ["loop-counter", "while-loop"]
+    manifest.write_text(yaml.safe_dump(data))
+
+    def lesson(cells):
+        teaches = cell(cells, marker_cell).metadata["teaches"]
+        teaches += ["loop-counter", "while-loop"]
+    edit_nb(root, U2, "lesson.ipynb", lesson)
+    edit_nb(root, U2, "lesson-solutions.ipynb", lambda cells: cell(cells, "u2s02").update(
+        source=solution_head + HOT))
+
+
+def test_an_exact_counter_after_the_loop_counter_marker_is_not_accumulator(root):
+    """Plan tryit-002 Phase 0: `i = i + 1` is the K2 exact counter, so where `loop-counter` is
+    already taught it does not count as `accumulator` in Try-it closure."""
+    _loop_counter_fixture(root, "u2l03", COUNTER)
+    assert teaching_fails(root, U2) == []
+
+
+@pytest.mark.parametrize("head", [
+    "i = 0\nwhile i < 3:\n    i += 1\n",
+    "total = 0\nx = 2\ntotal = total + x\n",
+    COUNTER + "total = 0\nx = 2\ntotal = total + x\n",
+], ids=["augmented", "accumulator", "counter-and-accumulator"])
+def test_other_read_modify_writes_stay_accumulator(root, head):
+    """Only exact counters are exempt, and only when every read-modify-write is one."""
+    _loop_counter_fixture(root, "u2l03", head)
+    found = teaching_fails(root, U2)
+    assert any("Try-it u02t1: its lesson-solutions.ipynb cell u2s02 uses accumulator" in f
+               for f in found), found
+
+
+def test_an_exact_counter_before_the_loop_counter_marker_is_accumulator(root):
+    """Before `loop-counter`'s marker the exact counter gets no exemption."""
+    _loop_counter_fixture(root, "u2l07", "i = 0\ni = i + 1\n")
+    found = teaching_fails(root, U2)
+    assert any("Try-it u02t1: its lesson-solutions.ipynb cell u2s02 uses accumulator" in f
+               for f in found), found
+
+
 def test_stdin_is_exact_an_input_try_it_needs_the_stdin_form(root):
     edit_cases(root, U1, lambda d: d["try-its"]["u01t2"].update(concept="variable"))
     found = teaching_fails(root, U1)
