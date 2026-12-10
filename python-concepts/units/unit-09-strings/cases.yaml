@@ -1,0 +1,356 @@
+# Unit 9 test cases (design 015 D1-D3; plan cases-004 Phase B).
+# Every entry is the expression form: each case is an `expr` evaluated after the student's code;
+# its value and the stdout it prints are checked. No function reads a module global, so no case
+# needs a `setup`. Exactly 10 distinct cases per entry; case 1 is the worked sample's first call.
+# Cases cover every branch and boundary, inside each exercise's stated domain (plan cases-004
+# companion section 4). All 29 exercises are case-able.
+complete: true
+exercises:
+  1:   # Badge Line: names nonempty, len(code) >= 5; the shortest code (5), longer codes, digits, lowercase
+    cases:
+      - {expr: "badge_line(\"Mira\", \"Stone\", \"AX742Q\")"}
+      - {expr: "badge_line(\"Leo\", \"Park\", \"ZZcat9\")"}
+      - {expr: "badge_line(\"Nia\", \"Young\", \"12SUN\")"}
+      - {expr: "badge_line(\"a\", \"b\", \"xxxxx\")"}
+      - {expr: "badge_line(\"Ann\", \"Lee\", \"ABCDEFGHIJ\")"}
+      - {expr: "badge_line(\"ann\", \"lee\", \"ab1234\")"}
+      - {expr: "badge_line(\"Q\", \"R\", \"99XYZ\")"}
+      - {expr: "badge_line(\"Z\", \"Q\", \"00000\")"}
+      - {expr: "badge_line(\"Ann\", \"Lee\", \"1234567\")"}
+      - {expr: "badge_line(\"Bo\", \"Diaz\", \"a b c d\")"}
+  2:   # Clean a Route Label: underscores only between words, spaces only; no underscore, padded ends, already uppercase
+    cases:
+      - {expr: "clean_route(\"  north_gate \")"}
+      - {expr: "clean_route(\"moon_base\")"}
+      - {expr: "clean_route(\"  red_fox_2  \")"}
+      - {expr: "clean_route(\"a_b\")"}
+      - {expr: "clean_route(\"  x_y_z  \")"}
+      - {expr: "clean_route(\"  plain  \")"}
+      - {expr: "clean_route(\"already UPPER\")"}
+      - {expr: "clean_route(\"one_two_three_four\")"}
+      - {expr: "clean_route(\"solo\")"}
+      - {expr: "clean_route(\"Mixed_Case_road\")"}
+  3:   # Palindrome Gate: empty and one character (loop skipped), even and odd lengths, mismatch at the ends and in the middle
+    cases:
+      - {expr: "is_palindrome(\"Taco cat\")"}
+      - {expr: "is_palindrome(\"python\")"}
+      - {expr: "is_palindrome(\"Level\")"}
+      - {expr: "is_palindrome(\"\")"}
+      - {expr: "is_palindrome(\"a\")"}
+      - {expr: "is_palindrome(\"ab\")"}
+      - {expr: "is_palindrome(\"abca\")"}
+      - {expr: "is_palindrome(\"Never odd or even\")"}
+      - {expr: "is_palindrome(\"nurses run\")"}
+      - {expr: "is_palindrome(\"Abba x\")"}
+  4:   # Classify a Character: ch is one character; vowel, consonant and other, upper and lower case, space and punctuation
+    cases:
+      - {expr: "classify_char(\"U\")"}
+      - {expr: "classify_char(\"m\")"}
+      - {expr: "classify_char(\"7\")"}
+      - {expr: "classify_char(\"a\")"}
+      - {expr: "classify_char(\"E\")"}
+      - {expr: "classify_char(\"z\")"}
+      - {expr: "classify_char(\"Q\")"}
+      - {expr: "classify_char(\" \")"}
+      - {expr: "classify_char(\"!\")"}
+      - {expr: "classify_char(\"y\")"}
+  5:   # Mask the Vowels: empty text, all vowels in both cases, no vowels, punctuation and digits kept
+    cases:
+      - {expr: "mask_vowels(\"Rocket\")"}
+      - {expr: "mask_vowels(\"SKY\")"}
+      - {expr: "mask_vowels(\"A-OK!\")"}
+      - {expr: "mask_vowels(\"\")"}
+      - {expr: "mask_vowels(\"aeiou\")"}
+      - {expr: "mask_vowels(\"AEIOU xyz\")"}
+      - {expr: "mask_vowels(\"Hello, World\")"}
+      - {expr: "mask_vowels(\"b\")"}
+      - {expr: "mask_vowels(\"queue\")"}
+      - {expr: "mask_vowels(\"123\")"}
+  6:   # First Matching Position: ch is one character; first, middle and last positions, missing, empty text, case-sensitive
+    cases:
+      - {expr: "position(\"banana\", \"n\")"}
+      - {expr: "position(\"cocoa\", \"o\")"}
+      - {expr: "position(\"planet\", \"x\")"}
+      - {expr: "position(\"\", \"a\")"}
+      - {expr: "position(\"a\", \"a\")"}
+      - {expr: "position(\"abc\", \"c\")"}
+      - {expr: "position(\"aaa\", \"a\")"}
+      - {expr: "position(\"Abc\", \"a\")"}
+      - {expr: "position(\"hello world\", \" \")"}
+      - {expr: "position(\"xyz\", \"Z\")"}
+  7:   # Alphabet Scan Report: count_char (ch one character, case-sensitive, empty, none); the printed table (None returned) for mixed case, empty and pangram text
+    cases:
+      - {expr: "count_char(\"pepper\", \"p\")"}
+      - {expr: "count_char(\"pepper\", \"z\")"}
+      - {expr: "print_alphabet_scan(\"Bee\")"}
+      - {expr: "print_alphabet_scan(\"\")"}
+      - {expr: "print_alphabet_scan(\"Zebra Quiz\")"}
+      - {expr: "print_alphabet_scan(\"aaa\")"}
+      - {expr: "count_char(\"Pepper\", \"p\")"}
+      - {expr: "count_char(\"\", \"a\")"}
+      - {expr: "print_alphabet_scan(\"The quick brown fox jumps over the lazy dog\")"}
+      - {expr: "count_char(\"mississippi\", \"s\")"}
+  8:   # Word Count: empty and all-space lines (0), one word, repeated and tab whitespace, punctuation kept in words
+    cases:
+      - {expr: "word_count(\"rockets need fuel to fly\")"}
+      - {expr: "word_count(\"\")"}
+      - {expr: "word_count(\"one\")"}
+      - {expr: "word_count(\"  spaced   out  \")"}
+      - {expr: "word_count(\"a b c d e f g h\")"}
+      - {expr: "word_count(\"tab\\tsep\")"}
+      - {expr: "word_count(\"Hello, world!\")"}
+      - {expr: "word_count(\"x\")"}
+      - {expr: "word_count(\"two words\")"}
+      - {expr: "word_count(\"  \")"}
+  9:   # Initials: empty line, one word, extra spaces, already capitalised, one-letter words
+    cases:
+      - {expr: "initials(\"grace brewster hopper\")"}
+      - {expr: "initials(\"ada\")"}
+      - {expr: "initials(\"\")"}
+      - {expr: "initials(\"alan mathison turing\")"}
+      - {expr: "initials(\"  bob  smith \")"}
+      - {expr: "initials(\"Mary Jane\")"}
+      - {expr: "initials(\"x y z\")"}
+      - {expr: "initials(\"lowercase\")"}
+      - {expr: "initials(\"a b\")"}
+      - {expr: "initials(\"jo e\")"}
+  10:   # Valid PIN: plain keyboard characters; lengths 0, 3, 4 and 5; digits, a letter, a minus sign, a space
+    cases:
+      - {expr: "is_valid_pin(\"4071\")"}
+      - {expr: "is_valid_pin(\"40a1\")"}
+      - {expr: "is_valid_pin(\"407\")"}
+      - {expr: "is_valid_pin(\"0000\")"}
+      - {expr: "is_valid_pin(\"12345\")"}
+      - {expr: "is_valid_pin(\"\")"}
+      - {expr: "is_valid_pin(\"-123\")"}
+      - {expr: "is_valid_pin(\"9999\")"}
+      - {expr: "is_valid_pin(\"12 4\")"}
+      - {expr: "is_valid_pin(\"abcd\")"}
+  11:   # Longest Word: empty line, one word, ties keep the first, the longest first, middle and last
+    cases:
+      - {expr: "longest_word(\"nova rover launch pad\")"}
+      - {expr: "longest_word(\"\")"}
+      - {expr: "longest_word(\"a\")"}
+      - {expr: "longest_word(\"tie tie\")"}
+      - {expr: "longest_word(\"ab abc abd\")"}
+      - {expr: "longest_word(\"one three\")"}
+      - {expr: "longest_word(\"short longest mid\")"}
+      - {expr: "longest_word(\"  x  \")"}
+      - {expr: "longest_word(\"aa bb c\")"}
+      - {expr: "longest_word(\"zzz zz z\")"}
+  12:   # Sentence Palindrome: empty and one character, mixed case, spaces in different places, near misses
+    cases:
+      - {expr: "is_sentence_palindrome(\"Was it a car or a cat I saw\")"}
+      - {expr: "is_sentence_palindrome(\"hello\")"}
+      - {expr: "is_sentence_palindrome(\"\")"}
+      - {expr: "is_sentence_palindrome(\"A\")"}
+      - {expr: "is_sentence_palindrome(\"Never odd or even\")"}
+      - {expr: "is_sentence_palindrome(\"ab\")"}
+      - {expr: "is_sentence_palindrome(\"Step on no pets\")"}
+      - {expr: "is_sentence_palindrome(\"abc cba\")"}
+      - {expr: "is_sentence_palindrome(\"Abc\")"}
+      - {expr: "is_sentence_palindrome(\"race car\")"}
+  13:   # Run-Length Encoding: the empty string, one character, no runs, one long run, a character returning after another
+    cases:
+      - {expr: "rle(\"aaabcc\")"}
+      - {expr: "rle(\"\")"}
+      - {expr: "rle(\"a\")"}
+      - {expr: "rle(\"abc\")"}
+      - {expr: "rle(\"aaaa\")"}
+      - {expr: "rle(\"aabbaa\")"}
+      - {expr: "rle(\"zzzzzzzzzzzz\")"}
+      - {expr: "rle(\"ab\")"}
+      - {expr: "rle(\"  \")"}
+      - {expr: "rle(\"1122\")"}
+  14:   # Atbash Cipher: both alphabet ends and the middle (m, n), capitals, digits and punctuation unchanged, empty
+    cases:
+      - {expr: "atbash(\"abc xyz!\")"}
+      - {expr: "atbash(\"Abc!\")"}
+      - {expr: "atbash(\"\")"}
+      - {expr: "atbash(\"m\")"}
+      - {expr: "atbash(\"n\")"}
+      - {expr: "atbash(\"hello\")"}
+      - {expr: "atbash(\"ABC\")"}
+      - {expr: "atbash(\"a1z\")"}
+      - {expr: "atbash(\"wizard\")"}
+      - {expr: "atbash(\"the end.\")"}
+  15:   # File Type: all three branches; .py.txt and .txt.py (only the end counts), no dot, upper case, a near-miss ending
+    cases:
+      - {expr: "file_type(\"game.py\")"}
+      - {expr: "file_type(\"notes.txt\")"}
+      - {expr: "file_type(\"image.png\")"}
+      - {expr: "file_type(\"py\")"}
+      - {expr: "file_type(\"a.py.txt\")"}
+      - {expr: "file_type(\"x.txt.py\")"}
+      - {expr: "file_type(\".py\")"}
+      - {expr: "file_type(\"README\")"}
+      - {expr: "file_type(\"a.PY\")"}
+      - {expr: "file_type(\"notes.text\")"}
+  16:   # Word Triangle: len 1 (no newline), len 2 and longer (the row separator), spaces and digits
+    cases:
+      - {expr: "word_triangle(\"CODE\")"}
+      - {expr: "word_triangle(\"A\")"}
+      - {expr: "word_triangle(\"AB\")"}
+      - {expr: "word_triangle(\"hello\")"}
+      - {expr: "word_triangle(\"xy\")"}
+      - {expr: "word_triangle(\"Python\")"}
+      - {expr: "word_triangle(\"123\")"}
+      - {expr: "word_triangle(\"ab cd\")"}
+      - {expr: "word_triangle(\"zzz\")"}
+      - {expr: "word_triangle(\"Go!\")"}
+  17:   # Center Text: width >= len(text); even and odd spare space, no spare space, empty text
+    cases:
+      - {expr: "center_text(\"gnat\", 10)"}
+      - {expr: "center_text(\"gnat\", 9)"}
+      - {expr: "center_text(\"gnat\", 4)"}
+      - {expr: "center_text(\"gnat\", 5)"}
+      - {expr: "center_text(\"\", 3)"}
+      - {expr: "center_text(\"a\", 1)"}
+      - {expr: "center_text(\"hi\", 7)"}
+      - {expr: "center_text(\"title\", 12)"}
+      - {expr: "center_text(\"x\", 2)"}
+      - {expr: "center_text(\"odd\", 8)"}
+  18:   # Letter Spacer: empty and one character (no dash), spaces and digits joined too
+    cases:
+      - {expr: "spaced(\"ROBOT\")"}
+      - {expr: "spaced(\"\")"}
+      - {expr: "spaced(\"a\")"}
+      - {expr: "spaced(\"ab\")"}
+      - {expr: "spaced(\"hello world\")"}
+      - {expr: "spaced(\"123\")"}
+      - {expr: "spaced(\"--\")"}
+      - {expr: "spaced(\"Py\")"}
+      - {expr: "spaced(\"xyz\")"}
+      - {expr: "spaced(\"A B\")"}
+  19:   # Rotate Left: nonempty; one character (unchanged), two characters, repeated letters, a space
+    cases:
+      - {expr: "rotate_left(\"nova\")"}
+      - {expr: "rotate_left(\"a\")"}
+      - {expr: "rotate_left(\"ab\")"}
+      - {expr: "rotate_left(\"hello\")"}
+      - {expr: "rotate_left(\"zz\")"}
+      - {expr: "rotate_left(\"Python\")"}
+      - {expr: "rotate_left(\"123\")"}
+      - {expr: "rotate_left(\"x y\")"}
+      - {expr: "rotate_left(\"ba\")"}
+      - {expr: "rotate_left(\"abcde\")"}
+  20:   # Ends of a Word: 1 <= k <= len(word); k = 1, k = len(word), the one-letter word
+    cases:
+      - {expr: "ends(\"telescope\", 3)"}
+      - {expr: "ends(\"a\", 1)"}
+      - {expr: "ends(\"ab\", 1)"}
+      - {expr: "ends(\"ab\", 2)"}
+      - {expr: "ends(\"hello\", 5)"}
+      - {expr: "ends(\"planet\", 2)"}
+      - {expr: "ends(\"xyzw\", 3)"}
+      - {expr: "ends(\"rocket\", 1)"}
+      - {expr: "ends(\"mississippi\", 4)"}
+      - {expr: "ends(\"cat\", 3)"}
+  21:   # Spam Check: each warning word alone and both, any case, inside longer words, neither, empty
+    cases:
+      - {expr: "is_spammy(\"You WIN a prize\")"}
+      - {expr: "is_spammy(\"See you at noon\")"}
+      - {expr: "is_spammy(\"FREE\")"}
+      - {expr: "is_spammy(\"free win\")"}
+      - {expr: "is_spammy(\"window\")"}
+      - {expr: "is_spammy(\"freedom\")"}
+      - {expr: "is_spammy(\"\")"}
+      - {expr: "is_spammy(\"winter is here\")"}
+      - {expr: "is_spammy(\"Fre e\")"}
+      - {expr: "is_spammy(\"no spam\")"}
+  22:   # Common Letters: none shared, empty words, repeats kept once, first-word order, case-sensitive
+    cases:
+      - {expr: "common_letters(\"thunder\", \"under\")"}
+      - {expr: "common_letters(\"abc\", \"xyz\")"}
+      - {expr: "common_letters(\"\", \"\")"}
+      - {expr: "common_letters(\"aabb\", \"ab\")"}
+      - {expr: "common_letters(\"hello\", \"world\")"}
+      - {expr: "common_letters(\"abc\", \"cba\")"}
+      - {expr: "common_letters(\"x\", \"\")"}
+      - {expr: "common_letters(\"banana\", \"nab\")"}
+      - {expr: "common_letters(\"Aa\", \"a\")"}
+      - {expr: "common_letters(\"same\", \"same\")"}
+  23:   # Word Box: len >= 2; len 2 (no inside rows), len 3 (one), longer words
+    cases:
+      - {expr: "word_box(\"CODE\")"}
+      - {expr: "word_box(\"AB\")"}
+      - {expr: "word_box(\"ABC\")"}
+      - {expr: "word_box(\"HELLO\")"}
+      - {expr: "word_box(\"xy\")"}
+      - {expr: "word_box(\"racecar\")"}
+      - {expr: "word_box(\"abcd\")"}
+      - {expr: "word_box(\"abcdef\")"}
+      - {expr: "word_box(\"zzz\")"}
+      - {expr: "word_box(\"PY\")"}
+  24:   # First Vowel: none, empty, first, middle and last positions, an upper-case vowel
+    cases:
+      - {expr: "first_vowel(\"rhythm and blues\")"}
+      - {expr: "first_vowel(\"rhythm\")"}
+      - {expr: "first_vowel(\"\")"}
+      - {expr: "first_vowel(\"a\")"}
+      - {expr: "first_vowel(\"E\")"}
+      - {expr: "first_vowel(\"xyz\")"}
+      - {expr: "first_vowel(\"bcdO\")"}
+      - {expr: "first_vowel(\"Sky high\")"}
+      - {expr: "first_vowel(\"12a\")"}
+      - {expr: "first_vowel(\"why oh\")"}
+  25:   # Has a Digit: none, empty, digit first, middle and last, punctuation is not a digit
+    cases:
+      - {expr: "has_digit(\"launch42\")"}
+      - {expr: "has_digit(\"nova\")"}
+      - {expr: "has_digit(\"\")"}
+      - {expr: "has_digit(\"7\")"}
+      - {expr: "has_digit(\"abc1\")"}
+      - {expr: "has_digit(\"a b c\")"}
+      - {expr: "has_digit(\"x9y\")"}
+      - {expr: "has_digit(\"!!!\")"}
+      - {expr: "has_digit(\"one\")"}
+      - {expr: "has_digit(\"2b\")"}
+  26:   # Alternating Case: empty and one character, even and odd lengths, spaces and digits keep their positions
+    cases:
+      - {expr: "alternating_case(\"python\")"}
+      - {expr: "alternating_case(\"moon base\")"}
+      - {expr: "alternating_case(\"A1b2!\")"}
+      - {expr: "alternating_case(\"\")"}
+      - {expr: "alternating_case(\"a\")"}
+      - {expr: "alternating_case(\"AB\")"}
+      - {expr: "alternating_case(\"HELLO\")"}
+      - {expr: "alternating_case(\"x y z\")"}
+      - {expr: "alternating_case(\"aBcDeF\")"}
+      - {expr: "alternating_case(\"12345\")"}
+  27:   # Caesar Shift: k >= 0; position found and not found (the alphabet literal), k = 0, 26 and 52, wrap past z, non-letters kept
+    cases:
+      - {expr: "position(\"abcdefghijklmnopqrstuvwxyz\", \"q\")"}
+      - {expr: "shift(\"Code 9!\", 2)"}
+      - {expr: "shift(\"XYZ\", 3)"}
+      - {expr: "shift(\"stay\", 0)"}
+      - {expr: "position(\"abcdefghijklmnopqrstuvwxyz\", \"!\")"}
+      - {expr: "shift(\"abc\", 26)"}
+      - {expr: "shift(\"hello\", 13)"}
+      - {expr: "shift(\"\", 5)"}
+      - {expr: "shift(\"z\", 1)"}
+      - {expr: "shift(\"Hi!\", 52)"}
+  28:   # Word Wrap: width >= 1; empty line, one word, three or more lines, a word longer than width, exact fit, extra spaces
+    cases:
+      - {expr: "wrap(\"the quick brown fox jumps\", 10)"}
+      - {expr: "wrap(\"\", 5)"}
+      - {expr: "wrap(\"one\", 10)"}
+      - {expr: "wrap(\"a b c d\", 1)"}
+      - {expr: "wrap(\"supercalifragilistic is long\", 5)"}
+      - {expr: "wrap(\"aa bb cc\", 5)"}
+      - {expr: "wrap(\"aa bb\", 5)"}
+      - {expr: "wrap(\"x\", 1)"}
+      - {expr: "wrap(\"one two three four five six\", 9)"}
+      - {expr: "wrap(\"  spaced   words  \", 6)"}
+  29:   # Safe Number: plain keyboard characters; digits, leading zeros, a minus sign, a decimal point, a space, empty
+    cases:
+      - {expr: "to_number(\"42\")"}
+      - {expr: "to_number(\"4x\")"}
+      - {expr: "to_number(\"-3\")"}
+      - {expr: "to_number(\"0\")"}
+      - {expr: "to_number(\"007\")"}
+      - {expr: "to_number(\"\")"}
+      - {expr: "to_number(\"123456\")"}
+      - {expr: "to_number(\"4.5\")"}
+      - {expr: "to_number(\" 7\")"}
+      - {expr: "to_number(\"99\")"}
