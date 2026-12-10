@@ -1,6 +1,6 @@
 /**
  * Plan 105 Phase F smoke test against the deployed origins: headers and isolation, a lesson run,
- * an expected-output check, a fixtures check, the offline download, and the alias redirect.
+ * a ten-case expected-output check, a fixtures check, the offline download, and the alias redirect.
  */
 import { expect, test } from '@playwright/test';
 import { BASE_URL, RUNNER_URL } from '../e2e/helpers/env';
@@ -30,11 +30,13 @@ test('the deployed site: isolation, a lesson run, two checks, an offline downloa
   await holder.locator('[data-lesson-run]').click();
   await expect(holder.locator('[data-lesson-run]')).toBeEnabled({ timeout: 120_000 });
 
-  // An expected-output check (a real tab passes).
+  // An expected-output check with ten cases (plan cases-002): the poem's lines are givens and a
+  // real tab passes every case.
   const output = findItem((f) => f.item.key === 'python-concepts/unit-01-output-and-variables/exercises/u01e14a', 'u01e14a');
+  expect(output.item.given?.names).toEqual(['first_line', 'second_line', 'ending']);
   let item = await open(page, output);
-  await setCode(page, item, '# Print the poem.\npoem = "Sun comes up\\nBirds sing\\n\\tThe end"\nprint(poem)\n');
-  expect(await check(item)).toBe('Passed.');
+  await setCode(page, item, '# Print the poem.\npoem = first_line + "\\n" + second_line + "\\n\\t" + ending\nprint(poem)\n');
+  expect(await check(item)).toBe('10/10 cases passed (100%).');
 
   // A fixtures check (usaco), every case in a fresh Python worker.
   const fixtures = findItem((f) => f.book === 'usaco-bronze' && f.item.check.kind === 'fixtures' && f.item.check.cases.length >= 2, 'a usaco item');
@@ -53,5 +55,8 @@ test('the deployed site: isolation, a lesson run, two checks, an offline downloa
   expect(alias.status()).toBe(301);
   expect(alias.headers()['location']).toBe(`${BASE_URL}/python-projects/`);
 
-  expect(errors.filter((e) => !/release\.json/.test(e))).toEqual([]);
+  // Cloudflare injects its Web Analytics beacon into served pages; the site's CSP blocks it (the
+  // author chose to ignore it, 2026-12-08). Only that blocked load is ignored, nothing else.
+  const ignored = [/release\.json/, /Loading the script 'https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\/[^']*' violates the following Content Security Policy/];
+  expect(errors.filter((e) => !ignored.some((re) => re.test(e)))).toEqual([]);
 });
