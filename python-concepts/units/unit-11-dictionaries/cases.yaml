@@ -1,0 +1,334 @@
+# Unit 11 test cases (design 015 D1-D3; plan cases-005 Phase B).
+# Every entry is the expression form: each case is an `expr` (with a `setup` that binds the
+# dictionary it observes) evaluated after the student's code; its value and the stdout it prints
+# are checked. Exactly 10 distinct cases per entry; case 1 is the worked sample's first call.
+# A returned dictionary's key order is never observed (results are compared with sorted keys).
+# Functions that must leave their input unchanged (2, 20) or build a new dictionary (11, 18) are
+# observed as `(f(d), d)` on an input the wrong in-place version would change; 7, 22 and 28 have
+# one such input-preservation case. Exercise 21 is a predict item.
+complete: true
+exercises:
+  1:   # Planet Day Lookup: planet is one of the three keys; days 0, 1 and larger, for every key
+    cases:
+      - {expr: "day_hours(\"Earth\", 1)"}
+      - {expr: "day_hours(\"Mars\", 2)"}
+      - {expr: "day_hours(\"Mercury\", 1)"}
+      - {expr: "day_hours(\"Earth\", 0)"}
+      - {expr: "day_hours(\"Mars\", 1)"}
+      - {expr: "day_hours(\"Mercury\", 3)"}
+      - {expr: "day_hours(\"Earth\", 7)"}
+      - {expr: "day_hours(\"Mars\", 10)"}
+      - {expr: "day_hours(\"Mercury\", 0)"}
+      - {expr: "day_hours(\"Earth\", 365)"}
+  2:   # Safe Snack Count: present and missing keys, a zero-valued key, case-sensitive names; two cases observe the dictionary is unchanged (one with a missing key)
+    cases:
+      - {expr: "snack_count({\"apple\": 5, \"cracker\": 8}, \"apple\")"}
+      - {expr: "snack_count({\"apple\": 5, \"cracker\": 8}, \"banana\")"}
+      - {expr: "snack_count({}, \"cracker\")"}
+      - {expr: "snack_count({\"a\": 0}, \"a\")"}
+      - {expr: "snack_count({\"a\": 1}, \"A\")"}
+      - {expr: "snack_count({\"x\": 2, \"y\": 3}, \"y\")"}
+      - {expr: "snack_count({\"k\": -1}, \"k\")"}
+      - {expr: "snack_count({\"p\": 4}, \"\")"}
+      - {setup: "d = {\"chips\": 6, \"nuts\": 2}", expr: "(snack_count(d, \"pretzel\"), d)"}
+      - {setup: "d = {\"chips\": 6, \"nuts\": 2}", expr: "(snack_count(d, \"nuts\"), d)"}
+  3:   # Supply Total: empty (0), one bin, zeros, a negative, several bins
+    cases:
+      - {expr: "total_supplies({\"pens\": 9, \"paper\": 20, \"tape\": 2})"}
+      - {expr: "total_supplies({\"clips\": 7})"}
+      - {expr: "total_supplies({})"}
+      - {expr: "total_supplies({\"a\": 0})"}
+      - {expr: "total_supplies({\"a\": 1, \"b\": 1})"}
+      - {expr: "total_supplies({\"x\": 100, \"y\": -5})"}
+      - {expr: "total_supplies({\"p\": 3, \"q\": 4, \"r\": 5, \"s\": 6})"}
+      - {expr: "total_supplies({\"z\": 42})"}
+      - {expr: "total_supplies({\"a\": 0, \"b\": 0})"}
+      - {expr: "total_supplies({\"m\": 7, \"n\": 13})"}
+  4:   # Busiest Station: non-empty, counts >= 0; one key, all zeros, winner first/middle/last, ties keep the first
+    cases:
+      - {expr: "busiest_station({\"Oak\": 12, \"Pine\": 19, \"Elm\": 8})"}
+      - {expr: "busiest_station({\"North\": 4})"}
+      - {expr: "busiest_station({\"Red\": 7, \"Blue\": 7, \"Gold\": 3})"}
+      - {expr: "busiest_station({\"A\": 0})"}
+      - {expr: "busiest_station({\"A\": 0, \"B\": 0})"}
+      - {expr: "busiest_station({\"A\": 1, \"B\": 2, \"C\": 3})"}
+      - {expr: "busiest_station({\"A\": 3, \"B\": 2, \"C\": 1})"}
+      - {expr: "busiest_station({\"A\": 5, \"B\": 9, \"C\": 9})"}
+      - {expr: "busiest_station({\"X\": 2, \"Y\": 8, \"Z\": 8, \"W\": 1})"}
+      - {expr: "busiest_station({\"P\": 10, \"Q\": 11})"}
+  5:   # Case-Folding Word Tally: empty, one word, mixed case folding to one key, the empty word
+    cases:
+      - {expr: "word_counts([\"Cloud\", \"rain\", \"cloud\"])"}
+      - {expr: "word_counts([\"GO\", \"go\", \"Go\", \"stop\"])"}
+      - {expr: "word_counts([])"}
+      - {expr: "word_counts([\"a\"])"}
+      - {expr: "word_counts([\"A\", \"a\", \"b\", \"B\", \"b\"])"}
+      - {expr: "word_counts([\"Hi\", \"hI\"])"}
+      - {expr: "word_counts([\"x\", \"y\", \"z\"])"}
+      - {expr: "word_counts([\"Dog\", \"CAT\", \"dog\", \"cat\", \"Dog\"])"}
+      - {expr: "word_counts([\"\"])"}
+      - {expr: "word_counts([\"MiXeD\"])"}
+  6:   # First-Letter Shelves: non-empty words; empty list, one word, one shelf, case-sensitive letters, in-group order
+    cases:
+      - {expr: "shelve_by_first([\"cat\", \"crow\", \"dog\", \"camel\"])"}
+      - {expr: "shelve_by_first([\"sun\", \"moon\", \"star\"])"}
+      - {expr: "shelve_by_first([])"}
+      - {expr: "shelve_by_first([\"a\"])"}
+      - {expr: "shelve_by_first([\"ab\", \"ac\", \"ad\"])"}
+      - {expr: "shelve_by_first([\"Apple\", \"apple\"])"}
+      - {expr: "shelve_by_first([\"b\", \"a\", \"b\"])"}
+      - {expr: "shelve_by_first([\"x1\", \"y2\", \"x3\", \"y4\"])"}
+      - {expr: "shelve_by_first([\"zebra\"])"}
+      - {expr: "shelve_by_first([\"one\", \"two\", \"three\", \"four\"])"}
+  7:   # Sorted Score Board: unique scores; empty, one player, negatives, already sorted and reversed; one case observes the dictionary is unchanged
+    cases:
+      - {expr: "score_board({\"Mia\": 14, \"Leo\": 9, \"Zoe\": 18})"}
+      - {expr: "score_board({\"Ivy\": 3, \"Kai\": 11})"}
+      - {expr: "score_board({})"}
+      - {expr: "score_board({\"A\": -1})"}
+      - {expr: "score_board({\"A\": 2, \"B\": 1})"}
+      - {expr: "score_board({\"Z\": 0, \"Y\": 5, \"X\": 3})"}
+      - {expr: "score_board({\"A\": 100, \"B\": 10, \"C\": 1})"}
+      - {expr: "score_board({\"Ana\": 7})"}
+      - {expr: "score_board({\"P\": 4, \"Q\": -4})"}
+      - {setup: "s = {\"Zed\": 30, \"Amy\": 10, \"Bo\": 20}", expr: "(score_board(s), s)"}
+  8:   # Morse Encoder: letters from the table only; empty message, single letters, repeats, all six letters
+    cases:
+      - {expr: "to_morse(\"NOTE\")"}
+      - {expr: "to_morse(\"SOS\")"}
+      - {expr: "to_morse(\"\")"}
+      - {expr: "to_morse(\"A\")"}
+      - {expr: "to_morse(\"E\")"}
+      - {expr: "to_morse(\"TEN\")"}
+      - {expr: "to_morse(\"NEAT\")"}
+      - {expr: "to_morse(\"STONE\")"}
+      - {expr: "to_morse(\"AAA\")"}
+      - {expr: "to_morse(\"OASES\")"}
+  9:   # Roman Numeral Value: valid numerals over IVXLC; one symbol (last-position branch), subtractions, ordinary additions
+    cases:
+      - {expr: "roman_to_int(\"XLII\")"}
+      - {expr: "roman_to_int(\"LXIX\")"}
+      - {expr: "roman_to_int(\"I\")"}
+      - {expr: "roman_to_int(\"IV\")"}
+      - {expr: "roman_to_int(\"IX\")"}
+      - {expr: "roman_to_int(\"XL\")"}
+      - {expr: "roman_to_int(\"XC\")"}
+      - {expr: "roman_to_int(\"CXLIV\")"}
+      - {expr: "roman_to_int(\"LVIII\")"}
+      - {expr: "roman_to_int(\"CCCXC\")"}
+  10:  # Letter Tally Chart: empty word, one letter, repeats, first-appearance order
+    cases:
+      - {expr: "tally_chart(\"papaya\")"}
+      - {expr: "tally_chart(\"\")"}
+      - {expr: "tally_chart(\"a\")"}
+      - {expr: "tally_chart(\"aaa\")"}
+      - {expr: "tally_chart(\"abc\")"}
+      - {expr: "tally_chart(\"abab\")"}
+      - {expr: "tally_chart(\"banana\")"}
+      - {expr: "tally_chart(\"zzzyz\")"}
+      - {expr: "tally_chart(\"mississippi\")"}
+      - {expr: "tally_chart(\"ba\")"}
+  11:  # Invert a Dictionary: unique values; empty, one pair, number and Boolean keys/values, a swapped pair; one case observes an asymmetric input is unchanged
+    cases:
+      - {expr: "invert({\"cold\": \"C\", \"warm\": \"W\", \"hot\": \"H\"})"}
+      - {expr: "invert({})"}
+      - {expr: "invert({\"a\": \"b\"})"}
+      - {expr: "invert({\"x\": 1, \"y\": 2})"}
+      - {expr: "invert({1: \"one\", 2: \"two\"})"}
+      - {expr: "invert({\"k\": \"v\", \"v\": \"k\"})"}
+      - {expr: "invert({\"cold\": \"C\"})"}
+      - {expr: "invert({\"a\": True, \"b\": False})"}
+      - {expr: "invert({\"p\": \"q\", \"r\": \"s\", \"t\": \"u\"})"}
+      - {setup: "m = {\"red\": \"R\", \"blue\": \"B\"}", expr: "(invert(m), m)"}
+  12:  # Anagram by Tally: empty words, equal and different lengths, same letters with different counts, case-sensitive
+    cases:
+      - {expr: "is_anagram(\"listen\", \"silent\")"}
+      - {expr: "is_anagram(\"cider\", \"crumb\")"}
+      - {expr: "is_anagram(\"\", \"\")"}
+      - {expr: "is_anagram(\"a\", \"a\")"}
+      - {expr: "is_anagram(\"ab\", \"ba\")"}
+      - {expr: "is_anagram(\"aab\", \"abb\")"}
+      - {expr: "is_anagram(\"abc\", \"abcd\")"}
+      - {expr: "is_anagram(\"Tea\", \"eat\")"}
+      - {expr: "is_anagram(\"evil\", \"vile\")"}
+      - {expr: "is_anagram(\"aabbcc\", \"abcabc\")"}
+  13:  # Price Lookup Total: every item priced; empty cart, one item, repeats, a zero and a negative price
+    cases:
+      - {expr: "cart_total({\"pen\": 3, \"pad\": 5, \"ink\": 12}, [\"pen\", \"ink\", \"pen\"])"}
+      - {expr: "cart_total({\"a\": 1}, [])"}
+      - {expr: "cart_total({\"a\": 1}, [\"a\"])"}
+      - {expr: "cart_total({\"a\": 2, \"b\": 3}, [\"b\", \"b\", \"b\"])"}
+      - {expr: "cart_total({\"x\": 0}, [\"x\", \"x\"])"}
+      - {expr: "cart_total({\"p\": 5, \"q\": 7}, [\"q\", \"p\"])"}
+      - {expr: "cart_total({\"a\": 1, \"b\": 10, \"c\": 100}, [\"a\", \"b\", \"c\"])"}
+      - {expr: "cart_total({\"z\": -3}, [\"z\"])"}
+      - {expr: "cart_total({\"k\": 4}, [\"k\", \"k\", \"k\", \"k\"])"}
+      - {expr: "cart_total({\"m\": 9}, [\"m\", \"m\"])"}
+  14:  # Luhn Check Digit: digits only; empty, one digit, doubled digits above and below 9, valid and invalid
+    cases:
+      - {expr: "luhn_valid(\"79927398713\")"}
+      - {expr: "luhn_valid(\"79927398710\")"}
+      - {expr: "luhn_valid(\"\")"}
+      - {expr: "luhn_valid(\"0\")"}
+      - {expr: "luhn_valid(\"18\")"}
+      - {expr: "luhn_valid(\"59\")"}
+      - {expr: "luhn_valid(\"4539578763621486\")"}
+      - {expr: "luhn_valid(\"1234567812345678\")"}
+      - {expr: "luhn_valid(\"79927398711\")"}
+      - {expr: "luhn_valid(\"00\")"}
+  15:  # Scores from Records: `name score` with an integer score; empty, one record, repeated names, a negative and a zero
+    cases:
+      - {expr: "parse_records([\"Rin 12\", \"Oto 7\", \"Rin 5\"])"}
+      - {expr: "parse_records([])"}
+      - {expr: "parse_records([\"A 1\"])"}
+      - {expr: "parse_records([\"A 1\", \"A 2\", \"A 3\"])"}
+      - {expr: "parse_records([\"A 5\", \"B 5\"])"}
+      - {expr: "parse_records([\"X -2\", \"X 2\"])"}
+      - {expr: "parse_records([\"Bo 0\"])"}
+      - {expr: "parse_records([\"P 10\", \"Q 20\", \"P 30\", \"Q 40\"])"}
+      - {expr: "parse_records([\"Z 7\", \"Y 8\"])"}
+      - {expr: "parse_records([\"A 100\"])"}
+  16:  # Group by Length: empty, one word, one group, several groups, the empty word, in-group order
+    cases:
+      - {expr: "group_by_length([\"elk\", \"ibex\", \"yak\", \"hare\", \"gnu\"])"}
+      - {expr: "group_by_length([])"}
+      - {expr: "group_by_length([\"a\"])"}
+      - {expr: "group_by_length([\"ab\", \"cd\"])"}
+      - {expr: "group_by_length([\"a\", \"bb\", \"ccc\"])"}
+      - {expr: "group_by_length([\"ccc\", \"a\", \"bb\", \"a\"])"}
+      - {expr: "group_by_length([\"\", \"x\"])"}
+      - {expr: "group_by_length([\"same\", \"size\", \"word\"])"}
+      - {expr: "group_by_length([\"hi\", \"hello\", \"yo\"])"}
+      - {expr: "group_by_length([\"one\"])"}
+  17:  # Most Frequent Letter: a non-empty word with one unique winner; one letter, winner first/middle/last
+    cases:
+      - {expr: "top_letter(\"bookkeeper\")"}
+      - {expr: "top_letter(\"a\")"}
+      - {expr: "top_letter(\"aab\")"}
+      - {expr: "top_letter(\"abb\")"}
+      - {expr: "top_letter(\"zzz\")"}
+      - {expr: "top_letter(\"banana\")"}
+      - {expr: "top_letter(\"missssippi\")"}
+      - {expr: "top_letter(\"abcc\")"}
+      - {expr: "top_letter(\"pizzazz\")"}
+      - {expr: "top_letter(\"hello\")"}
+  18:  # Vote Percentages: non-empty, positive total; one key (100.0), even and uneven splits, a zero count; one case observes the input is unchanged
+    cases:
+      - {expr: "percentages({\"yes\": 6, \"no\": 2})"}
+      - {expr: "percentages({\"a\": 1})"}
+      - {expr: "percentages({\"a\": 1, \"b\": 1})"}
+      - {expr: "percentages({\"a\": 1, \"b\": 2})"}
+      - {expr: "percentages({\"x\": 0, \"y\": 5})"}
+      - {expr: "percentages({\"p\": 3, \"q\": 3, \"r\": 2})"}
+      - {expr: "percentages({\"a\": 7, \"b\": 1})"}
+      - {expr: "percentages({\"m\": 10, \"n\": 30})"}
+      - {expr: "percentages({\"left\": 9, \"right\": 1})"}
+      - {setup: "v = {\"cats\": 1, \"dogs\": 3}", expr: "(percentages(v), v)"}
+  19:  # Word Translator: empty line and glossary, known and unknown words, case-sensitive keys, single-spaced words
+    cases:
+      - {expr: "translate(\"a red hen\", {\"red\": \"rojo\", \"hen\": \"gallina\"})"}
+      - {expr: "translate(\"\", {})"}
+      - {expr: "translate(\"a\", {})"}
+      - {expr: "translate(\"a\", {\"a\": \"b\"})"}
+      - {expr: "translate(\"a a\", {\"a\": \"x\"})"}
+      - {expr: "translate(\"x y z\", {\"y\": \"Y\"})"}
+      - {expr: "translate(\"hi there\", {\"hi\": \"hola\", \"there\": \"alli\"})"}
+      - {expr: "translate(\"red\", {\"Red\": \"rojo\"})"}
+      - {expr: "translate(\"hen hen red\", {\"hen\": \"gallina\"})"}
+      - {expr: "translate(\"cat dog\", {\"cat\": \"dog\", \"dog\": \"cat\"})"}
+  20:  # Fix the KeyError: present and missing keys, empty stock, a zero value, case-sensitive names; two cases observe the dictionary is unchanged (one with a missing key)
+    cases:
+      - {expr: "safe_stock({\"nails\": 40}, \"screws\")"}
+      - {expr: "safe_stock({\"nails\": 40}, \"nails\")"}
+      - {expr: "safe_stock({}, \"x\")"}
+      - {expr: "safe_stock({\"a\": 0}, \"a\")"}
+      - {expr: "safe_stock({\"a\": 1, \"b\": 2}, \"b\")"}
+      - {expr: "safe_stock({\"a\": 1}, \"A\")"}
+      - {expr: "safe_stock({\"k\": -5}, \"k\")"}
+      - {expr: "safe_stock({\"p\": 3}, \"\")"}
+      - {setup: "s = {\"bolts\": 12, \"glue\": 3}", expr: "(safe_stock(s, \"tape\"), s)"}
+      - {setup: "s = {\"bolts\": 12, \"glue\": 3}", expr: "(safe_stock(s, \"glue\"), s)"}
+  22:  # Alphabetical Keys: string keys; empty, one key, already sorted and reversed, uppercase before lowercase, digit strings; one case observes the dictionary is unchanged
+    cases:
+      - {expr: "sorted_keys({\"quince\": 4, \"lime\": 9, \"date\": 2})"}
+      - {expr: "sorted_keys({})"}
+      - {expr: "sorted_keys({\"a\": 1})"}
+      - {expr: "sorted_keys({\"b\": 1, \"a\": 2})"}
+      - {expr: "sorted_keys({\"B\": 1, \"a\": 2})"}
+      - {expr: "sorted_keys({\"x\": 0, \"y\": 0, \"z\": 0})"}
+      - {expr: "sorted_keys({\"pear\": 1, \"apple\": 2, \"fig\": 3})"}
+      - {expr: "sorted_keys({\"10\": 1, \"9\": 2})"}
+      - {expr: "sorted_keys({\"same\": 5})"}
+      - {setup: "m = {\"plum\": 7, \"kiwi\": 2, \"apple\": 5}", expr: "(sorted_keys(m), m)"}
+  23:  # Low Stock: strict < limit; empty stock, equal to the limit (excluded), all or none below, dictionary order kept
+    cases:
+      - {expr: "low_stock({\"bolts\": 3, \"gears\": 12, \"springs\": 1}, 5)"}
+      - {expr: "low_stock({}, 5)"}
+      - {expr: "low_stock({\"a\": 5}, 5)"}
+      - {expr: "low_stock({\"a\": 4}, 5)"}
+      - {expr: "low_stock({\"a\": 1, \"b\": 2, \"c\": 3}, 3)"}
+      - {expr: "low_stock({\"a\": 9, \"b\": 0}, 1)"}
+      - {expr: "low_stock({\"x\": -1}, 0)"}
+      - {expr: "low_stock({\"p\": 10, \"q\": 20}, 100)"}
+      - {expr: "low_stock({\"p\": 10}, 0)"}
+      - {expr: "low_stock({\"z\": 2, \"y\": 1, \"x\": 0}, 2)"}
+  24:  # Missing Prices: empty table and list, all or none missing, repeats kept, case-sensitive names
+    cases:
+      - {expr: "missing_prices({\"pen\": 3, \"pad\": 5}, [\"pad\", \"cap\", \"pen\", \"mug\"])"}
+      - {expr: "missing_prices({}, [])"}
+      - {expr: "missing_prices({}, [\"a\"])"}
+      - {expr: "missing_prices({\"a\": 1}, [\"a\"])"}
+      - {expr: "missing_prices({\"a\": 1}, [\"b\", \"b\"])"}
+      - {expr: "missing_prices({\"a\": 1, \"b\": 2}, [\"c\", \"a\", \"d\"])"}
+      - {expr: "missing_prices({\"x\": 0}, [\"X\", \"x\"])"}
+      - {expr: "missing_prices({\"p\": 1}, [\"q\"])"}
+      - {expr: "missing_prices({\"m\": 2}, [\"m\", \"n\", \"m\", \"n\"])"}
+      - {expr: "missing_prices({\"a\": 1, \"b\": 1}, [])"}
+  25:  # Qualifying Players: >= minimum; empty, equal to the minimum (kept), just below, zero and negative scores, visit order
+    cases:
+      - {expr: "qualifiers({\"Ana\": 16, \"Bo\": 7, \"Cy\": 12}, 10)"}
+      - {expr: "qualifiers({\"Dee\": 5, \"Eli\": 6}, 6)"}
+      - {expr: "qualifiers({\"Fox\": 4}, 9)"}
+      - {expr: "qualifiers({}, 5)"}
+      - {expr: "qualifiers({\"A\": 5}, 5)"}
+      - {expr: "qualifiers({\"A\": 4}, 5)"}
+      - {expr: "qualifiers({\"A\": 1, \"B\": 2, \"C\": 3}, 2)"}
+      - {expr: "qualifiers({\"X\": 0}, 0)"}
+      - {expr: "qualifiers({\"P\": -1, \"Q\": 1}, 0)"}
+      - {expr: "qualifiers({\"Z\": 10, \"Y\": 20, \"X\": 30}, 25)"}
+  26:  # Word Winner Report: non-empty, one unique lowercase winner; one word, case folding, winner first or later
+    cases:
+      - {expr: "word_winner([\"Red\", \"blue\", \"red\"])"}
+      - {expr: "word_winner([\"owl\", \"fox\", \"FOX\", \"fox\"])"}
+      - {expr: "word_winner([\"solo\"])"}
+      - {expr: "word_winner([\"a\", \"A\", \"b\"])"}
+      - {expr: "word_winner([\"B\", \"b\", \"B\", \"c\"])"}
+      - {expr: "word_winner([\"x\", \"y\", \"y\"])"}
+      - {expr: "word_winner([\"Up\", \"up\", \"UP\", \"down\"])"}
+      - {expr: "word_winner([\"one\", \"two\", \"two\"])"}
+      - {expr: "word_winner([\"Zed\", \"zed\", \"alpha\"])"}
+      - {expr: "word_winner([\"q\", \"Q\", \"q\", \"r\", \"R\"])"}
+  27:  # Morse Decoder: codes from the table separated by single spaces; one code, repeats, all six codes
+    cases:
+      - {expr: "from_morse(\"- . -.\")"}
+      - {expr: "from_morse(\".\")"}
+      - {expr: "from_morse(\"-\")"}
+      - {expr: "from_morse(\".- -. -\")"}
+      - {expr: "from_morse(\"... --- ...\")"}
+      - {expr: "from_morse(\"--- -. .\")"}
+      - {expr: "from_morse(\"- . .- ...\")"}
+      - {expr: "from_morse(\". . .\")"}
+      - {expr: "from_morse(\"-. --- - .\")"}
+      - {expr: "from_morse(\".- -. -.\")"}
+  28:  # Report Card: non-empty score lists; one name, exact x.0/x.5/x.25 averages, uppercase sorts before lowercase; one case observes the input is unchanged
+    cases:
+      - {expr: "report_card({\"Pax\": [70, 75, 80], \"Juno\": [90, 80]})"}
+      - {expr: "report_card({\"A\": [1]})"}
+      - {expr: "report_card({\"A\": [1, 2]})"}
+      - {expr: "report_card({\"B\": [4], \"A\": [2]})"}
+      - {expr: "report_card({\"a\": [3], \"B\": [5]})"}
+      - {expr: "report_card({\"Zed\": [90, 91], \"Amy\": [80, 85, 90, 95]})"}
+      - {expr: "report_card({\"X\": [0, 0, 0]})"}
+      - {expr: "report_card({\"Q\": [7, 8, 9, 10]})"}
+      - {expr: "report_card({\"Mo\": [50, 51]})"}
+      - {setup: "s = {\"Zed\": [91, 90], \"Amy\": [85, 80]}", expr: "(report_card(s), s)"}

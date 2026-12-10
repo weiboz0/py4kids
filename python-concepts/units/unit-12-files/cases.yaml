@@ -1,0 +1,336 @@
+# Unit 12 test cases (design 015 D1-D3; plan cases-005 Phase B).
+# Every entry is the expression form: each case is an `expr` evaluated after the student's code;
+# its value and the stdout it prints are checked. Exactly 10 distinct cases per entry; case 1 is
+# the worked sample's first call. Every function writes its path before reading it, and each case
+# runs in a fresh temporary directory, so no `files:` are needed. Each entry has at least three
+# cases on a path other than the sample's that observe the saved file (the exact text where the
+# specification pins it: Exercises 1, 7, 18, 22 and 23), so a hard-coded sample path or a skipped
+# write fails; and one case that calls twice on the same path, so appending in place of a fresh
+# "w" save fails. Exercises 16, 17 and 27 observe both of their files. Every path is a bare
+# relative name. Exercise 24 is a predict item.
+complete: true
+exercises:
+  1:   # Save and Read a Labeled Score Report: empty list (header only), zero, negatives; exact file text on new paths; a same-path double call
+    cases:
+      - {expr: "score_text_with_header([45, 70, 55], \"ex1_scores.txt\")"}
+      - {expr: "score_text_with_header([120, 95], \"ex1_scores.txt\")"}
+      - {expr: "score_text_with_header([300], \"ex1_scores.txt\")"}
+      - {expr: "(score_text_with_header([], \"r1.txt\"), open(\"r1.txt\").read())"}
+      - {expr: "(score_text_with_header([0], \"r2.txt\"), open(\"r2.txt\").read())"}
+      - {expr: "(score_text_with_header([-5, 5], \"r3.txt\"), open(\"r3.txt\").read())"}
+      - {expr: "score_text_with_header([1, 2, 3, 4, 5], \"report.txt\")"}
+      - {expr: "(score_text_with_header([1, 2], \"p.txt\"), score_text_with_header([3], \"p.txt\"))"}
+      - {expr: "(score_text_with_header([7], \"r4.txt\"), open(\"r4.txt\").read())"}
+      - {expr: "score_text_with_header([10, 20], \"r5.txt\")"}
+  2:   # Rebuild the Number List: empty, zero, negatives, repeats; the file on new paths; a same-path double call
+    cases:
+      - {expr: "score_list_round_trip([18, 27, 36], \"ex2_score_list.txt\")"}
+      - {expr: "score_list_round_trip([5, 105], \"ex2_score_list.txt\")"}
+      - {expr: "score_list_round_trip([42], \"ex2_score_list.txt\")"}
+      - {expr: "(score_list_round_trip([], \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(score_list_round_trip([0], \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(score_list_round_trip([-3, 7], \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "score_list_round_trip([1, 1, 1, 1], \"r4.txt\")"}
+      - {expr: "(score_list_round_trip([1, 2], \"p.txt\"), score_list_round_trip([3], \"p.txt\"))"}
+      - {expr: "(score_list_round_trip([100, -100, 0], \"nums.txt\"), open(\"nums.txt\").read().splitlines())"}
+      - {expr: "score_list_round_trip([9], \"r5.txt\")"}
+  3:   # Total and Count the Saved Tickets: empty, at the target (counted), just below, zero target, negatives; the file on new paths; a same-path double call
+    cases:
+      - {expr: "saved_ticket_report([20, 35, 15], 25, \"ex3_tickets.txt\")"}
+      - {expr: "saved_ticket_report([100, 50], 50, \"ex3_tickets.txt\")"}
+      - {expr: "saved_ticket_report([9, 12, 7], 20, \"ex3_tickets.txt\")"}
+      - {expr: "(saved_ticket_report([], 5, \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(saved_ticket_report([5], 5, \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(saved_ticket_report([4], 5, \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "saved_ticket_report([0, 10, 20], 10, \"r4.txt\")"}
+      - {expr: "saved_ticket_report([-1, 1], 0, \"r5.txt\")"}
+      - {expr: "(saved_ticket_report([5, 6], 5, \"p.txt\"), saved_ticket_report([1], 5, \"p.txt\"))"}
+      - {expr: "(saved_ticket_report([30, 30, 29], 30, \"r6.txt\"), open(\"r6.txt\").read().splitlines())"}
+  4:   # Build a Four-Number Summary: non-empty; one score, all equal, negatives, a zero; the file on new paths; a same-path double call
+    cases:
+      - {expr: "saved_score_summary([8, 15, 11], \"ex4_summary.txt\")"}
+      - {expr: "saved_score_summary([50, 20], \"ex4_summary.txt\")"}
+      - {expr: "saved_score_summary([99], \"ex4_summary.txt\")"}
+      - {expr: "(saved_score_summary([-4], \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(saved_score_summary([3, 3, 3], \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(saved_score_summary([1, 2, 3, 4], \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "saved_score_summary([10, -10], \"r4.txt\")"}
+      - {expr: "saved_score_summary([4, 1, 9], \"r5.txt\")"}
+      - {expr: "(saved_score_summary([5, 6], \"p.txt\"), saved_score_summary([1], \"p.txt\"))"}
+      - {expr: "saved_score_summary([0], \"r6.txt\")"}
+  5:   # Find the Saved High Score by Scanning: non-empty; best first, middle and last, a tie, negatives; the file on new paths; a same-path double call
+    cases:
+      - {expr: "highest_saved_score([44, 81, 63], \"ex5_high_score.txt\")"}
+      - {expr: "highest_saved_score([205, 199, 201], \"ex5_high_score.txt\")"}
+      - {expr: "highest_saved_score([17], \"ex5_high_score.txt\")"}
+      - {expr: "(highest_saved_score([5, 4, 3], \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(highest_saved_score([3, 4, 5], \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(highest_saved_score([-9, -2, -5], \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "highest_saved_score([7, 7], \"r4.txt\")"}
+      - {expr: "highest_saved_score([0], \"r5.txt\")"}
+      - {expr: "(highest_saved_score([5, 9], \"p.txt\"), highest_saved_score([2, 1], \"p.txt\"))"}
+      - {expr: "highest_saved_score([1, 10, 2], \"r6.txt\")"}
+  6:   # Build a Saved Player Summary: zero and negative numbers, a two-word name; the three saved lines on new paths; a same-path double call
+    cases:
+      - {expr: "player_record_summary(\"Lina\", 3, 480, \"ex6_typed_record.txt\")"}
+      - {expr: "player_record_summary(\"Mateo\", 5, 925, \"ex6_typed_record.txt\")"}
+      - {expr: "player_record_summary(\"Zoe\", 1, 75, \"ex6_typed_record.txt\")"}
+      - {expr: "(player_record_summary(\"A\", 0, 0, \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(player_record_summary(\"Bo\", 10, -5, \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(player_record_summary(\"Kai Lee\", 2, 30, \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "player_record_summary(\"Q\", 99, 1000, \"r4.txt\")"}
+      - {expr: "(player_record_summary(\"Ann\", 1, 2, \"p.txt\"), player_record_summary(\"Ben\", 3, 4, \"p.txt\"))"}
+      - {expr: "player_record_summary(\"Zed\", 7, 7, \"r5.txt\")"}
+      - {expr: "(player_record_summary(\"Lina\", 4, 480, \"r6.txt\"), open(\"r6.txt\").read().splitlines())"}
+  7:   # Search a Saved Roster: empty roster, found first/last, a repeat, case-sensitive, a prefix is not a match; exact file text on new paths; a same-path double call
+    cases:
+      - {expr: "save_and_find_player([\"Inez\", \"Kai\", \"Noor\"], \"Inez\", \"ex7_roster.txt\")"}
+      - {expr: "save_and_find_player([\"Inez\", \"Kai\", \"Noor\"], \"Noor\", \"ex7_roster.txt\")"}
+      - {expr: "save_and_find_player([\"Inez\", \"Kai\", \"Noor\"], \"Pia\", \"ex7_roster.txt\")"}
+      - {expr: "(save_and_find_player([], \"A\", \"r1.txt\"), open(\"r1.txt\").read())"}
+      - {expr: "(save_and_find_player([\"A\"], \"A\", \"r2.txt\"), open(\"r2.txt\").read())"}
+      - {expr: "(save_and_find_player([\"Kai\"], \"kai\", \"r3.txt\"), open(\"r3.txt\").read())"}
+      - {expr: "save_and_find_player([\"A\", \"A\"], \"A\", \"r4.txt\")"}
+      - {expr: "save_and_find_player([\"A\", \"B\", \"C\"], \"C\", \"r5.txt\")"}
+      - {expr: "save_and_find_player([\"Jo\", \"Joe\"], \"Joe\", \"r6.txt\")"}
+      - {expr: "(save_and_find_player([\"Ann\"], \"Ann\", \"p.txt\"), save_and_find_player([\"Bo\"], \"Ann\", \"p.txt\"))"}
+  8:   # Append a Late Score: empty list (late score only), zeros, negatives; the file on new paths; a same-path double call ("w" then "a")
+    cases:
+      - {expr: "append_round_trip([62, 48], 91, \"ex8_late_score.txt\")"}
+      - {expr: "(append_round_trip([], 1, \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(append_round_trip([0], 0, \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(append_round_trip([1, 2, 3], -4, \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "append_round_trip([5], 5, \"r4.txt\")"}
+      - {expr: "(append_round_trip([1], 2, \"p.txt\"), append_round_trip([3], 4, \"p.txt\"))"}
+      - {expr: "append_round_trip([10, 20], 30, \"r5.txt\")"}
+      - {expr: "append_round_trip([7], -7, \"r6.txt\")"}
+      - {expr: "(append_round_trip([100], 0, \"r7.txt\"), open(\"r7.txt\").read().splitlines())"}
+      - {expr: "append_round_trip([2, 4, 6, 8], 10, \"r8.txt\")"}
+  9:   # Save a Text Map: empty map, one row, padded rows stripped on reload (return only); the file on new paths; a same-path double call
+    cases:
+      - {expr: "map_round_trip([\"#.#\", \"...\", \"#.#\"], \"ex9_map.txt\")"}
+      - {expr: "(map_round_trip([], \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(map_round_trip([\"#\"], \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(map_round_trip([\"..\", \"..\"], \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "map_round_trip([\"#.# \"], \"r4.txt\")"}
+      - {expr: "map_round_trip([\"a\", \"b\", \"c\", \"d\"], \"r5.txt\")"}
+      - {expr: "(map_round_trip([\"##\"], \"p.txt\"), map_round_trip([\"..\"], \"p.txt\"))"}
+      - {expr: "map_round_trip([\" . \"], \"r6.txt\")"}
+      - {expr: "(map_round_trip([\"#..#\", \".##.\"], \"r7.txt\"), open(\"r7.txt\").read().splitlines())"}
+      - {expr: "map_round_trip([\"....\"], \"r8.txt\")"}
+  10:  # Best Team from Records: one record, ties keep the first, best first/last, zero points, a name with a space; the file on new paths; a same-path double call
+    cases:
+      - {expr: "best_team([\"Ivo,15\", \"Uma,9\", \"Teo,22\"], \"ex10_teams.txt\")"}
+      - {expr: "(best_team([\"A,0\"], \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(best_team([\"A,5\", \"B,5\"], \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(best_team([\"A,1\", \"B,2\"], \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "best_team([\"A,2\", \"B,1\"], \"r4.txt\")"}
+      - {expr: "best_team([\"X,0\", \"Y,0\", \"Z,1\"], \"r5.txt\")"}
+      - {expr: "best_team([\"Long Name,30\", \"B,29\"], \"r6.txt\")"}
+      - {expr: "(best_team([\"A,9\"], \"p.txt\"), best_team([\"B,1\"], \"p.txt\"))"}
+      - {expr: "(best_team([\"P,3\", \"Q,7\", \"R,5\"], \"r7.txt\"), open(\"r7.txt\").read().splitlines())"}
+      - {expr: "best_team([\"Solo,100\"], \"r8.txt\")"}
+  11:  # Long Words in a File: no lines, an empty line, length 3 (not counted) and 4 (counted), extra spaces (return only); the file on new paths; a same-path double call
+    cases:
+      - {expr: "long_word_count([\"red sails drift\", \"past docks\"], \"ex11_words.txt\")"}
+      - {expr: "(long_word_count([], \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(long_word_count([\"\"], \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(long_word_count([\"abc\"], \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "long_word_count([\"abcd\"], \"r4.txt\")"}
+      - {expr: "long_word_count([\"a bb ccc dddd eeeee\"], \"r5.txt\")"}
+      - {expr: "long_word_count([\"  wide   spaced words  \"], \"r6.txt\")"}
+      - {expr: "(long_word_count([\"long words here\"], \"p.txt\"), long_word_count([\"tiny\"], \"p.txt\"))"}
+      - {expr: "(long_word_count([\"seven eight\", \"nine ten\"], \"r7.txt\"), open(\"r7.txt\").read().splitlines())"}
+      - {expr: "long_word_count([\"abc\", \"abcd\", \"abcde\"], \"r8.txt\")"}
+  12:  # Longest Saved Line: non-empty; one line, ties keep the first, longest first/last, strip before measuring (return only), an empty line; the file on new paths; a same-path double call
+    cases:
+      - {expr: "longest_line([\"ash\", \"fir hollow\", \"oak\"], \"ex12_longest.txt\")"}
+      - {expr: "(longest_line([\"a\"], \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(longest_line([\"ab\", \"cd\"], \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(longest_line([\"a\", \"bb\", \"ccc\"], \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "longest_line([\"ccc\", \"bb\", \"a\"], \"r4.txt\")"}
+      - {expr: "longest_line([\"  x  \", \"yy\"], \"r5.txt\")"}
+      - {expr: "(longest_line([\"longest one\"], \"p.txt\"), longest_line([\"short\"], \"p.txt\"))"}
+      - {expr: "longest_line([\"pine\", \"reed\"], \"r6.txt\")"}
+      - {expr: "(longest_line([\"red sky\", \"blue\"], \"r7.txt\"), open(\"r7.txt\").read().splitlines())"}
+      - {expr: "longest_line([\"\", \"z\"], \"r8.txt\")"}
+  13:  # Numbered Lines: no lines (empty string), one line, an empty line, spaces inside a line; the file on new paths; a same-path double call
+    cases:
+      - {expr: "numbered([\"whisk batter\", \"add eggs\", \"bake\"], \"ex13_numbered.txt\")"}
+      - {expr: "(numbered([], \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(numbered([\"a\"], \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(numbered([\"x\", \"y\"], \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "numbered([\"\", \"z\"], \"r4.txt\")"}
+      - {expr: "numbered([\"one two\", \"three\"], \"r5.txt\")"}
+      - {expr: "(numbered([\"mix\"], \"p.txt\"), numbered([\"stir\"], \"p.txt\"))"}
+      - {expr: "numbered([\"a\", \"b\", \"c\", \"d\"], \"r6.txt\")"}
+      - {expr: "(numbered([\"chop onions\"], \"r7.txt\"), open(\"r7.txt\").read().splitlines())"}
+      - {expr: "numbered([\"boil\", \"drain\", \"serve\"], \"r8.txt\")"}
+  14:  # Average from a File: non-empty; one score, a decimal average, negatives, a repeating decimal; the file on new paths; a same-path double call
+    cases:
+      - {expr: "saved_average([70, 80, 96], \"ex14_average.txt\")"}
+      - {expr: "(saved_average([5], \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(saved_average([1, 2], \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(saved_average([1, 2, 3, 4], \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "saved_average([-2, 2], \"r4.txt\")"}
+      - {expr: "saved_average([7, 8], \"r5.txt\")"}
+      - {expr: "(saved_average([10], \"p.txt\"), saved_average([20], \"p.txt\"))"}
+      - {expr: "saved_average([0, 0, 1], \"r6.txt\")"}
+      - {expr: "(saved_average([100, 50], \"r7.txt\"), open(\"r7.txt\").read().splitlines())"}
+      - {expr: "saved_average([3, 3, 3], \"r8.txt\")"}
+  15:  # Grade Report: no scores, every band and each boundary (90, 89, 80, 79, 70, 69); the file on new paths; a same-path double call
+    cases:
+      - {expr: "grade_report([91, 78, 85, 62, 97], \"ex15_grades.txt\")"}
+      - {expr: "(grade_report([], \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(grade_report([90], \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(grade_report([89], \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "grade_report([80], \"r4.txt\")"}
+      - {expr: "grade_report([79], \"r5.txt\")"}
+      - {expr: "grade_report([70], \"r6.txt\")"}
+      - {expr: "grade_report([69, 100], \"r7.txt\")"}
+      - {expr: "(grade_report([95], \"p.txt\"), grade_report([65], \"p.txt\"))"}
+      - {expr: "(grade_report([90, 80, 70, 69], \"r8.txt\"), open(\"r8.txt\").read().splitlines())"}
+  16:  # Shout Copy: source and target differ; no lines, mixed case, spaces and punctuation; both files on new paths; a same-paths double call
+    cases:
+      - {expr: "shout_copy([\"hush now\", \"well done\"], \"ex16_source.txt\", \"ex16_target.txt\")"}
+      - {expr: "(shout_copy([], \"s1.txt\", \"t1.txt\"), open(\"s1.txt\").read().splitlines(), open(\"t1.txt\").read().splitlines())"}
+      - {expr: "(shout_copy([\"a\"], \"s2.txt\", \"t2.txt\"), open(\"s2.txt\").read().splitlines(), open(\"t2.txt\").read().splitlines())"}
+      - {expr: "(shout_copy([\"MiXeD\"], \"s3.txt\", \"t3.txt\"), open(\"s3.txt\").read().splitlines(), open(\"t3.txt\").read().splitlines())"}
+      - {expr: "shout_copy([\"x y\", \"z\"], \"s4.txt\", \"t4.txt\")"}
+      - {expr: "shout_copy([\"1st place!\"], \"s5.txt\", \"t5.txt\")"}
+      - {expr: "(shout_copy([\"one\"], \"src.txt\", \"dst.txt\"), shout_copy([\"two\"], \"src.txt\", \"dst.txt\"))"}
+      - {expr: "shout_copy([\"go\"], \"s6.txt\", \"t6.txt\")"}
+      - {expr: "(shout_copy([\"quiet please\", \"thank you\"], \"s7.txt\", \"t7.txt\"), open(\"s7.txt\").read().splitlines(), open(\"t7.txt\").read().splitlines())"}
+      - {expr: "shout_copy([\"ALREADY LOUD\"], \"s8.txt\", \"t8.txt\")"}
+  17:  # Keep the To-Dos: source and target differ; no lines, none kept, all kept, case-sensitive, a padded line (return only); both files on new paths (unpadded values); a same-paths double call
+    cases:
+      - {expr: "keep_todo([\"TODO paint\", \"done sweep\", \"TODO wash\"], \"ex17_source.txt\", \"ex17_target.txt\")"}
+      - {expr: "(keep_todo([], \"s1.txt\", \"t1.txt\"), open(\"s1.txt\").read().splitlines(), open(\"t1.txt\").read().splitlines())"}
+      - {expr: "(keep_todo([\"done\"], \"s2.txt\", \"t2.txt\"), open(\"s2.txt\").read().splitlines(), open(\"t2.txt\").read().splitlines())"}
+      - {expr: "(keep_todo([\"TODO\"], \"s3.txt\", \"t3.txt\"), open(\"s3.txt\").read().splitlines(), open(\"t3.txt\").read().splitlines())"}
+      - {expr: "keep_todo([\"todo x\"], \"s4.txt\", \"t4.txt\")"}
+      - {expr: "keep_todo([\"  TODO pad\"], \"s5.txt\", \"t5.txt\")"}
+      - {expr: "(keep_todo([\"TODO a\", \"TODO b\"], \"s6.txt\", \"t6.txt\"), open(\"s6.txt\").read().splitlines(), open(\"t6.txt\").read().splitlines())"}
+      - {expr: "(keep_todo([\"TODO one\"], \"src.txt\", \"dst.txt\"), keep_todo([\"TODO two\"], \"src.txt\", \"dst.txt\"))"}
+      - {expr: "keep_todo([\"done rest\"], \"s7.txt\", \"t7.txt\")"}
+      - {expr: "keep_todo([\"x TODO\", \"TODO y\", \"TODOz\"], \"s8.txt\", \"t8.txt\")"}
+  18:  # Event Log: no events (header only), an event named LOG, spaces in an event; exact file text on new paths; a same-path double call (the header rewrite)
+    cases:
+      - {expr: "log_events([\"start\", \"jump\", \"land\"], \"ex18_log.txt\")"}
+      - {expr: "(log_events([], \"r1.txt\"), open(\"r1.txt\").read())"}
+      - {expr: "(log_events([\"a\"], \"r2.txt\"), open(\"r2.txt\").read())"}
+      - {expr: "(log_events([\"x\", \"y\"], \"r3.txt\"), open(\"r3.txt\").read())"}
+      - {expr: "log_events([\"LOG\"], \"r4.txt\")"}
+      - {expr: "log_events([\"one two\"], \"r5.txt\")"}
+      - {expr: "(log_events([\"a\"], \"p.txt\"), log_events([\"b\"], \"p.txt\"))"}
+      - {expr: "log_events([\"start\", \"stop\"], \"r6.txt\")"}
+      - {expr: "log_events([\"e1\", \"e2\", \"e3\", \"e4\"], \"r7.txt\")"}
+      - {expr: "(log_events([\"jump\"], \"r8.txt\"), open(\"r8.txt\").read())"}
+  19:  # First Long Word: no words ("none"), exactly the minimum (>=), just short, minimum 0, the first of several matches; the file on new paths; a same-path double call
+    cases:
+      - {expr: "first_long_word([\"sky\", \"meadow\", \"brook\"], 5, \"ex19_first.txt\")"}
+      - {expr: "(first_long_word([], 1, \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(first_long_word([\"a\"], 1, \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(first_long_word([\"a\"], 2, \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "first_long_word([\"ab\", \"cd\"], 2, \"r4.txt\")"}
+      - {expr: "first_long_word([\"x\", \"yyy\"], 0, \"r5.txt\")"}
+      - {expr: "first_long_word([\"abc\"], 4, \"r6.txt\")"}
+      - {expr: "(first_long_word([\"meadow\"], 5, \"p.txt\"), first_long_word([\"sky\"], 5, \"p.txt\"))"}
+      - {expr: "first_long_word([\"sun\", \"sea\"], 5, \"r7.txt\")"}
+      - {expr: "(first_long_word([\"tree\", \"forest\", \"oak\"], 6, \"r8.txt\"), open(\"r8.txt\").read().splitlines())"}
+  20:  # Line of a Name: empty roster (-1), first/middle/last line, the first of repeats, case-sensitive; the file on new paths; a same-path double call
+    cases:
+      - {expr: "line_of([\"Rae\", \"Tovi\", \"Wen\"], \"Wen\", \"ex20_names.txt\")"}
+      - {expr: "line_of([\"Rae\", \"Tovi\", \"Wen\"], \"Zia\", \"ex20_names.txt\")"}
+      - {expr: "(line_of([], \"A\", \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(line_of([\"A\"], \"A\", \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(line_of([\"A\", \"B\", \"A\"], \"A\", \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "line_of([\"a\"], \"A\", \"r4.txt\")"}
+      - {expr: "line_of([\"P\", \"Q\", \"R\", \"S\"], \"S\", \"r5.txt\")"}
+      - {expr: "(line_of([\"Ann\"], \"Ann\", \"p.txt\"), line_of([\"Bo\"], \"Ann\", \"p.txt\"))"}
+      - {expr: "line_of([\"Wen\", \"Wen\"], \"Wen\", \"r6.txt\")"}
+      - {expr: "line_of([\"X\", \"Y\"], \"Y\", \"r7.txt\")"}
+  21:  # Chart from a File: values >= 0; no values (empty string), a zero bar, one, mixed; the file on new paths; a same-path double call
+    cases:
+      - {expr: "chart_from_file([3, 1, 4], \"ex21_chart.txt\")"}
+      - {expr: "(chart_from_file([], \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(chart_from_file([0], \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(chart_from_file([1], \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "chart_from_file([0, 2, 0], \"r4.txt\")"}
+      - {expr: "chart_from_file([5, 4, 3, 2, 1], \"r5.txt\")"}
+      - {expr: "(chart_from_file([3], \"p.txt\"), chart_from_file([1], \"p.txt\"))"}
+      - {expr: "chart_from_file([2], \"r6.txt\")"}
+      - {expr: "chart_from_file([10], \"r7.txt\")"}
+      - {expr: "(chart_from_file([1, 1], \"r8.txt\"), open(\"r8.txt\").read().splitlines())"}
+  22:  # Fix the Missing File: integer scores; zero, negative, large; exact file text on new paths; a same-path double call
+    cases:
+      - {expr: "read_saved(12, \"ex22_scores.txt\")"}
+      - {expr: "read_saved(0, \"r0.txt\")"}
+      - {expr: "(read_saved(9, \"a.txt\"), open(\"a.txt\").read())"}
+      - {expr: "(read_saved(100, \"b.txt\"), open(\"b.txt\").read())"}
+      - {expr: "(read_saved(-3, \"c.txt\"), open(\"c.txt\").read())"}
+      - {expr: "read_saved(5, \"d.txt\")"}
+      - {expr: "(read_saved(1, \"p.txt\"), read_saved(2, \"p.txt\"))"}
+      - {expr: "(read_saved(0, \"zero.txt\"), open(\"zero.txt\").read())"}
+      - {expr: "read_saved(12345, \"big.txt\")"}
+      - {expr: "read_saved(-7, \"neg.txt\")"}
+  23:  # Fix the Write Mode: integer scores; zero, negative, large; exact file text on new paths; a same-path double call (the repair is "w")
+    cases:
+      - {expr: "write_score(5, \"ex23_mode.txt\")"}
+      - {expr: "write_score(0, \"r0.txt\")"}
+      - {expr: "(write_score(8, \"a.txt\"), open(\"a.txt\").read())"}
+      - {expr: "(write_score(250, \"b.txt\"), open(\"b.txt\").read())"}
+      - {expr: "(write_score(-1, \"c.txt\"), open(\"c.txt\").read())"}
+      - {expr: "write_score(42, \"d.txt\")"}
+      - {expr: "(write_score(3, \"p.txt\"), write_score(4, \"p.txt\"))"}
+      - {expr: "(write_score(0, \"zero.txt\"), open(\"zero.txt\").read())"}
+      - {expr: "write_score(99999, \"big.txt\")"}
+      - {expr: "write_score(-20, \"neg.txt\")"}
+  25:  # Prove That a Fresh Save Replaces the Old One: either list empty, equal lists, longer and shorter final lists; the file on new paths; a same-path double call
+    cases:
+      - {expr: "replace_and_load_scores([10, 20], [30, 40], \"ex25_replace.txt\")"}
+      - {expr: "replace_and_load_scores([99], [4, 5, 6], \"ex25_replace.txt\")"}
+      - {expr: "replace_and_load_scores([7, 8, 9], [100], \"ex25_replace.txt\")"}
+      - {expr: "(replace_and_load_scores([], [1], \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(replace_and_load_scores([1], [], \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(replace_and_load_scores([1, 2, 3], [1, 2, 3], \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "replace_and_load_scores([5], [6], \"r4.txt\")"}
+      - {expr: "(replace_and_load_scores([1], [2], \"p.txt\"), replace_and_load_scores([3], [4], \"p.txt\"))"}
+      - {expr: "replace_and_load_scores([0, 0], [-1], \"r5.txt\")"}
+      - {expr: "(replace_and_load_scores([8, 9], [10, 11, 12], \"r6.txt\"), open(\"r6.txt\").read().splitlines())"}
+  26:  # Find Two Statistics in One Pass: non-empty; one score, negatives, a tie, best first/last; the file on new paths; a same-path double call
+    cases:
+      - {expr: "saved_total_and_best([12, 30, 18], \"ex26_combined_stats.txt\")"}
+      - {expr: "saved_total_and_best([75, 20], \"ex26_combined_stats.txt\")"}
+      - {expr: "saved_total_and_best([9], \"ex26_combined_stats.txt\")"}
+      - {expr: "(saved_total_and_best([-5], \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(saved_total_and_best([-3, -1, -2], \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(saved_total_and_best([4, 4], \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "saved_total_and_best([1, 2, 3, 4], \"r4.txt\")"}
+      - {expr: "(saved_total_and_best([5, 9], \"p.txt\"), saved_total_and_best([2], \"p.txt\"))"}
+      - {expr: "saved_total_and_best([0], \"r5.txt\")"}
+      - {expr: "saved_total_and_best([10, -10, 3], \"r6.txt\")"}
+  27:  # Merge Two Score Files: path_a and path_b differ; both or one list empty, repeats, negatives; both files on new paths; one case observes the input lists are unchanged; a same-paths double call
+    cases:
+      - {expr: "merge_files([12, 40], [25, 3], \"ex27_first.txt\", \"ex27_second.txt\")"}
+      - {expr: "(merge_files([], [], \"a1.txt\", \"b1.txt\"), open(\"a1.txt\").read().splitlines(), open(\"b1.txt\").read().splitlines())"}
+      - {expr: "(merge_files([1], [], \"a2.txt\", \"b2.txt\"), open(\"a2.txt\").read().splitlines(), open(\"b2.txt\").read().splitlines())"}
+      - {expr: "(merge_files([], [1], \"a3.txt\", \"b3.txt\"), open(\"a3.txt\").read().splitlines(), open(\"b3.txt\").read().splitlines())"}
+      - {expr: "merge_files([3, 1], [2], \"a4.txt\", \"b4.txt\")"}
+      - {expr: "merge_files([5, 5], [5], \"a5.txt\", \"b5.txt\")"}
+      - {expr: "merge_files([-1, 10], [0], \"a6.txt\", \"b6.txt\")"}
+      - {setup: "x = [9, 2]\ny = [7, 1]", expr: "(merge_files(x, y, \"a7.txt\", \"b7.txt\"), x, y)"}
+      - {expr: "(merge_files([1], [2], \"pa.txt\", \"pb.txt\"), merge_files([3], [4], \"pa.txt\", \"pb.txt\"))"}
+      - {expr: "(merge_files([30, 10], [20], \"a8.txt\", \"b8.txt\"), open(\"a8.txt\").read().splitlines(), open(\"b8.txt\").read().splitlines())"}
+  28:  # High-Score Table: at least three scores; a new score below, inside and above the top three, ties; the file on new paths; one case observes the input list is unchanged; a same-path double call
+    cases:
+      - {expr: "update_high_scores([900, 850, 700], 880, \"ex28_high_scores.txt\")"}
+      - {expr: "(update_high_scores([1, 2, 3], 0, \"r1.txt\"), open(\"r1.txt\").read().splitlines())"}
+      - {expr: "(update_high_scores([1, 2, 3], 4, \"r2.txt\"), open(\"r2.txt\").read().splitlines())"}
+      - {expr: "(update_high_scores([5, 5, 5], 5, \"r3.txt\"), open(\"r3.txt\").read().splitlines())"}
+      - {expr: "update_high_scores([10, 20, 30, 40], 25, \"r4.txt\")"}
+      - {expr: "update_high_scores([3, 1, 2], 2, \"r5.txt\")"}
+      - {setup: "s = [7, 8, 6]", expr: "(update_high_scores(s, 9, \"r6.txt\"), s)"}
+      - {expr: "(update_high_scores([1, 2, 3], 4, \"p.txt\"), update_high_scores([5, 6, 7], 1, \"p.txt\"))"}
+      - {expr: "update_high_scores([10, 8, 6], 2, \"r7.txt\")"}
+      - {expr: "(update_high_scores([100, 200, 300, 400, 500], 250, \"r8.txt\"), open(\"r8.txt\").read().splitlines())"}
