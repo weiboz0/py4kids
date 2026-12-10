@@ -1,5 +1,8 @@
 ---
-/** The book switcher: a native <details> disclosure, keyboard operable with no script. */
+/**
+ * The book switcher: a native <details> disclosure, keyboard operable with no script. It shares
+ * `name="site-switcher"` with the unit switcher (plan site-ux-002): one open at a time.
+ */
 import { bookLinks } from '../lib/catalog';
 import type { LoadedBook } from '../lib/bundle';
 
@@ -12,8 +15,8 @@ const links = bookLinks(books);
 const label = links.find((l) => l.id === current)?.title ?? 'Books';
 ---
 <nav class="book-switcher" aria-label="Books">
-  <details>
-    <summary>{label}</summary>
+  <details name="site-switcher">
+    <summary><span class="switcher-label">{label}</span></summary>
     <ul>
       {links.map((l) => (
         <li><a href={l.href} aria-current={l.id === current ? 'page' : undefined}>{l.title}</a></li>

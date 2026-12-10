@@ -8,6 +8,7 @@
  */
 
 import type { LoadedBook } from './bundle';
+import { entryHref } from './catalog';
 import type { EntryKind } from './types';
 
 /** The practice page's heading for an entry kind (the page and the resume label share it). */
@@ -44,6 +45,18 @@ export function pageContext(book: LoadedBook, pathname: string): PageContext {
     }
   }
   return ctx;
+}
+
+/**
+ * Is `pathname` an entry's reading page, `/<book>/<entry>/` exactly (plan site-ux-002)? A mock
+ * test's page is its reading page; the entry's practice, review and slides pages are not. The unit
+ * switcher marks the current entry's link `aria-current="page"` here and `"true"` elsewhere.
+ */
+export function isReadingPage(book: LoadedBook, pathname: string): boolean {
+  const { entry } = pageContext(book, pathname);
+  if (!entry) return false;
+  const path = pathname.replace(/index\.html$/, '').replace(/\/?$/, '/');
+  return path === entryHref(book.id, entry);
 }
 
 /** The `data-*` attributes for `<body>`. */

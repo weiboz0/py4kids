@@ -12,6 +12,7 @@ import { slideDecks } from '../src/lib/slide-view';
 import { deckProjection, deckSummary } from '../src/lib/cards';
 import { attribution, masteryMap, masteryProjection, unitStrip } from '../src/lib/mastery';
 import { pageContext } from '../src/lib/page-context';
+import { unitLinks } from '../src/lib/unit-switcher';
 import { entryPaths, mocktestView, practicePaths, practiceView, readingView, reviewPaths, reviewView, warmPipeline } from '../src/lib/entry';
 import { answerProjection, bundleFiles, checkProjection, itemRoutes, lessonRunProjection } from '../src/lib/checks';
 import { bookStructure, lessonToc } from '../src/lib/sections';
@@ -70,6 +71,9 @@ const CONSUMERS: ((books: LoadedBook[]) => unknown)[] = [
   // Plan site-ux-001 D/E: the section tree (via its structure report) and the on-page contents.
   (books) => books.map(bookStructure),
   (books) => books.flatMap((b) => b.book.entries.map((e) => lessonToc(b, e.id))),
+  // Plan site-ux-002 A: the header's unit switcher, on a book-level page and with each entry current.
+  (books) => books.map((b) => unitLinks(b)),
+  (books) => books.map((b) => b.book.entries.map((e) => unitLinks(b, { entry: e.id, reading: true }))),
 ];
 
 function run(books: LoadedBook[]): void {

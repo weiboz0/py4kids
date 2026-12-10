@@ -1,18 +1,23 @@
 ---
 import BookSwitcher from './BookSwitcher.astro';
+import UnitSwitcher from './UnitSwitcher.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import type { LoadedBook } from '../lib/bundle';
+import type { UnitSwitcherView } from '../lib/unit-switcher';
 
 interface Props {
   books: LoadedBook[];
   current?: string | undefined;
+  /** The unit switcher's view, on a page inside a book (plan site-ux-002). */
+  units?: UnitSwitcherView | undefined;
 }
-const { books, current } = Astro.props;
+const { books, current, units } = Astro.props;
 ---
 <header class="site-header">
   <div class="site-header-inner">
     <a class="site-name" href="/">py4kids</a>
     <BookSwitcher books={books} current={current} />
+    {units && <UnitSwitcher view={units} />}
     <a class="site-search-link" href="/search/">Search</a>
     <ThemeToggle />
   </div>
