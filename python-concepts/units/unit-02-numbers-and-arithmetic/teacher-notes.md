@@ -15,21 +15,29 @@ by typing its input.
 
 Budget: three lessons of 60–90 minutes; each concept is a worked-example ladder with one new idea per
 code cell and a *Notice* per rung.
+Each concept closes with a boxed **Try-it** (about 5 minutes each, ~30 in all), scored on 10 cases.
+Students type the answer in the boxed cell and press Check on the site;
+the score counts toward that concept but never gates progress, so let a stuck student move on and
+revisit it. The older interactive cells, headed **Try it yourself**, are separate: real programs
+students run at home or with you live.
 
 - **Lesson 1 — Calculate with Whole Numbers (int-type, arithmetic, `//`/`%`).** Minutes → hours and
   minutes. New rungs: `2 + 3 * 4` then `(2 + 3) * 4` (precedence), `2 ** 5` (power), `f"{3 + 4}"`
   (an expression in braces), then string repetition `"=" * 12` and a divider/title/divider card.
   Keep `//`/`%` on non-negative numbers. Lesson 1 has no real-input cell (`int()` comes in Lesson 2).
+  Try-its: **Cookies Left** (arithmetic) and **Egg Cartons** (whole-number `//`/`%`).
 - **Lesson 2 — Work with Number Types (float-type, type-conversion).** `/` gives a float; `:.2f` for
   money; the deliberate `TypeError` beat; `int("12")`; the new `int("abc")` error cell to read a
-  `ValueError`; the real-input try-it cell `age = int(input("Age: "))`.
+  `ValueError`; the real-input Try it yourself cell `age = int(input("Age: "))`.
+  Try-its: **Trip Speed** (`/` gives a float) and **Fruit Count** (convert given text with `int()`).
 - **Lesson 3 — Ask Number Questions (boolean, comparison).** `print(8 == 8)` and `print(8 != 9)` as two
-  small rungs, then the realistic comparisons and all six operators; the digit split; a try-it cell
-  that reads a number and splits it; the **Final build**; then the boxed **"Peek ahead — not needed for
+  small rungs, then the realistic comparisons and all six operators; the digit split; a Try it yourself
+  cell that reads a number and splits it; the Try-its **Exact Change** (comparison) and **Battery
+  Flags** (booleans); the **Final build**; then the boxed **"Peek ahead — not needed for
   the exercises"** loop cell (read it aloud, do not teach it — it previews a later idea).
 
-60-MINUTE CUT: teach rungs 1–2 live and leave the last rung as a "try it"; `**` and the f-string
-expression rung are good self-serve rungs.
+60-MINUTE CUT: teach rungs 1–2 live and leave the last rung to self-serve; `**` and the f-string
+expression rung are good self-serve rungs. Move at most one Try-it per lesson to homework.
 
 ## Exercises — core vs. More Practice vs. challenge
 

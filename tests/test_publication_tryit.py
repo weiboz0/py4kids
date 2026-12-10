@@ -235,6 +235,127 @@ def test_audit_flags_a_missing_box_a_student_solution_and_a_printed_solution(try
         'FAIL: student: unit unit-01-fixture: solution leak from unit-01-fixture Try-it tryit_square']
 
 
+BODY = frozenset({'unit', 'checkpoint', 'project', 'setup', 'front'})
+DOUBLE_LEAK = 'FAIL: student: unit unit-01-fixture: solution leak from unit-01-fixture Try-it tryit_double'
+
+
+def _set_cell(path, cell_id_or_tryit: str, source: str) -> None:
+    """Replace a lesson starter (by cell id) or a Try-it's solution cell (by its `tryit` id)."""
+    nb = nbformat.read(path, as_version=4)
+    for index, cell in enumerate(nb.cells):
+        if cell.get('id') == cell_id_or_tryit:
+            cell.source = source
+            break
+        if cell.metadata.get('tryit') == cell_id_or_tryit:
+            nb.cells[index + 1].source = source
+            break
+    else:
+        raise AssertionError(cell_id_or_tryit)
+    nbformat.write(nb, path)
+
+
+def _comment_leaks(root, solution: str, starter: str | None = None, extra: str = '',
+                   raw: str = '') -> list[str]:
+    """Build the Student Edition, then give `tryit_double` this solution (and starter), print `extra`
+    as a Python block (and `raw` as is) in the unit body, and run the body leak scan
+    (plan tryit-002 Phase 0.3)."""
+    project = build(root, 'contest', 'student')
+    chapters = json.loads((project / 'inventory.json').read_text())['chapters']
+    unit = next(c for c in chapters if c['id'] == 'unit-01-fixture')
+    entry = _unit(root)
+    _set_cell(entry / 'lesson-solutions.ipynb', 'tryit_double', solution)
+    if starter is not None:
+        _set_cell(entry / 'lesson.ipynb', 'start_double', starter)
+    path = project / unit['file']
+    if extra:
+        path.write_text(path.read_text(encoding='utf-8') + '\n```python\n' + extra + '```\n', encoding='utf-8')
+    if raw:
+        path.write_text(path.read_text(encoding='utf-8') + '\n' + raw + '\n', encoding='utf-8')
+    return leak_findings(root, 'contest', chapters, project, 'student', hide_odd=True, kinds=BODY)
+
+
+def test_a_solution_that_is_its_starter_plus_comments_passes(tryit_book):
+    # The starter prints in its box; the solution adds only comments, so nothing hidden is shown.
+    solution = '# n is given. Print n doubled.\n# HIDDEN_COMMENT_SENTINEL\nprint(n)  # why it prints\n'
+    assert _comment_leaks(tryit_book, solution) == []
+
+
+def test_one_more_real_token_printed_in_the_body_still_fails(tryit_book):
+    solution = '# n is given. Print n doubled.\nprint(-n)  # negated\n'
+    assert _comment_leaks(tryit_book, solution, extra='print(-n)\n') == [DOUBLE_LEAK]
+
+
+def test_a_solution_equal_to_another_try_its_starter_still_fails(tryit_book):
+    # tryit_greet's starter prints in its box; tryit_double's solution equals it, not its own starter.
+    solution = 'name = input()  # OWNERSHIP_SENTINEL\n'
+    assert _comment_leaks(tryit_book, solution) == [DOUBLE_LEAK]
+
+
+@pytest.mark.parametrize('starter', ['', '# only a comment\n', 'print(n\n'])
+def test_an_empty_or_untokenizable_starter_never_skips(tryit_book, starter):
+    from tools.publish_audit import tryit_skipped_comments, tryit_starter_streams
+    entry = _unit(tryit_book)
+    # A real solution printed in the body still FAILs, whatever the starter.
+    assert _comment_leaks(tryit_book, GIVEN_SOLUTION, starter=starter, extra=GIVEN_SOLUTION) == [DOUBLE_LEAK]
+    assert tryit_starter_streams(entry)['tryit_double'] == ()
+    # A solution as empty as the starter is not skipped, so no comment guard runs for it.
+    _set_cell(entry / 'lesson-solutions.ipynb', 'tryit_double', '# EMPTY_SENTINEL\n')
+    assert tryit_skipped_comments(entry, 'tryit_double', ()) == []
+
+
+def test_a_skipped_solutions_comment_printed_in_the_body_fails(tryit_book):
+    solution = '# n is given. Print n doubled.\nprint(n)  # HIDDEN_COMMENT_SENTINEL\n'
+    assert _comment_leaks(tryit_book, solution, extra='x = 1  # HIDDEN_COMMENT_SENTINEL\n') == [DOUBLE_LEAK]
+    # The starter's own comment prints in its box by design and is not a leak.
+    assert _comment_leaks(tryit_book, solution, extra='# n is given. Print n doubled.\n') == []
+
+
+def test_a_skipped_solutions_comment_printed_in_a_markdown_paragraph_fails(tryit_book):
+    solution = '# n is given. Print n doubled.\nprint(n)  # HIDDEN_COMMENT_SENTINEL\n'
+    # Copied into a student-facing Markdown paragraph.
+    assert _comment_leaks(tryit_book, solution, raw='Note: HIDDEN_COMMENT_SENTINEL here.') == [DOUBLE_LEAK]
+
+
+def test_a_skipped_solutions_comment_in_a_non_python_fence_fails(tryit_book):
+    solution = '# n is given. Print n doubled.\nprint(n)  # HIDDEN_COMMENT_SENTINEL\n'
+    assert _comment_leaks(tryit_book, solution, raw='```text\nHIDDEN_COMMENT_SENTINEL\n```') == [DOUBLE_LEAK]
+
+
+def test_the_starters_own_box_is_the_only_text_left_out_of_the_comment_guard(tryit_book):
+    # A hidden comment that is part of the starter's own comment prints only in its box: no leak.
+    solution = '# n is given. Print n doubled.\nprint(n)  # Print n doubled\n'
+    assert _comment_leaks(tryit_book, solution) == []
+    # The same text printed anywhere else (here in prose) is a leak.
+    assert _comment_leaks(tryit_book, solution, raw='Print n doubled, said the teacher.') == [DOUBLE_LEAK]
+
+
+def test_a_statement_fence_equal_to_the_starter_is_still_scanned(tryit_book):
+    # The statement (inside the same box) prints a fence token-equal to the starter, carrying the
+    # hidden solution comment: only the real rendered starter block is exempt, so this FAILs.
+    entry = _unit(tryit_book)
+    solution = '# n is given. Print n doubled.\nprint(n)  # HIDDEN_COMMENT_SENTINEL\n'
+    _set_cell(entry / 'lesson.ipynb', 'tryit_double',
+              '#### Try it: Double it\n\nGiven `n`, print `n` doubled.\n\n'
+              '```python\nprint(n)  # HIDDEN_COMMENT_SENTINEL\n```')
+    assert _comment_leaks(tryit_book, solution) == [DOUBLE_LEAK]
+    # The real starter's own comment still prints only in its block: no leak.
+    _set_cell(entry / 'lesson.ipynb', 'tryit_double',
+              '#### Try it: Double it\n\nGiven `n`, print `n` doubled.\n\n```python\nprint(n)\n```')
+    assert _comment_leaks(tryit_book, '# n is given. Print n doubled.\nprint(n)  # Print n doubled\n') == []
+
+
+def test_a_turtle_asset_equal_to_its_starter_is_still_compared(tryit_book):
+    # The asset's tokens equal tryit_square's starter (only a hidden comment added): the asset stream
+    # is never skipped, so a printed copy of it is a leak even though the starter prints in its box.
+    entry = _unit(tryit_book)
+    (entry / 'assets' / 'solutions_tryit_tryit_square.py').write_text(
+        TURTLE_STARTER + '# ASSET_HIDDEN_SENTINEL\n', encoding='utf-8')
+    project = build(tryit_book, 'contest', 'student')
+    chapters = json.loads((project / 'inventory.json').read_text())['chapters']
+    assert leak_findings(tryit_book, 'contest', chapters, project, 'student', hide_odd=True, kinds=BODY) == [
+        'FAIL: student: unit unit-01-fixture: solution leak from unit-01-fixture Try-it tryit_square']
+
+
 def test_theme_styles_the_try_it_box_and_its_solution():
     from tools.publish import THEME
     lua = (THEME / 'panels.lua').read_text(encoding='utf-8')

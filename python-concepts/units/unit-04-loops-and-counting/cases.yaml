@@ -447,3 +447,103 @@ exercises:
       - {a: 100, b: 75}
       - {a: 13, b: 26}
       - {a: 81, b: 27}
+try-its:
+  u04t01:   # Row Labels (while-loop): rows >= 1; smallest value 1
+    concept: while-loop
+    given: [rows]
+    cases:
+      - {rows: 3}
+      - {rows: 1}
+      - {rows: 2}
+      - {rows: 4}
+      - {rows: 5}
+      - {rows: 6}
+      - {rows: 7}
+      - {rows: 8}
+      - {rows: 10}
+      - {rows: 12}
+  u04t02:   # Pages Read (loop-counter): 1 <= first_page <= last_page; equal pages, adjacent pages
+    concept: loop-counter
+    given: [first_page, last_page]
+    cases:
+      - {first_page: 5, last_page: 8}
+      - {first_page: 1, last_page: 1}
+      - {first_page: 1, last_page: 2}
+      - {first_page: 3, last_page: 3}
+      - {first_page: 10, last_page: 20}
+      - {first_page: 1, last_page: 10}
+      - {first_page: 7, last_page: 9}
+      - {first_page: 50, last_page: 99}
+      - {first_page: 2, last_page: 30}
+      - {first_page: 100, last_page: 101}
+  u04t03:   # Square Tiles (running-total): 1 <= first <= last <= 50; first == last at both ends, adjacent at both ends, full range
+    concept: running-total
+    given: [first, last]
+    cases:
+      - {first: 2, last: 4}
+      - {first: 1, last: 1}
+      - {first: 50, last: 50}
+      - {first: 1, last: 2}
+      - {first: 49, last: 50}
+      - {first: 1, last: 50}
+      - {first: 3, last: 3}
+      - {first: 5, last: 9}
+      - {first: 10, last: 20}
+      - {first: 1, last: 10}
+  u04t04:   # Doubling Cells (accumulator): hours 0..20; zero hours (no pass), ends 0 and 20
+    concept: accumulator
+    given: [hours]
+    cases:
+      - {hours: 3}
+      - {hours: 0}
+      - {hours: 1}
+      - {hours: 2}
+      - {hours: 4}
+      - {hours: 5}
+      - {hours: 8}
+      - {hours: 10}
+      - {hours: 16}
+      - {hours: 20}
+  u04t05:   # Odd Numbers in a Range (count-by-condition): 0 <= first <= last; single even, single odd, zero, even and odd ends
+    concept: count-by-condition
+    given: [first, last]
+    cases:
+      - {first: 1, last: 10}
+      - {first: 0, last: 0}
+      - {first: 1, last: 1}
+      - {first: 2, last: 2}
+      - {first: 0, last: 1}
+      - {first: 2, last: 9}
+      - {first: 3, last: 3}
+      - {first: 4, last: 7}
+      - {first: 10, last: 30}
+      - {first: 5, last: 15}
+  u04t06:   # Savings Jar (sentinel-loop): goal, weekly >= 1; exact multiple, overshoot, weekly above the goal
+    concept: sentinel-loop
+    given: [goal, weekly]
+    cases:
+      - {goal: 20, weekly: 6}
+      - {goal: 12, weekly: 4}
+      - {goal: 1, weekly: 1}
+      - {goal: 5, weekly: 10}
+      - {goal: 10, weekly: 10}
+      - {goal: 100, weekly: 7}
+      - {goal: 11, weekly: 5}
+      - {goal: 2, weekly: 1}
+      - {goal: 50, weekly: 25}
+      - {goal: 30, weekly: 4}
+  u04t07:   # First Shared Multiple (break-statement): a, b in 1..12; both 1, equal, one divides the other, coprime
+    concept: break-statement
+    given: [a, b]
+    cases:
+      - {a: 4, b: 6}
+      - {a: 1, b: 1}
+      - {a: 2, b: 3}
+      - {a: 5, b: 5}
+      - {a: 3, b: 9}
+      - {a: 12, b: 11}
+      - {a: 8, b: 12}
+      - {a: 1, b: 7}
+      - {a: 6, b: 1}
+      - {a: 10, b: 4}
+try-its-complete: true

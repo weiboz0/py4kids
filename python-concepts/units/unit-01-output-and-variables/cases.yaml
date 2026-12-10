@@ -252,3 +252,75 @@ try-its:
       - ["Bo"]
       - ["Alexandria"]
       - ["Mo Chen"]
+  u01t02:   # Countdown in Order (run-program): self-check; four given lines
+    concept: run-program
+    check: self-check
+  u01t03:   # Lunch Menu (print): expected-output; four lines, one of them blank
+    concept: print
+    check: expected-output
+  u01t04:   # Science Fair Sign (comment): self-check; three given lines
+    concept: comment
+    check: self-check
+  u01t05:   # Pet Day Notice (string-literal): expected-output; apostrophe, double quotes and a tab
+    concept: string-literal
+    check: expected-output
+  u01t06:   # Pet Card (variable): any two strings, including names with spaces
+    concept: variable
+    given: [pet_name, pet_type]
+    cases:
+      - {pet_name: "Biscuit", pet_type: "rabbit"}
+      - {pet_name: "Rex", pet_type: "dog"}
+      - {pet_name: "Mittens", pet_type: "cat"}
+      - {pet_name: "Goldie", pet_type: "fish"}
+      - {pet_name: "Spike", pet_type: "hedgehog"}
+      - {pet_name: "Kiwi", pet_type: "parrot"}
+      - {pet_name: "Shelly", pet_type: "turtle"}
+      - {pet_name: "Nibbles", pet_type: "hamster"}
+      - {pet_name: "Mr Fluff", pet_type: "guinea pig"}
+      - {pet_name: "Luna", pet_type: "cat"}
+  u01t07:   # Rename the Vague Variables (naming): self-check; four given lines
+    concept: naming
+    check: self-check
+  u01t08:   # Username Maker (string-concat): any two names, including one with an apostrophe
+    concept: string-concat
+    given: [first_name, last_name]
+    cases:
+      - {first_name: "Leo", last_name: "Park"}
+      - {first_name: "Ana", last_name: "Silva"}
+      - {first_name: "Sam", last_name: "Lee"}
+      - {first_name: "Priya", last_name: "Shah"}
+      - {first_name: "Omar", last_name: "Haddad"}
+      - {first_name: "Mei", last_name: "Wong"}
+      - {first_name: "Jo", last_name: "Kim"}
+      - {first_name: "Elena", last_name: "Rossi"}
+      - {first_name: "Kofi", last_name: "Mensah"}
+      - {first_name: "Ava", last_name: "O'Brien"}
+  u01t09:   # Library Reminder (f-string): any three strings, including titles with spaces or an apostrophe
+    concept: f-string
+    given: [reader, book, day]
+    cases:
+      - {reader: "Noor", book: "Holes", day: "Monday"}
+      - {reader: "Ben", book: "Wonder", day: "Friday"}
+      - {reader: "Lily", book: "Matilda", day: "Tuesday"}
+      - {reader: "Carlos", book: "Hatchet", day: "Wednesday"}
+      - {reader: "Zoe", book: "The BFG", day: "Thursday"}
+      - {reader: "Arjun", book: "Coraline", day: "Saturday"}
+      - {reader: "Hana", book: "Frindle", day: "Sunday"}
+      - {reader: "Max", book: "Charlotte's Web", day: "Monday"}
+      - {reader: "Ivy", book: "Smile", day: "Friday"}
+      - {reader: "Tom", book: "Ghosts", day: "Tuesday"}
+  u01t10:   # Repair the Snack Sign (error-messages): repair Try-it; any two strings
+    concept: error-messages
+    given: [snack, cost]
+    cases:
+      - {snack: "popcorn", cost: "two dollars"}
+      - {snack: "pretzels", cost: "one dollar"}
+      - {snack: "apple slices", cost: "free"}
+      - {snack: "granola bar", cost: "50 cents"}
+      - {snack: "crackers", cost: "three dollars"}
+      - {snack: "banana", cost: "a quarter"}
+      - {snack: "trail mix", cost: "two dollars"}
+      - {snack: "yogurt", cost: "one dollar"}
+      - {snack: "cheese stick", cost: "75 cents"}
+      - {snack: "grapes", cost: "free"}
+try-its-complete: true

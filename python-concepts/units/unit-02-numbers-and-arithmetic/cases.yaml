@@ -289,4 +289,89 @@ exercises:
       - {title: "ROBOTICS", width: 12}
       - {title: "GO!", width: 7}
       - {title: "BE KIND", width: 11}
-try-its: {}
+try-its:
+  u02t01:   # Cookies Left (arithmetic): whole numbers; zero boxes, nothing eaten, everything eaten
+    concept: arithmetic
+    given: [boxes, cookies_per_box, eaten]
+    cases:
+      - {boxes: 3, cookies_per_box: 12, eaten: 5}
+      - {boxes: 0, cookies_per_box: 12, eaten: 0}
+      - {boxes: 1, cookies_per_box: 1, eaten: 1}
+      - {boxes: 2, cookies_per_box: 6, eaten: 0}
+      - {boxes: 4, cookies_per_box: 10, eaten: 40}
+      - {boxes: 5, cookies_per_box: 8, eaten: 13}
+      - {boxes: 10, cookies_per_box: 24, eaten: 100}
+      - {boxes: 1, cookies_per_box: 20, eaten: 7}
+      - {boxes: 7, cookies_per_box: 3, eaten: 20}
+      - {boxes: 12, cookies_per_box: 12, eaten: 1}
+  u02t02:   # Egg Cartons (int-type): eggs >= 0; boundaries 11/12/13, 24, zero
+    concept: int-type
+    given: [eggs]
+    cases:
+      - {eggs: 30}
+      - {eggs: 0}
+      - {eggs: 11}
+      - {eggs: 12}
+      - {eggs: 13}
+      - {eggs: 24}
+      - {eggs: 1}
+      - {eggs: 100}
+      - {eggs: 143}
+      - {eggs: 59}
+  u02t03:   # Trip Speed (float-type): distance >= 0, hours >= 1; whole and repeating results, zero distance
+    concept: float-type
+    given: [distance, hours]
+    cases:
+      - {distance: 150, hours: 2}
+      - {distance: 100, hours: 3}
+      - {distance: 0, hours: 4}
+      - {distance: 7, hours: 2}
+      - {distance: 1, hours: 1}
+      - {distance: 90, hours: 4}
+      - {distance: 10, hours: 8}
+      - {distance: 200, hours: 5}
+      - {distance: 5, hours: 10}
+      - {distance: 365, hours: 6}
+  u02t04:   # Fruit Count (type-conversion): digit strings of whole numbers; zero, and 10+1 vs 1+10
+    concept: type-conversion
+    given: [apples_text, pears_text]
+    cases:
+      - {apples_text: "5", pears_text: "8"}
+      - {apples_text: "0", pears_text: "0"}
+      - {apples_text: "10", pears_text: "1"}
+      - {apples_text: "1", pears_text: "10"}
+      - {apples_text: "12", pears_text: "30"}
+      - {apples_text: "7", pears_text: "0"}
+      - {apples_text: "0", pears_text: "9"}
+      - {apples_text: "100", pears_text: "250"}
+      - {apples_text: "45", pears_text: "55"}
+      - {apples_text: "3", pears_text: "4"}
+  u02t05:   # Exact Change (comparison): whole numbers >= 0; equal, one above, one below, both zero
+    concept: comparison
+    given: [paid, price]
+    cases:
+      - {paid: 5, price: 5}
+      - {paid: 10, price: 5}
+      - {paid: 3, price: 5}
+      - {paid: 0, price: 0}
+      - {paid: 0, price: 1}
+      - {paid: 1, price: 0}
+      - {paid: 20, price: 19}
+      - {paid: 19, price: 20}
+      - {paid: 100, price: 100}
+      - {paid: 7, price: 12}
+  u02t06:   # Battery Flags (boolean): battery 0..100; boundaries 19/20 and 99/100, ends 0 and 100
+    concept: boolean
+    given: [battery]
+    cases:
+      - {battery: 15}
+      - {battery: 19}
+      - {battery: 20}
+      - {battery: 0}
+      - {battery: 100}
+      - {battery: 99}
+      - {battery: 50}
+      - {battery: 1}
+      - {battery: 21}
+      - {battery: 80}
+try-its-complete: true
