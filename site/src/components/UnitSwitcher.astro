@@ -1,0 +1,23 @@
+---
+/**
+ * The unit switcher (plan site-ux-002): every entry of the current book, beside the book switcher.
+ * A native <details> disclosure like BookSwitcher, keyboard operable with no script; both share
+ * `name="site-switcher"`, the native exclusive group, so opening one closes the other.
+ */
+import type { UnitSwitcherView } from '../lib/unit-switcher';
+
+interface Props {
+  view: UnitSwitcherView;
+}
+const { view } = Astro.props;
+---
+<nav class="unit-switcher" aria-label="Units">
+  <details name="site-switcher">
+    <summary><span class="switcher-label">{view.label}</span></summary>
+    <ul>
+      {view.links.map((l) => (
+        <li><a href={l.href} aria-current={l.current ?? undefined}>{l.title}</a></li>
+      ))}
+    </ul>
+  </details>
+</nav>

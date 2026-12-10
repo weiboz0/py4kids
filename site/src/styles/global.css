@@ -145,11 +145,22 @@ kbd {
   margin-right: auto;
 }
 
-.book-switcher {
+.book-switcher,
+.unit-switcher {
   position: relative;
+  /* Shrinkable in the wrapping header: a long title truncates instead of widening the page. */
+  min-width: 0;
 }
 
-.book-switcher summary {
+/* Plan site-ux-002: the unit summary is capped, so the header's controls fit one row at full width. */
+.unit-switcher {
+  max-width: 22rem;
+}
+
+.book-switcher summary,
+.unit-switcher summary {
+  display: flex;
+  align-items: center;
   cursor: pointer;
   padding: 0.35rem 0.6rem;
   border: 1px solid var(--border);
@@ -157,15 +168,27 @@ kbd {
   list-style: none;
 }
 
-.book-switcher summary::-webkit-details-marker {
+.book-switcher summary::-webkit-details-marker,
+.unit-switcher summary::-webkit-details-marker {
   display: none;
 }
 
-.book-switcher summary::after {
-  content: ' \25BE';
+/* The title truncates in its own span, so the ellipsis never clips the disclosure triangle. */
+.switcher-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.book-switcher ul {
+.book-switcher summary::after,
+.unit-switcher summary::after {
+  content: '\00a0\25BE';
+  flex: none;
+}
+
+.book-switcher ul,
+.unit-switcher ul {
   position: absolute;
   right: 0;
   z-index: 5;
@@ -179,14 +202,60 @@ kbd {
   border-radius: 6px;
 }
 
-.book-switcher a {
+.unit-switcher ul {
+  width: max-content;
+  max-width: min(28rem, calc(100vw - 2 * var(--gutter)));
+  /* A short landscape viewport with a wrapped header: keep the panel's bottom on screen. */
+  max-height: min(70vh, calc(100vh - 12rem));
+  overflow-y: auto;
+}
+
+.book-switcher a,
+.unit-switcher a {
   display: block;
   padding: 0.4rem 0.8rem;
   text-decoration: none;
 }
 
+/* Inside the scrolling panel an outset focus ring would be clipped. */
+.unit-switcher a:focus-visible {
+  outline-offset: -3px;
+}
+
 .book-switcher a[aria-current='page'] {
   font-weight: 700;
+}
+
+/* The current entry: bold with a left bar, on its reading page and on its other pages. */
+.unit-switcher a[aria-current] {
+  font-weight: 700;
+  border-left: 3px solid var(--accent);
+  padding-left: calc(0.8rem - 3px);
+}
+
+/*
+ * Below the header's full width (72rem, its inner container's max-width) the header can wrap: its
+ * widest row, the longest book and entry titles, measures about 1030px. A wrapped switcher may land
+ * anywhere on its line, so here the switchers are static and each panel is anchored to the header's
+ * inner container instead: right aligned to its content edge and never wider than it, so it cannot
+ * overflow either edge.
+ */
+@media (max-width: 72rem) {
+  .site-header-inner {
+    position: relative;
+  }
+
+  .book-switcher,
+  .unit-switcher {
+    position: static;
+  }
+
+  .book-switcher ul,
+  .unit-switcher ul {
+    right: var(--gutter);
+    min-width: min(16rem, calc(100% - 2 * var(--gutter)));
+    max-width: calc(100% - 2 * var(--gutter));
+  }
 }
 
 .theme-toggle {

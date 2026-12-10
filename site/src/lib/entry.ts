@@ -10,7 +10,7 @@
  */
 
 import type { LoadedBook, LoadedEntry } from './bundle';
-import { bookHref } from './catalog';
+import { bookHref, entryHref } from './catalog';
 import { escapeHtml, focusableMath, highlightCode, renderInline, renderMarkdown, renderOutput } from './markdown';
 import { ISSUES_URL, REPORT_LABEL, reportHref } from './report';
 import { turtleSvg } from './turtle';
@@ -31,7 +31,7 @@ import type { Block, Check, ConceptRef, EntryKind, Item } from './types';
 
 export { ISSUES_URL, REPORT_LABEL, reportHref };
 
-export const entryHref = (book: string, entry: string) => `${bookHref(book)}${entry}/`;
+export { entryHref };
 export const practiceHref = (book: string, entry: string) => `${entryHref(book, entry)}practice/`;
 export const slidesHref = (book: string, entry: string) => `${entryHref(book, entry)}slides/`;
 export const reviewHref = (book: string, entry: string) => `${entryHref(book, entry)}review/`;
