@@ -1,0 +1,55 @@
+# Unit 13 test cases (design 015 D1-D3; plan cases-004 Phase B).
+# Every entry is the expression form: each case builds its objects in the `expr` and observes
+# method results or attributes, never an object itself. Exactly 10 distinct cases per entry;
+# case 1 is the worked sample's first call. Only Exercises 8, 16, 18 and 19 are case-able;
+# the rest are self-check or predict items.
+complete: true
+exercises:
+  8:   # Draw a Rectangle: width, height >= 1; one row, one column, a single cell, squares; draw twice (no side effect); only .width observed
+    cases:
+      - {expr: "Rectangle(4, 2).draw()"}
+      - {expr: "Rectangle(2, 3).draw()"}
+      - {expr: "Rectangle(1, 1).draw()"}
+      - {expr: "Rectangle(5, 1).draw()"}
+      - {expr: "Rectangle(1, 4).draw()"}
+      - {expr: "Rectangle(3, 3).draw()"}
+      - {expr: "Rectangle(10, 2).draw()"}
+      - {expr: "Rectangle(6, 1).draw()"}
+      - {setup: "r = Rectangle(3, 2)", expr: "r.draw() + \"|\" + r.draw()"}
+      - {expr: "Rectangle(7, 2).width"}
+  16:   # Total Area: an empty list (0), one rectangle, several, a decimal side, the same object twice; area on its own
+    cases:
+      - {expr: "total_area([Rectangle(2, 3), Rectangle(4, 5)])"}
+      - {expr: "total_area([Rectangle(1, 7)])"}
+      - {expr: "total_area([])"}
+      - {expr: "Rectangle(6, 7).area()"}
+      - {expr: "total_area([Rectangle(1, 1), Rectangle(2, 2), Rectangle(3, 3)])"}
+      - {expr: "total_area([Rectangle(2.5, 2)])"}
+      - {expr: "Rectangle(1, 9).area()"}
+      - {expr: "total_area([Rectangle(10, 10)] * 2)"}
+      - {setup: "rs = [Rectangle(2, 2), Rectangle(3, 1)]", expr: "(total_area(rs), len(rs))"}
+      - {expr: "Rectangle(3, 4).area()"}
+  18:   # Fix the Missing self: positive sizes; squares, a decimal side, a long thin rectangle; width and height as stored
+    cases:
+      - {expr: "Rect(3, 4).area()"}
+      - {expr: "Rect(2, 8).area()"}
+      - {expr: "Rect(1, 1).area()"}
+      - {expr: "Rect(10, 10).area()"}
+      - {expr: "Rect(2.5, 4).area()"}
+      - {expr: "Rect(7, 3).area()"}
+      - {expr: "Rect(6, 5).area()"}
+      - {expr: "Rect(12, 1).area()"}
+      - {expr: "Rect(3, 4).width"}
+      - {expr: "Rect(9, 2).height"}
+  19:   # Fix the Attribute Typo: positive sizes; cubes, a decimal side; the height stored as self.height (2 cases)
+    cases:
+      - {expr: "Crate(2, 3, 4).volume()"}
+      - {expr: "Crate(1, 5, 2).volume()"}
+      - {expr: "Crate(1, 1, 1).volume()"}
+      - {expr: "Crate(3, 3, 3).volume()"}
+      - {expr: "Crate(10, 2, 5).volume()"}
+      - {expr: "Crate(5, 1, 9).volume()"}
+      - {expr: "Crate(4, 3, 2).volume()"}
+      - {expr: "Crate(2.5, 2, 2).volume()"}
+      - {expr: "Crate(2, 3, 4).height"}
+      - {expr: "Crate(6, 7, 8).height"}
