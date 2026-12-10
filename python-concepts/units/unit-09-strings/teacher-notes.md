@@ -15,11 +15,15 @@ Everything is in the function form from Unit 07 — define a function to a spec,
 ## Pacing
 
 Budget: three lessons of 60–90 minutes.
+Each concept closes with a boxed **Try-it** (about 5 minutes each), scored on 10 cases on the site;
+the score counts toward that concept but never gates progress, so let a stuck student move on and revisit
+it. The older cells that read typed input are **real-input cells**, run as programs at home or live.
 
 - **Lesson 1 — Reach into a String (`string-index`, `string-slice`).** Positive indexing, then negative
   indexing (one rung each); `s[a:b]` with the stop excluded (the same rule as `range`); open-ended slices
   `word[:3]`/`word[3:]`; the reversing slice `word[::-1]` (the only step slice we use); `len(s)` — a recall
-  from Unit 07. Hooks: badge initials, a substring.
+  from Unit 07. Hooks: badge initials, a substring. Try-its: **Key Letters** (indexes) and **Swap Halves**
+  (slices).
 - **Lesson 2 — Clean and Test (`string-methods`, `in-operator`).** One method per rung — `upper`, `lower`,
   `strip`, `replace` — then the chain; then `find`, `startswith`/`endswith`, `isdigit`/`isalpha` (note:
   `"-3".isdigit()` is False, so `isdigit` validation cannot accept negatives), `"-".join("abc")`, and
@@ -27,15 +31,18 @@ Budget: three lessons of 60–90 minutes.
   `ch in word` membership. Before the palindrome: an index loop `for i in range(len(w))` and ONE mirror
   pair. **Palindrome by index-walk** (`for i in range(len(s)//2): if s[i] != s[len(s)-1-i]: return False`);
   `s[::-1]` gives a one-line alternative students may use in the exercises. Vowel count by condition. A
-  classify-the-character function (`elif` ladder). Try-it cells read a PIN and a word.
+  classify-the-character function (`elif` ladder). Try-its: **Read a Field** (`find`, a slice and `strip`) and
+  **Alert Level** (`in`). Real-input cells read a PIN and a word.
 - **Lesson 3 — Transform and Search (`transform-each`, `linear-search`).** Build a new string with `+` in a
   loop (the lesson's `double_letters`; masking and alternating case are the exercises); a `linear-search`
   `position(text, ch)` returning the first index or -1; a char-frequency report as `count_char(text, ch)`
   plus a printed alphabet scan (a letter→count MAP needs a dictionary — Unit 11 — so we print each count
-  instead of storing them). A try-it cell reads a line and counts its words.
+  instead of storing them). Try-its: **Badge Code** (a per-character decision, not `.upper()`) and
+  **Spot the Typo** (the first position where two strings differ, a search `.find()` cannot do). A real-input cell reads a line and counts its words.
 
 **60-minute cut:** Lesson 3's Caesar shift is the cut casualty (already a Challenge); keep the core
-`transform-each` and `linear-search`.
+`transform-each` and `linear-search`, and their two Try-its. In Lessons 1 and 2, move Swap Halves and then
+Alert Level to homework first.
 
 ## Exercises — core vs. More Practice vs. challenge
 

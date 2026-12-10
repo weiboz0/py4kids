@@ -406,4 +406,47 @@ exercises:
       - {rows: 8}
       - {rows: 9}
       - {rows: 10}
-try-its: {}
+try-its:
+  u05t01:   # Stair Climb (for-loop): steps >= 0 (0 = no pass, only the Top line), step_height >= 1
+    concept: for-loop
+    given: [steps, step_height]
+    cases:
+      - {steps: 3, step_height: 20}
+      - {steps: 0, step_height: 15}
+      - {steps: 1, step_height: 15}
+      - {steps: 2, step_height: 1}
+      - {steps: 4, step_height: 18}
+      - {steps: 5, step_height: 17}
+      - {steps: 10, step_height: 16}
+      - {steps: 7, step_height: 25}
+      - {steps: 1, step_height: 100}
+      - {steps: 12, step_height: 9}
+  u05t02:   # Liftoff by Steps (range-function): start, step >= 1; lands on 1, would land on 0, step above start, step 1
+    concept: range-function
+    given: [start, step]
+    cases:
+      - {start: 10, step: 3}
+      - {start: 6, step: 2}
+      - {start: 1, step: 1}
+      - {start: 1, step: 5}
+      - {start: 5, step: 1}
+      - {start: 7, step: 3}
+      - {start: 12, step: 4}
+      - {start: 9, step: 10}
+      - {start: 20, step: 5}
+      - {start: 15, step: 7}
+  u05t03:   # Seat Labels (nested-loops): rows, seats >= 1; a single seat, a single row, a single column
+    concept: nested-loops
+    given: [rows, seats]
+    cases:
+      - {rows: 2, seats: 3}
+      - {rows: 1, seats: 1}
+      - {rows: 1, seats: 4}
+      - {rows: 4, seats: 1}
+      - {rows: 3, seats: 3}
+      - {rows: 2, seats: 5}
+      - {rows: 5, seats: 2}
+      - {rows: 4, seats: 4}
+      - {rows: 3, seats: 10}
+      - {rows: 10, seats: 3}
+try-its-complete: true

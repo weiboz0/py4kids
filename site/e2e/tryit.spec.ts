@@ -12,7 +12,11 @@
  * - **units 1, 2 and 4 (plan tryit-002 Phase D.3):** one case-backed Try-it per unit, in the
  *   reading view, scores 10/10 with its reference solution and lower with a wrong answer: on units 1
  *   and 2 a hard-coded answer (case 1's output); on unit 4 a loop that never stops (the reference
- *   without its loop's step), whose timed-out cases score below 10/10.
+ *   without its loop's step), whose timed-out cases score below 10/10;
+ * - **units 5–9 (plan tryit-003 Phase D.3):** one case-backed Try-it in each of units 5, 7, 8 and 9
+ *   scores 10/10 with its reference and lower with a wrong answer (unit 8: without
+ *   `random.seed(seed)`); unit 6's `turtle-basics` Try-it scores 10/10 with a correct drawing and
+ *   lower with a wrong pen size or colour.
  *
  * The Try-its arrive with plan tryit-001 Phase E (the pilot content). Until the exported bundle
  * carries them, each group is skipped. The reference solutions are read from the repo's
@@ -40,7 +44,8 @@ const isStdin = (f: Found) => (f.item.cases ?? []).some((c) => c.stdin !== undef
 /** Unit 3's Try-it for the inline run: a given-values one (a hard-coded answer is meaningful), else any. */
 const unit3 = tryits('unit-03').sort((a, b) => Number(b.item.given !== undefined) - Number(a.item.given !== undefined))[0] ?? null;
 const unit1 = tryits('unit-01').find(isStdin) ?? null;
-const unit6 = tryits('unit-06').find(isTurtle) ?? null;
+// tryit-001's unit-6 pilot (u06t01, turtle-drawing): plan tryit-003 adds turtle Try-its earlier in the unit.
+const unit6 = tryits('unit-06').find((f) => isTurtle(f) && f.item.key.endsWith('/u06t01')) ?? null;
 
 const tryitId = (f: Found) => f.item.key.split('/').at(-1)!;
 const unitDir = (f: Found) => join(REPO, BOOK, 'units', f.entry);
@@ -276,6 +281,86 @@ test.describe('unit 4: a loop Try-it in the reading view (plan tryit-002)', () =
     const rows = await caseRows(item);
     expect(rows).toHaveLength(10);
     expect(rows.some((r) => /your code ran out of time$/.test(r))).toBe(true);
+  });
+});
+
+/**
+ * Plan tryit-003 (units 5–9), Phase D.3. Units 5 and 7: the first given-values Try-it, where a
+ * hard-coded answer (case 1's output) is meaningful. Unit 9: the first expression Try-it, whose
+ * wrong answer is a function that always returns case 1's value. Unit 8: the `random-module`
+ * Try-it, whose wrong answer leaves out `random.seed(seed)` (the case prelude still seeds
+ * `random`, so it runs deterministically, and the varied seeds make it score lower). Unit 6: the
+ * `turtle-basics` Try-it (u06t03), with a wrong pen size and a wrong colour.
+ */
+const isExpr = (f: Found) => (f.item.cases ?? []).some((c) => c.expr !== undefined);
+const unit5Given = tryits('unit-05').find((f) => f.item.given !== undefined) ?? null;
+const unit7Given = tryits('unit-07').find((f) => f.item.given !== undefined) ?? null;
+const unit8Seeded = tryits('unit-08').find((f) => isExpr(f) && /^\s+random\.seed\(seed\)\s*$/m.test(solution(f))) ?? null;
+const unit9Expr = tryits('unit-09').find(isExpr) ?? null;
+const unit6Basics = tryits('unit-06').find((f) => isTurtle(f) && f.item.key.endsWith('/u06t03')) ?? null;
+
+/** The reference without its function's `random.seed(seed)` line. */
+const withoutSeed = (f: Found) =>
+  solution(f)
+    .split('\n')
+    .filter((l) => !/^\s+random\.seed\(seed\)\s*$/.test(l))
+    .join('\n');
+
+/**
+ * A function of the same name that always returns case 1's value (CPython, the reference run on
+ * case 1's expression): right on case 1 at most.
+ */
+function hardCodedCall(f: Found): string {
+  const expr = f.item.cases![0]!.expr!;
+  const name = /^\s*(\w+)\s*\(/.exec(expr)![1]!;
+  const program = `${solution(f)}\nprint(repr(${expr}))\n`;
+  const result = spawnSync('uv', ['run', '--quiet', 'python', '-c', program], { cwd: REPO, encoding: 'utf-8' });
+  if (result.status !== 0) throw new Error(`python failed: ${result.stderr}`);
+  const value = result.stdout.trimEnd().split('\n').at(-1)!;
+  return `def ${name}(*args):\n    return ${value}\n`;
+}
+
+for (const [unit, found, plan, wrong, what] of [
+  ['unit 5', unit5Given, 'a given-values Try-it', hardCoded, 'a hard-coded answer'],
+  ['unit 7', unit7Given, 'a given-values Try-it', hardCoded, 'a hard-coded answer'],
+  ['unit 8', unit8Seeded, 'the random-module Try-it', withoutSeed, 'an answer without random.seed(seed)'],
+  ['unit 9', unit9Expr, 'an expression Try-it', hardCodedCall, 'a function that always returns case 1\'s value'],
+] as const) {
+  test.describe(`${unit}: a case-backed Try-it in the reading view (plan tryit-003)`, () => {
+    test.skip(found === null, `needs ${unit}'s Try-its: ${plan} (plan tryit-003 Phase A)`);
+
+    test(`the reference scores 10/10, and ${what} lower`, async ({ page }) => {
+      const item = await openTryit(page, found!);
+      await setCode(page, item, solution(found!));
+      expect(await check(item)).toBe(TEN);
+      expect(await caseRows(item)).toHaveLength(10);
+      const answer = wrong(found!);
+      expect(answer).not.toBe(solution(found!));
+      await setCode(page, item, answer);
+      const verdict = await check(item);
+      expect(verdict).toMatch(/^\d+\/10 cases passed/);
+      expect(verdict).not.toBe(TEN);
+    });
+  });
+}
+
+test.describe('unit 6: the turtle-basics Try-it (plan tryit-003)', () => {
+  test.skip(unit6Basics === null, 'needs unit 6\'s turtle-basics Try-it u06t03 (plan tryit-003 Phase A)');
+
+  test('a correct drawing scores 10/10, and a wrong pen size or colour lower', async ({ page }) => {
+    const item = await openTryit(page, unit6Basics!);
+    const right = solution(unit6Basics!);
+    await setCode(page, item, right);
+    expect(await check(item)).toBe(TEN);
+    const wrongSize = right.replace(/pensize\(([^)]*)\)/, 'pensize(($1) + 1)');
+    const wrongColour = right.replace(/pencolor\(([^)]*)\)/, 'pencolor("chartreuse")');
+    for (const wrong of [wrongSize, wrongColour]) {
+      expect(wrong).not.toBe(right);
+      await setCode(page, item, wrong);
+      const verdict = await check(item);
+      expect(verdict).toMatch(/^\d+\/10 cases passed/);
+      expect(verdict).not.toBe(TEN);
+    }
   });
 });
 

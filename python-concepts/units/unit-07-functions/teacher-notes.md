@@ -14,32 +14,37 @@ prerequisite for everything after it (Unit 08 packages every simulation as a fun
 ## Pacing
 
 Budget: three lessons of 60–90 minutes.
+Each concept closes with a boxed **Try-it** (about 5 minutes each), scored on 10 cases on the site;
+the score counts toward that concept but never gates progress, so let a stuck student move on and revisit
+it. The older cells that read typed input are **real-input cells**, run as programs at home or live.
 
 - **Lesson 1 — Define & Call (`def-function`, `parameters`, `return-value`).** The new first rungs are
-  functions that only print: `def greet():` and a call (one idea), then `def greet(name):` (a
-  parameter). Then build a reusable temperature-converter tool and call it on several temperatures (the payoff: one definition, many uses).
+  functions that only print: `def greet():` and a call (one idea; the **Team Cheer** Try-it), then
+  `def greet(name):` (a parameter; the **Fence Report** Try-it). Then build a reusable temperature-converter tool and call it on several temperatures (the payoff: one definition, many uses).
   Then small one-job tools. Close with the **"printing is not returning"** Notice: a function that only
   `print`s returns `None`, so `total = f(3) + 1` raises `TypeError: unsupported operand type(s) for +:
   'NoneType' and 'int'` — read the error together and fix it with `return`. This is the year's most important
-  idea about functions; give it time. A real-input try-it cell reads a Celsius value and prints
-  `celsius_to_f(celsius)`.
+  idea about functions; give it time. The **Race Time** Try-it practises `return`. A real-input cell reads a Celsius value
+  and prints `celsius_to_f(celsius)`.
 - **Lesson 2 — Functions that Compute.** A new rung first: **leave early with `return`**
-  (`first_multiple(start, k)` returns the moment it finds a match). Then `is_prime(n)` (plus a try-it cell that reads a number and tests it), `gcd(a, b)` (Euclid's `while`), `fib(n)` (carry two
+  (`first_multiple(start, k)` returns the moment it finds a match). Then `is_prime(n)` (plus a real-input cell that reads a number and tests it), `gcd(a, b)` (Euclid's `while`), `fib(n)` (carry two
   values with a **temp variable** — `nxt = a + b; a = b; b = nxt`, never the untaught `a, b = b, a + b`),
   and a hand-written running total contrasted with `sum(range(1, n + 1))`; then **composition** — one of
   your functions calling another (`sum_of_squares(n)` calls `square(x)`); then `max`/`min`/`abs`/`round`,
   **`len` on a string** (`len("banner")` → 6 — lists come in Unit 10), and a **default parameter**
-  (`def rule(n, symbol="-"):`).
+  (`def rule(n, symbol="-"):`). The **Test Report** Try-it uses the built-ins.
 - **Lesson 3 — Scope.** A parameter and the names created in a function body are local; a function returns a
   result rather than reaching out to a caller's variables. The polygon tool `draw_polygon(n, side)` is the
   application — `n`, `side`, and `angle = 360 / n` are local names inside the function (this is the turtle
-  practice site, run as `assets/*.py` from the terminal). The lesson ends with a try-it cell that reads a
-  Celsius value and prints `safe_temperature(celsius)`.
+  practice site, run as `assets/*.py` from the terminal). The **Plant Growth** Try-it shows a local name not changing the caller's. The lesson ends with a
+  real-input cell that reads a Celsius value and prints `safe_temperature(celsius)`.
 
 **60-minute cut (Lesson 2 is the densest):** defer `gcd` (Euclid, the least intuitive — cp03 does not need
 it; core Ex 10 Least Common Multiple and Challenge 29 do, so a deferred `gcd` moves Ex 10 to homework
 with the lesson cell as its reference), and move the `round(2.5) == 2` banker's-rounding tie rule to a
-discussion prompt / fast-finisher aside; keep `is_prime`, `fib`, `sum_to_n`, and the core built-ins.
+discussion prompt / fast-finisher aside; keep `is_prime`, `fib`, `sum_to_n`, and the core built-ins. Try-its to move to homework first: Test Report
+(Lesson 2), then Team Cheer (Lesson 1); keep Race Time and Plant Growth in class, since they check
+`return` and scope.
 
 ## Exercises — core vs. More Practice vs. challenge
 

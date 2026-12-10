@@ -20,3 +20,34 @@ try-its:
       - {side: 45, gap: 45}
       - {side: 80, gap: 1}
       - {side: 120, gap: 0}
+  u06t02:   # Step Up (import-statement): run, rise >= 1; the left and the right turn both show in the drawing
+    concept: import-statement
+    given: [run, rise]
+    observe: "turtle_segments()"
+    cases:
+      - {run: 50, rise: 30}
+      - {run: 1, rise: 1}
+      - {run: 100, rise: 20}
+      - {run: 20, rise: 100}
+      - {run: 30, rise: 30}
+      - {run: 75, rise: 5}
+      - {run: 5, rise: 75}
+      - {run: 60, rise: 45}
+      - {run: 10, rise: 90}
+      - {run: 40, rise: 1}
+  u06t03:   # Open Box (turtle-basics): ink never the default black, thickness never the default 1 except one case; each given varied on its own
+    concept: turtle-basics
+    given: [ink, thickness, side]
+    observe: "turtle_segments()"
+    cases:
+      - {ink: "red", thickness: 4, side: 60}
+      - {ink: "blue", thickness: 4, side: 60}
+      - {ink: "red", thickness: 9, side: 60}
+      - {ink: "red", thickness: 4, side: 1}
+      - {ink: "green", thickness: 1, side: 80}
+      - {ink: "orange", thickness: 2, side: 45}
+      - {ink: "purple", thickness: 7, side: 100}
+      - {ink: "teal", thickness: 3, side: 25}
+      - {ink: "brown", thickness: 5, side: 70}
+      - {ink: "gold", thickness: 10, side: 33}
+try-its-complete: true
