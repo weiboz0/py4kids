@@ -12,7 +12,8 @@ exercises:
 try-its:                  # the lesson's Try-its, by Try-it id (plan tryit-001)
   u03l020: {concept: if-statement, given: [temp], cases: [{temp: 30}, ...]}
   u01l012: {concept: print, check: expected-output}
-try-its-complete: true    # optional: every introduced concept has its Try-it
+try-its-complete: true    # optional: every introduced concept has its Try-it (the book flag
+                          # try_its_complete overrides false)
 ```
 
 Each entry has exactly one form:
@@ -58,7 +59,9 @@ A stdin entry is allowed only on an exercise whose concepts include `input` (D3)
 three forms above, with the same keys) or, for D4's single-check concepts only, `check:` with no
 cases: `expected-output` for `print` and `string-literal`, `self-check` for `run-program`,
 `comment` and `naming` (the schema's names). `try-its-complete: true` asks that every introduced
-concept of the unit has its Try-it (the staged completeness rule). The Try-it rules of cases-check
+concept of the unit has its Try-it (the staged completeness rule). In a book with the registry
+flag `try_its_complete` (plan tryit-004 Phase 0) the rule holds for every unit, `false` and a
+unit with no `cases.yaml` included. The Try-it rules of cases-check
 (the one-to-one match, D3's rules, the starter rules) are in `tools.tryits`.
 """
 
@@ -414,6 +417,7 @@ def unit_cases(unit_dir: Path) -> tuple[CaseFile | None, list[str]]:
 # --- cases-check (plan cases-001 Phase B.3) --------------------------------------------------------
 
 FLAG = "test_cases"
+TRYITS_COMPLETE_FLAG = "try_its_complete"
 CASE_FILENAME = "<case>"
 SINGLE_CHECK_KINDS = ("predict", "self-check")
 
@@ -627,7 +631,14 @@ def cases_findings(root: Path, book: str, unit: str | None = None) -> list[str]:
     from tools.tryits import has_tryits
 
     flagged = book_flag(root, book, FLAG)
+    # Book-wide Try-it completeness (plan tryit-004 Phase 0.3): every unit is visited, straight
+    # to `_unit_findings` (whose loader reports a malformed cases.yaml), never through the
+    # `has_tryits` probe.
+    complete = flagged and book_flag(root, book, TRYITS_COMPLETE_FLAG)
     for unit_dir in units:
+        if complete:
+            findings += _unit_findings(Path(root), book, unit_dir)
+            continue
         has_cases, tryits = (unit_dir / CASES_FILE).is_file(), has_tryits(unit_dir)
         if not has_cases and not tryits:
             continue

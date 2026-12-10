@@ -13,26 +13,33 @@ runs the same way every time. Scratch `.txt` files are created by the programs a
 
 ## Pacing
 
-Budget: three lessons of 60–90 minutes. Hook: save a list of arcade scores, then load them back.
+Budget: three lessons of 60–90 minutes.
+Hook: save a list of arcade scores, then load them back.
+Each concept closes with a boxed **Try-it** (about 5 minutes each), scored on 10 cases on the site.
+The score counts toward that concept but never gates progress, so let a stuck student move on and revisit it.
+The older cells that read typed input are **real-input cells**, run as programs at home or live.
 
 - **Lesson 1 — Save Scores, Then Load Them Back (`file-write`, `file-read`, `with-statement`).**
   The old dense first cell is now four rungs: write ONE line (`f.write("840\n")`), read it back with
   `f.read()`, write several scores in a loop, then put the save and load steps in functions. **Motivate `with` with a contrast cell:** `f = open(path, "w"); f.write(...); f.close()` — "`with`
   does the `close()` for you, even if you forget or the program crashes." (Open in `"w"` mode in the contrast,
   or the `f.write(...)` fails on a read-only handle.) Then **add to the end with `"a"`**: `"w"` starts a fresh
-  file, `"a"` keeps what is there (`575` then `905`). A try-it cell reads `n` scores and saves them.
+  file, `"a"` keeps what is there (`575` then `905`). A real-input cell reads `n` scores and saves them.
+  Try-its: **Level-Up Note** (write one line) and **Receipt File** (several writes in one `with` block),
+  then **Count the Saved Words** (save, then read back). On the site each case runs in its own folder.
 - **Lesson 2 — Turn Saved Lines into Score Statistics.** `for line in f:` + `int(line.strip())` to load
   numbers; then the old four-function cell as four rungs, one idea each: a running total (`2345`), a count
   that reaches a target (`2`), the best so far (`735`), and the built-in statistics
-  (`[420, 735, 2345, 4]`). A try-it cell reads a target and counts the saved scores that reach it.
+  (`[420, 735, 2345, 4]`). A real-input cell reads a target and counts the saved scores that reach it.
 - **Lesson 3 — Save Records and Search a Roster.** Save/load records (one field per line); **transform each
   line** into a cleaned/typed value with an `append` loop; a **linear-search** written as `for line in f: if
   line.strip() == target: return …` (first match or a "not found" message). New rungs before the search:
   one record per line with fields split by commas (`"Mina,4,860".split(",")`), `int(parts[2])`, and a walk
-  over a saved file of comma records. A try-it cell reads a name and searches a typed roster.
+  over a saved file of comma records. A real-input cell reads a name and searches a typed roster.
 
 **60-minute cut:** Lesson 1 = write + whole-file `read()`; the `for line in f` + `int(line.strip())` loop
 opens Lesson 2 (the stats need it anyway).
+Receipt File is the Try-it to move to homework first.
 
 ## Exercises — core vs. More Practice vs. challenge
 

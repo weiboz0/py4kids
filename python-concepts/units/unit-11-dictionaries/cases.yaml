@@ -332,3 +332,44 @@ exercises:
       - {expr: "report_card({\"Q\": [7, 8, 9, 10]})"}
       - {expr: "report_card({\"Mo\": [50, 51]})"}
       - {setup: "s = {\"Zed\": [91, 90], \"Amy\": [85, 80]}", expr: "(report_card(s), s)"}
+try-its:
+  u11t01:   # Player Card (dict-literal): level 0, negative and large; an empty and a two-word name
+    concept: dict-literal
+    cases:
+      - {expr: 'player_card("Mira", 4)'}
+      - {expr: 'player_card("Leo", 0)'}
+      - {expr: 'player_card("A", 1)'}
+      - {expr: 'player_card("Zed", 99)'}
+      - {expr: 'player_card("Nia", -1)'}
+      - {expr: 'player_card("", 5)'}
+      - {expr: 'player_card("Omar Lee", 10)'}
+      - {expr: 'player_card("x", 2)'}
+      - {expr: 'player_card("Paz", 3)'}
+      - {expr: 'player_card("Q", 100)'}
+  u11t02:   # Restock (dict-access): a present and a missing key, an empty dictionary, zero and negative amounts, case-sensitive keys, two calls on one key; three cases observe the dictionary is changed in place, one that the same dictionary is returned
+    concept: dict-access
+    cases:
+      - {expr: 'restock({"pens": 4, "glue": 1}, "pens", 3)'}
+      - {expr: 'restock({"pens": 4}, "tape", 2)'}
+      - {expr: 'restock({}, "paper", 10)'}
+      - {setup: 's = {"pens": 4}', expr: '(restock(s, "pens", 1), s)'}
+      - {setup: 's = {"glue": 2}', expr: 'restock(s, "tape", 5) is s'}
+      - {expr: 'restock({"pens": 0}, "pens", 0)'}
+      - {expr: 'restock({"Pens": 2}, "pens", 3)'}
+      - {setup: 's = {"a": 1}; restock(s, "b", 2)', expr: '(restock(s, "b", 3), s)'}
+      - {expr: 'restock({"x": 5, "y": 6}, "y", -2)'}
+      - {setup: 's = {}', expr: '(restock(s, "markers", 6), s)'}
+  u11t03:   # Bill Total (dict-loop): every cart snack priced; empty cart (0), one snack, a zero count, a zero price, unbought priced snacks, a decimal price, key orders that differ; one case observes both dictionaries are unchanged
+    concept: dict-loop
+    cases:
+      - {expr: 'bill_total({"apple": 2, "juice": 1}, {"apple": 3, "juice": 4, "chips": 2})'}
+      - {expr: 'bill_total({}, {"apple": 3})'}
+      - {expr: 'bill_total({"chips": 5}, {"chips": 2})'}
+      - {expr: 'bill_total({"apple": 0, "juice": 2}, {"apple": 3, "juice": 4})'}
+      - {expr: 'bill_total({"tea": 1}, {"tea": 0, "cake": 9})'}
+      - {expr: 'bill_total({"a": 1, "b": 1, "c": 1}, {"a": 1, "b": 2, "c": 3})'}
+      - {expr: 'bill_total({"gum": 3}, {"gum": 1.5})'}
+      - {setup: 'c = {"pie": 2}; p = {"pie": 5, "tart": 1}', expr: '(bill_total(c, p), c, p)'}
+      - {expr: 'bill_total({"x": 10}, {"x": 7, "y": 100})'}
+      - {expr: 'bill_total({"apple": 1, "juice": 3}, {"juice": 2, "apple": 5})'}
+try-its-complete: true

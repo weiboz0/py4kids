@@ -177,6 +177,25 @@ def _only_exact_counters(text: str) -> bool:
     return bool(nodes) and all(_exact_counter_statement(node) for node in nodes)
 
 
+def _only_init_methods(text: str) -> bool:
+    """True when `text` defines a class and every function directly in every class body (nested
+    classes included) is an undecorated `__init__`.
+
+    concept_scan reports `methods` for any function in a class body, `__init__` included; for
+    Try-it closure such a class is `init-method`, not `methods` (plan tryit-004 Phase 0). A
+    decorated `__init__` is not the taught constructor and still counts as `methods`.
+    """
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return False
+    classes = [node for node in ast.walk(tree) if isinstance(node, ast.ClassDef)]
+    return bool(classes) and all(
+        isinstance(item, ast.FunctionDef) and item.name == "__init__" and not item.decorator_list
+        for node in classes for item in node.body
+        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)))
+
+
 def _tryit_findings(unit_dir: Path, cells, marked: dict[str, list[int]], tryits, registry,
                     known: set[str], first_unit: bool) -> list[str]:
     """Placement, ordered closure and exact stdin for the unit's Try-its (plan tryit-001 A.4)."""
@@ -226,6 +245,8 @@ def _tryit_findings(unit_dir: Path, cells, marked: dict[str, list[int]], tryits,
                 found = set(cell_concepts(registry.profile, registry.ids, text))
                 if "loop-counter" in allowed and _only_exact_counters(text):
                     found.discard("accumulator")
+                if "init-method" in allowed and _only_init_methods(text):
+                    found.discard("methods")
                 early = sorted(found - allowed - MANUAL_ONLY)
                 if early:
                     findings.append(_fail(scope, f"{where}: its {source_where} uses "

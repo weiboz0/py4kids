@@ -454,7 +454,7 @@ def starter_findings(book: str, tryit: TryIt, runs=None) -> list[str]:
 def tryit_findings(root: Path, book: str, unit_dir: Path, tryits: list[TryIt],
                    parsed) -> list[str]:
     """cases-check's Try-it rules for one unit: D3's rules, the check contract, the starter rules
-    and staged completeness."""
+    and staged completeness (per unit, or book-wide under the `try_its_complete` flag)."""
     from tools.cases import entry_rule_findings
     from tools.export import answers
     from tools.teaching import _introduces
@@ -479,7 +479,13 @@ def tryit_findings(root: Path, book: str, unit_dir: Path, tryits: list[TryIt],
                 findings.append(_fail(scope, f"an expected-output Try-it's solution must print a "
                                              f"stable output: {reason}"))
         findings += starter_findings(book, tryit, runs)
-    if parsed is not None and parsed.try_its_complete:
+    from tools.books import book_flag
+    from tools.cases import TRYITS_COMPLETE_FLAG
+
+    book_wide = book_flag(root, book, TRYITS_COMPLETE_FLAG)
+    if book_wide or (parsed is not None and parsed.try_its_complete):
+        rule = ("the book flag try_its_complete is set" if book_wide
+                else "try-its-complete: true")
         introduces, problem = _introduces(unit_dir)
         if problem:
             findings.append(_fail(unit_dir.name, problem))
@@ -487,6 +493,6 @@ def tryit_findings(root: Path, book: str, unit_dir: Path, tryits: list[TryIt],
             covered = {t.concept for t in tryits if t.entry is not None}
             for concept in introduces or []:
                 if concept not in covered:
-                    findings.append(_fail(unit_dir.name, f"try-its-complete: true but introduced "
-                                                         f"concept {concept} has no Try-it"))
+                    findings.append(_fail(unit_dir.name, f"{rule} but introduced concept "
+                                                         f"{concept} has no Try-it"))
     return findings
