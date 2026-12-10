@@ -542,6 +542,65 @@ def _solution_policy_findings(scope: str, notebook) -> list[str]:
     return findings
 
 
+def _top_level_assert(source: str) -> bool:
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return False
+    return any(isinstance(node, ast.Assert) and not is_tautology(node.test) for node in tree.body)
+
+
+def lesson_solutions_policy_findings(unit_dir: Path, tryits) -> list[str]:
+    """The explicit `lesson-solutions.ipynb` policy (design 015 D4; plan tryit-001 A.5), for the
+    unit's Try-its (`tools.tryits.unit_tryits`):
+
+    - **assert floor:** each case-backed Try-it's solution cell has a top-level non-vacuous assert
+      (a `stdin-case` cell is exempt: it never runs in the notebook, and the case machinery checks
+      it on all 10 stdin cases); a `self-check` Try-it's has none;
+    - **`stdin-case`:** a solution cell may read `input()` only when tagged `stdin-case` and only
+      when `cases.yaml` declares the stdin form for its Try-it; the tag means nothing elsewhere;
+    - no GUI import (a turtle Try-it installs the stub and runs its asset), no
+      `from random import`, and `random.seed(4)` before any `random` use (the solutions policy).
+    """
+    from tools.tryits import LESSON_SOLUTIONS, STDIN_CASE_TAG
+
+    path = Path(unit_dir) / LESSON_SOLUTIONS
+    if not path.is_file():
+        return []
+    scope = f"{Path(unit_dir).name}/{LESSON_SOLUTIONS}"
+    findings: list[str] = []
+    for tryit in tryits:
+        cell = tryit.solution
+        if cell is None:
+            continue
+        where = f"Try-it {tryit.id}"
+        stdin_case = STDIN_CASE_TAG in tags(cell)
+        if stdin_case and tryit.form != "stdin":
+            findings.append(_fail(scope, f"{where}: `{STDIN_CASE_TAG}` needs the stdin form "
+                                         "declared in cases.yaml"))
+        if INTERACTIVE.search(cell.source) and not (stdin_case and tryit.form == "stdin"):
+            findings.append(_fail(scope, f"{where}: the solution calls input() (only a "
+                                         f"`{STDIN_CASE_TAG}` cell of a stdin Try-it may)"))
+        if tryit.check == "cases" and not stdin_case and not _top_level_assert(cell.source):
+            findings.append(_fail(scope, f"{where}: a case-backed Try-it's solution needs a "
+                                         "top-level non-vacuous assert"))
+        if tryit.check == "self-check" and _top_level_assert(cell.source):
+            findings.append(_fail(scope, f"{where}: a self-check Try-it's solution has no "
+                                         "asserts"))
+    notebook = read_nb(path)
+    codes, parsed = _parse_code_cells(notebook)
+    for cell in codes:
+        if GUI_IMPORT.search(cell.source):
+            findings.append(_fail(scope, f"cell {cell.get('id')}: solutions import a GUI"))
+        if RANDOM_FROM_IMPORT.search(cell.source):
+            findings.append(_fail(scope, f"cell {cell.get('id')}: solutions use "
+                                         "'from random import'"))
+    seed_positions, use_positions = _random_usage(parsed)
+    if use_positions and (not seed_positions or min(seed_positions) >= min(use_positions)):
+        findings.append(_fail(scope, "solutions: random.seed(4) must precede first use"))
+    return findings
+
+
 def layout_findings(root: Path, book: str, unit: str | None = None) -> list[str]:
     units, findings = unit_dirs(root, book, unit)
     if findings:
@@ -571,7 +630,8 @@ def layout_findings(root: Path, book: str, unit: str | None = None) -> list[str]
             continue
         findings.extend(
             _assets_reference_findings(
-                unit_dir, ("lesson.ipynb", "exercises.ipynb", "solutions.ipynb")
+                unit_dir,
+                ("lesson.ipynb", "exercises.ipynb", "solutions.ipynb", "lesson-solutions.ipynb"),
             )
         )
     return findings
@@ -790,6 +850,30 @@ def hygiene_findings(root: Path, book: str, unit: str | None = None) -> list[str
                 else f"{kind} contains a solution heading"
             )
             findings.append(_fail(content_dir.name, detail))
+        if kind == "unit":
+            findings.extend(_starter_hygiene_findings(content_dir))
+    return findings
+
+
+def _starter_hygiene_findings(unit_dir: Path) -> list[str]:
+    """A lesson's Try-it starters carry no outputs and no execution_count (plan tryit-001 A.1)."""
+    from tools.tryits import lesson_tryits
+
+    path = unit_dir / "lesson.ipynb"
+    if not path.is_file():
+        return []
+    found, _form = lesson_tryits(read_nb(path).cells)
+    findings = []
+    for tryit in found:
+        starter = tryit.starter
+        if starter is None:
+            continue
+        if starter.get("outputs"):
+            findings.append(_fail(unit_dir.name, f"Try-it {tryit.id}: starter cell "
+                                                 f"{starter.get('id')} has outputs"))
+        if starter.get("execution_count") is not None:
+            findings.append(_fail(unit_dir.name, f"Try-it {tryit.id}: starter cell "
+                                                 f"{starter.get('id')} is executed"))
     return findings
 
 
@@ -859,7 +943,21 @@ def solutions_structure_findings(root: Path, book: str, unit: str | None = None)
         # Plan 036: stdin-model judge-book entries are verified by judge-check, not solve()+asserts.
         if not is_judged_entry(root, book, unit_dir):
             findings.extend(_solution_policy_findings(unit_dir.name, solutions))
+        findings.extend(_tryit_structure_findings(root, book, unit_dir))
     return findings
+
+
+def _tryit_structure_findings(root: Path, book: str, unit_dir: Path) -> list[str]:
+    """`lesson-solutions.ipynb`'s structure and policy (plan tryit-001 A.5): its `#### Try it:`
+    headings mirror the lesson's, in order, with matching `tryit:` ids and titles, one solution
+    cell each; then `lesson_solutions_policy_findings`."""
+    from tools.tryits import has_tryits, notebook_tryits, unit_tryits
+
+    if not has_tryits(unit_dir):
+        return []
+    _tryits, findings = notebook_tryits(unit_dir)
+    tryits, _match = unit_tryits(root, book, unit_dir)
+    return findings + lesson_solutions_policy_findings(unit_dir, tryits)
 
 
 def checkpoint_layout_findings(
@@ -1206,7 +1304,11 @@ def execute_notebooks(
     unit: str | None = None,
     *,
     include_checkpoints: bool = False,
+    optional: bool = False,
 ) -> list[str]:
+    """Execute `notebook_name` in each entry, `no-exec` cells dropped; a lesson also drops its
+    Try-it starters, and `lesson-solutions.ipynb` its `stdin-case` cells (plan tryit-001). With
+    `optional`, an entry without the notebook is skipped instead of failing."""
     if include_checkpoints:
         contents, findings = content_dirs(root, book, unit)
         directories = [path for path, _kind in contents]
@@ -1222,10 +1324,11 @@ def execute_notebooks(
         # solutions) has nothing to execute and is skipped.
         path = content_dir / notebook_name
         if not path.is_file():
-            findings.append(_fail(content_dir.name, f"{notebook_name} does not exist"))
+            if not optional:
+                findings.append(_fail(content_dir.name, f"{notebook_name} does not exist"))
             continue
         notebook = read_nb(path)
-        notebook.cells = [cell for cell in notebook.cells if "no-exec" not in tags(cell)]
+        notebook.cells = _runnable_cells(notebook, notebook_name)
         if not code_cells(notebook):
             continue
         try:
@@ -1241,6 +1344,17 @@ def execute_notebooks(
                 _fail(content_dir.name, f"{notebook_name} execution failed: {summary}")
             )
     return findings
+
+
+def _runnable_cells(notebook, notebook_name: str) -> list:
+    """The cells nbclient runs: never `no-exec`; in a lesson never a Try-it starter (it would rebind
+    later demos' names); in `lesson-solutions.ipynb` never a `stdin-case` cell (`input()` raises)."""
+    from tools.tryits import LESSON_SOLUTIONS, STDIN_CASE_TAG, starter_ids
+
+    dropped = starter_ids(notebook) if notebook_name == "lesson.ipynb" else set()
+    return [cell for cell in notebook.cells
+            if "no-exec" not in tags(cell) and cell.get("id") not in dropped
+            and not (notebook_name == LESSON_SOLUTIONS and STDIN_CASE_TAG in tags(cell))]
 
 
 def _execute_notebook_path(path: Path) -> str | None:
@@ -1280,6 +1394,9 @@ def exec_solutions_findings(root: Path, book: str, unit: str | None = None) -> l
         unit,
         include_checkpoints=True,
     )
+    # A unit's lesson-solutions.ipynb (its Try-its' solutions, plan tryit-001 A.5) runs too.
+    findings.extend(execute_notebooks(root, book, "lesson-solutions.ipynb", unit,
+                                      include_checkpoints=True, optional=True))
     # Milestone notebooks are book-level demonstrations (not per-unit), so they join exec-solutions
     # only on a whole-book run, routed under the book's dependency group exactly as units are.
     if unit is None:
@@ -1343,7 +1460,7 @@ def exec_lessons_findings(root: Path, book: str, unit: str | None = None) -> lis
 def _executed_lesson(notebook, unit_dir: Path):
     """Run the same ordered, no-exec-filtered cells as exec-lessons."""
     running = copy.deepcopy(notebook)
-    running.cells = [cell for cell in running.cells if "no-exec" not in tags(cell)]
+    running.cells = _runnable_cells(running, "lesson.ipynb")
     return NotebookClient(
         running,
         timeout=120,
@@ -1381,6 +1498,9 @@ def _lesson_output_run(root: Path, book: str, unit: str | None, *, write: bool) 
             findings.append(_fail(unit_dir.name, "lesson.ipynb does not exist"))
             continue
         original = read_nb(path)
+        from tools.tryits import starter_ids
+
+        starters = starter_ids(original)  # never run, so never given outputs (plan tryit-001)
         if not write:
             for cell in code_cells(original):
                 if "no-exec" in tags(cell) and cell.outputs:
@@ -1410,7 +1530,7 @@ def _lesson_output_run(root: Path, book: str, unit: str | None, *, write: bool) 
                 if cell["cell_type"] != "code":
                     continue
                 outputs = ([] if "no-exec" in cell.get("metadata", {}).get("tags", [])
-                           else expected[cell["id"]])
+                           or cell.get("id") in starters else expected[cell["id"]])
                 if cell.get("outputs") != outputs or cell.get("execution_count") is not None:
                     cell["outputs"] = outputs
                     cell["execution_count"] = None
@@ -1419,7 +1539,7 @@ def _lesson_output_run(root: Path, book: str, unit: str | None, *, write: bool) 
                 path.write_text(json.dumps(raw, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         else:
             for cell in code_cells(original):
-                if "no-exec" in tags(cell):
+                if "no-exec" in tags(cell) or cell.id in starters:
                     continue
                 actual = [{"name": output.get("name"), "output_type": output.get("output_type"),
                            "text": str(output.get("text", "")).splitlines(keepends=True)}

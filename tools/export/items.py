@@ -69,7 +69,7 @@ class Item:
     """
 
     key: str
-    kind: str  # unit | challenge | checkpoint | project
+    kind: str  # unit | challenge | checkpoint | project | try-it
     number: int | None
     label: str
     title: str
@@ -85,11 +85,12 @@ class Item:
     book: str = ""
     entry_dir: Path = field(default_factory=Path)
     entry_kind: str = ""  # unit | checkpoint | project
-    mode: str = ""  # exercise | challenge | question | problem | milestone
+    mode: str = ""  # exercise | challenge | question | problem | milestone | try-it
     notebook: str = ""
     cells: list = field(default_factory=list, repr=False)
     statement_source: str = field(default="", repr=False)
     notes: list[str] = field(default_factory=list)
+    tryit: object | None = field(default=None, repr=False)  # a Try-it's `tools.tryits.TryIt`
 
 
 @dataclass
@@ -441,6 +442,65 @@ def _attribute_concepts(ctx: _Context, items: list[Item]) -> None:
 
 def entry_items(root: Path, book: str, entry_dir: Path, kind: str) -> list[Item]:
     return entry_content(root, book, entry_dir, kind).items
+
+
+# --- Try-its (design 015 D4; plan tryit-001 B.3) ------------------------------------------------
+
+
+def tryit_items(root: Path, book: str, entry_dir: Path) -> list[Item]:
+    """The unit's Try-its as items (`kind`/`mode` `try-it`, `notebook` `lesson`, key
+    `…/lesson/<id>`), in lesson order, from the one Try-it enumerator (`tools.tryits.unit_tryits`).
+
+    Each item's `number` is its order among the unit's Try-its (1, 2, …) and its `concepts` are its
+    declared `concept:` plus whatever detection finds in its task source (the starter and the
+    solution, or a turtle Try-it's asset), detection limited to the manifest's concepts as for
+    exercises (D4). Try-its never enter `entry_content`, so `classify.apply_proposals` never sees
+    them. A unit holding any Try-it material (`tools.tryits.has_tryits`) whose Try-its do not
+    match one-to-one (an orphan solution group or Try-it asset included), or a book without the
+    `test_cases` flag that holds Try-it material, raises `ValueError` (its `FAIL:` lines)."""
+    from tools.cases import FLAG
+    from tools.tryits import has_tryits, unit_tryits
+
+    entry_dir = Path(entry_dir)
+    # Any Try-it material is enumerated, so an orphan `lesson-solutions.ipynb` `tryit:` group or
+    # `assets/solutions_tryit_*.py` refuses the export even in a unit with no `lesson.ipynb`.
+    if not has_tryits(entry_dir):
+        return []
+    tryits, findings = unit_tryits(root, book, entry_dir)
+    if not tryits and not findings:
+        return []
+    if not book_flag(root, book, FLAG):
+        findings = [*findings, (f"FAIL: {entry_dir.name}: Try-its need the book's `{FLAG}` "
+                                "flag (cases-check validates them)")]
+    if findings:
+        raise ValueError("\n".join(findings))
+    registry = _registry(root, book)
+    registered = {c["id"] for c in registry}
+    profile = scanner_profile(registry)
+    allowed = _manifest_concepts(entry_dir) & registered
+    items = []
+    for number, tryit in enumerate(tryits, start=1):
+        item = tryit.item(book)
+        item.number = number
+        found: set[str] = set()
+        for _where, source in tryit.task_sources():
+            if source.strip():
+                found.update(_cell_concepts(profile, registered, source))
+        declared = [tryit.concept] if tryit.concept else []
+        item.concepts = sorted(set(declared) | (found & allowed))
+        items.append(item)
+    return items
+
+
+def site_items(root: Path, book: str, entry_dir: Path, kind: str) -> list[Item]:
+    """Every item the export ships for an entry: its statement notebook's items, then (a unit) its
+    Try-its (`tryit_items`), in the bundle's order."""
+    entry_dir = Path(entry_dir)
+    items = (entry_items(root, book, entry_dir, kind)
+             if (entry_dir / f"{STEM[kind]}.ipynb").is_file() else [])
+    if kind == "unit":
+        items += tryit_items(root, book, entry_dir)
+    return items
 
 
 # --- the exported item -------------------------------------------------------------------------

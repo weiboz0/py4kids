@@ -750,10 +750,14 @@ def item_uses_turtle(item: Item) -> bool:
         rel = path.split("/", 2)[2] if path.count("/") >= 2 else ""
         if rel.endswith(".py") and (entry / rel).is_file():
             sources.append((entry / rel).read_text(encoding="utf-8"))
-    if item.entry_kind == "unit" and item.number is not None:
+    if item.entry_kind == "unit" and item.mode in ("exercise", "challenge") and item.number is not None:
         assets = (challenge_solution_assets(entry, item.number) if item.mode == "challenge"
                   else solution_assets(entry, item.number))
         sources.extend(path.read_text(encoding="utf-8") for path in assets)
+    if item.mode == "try-it":
+        asset = getattr(item.tryit, "asset", None)  # a turtle Try-it's solutions_tryit_<id>.py
+        if asset is not None and asset.is_file():
+            sources.append(asset.read_text(encoding="utf-8"))
     return any(imports_turtle(source) for source in sources if source)
 
 
@@ -791,8 +795,33 @@ def _check(root: Path, book: str, item: Item, kind: str,
     else:
         raise ValueError(f"FAIL: {item.key}: unknown check kind {kind}")
     turtle = item_uses_turtle(item)
-    check = {"kind": kind, **body, "turtle": turtle, "confirmed": confirmed_kind(item) is not None}
+    # A Try-it's kind is never a proposal: `cases.yaml` declares it or its cases fix it (`tryit_kind`).
+    confirmed = confirmed_kind(item) is not None or item.mode == "try-it"
+    check = {"kind": kind, **body, "turtle": turtle, "confirmed": confirmed}
     return check, notes
+
+
+def tryit_kind(item: Item) -> tuple[str, str]:
+    """(kind, reason) of a Try-it's `check` (plan tryit-001 A.3, the check contract).
+
+    A single-check Try-it takes the check `cases.yaml` declares (`expected-output` or `self-check`,
+    through the existing classifier's machinery). A case-backed Try-it's check is its 10 cases (the
+    site uses them, the revision's kind is `cases`); its `check` object is only the export-time
+    guard and never ships the reference asserts: `expected-output` (case 1's output, the worked
+    sample) when the solution prints a stable output, else `self-check`. A stdin Try-it never
+    takes the expected-output path (`expected_output_runs` rejects `input()`): it is verified only
+    through its 10 stdin cases."""
+    entry = getattr(item.tryit, "entry", None)
+    if entry is None:
+        raise ValueError(f"FAIL: {item.key}: a Try-it without a cases.yaml `try-its:` entry")
+    if entry.check != "cases":
+        return entry.check, f"declared `check: {entry.check}` in cases.yaml"
+    if entry.entry.form == "stdin":
+        return "self-check", "a stdin Try-it is checked by its 10 stdin cases"
+    ok, why = expected_output_runs(item)
+    if ok:
+        return "expected-output", "its 10 cases are its check; case 1's output guards the export"
+    return "self-check", f"its 10 cases are its check ({why})"
 
 
 def check_data(root: Path, book: str, item: Item, kind: str) -> dict:
@@ -810,7 +839,10 @@ def _lesson_heading(root: Path, book: str) -> str | None:
 
 
 def is_released(item: Item) -> bool:
-    """Odd unit exercises show their Student Book answer after an attempt (D3, D5)."""
+    """Odd unit exercises show their Student Book answer after an attempt (D3, D5). A Try-it's
+    answer is never released (`answer_visibility: none`; plan tryit-001 B.4)."""
+    if item.mode == "try-it":
+        return False
     return item.mode == "exercise" and item.number is not None and item.number % 2 == 1
 
 
@@ -917,13 +949,51 @@ def _printed_in_answer(cell) -> bool:
     """Whether the Student Book prints this code cell of an odd answer (see `_answer_blocks`)."""
     if VERIFY_TAG in cell.metadata.get("tags", []):
         return False
-    return not (re.search(r"\brun_path\s*\(\s*[\"']assets/solutions_(?:ex|challenge)", cell.source)
+    return not (re.search(r"\brun_path\s*\(\s*[\"']assets/solutions_(?:ex|challenge|tryit_)",
+                          cell.source)
                 and "fake_turtle" in cell.source)
 
 
+def _lesson_solutions(entry_dir: Path):
+    path = Path(entry_dir) / "lesson-solutions.ipynb"
+    return nbformat.read(path, as_version=4) if path.is_file() else None
+
+
+def _lesson_solution_owners(cells) -> dict[int, str]:
+    """Cell index -> `Try it: <id>` for a `lesson-solutions.ipynb`'s cells (each heading and the
+    cells after it, up to the next heading)."""
+    from tools.tryits import TRYIT_METADATA
+
+    owners: dict[int, str] = {}
+    owner = None
+    for index, cell in enumerate(cells):
+        if cell.cell_type == "markdown" and TRYIT_METADATA in cell.metadata:
+            owner = f"Try it: {cell.metadata[TRYIT_METADATA]}"
+        if owner is not None:
+            owners[index] = owner
+    return owners
+
+
+def _lesson_solution_cells(root: Path, book: str, cell_type: str):
+    """`(entry id, item, origin, cell)` for every `cell_type` cell of every unit's
+    `lesson-solutions.ipynb` (a Try-it's solution is never released, plan tryit-001 A.6)."""
+    for entry_id, entry_dir, kind in _site_entries(root, book):
+        notebook = _lesson_solutions(entry_dir) if kind == "unit" else None
+        if notebook is None:
+            continue
+        owners = _lesson_solution_owners(notebook.cells)
+        rel = _rel(root, entry_dir / "lesson-solutions.ipynb")
+        for index, cell in enumerate(notebook.cells):
+            if cell.cell_type == cell_type:
+                yield entry_id, owners.get(index), f"{rel}#{cell.get('id')}", cell
+
+
 def solution_code_cells(root: Path, book: str) -> list[HiddenSource]:
-    """Every code cell of every `solutions.ipynb` of the book's syllabus entries."""
+    """Every code cell of every `solutions.ipynb` and `lesson-solutions.ipynb` of the book's
+    syllabus entries."""
     out = []
+    for entry_id, item, origin, cell in _lesson_solution_cells(root, book, "code"):
+        out.append(HiddenSource(entry_id, item, origin, cell.source, False))
     for entry_id, entry_dir, kind in _site_entries(root, book):
         notebook = _solutions(entry_dir)
         if notebook is None:
@@ -940,8 +1010,13 @@ def solution_code_cells(root: Path, book: str) -> list[HiddenSource]:
 
 
 def solution_markdown_paragraphs(root: Path, book: str) -> list[HiddenSource]:
-    """Every Markdown paragraph (`fenced_paragraphs`) of every `solutions.ipynb` of the book."""
+    """Every Markdown paragraph (`fenced_paragraphs`) of every `solutions.ipynb` and
+    `lesson-solutions.ipynb` of the book."""
     out = []
+    for entry_id, item, origin, cell in _lesson_solution_cells(root, book, "markdown"):
+        for paragraph in fenced_paragraphs(cell.source):
+            if paragraph.strip():
+                out.append(HiddenSource(entry_id, item, origin, paragraph, False))
     for entry_id, entry_dir, kind in _site_entries(root, book):
         notebook = _solutions(entry_dir)
         if notebook is None:
@@ -960,8 +1035,9 @@ def solution_markdown_paragraphs(root: Path, book: str) -> list[HiddenSource]:
 
 def solution_asset_files(root: Path, book: str) -> list[HiddenSource]:
     """Hidden solution files: `solution_assets` of every exercise (odd ones marked released),
-    `challenge_solution_assets` of every challenge, every solution source (`exN.py`, `qN.py`, `pN.py`;
-    an odd unit `exN.py` is released through its mirror cell) and every `assets/verify/**` file."""
+    `challenge_solution_assets` of every challenge, every Try-it's `assets/solutions_tryit_*.py`
+    (never released), every solution source (`exN.py`, `qN.py`, `pN.py`; an odd unit `exN.py` is
+    released through its mirror cell) and every `assets/verify/**` file."""
     out: list[HiddenSource] = []
     seen: set[Path] = set()
 
@@ -981,6 +1057,11 @@ def solution_asset_files(root: Path, book: str) -> list[HiddenSource]:
             for challenge in unit_challenges(notebook.cells)[1]:
                 for path in challenge_solution_assets(entry_dir, challenge["number"]):
                     add(entry_id, f"Challenge {challenge['number']}", path, False)
+        if kind == "unit" and (entry_dir / "assets").is_dir():
+            from tools.tryits import ASSET_NAME
+
+            for path in sorted((entry_dir / "assets").glob("solutions_tryit_*.py")):
+                add(entry_id, f"Try it: {ASSET_NAME.fullmatch(path.name)[1]}", path, False)
         for name in tracked_paths(entry_dir):
             path = entry_dir / name
             if not is_solution_source(path):
@@ -1014,11 +1095,11 @@ def canonical_texts(root: Path, book: str) -> dict[str, tuple[str, str, str]]:
     """item key -> (check kind, canonical text, case) for every `answer`, `predict` and
     `expected-output` item, under the kind the export uses (confirmed tag, else the proposal)."""
     from .classify import item_kind
-    from .items import entry_items
+    from .items import site_items
 
     out = {}
     for _entry_id, entry_dir, kind in _site_entries(root, book):
-        for item in entry_items(root, book, entry_dir, kind):
+        for item in site_items(root, book, entry_dir, kind):
             check_kind = item_kind(root, book, item)[0]
             if check_kind in ("answer", "predict", "expected-output"):
                 canonical = canonical_text(item, check_kind)
@@ -1030,11 +1111,11 @@ def canonical_texts(root: Path, book: str) -> dict[str, tuple[str, str, str]]:
 def shipped_asserts(root: Path, book: str) -> dict[str, str]:
     """item key -> the `asserts.source` the export ships, for every `asserts` item."""
     from .classify import item_kind
-    from .items import entry_items
+    from .items import site_items
 
     out = {}
     for _entry_id, entry_dir, kind in _site_entries(root, book):
-        for item in entry_items(root, book, entry_dir, kind):
+        for item in site_items(root, book, entry_dir, kind):
             if item_kind(root, book, item)[0] == "asserts":
                 out[item.key] = asserts_check(item)[0]
     return out
@@ -1049,11 +1130,11 @@ def check_texts(root: Path, book: str) -> list[tuple[str, str, str]]:
     and an `asserts` item's shipped asserts (origin
     `<solutions>#asserts:<key>`, which ship by design)."""
     from .classify import item_kind
-    from .items import entry_items
+    from .items import site_items
 
     out = []
     for _entry_id, entry_dir, kind in _site_entries(root, book):
-        for item in entry_items(root, book, entry_dir, kind):
+        for item in site_items(root, book, entry_dir, kind):
             check_kind = item_kind(root, book, item)[0]
             statement = f"{_rel(root, entry_dir / f'{item.notebook}.ipynb')}#check:{item.key}"
             if check_kind == "self-check":
@@ -1191,8 +1272,22 @@ def _case_norm():
 
 def case_solution(item: Item) -> str:
     """The reference solution the cases run: the solution cells' code, or for a turtle exercise
-    whose solution cell runs `assets/solutions_exN*.py` (the course's turtle path), that asset."""
+    whose solution cell runs `assets/solutions_exN*.py` (the course's turtle path), that asset; a
+    turtle Try-it's (`mode="try-it"`) is `assets/solutions_tryit_<id>.py`."""
     code = _solution_code(item)
+    if item.mode == "try-it":
+        # A turtle Try-it's solution cell runs `assets/solutions_tryit_<id>.py` (plan tryit-001).
+        from tools.tryits import RUN_ASSET, asset_path
+
+        tryit_id = item.key.rsplit("/", 1)[-1]
+        named = RUN_ASSET.findall(code)
+        if not named:
+            return code
+        asset = asset_path(item.entry_dir, tryit_id)
+        if named != [tryit_id] or not asset.is_file():
+            raise ValueError(f"FAIL: {item.key}: cases: a turtle Try-it's solution runs exactly "
+                             f"its own assets/{asset.name}")
+        return asset.read_text(encoding="utf-8")
     if (item.entry_kind == "unit" and item.mode == "exercise" and item.number is not None
             and re.search(r"\brun_path\s*\(\s*[\"']assets/solutions_ex", code)):
         assets = solution_assets(item.entry_dir, item.number)
@@ -1371,10 +1466,26 @@ class CaseExport:
 
 
 def case_entry(root: Path, book: str, item: Item):
-    """The item's `cases.yaml` entry (a `tools.cases.CaseEntry`), or None: only unit exercises of
-    a `test_cases` book have one. A malformed `cases.yaml` raises `ValueError` (its findings)."""
+    """The item's `cases.yaml` entry (a `tools.cases.CaseEntry`), or None: only unit exercises and
+    case-backed Try-its of a `test_cases` book have one. A Try-it's entry is read through the one
+    Try-it enumerator (`tools.tryits.unit_tryits`; the item's own `TryIt` when it carries one). A
+    malformed `cases.yaml` raises `ValueError` (its findings)."""
     from tools.cases import FLAG, unit_cases
 
+    if item.mode == "try-it":
+        if item.entry_kind != "unit" or not book_flag(root, book, FLAG):
+            return None
+        tryit = item.tryit
+        if tryit is None:
+            from tools.tryits import unit_tryits
+
+            tryit_id = item.key.rsplit("/", 1)[-1]
+            found, findings = unit_tryits(root, book, item.entry_dir)
+            if findings:
+                raise ValueError("\n".join(findings))
+            tryit = next((t for t in found if t.id == tryit_id), None)
+        entry = getattr(tryit, "entry", None)
+        return entry.entry if entry is not None and entry.check == "cases" else None
     if item.entry_kind != "unit" or item.mode != "exercise" or not book_flag(root, book, FLAG):
         return None
     parsed, findings = unit_cases(item.entry_dir)

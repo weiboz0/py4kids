@@ -15,6 +15,7 @@ import { chips as conceptChips, type Chip } from './sections';
 import { fileUrl } from './checks';
 import { focusableMath, highlightCode, renderMarkdown } from './markdown';
 import { turtleSvg } from './turtle';
+import { TRYIT_LABEL } from './tryits';
 import type { BlockType } from './types';
 
 export interface DeckMdPart {
@@ -39,13 +40,23 @@ export interface DeckCodePart {
   images: string[];
 }
 
+/**
+ * An in-class Try-it's slide (plan tryit-001 C.4; design 015 D4): its label and its statement (the
+ * panel's Markdown, its `#### Try it:` heading included), with no editor and no starter.
+ */
+export interface DeckTryitPart {
+  kind: 'tryit';
+  label: string;
+  html: string;
+}
+
 /** A lesson part's title slide (aio lessons in titled parts). */
 export interface DeckTitlePart {
   kind: 'title';
   title: string;
 }
 
-export type DeckPart = DeckMdPart | DeckCodePart | DeckTitlePart;
+export type DeckPart = DeckMdPart | DeckCodePart | DeckTitlePart | DeckTryitPart;
 
 export interface DeckSlide {
   kind: SlideKind;
@@ -107,6 +118,10 @@ export function slideDecks(book: LoadedBook): Deck[] {
           if (part.kind === 'md') return { kind: 'md', type: part.type, html: renderSlideMarkdown(part.units, aio) };
           if (part.kind === 'title') return { kind: 'title', title: part.title };
           const b = part.block;
+          if (b.type === 'tryit-panel') {
+            const html = renderMarkdown(b.md ?? '');
+            return { kind: 'tryit', label: TRYIT_LABEL, html: aio ? focusableMath(html) : html };
+          }
           return {
             kind: 'code',
             type: b.type,

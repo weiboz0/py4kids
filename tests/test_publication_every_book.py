@@ -657,7 +657,7 @@ def test_python_concepts_config_holds_the_moved_constants():
     assert config.print_required_starters == {'057d796ebeff'}
     assert config.error_demo_routing_exceptions == {'u07l034a'}
     assert config.print_page_target == 400
-    assert config.turtle_tryits == {'unit-06-turtle-geometry': 3} and config.teacher_turtle_drawings == 21
+    assert config.turtle_tryits == {'unit-06-turtle-geometry': 2} and config.teacher_turtle_drawings == 21
     assert config.index_names == {'print', 'input', 'range', 'len', 'str', 'int', 'float',
                                   'append', 'split', 'open', 'sorted', 'sum'}
     assert config.lesson_heading == r'^## Lesson\b' and config.phrase_exemptions == ()

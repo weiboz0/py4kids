@@ -12,6 +12,13 @@ The blocks follow the publisher (`tools/publish.py`), so web and print agree:
   `…/<cell_id>#asset:<name>`.
 - Code cells take their type from `route_code` (`ROUTE_TYPES`); an unknown route fails.
 - A cell's `metadata.teaches` (design 015 D4; schema 2.1.0) is copied to its first block's `teaches`.
+- **Try-its** (design 015 D4; plan tryit-001 B.1; schema 3.0.0). A `try-it` markdown cell and its
+  starter (the enumerator's, `tools.tryits`) are consumed **before** any routing, so the old
+  `tryit`/`tryit-stdin` route never sees a starter, even a `no-exec` one that reads `input()`. They
+  become one `tryit-panel` block keyed `…/<try-it cell id>#panel` (`md`: the statement cell,
+  `code`: the starter; the starter gets no key of its own) and one `Item` (`items.tryit_items`, key
+  `…/<try-it cell id>`) in `Lesson.tryits`. A starter is never probed, so it never takes a probe
+  prelude and never feeds one, and no other cell's lookahead sees it.
 
 Every executed code cell is probed (`tools/export/probe.py`). A probe `error` or `timeout` is
 reported in `Lesson.probes` (a site-check FAIL) and the block carries `probe: null`.
@@ -27,7 +34,7 @@ import nbformat
 
 from tools.books import book_path
 from tools.export.concepts import Registry, book_registry, cell_concepts, concept_override
-from tools.export.ids import item_key
+from tools.export.ids import item_key, panel_key
 from tools.export.probe import (
     ProbeResult,
     analyse,
@@ -75,6 +82,7 @@ class Lesson:
     probes: dict[str, ProbeResult] = field(default_factory=dict)  # block key → probe result
     findings: list[str] = field(default_factory=list)  # FAIL: lines (unregistered concepts)
     unattributed: list[str] = field(default_factory=list)  # code-like block keys with no concept
+    tryits: list = field(default_factory=list)  # the Try-its' `items.Item`s, in lesson order
 
 
 def _block(key: str, kind: str, tags: list[str]) -> dict:
@@ -169,9 +177,27 @@ def _copy_teaches(cells, blocks: list[dict], keys: dict[str, str]) -> list[str]:
     return findings
 
 
+def tryit_panel(key: str, statement, starter, tags: list[str], concepts: list[str]) -> dict:
+    """A Try-it's `tryit-panel` block (schema 3.0.0): its statement cell's Markdown and its
+    starter's code, under the statement cell's key plus `#panel`."""
+    block = _block(panel_key(key), "tryit-panel", tags)
+    block["md"] = strip_turtle_directives(statement.source).strip()
+    block["code"] = strip_turtle_directives(starter.source) if starter is not None else ""
+    block["concepts"] = list(concepts)
+    return block
+
+
+def panel_statement(md: str) -> str:
+    """A Try-it item's `statement_md`: its panel's Markdown below the `#### Try it:` heading."""
+    parts = md.split("\n", 1)
+    return parts[1].strip() if len(parts) > 1 else ""
+
+
 def lesson_export(root: Path, book: str, entry_dir: Path, *, probe: bool = True,
                   timeout_s: float = 20, registry: Registry | None = None) -> Lesson:
     """Export `entry_dir/lesson.ipynb` as blocks. `probe=False` skips the probe (`probe: null`)."""
+    from .items import tryit_items
+
     entry_dir = Path(entry_dir)
     entry = entry_dir.name
     registry = registry or book_registry(root, book)
@@ -182,7 +208,12 @@ def lesson_export(root: Path, book: str, entry_dir: Path, *, probe: bool = True,
     title = cells[0].source.splitlines()[0].removeprefix("# ")
     blocks: list[dict] = []
     findings: list[str] = []
-    probes = probe_cells(entry_dir, cells, timeout_s=timeout_s) if probe else {}
+    tryits = tryit_items(root, book, entry_dir)
+    statements = {item.tryit.id: item for item in tryits}
+    starters = {item.tryit.starter.get("id") for item in tryits if item.tryit.starter is not None}
+    consumed = set(statements) | starters
+    probes = (probe_cells(entry_dir, [cell for cell in cells if cell.id not in starters],
+                          timeout_s=timeout_s) if probe else {})
     tracked = set(tracked_files(entry_dir))
     keys = {cell.id: item_key(book, entry, "lesson", cell.id) for cell in cells}
 
@@ -202,6 +233,15 @@ def lesson_export(root: Path, book: str, entry_dir: Path, *, probe: bool = True,
     for position, cell in enumerate(rest):
         key = keys[cell.id]
         tags = list(cell.metadata.get("tags", []))
+        if cell.id in consumed:  # a Try-it: consumed before any routing (plan tryit-001 B.1)
+            if cell.id in statements:
+                item = statements[cell.id]
+                panel = tryit_panel(key, cell, item.tryit.starter, tags, item.concepts)
+                # The item repeats its panel exactly (the answer model's `tryit panel` tie).
+                item.statement_md, item.starter = panel_statement(panel["md"]), panel["code"]
+                blocks.append(panel)
+            continue
+        later = [c for c in rest[position + 1:] if c.id not in consumed]
         override, problems = concept_override(key, cell.metadata, registry.ids)
         findings += problems
         if cell.cell_type == "markdown":
@@ -210,7 +250,7 @@ def lesson_export(root: Path, book: str, entry_dir: Path, *, probe: bool = True,
                 block["md"] = md
                 block["concepts"] = override or []
                 blocks.append(block)
-            rendered_tryits |= tryit_ahead_assets(cell, rest[position + 1:], entry_dir)
+            rendered_tryits |= tryit_ahead_assets(cell, later, entry_dir)
             _text, records = asset_blocks(cell.source, entry_dir, "student", seen, entry,
                                           rendered_turtles, rendered_tryits)
             for record in records:
@@ -227,8 +267,10 @@ def lesson_export(root: Path, book: str, entry_dir: Path, *, probe: bool = True,
                     block["figure"] = turtle_segments(source)
                 blocks.append(block)
         elif cell.cell_type == "code":
-            run_asset = tryit_run_asset(cell, rest[position + 1] if position + 1 < len(rest)
-                                        else None, entry_dir)
+            following = rest[position + 1] if position + 1 < len(rest) else None
+            if following is not None and following.id in consumed:
+                following = None
+            run_asset = tryit_run_asset(cell, following, entry_dir)
             if run_asset:
                 rendered_tryits.add(run_asset)
             route, _body = route_code(cell, stdin_note=run_asset is None)
@@ -257,6 +299,7 @@ def lesson_export(root: Path, book: str, entry_dir: Path, *, probe: bool = True,
         probes={keys[cell_id]: result for cell_id, result in probes.items()},
         findings=findings,
         unattributed=unattributed,
+        tryits=tryits,
     )
 
 

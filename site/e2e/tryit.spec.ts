@@ -1,0 +1,231 @@
+/**
+ * In-class Try-its in a real browser (plan tryit-001 Phase C.5; design 015 D4, D5, D7, D8), on
+ * python-concepts' three pilots, keyed by selector (`[data-kind="try-it"]`):
+ * - **unit 3:** a Try-it runs and checks inline in the reading view (10/10 for the reference
+ *   solution, lower for a hard-coded answer); the unit strip moves; the contents show its best
+ *   score; the book map's link resolves to its panel; the practice page does not list it;
+ * - **unit 1:** the stdin `input` Try-it scores 10/10 with a correct `input()` program;
+ * - **unit 6:** a turtle Try-it scores 10/10 with a correct drawing and lower with a wrong side;
+ * - each 10/10 with the reference solution is the browser/export parity of its form (the export
+ *   computed every case's hash from that same solution under CPython);
+ * - axe on a lesson with a Try-it, in both themes, and no horizontal scroll at 360 px.
+ *
+ * The Try-its arrive with plan tryit-001 Phase E (the pilot content). Until the exported bundle
+ * carries them, each group is skipped. The reference solutions are read from the repo's
+ * `lesson-solutions.ipynb` (and a turtle Try-it's `assets/solutions_tryit_<id>.py`) at test time:
+ * the test is their only reader, never the page.
+ */
+import AxeBuilder from '@axe-core/playwright';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { allItems, REPO, type Found } from './helpers/content';
+import { caseRows, check, setCode } from './helpers/practice';
+import { stores } from './helpers/site';
+
+test.describe.configure({ mode: 'parallel' });
+
+const BOOK = 'python-concepts';
+const tryits = (unit: string): Found[] =>
+  allItems({ tryits: true }).filter((f) => f.book === BOOK && f.entry.startsWith(unit) && f.item.kind === 'try-it' && (f.item.cases?.length ?? 0) > 0);
+
+const isTurtle = (f: Found) => (f.item.cases ?? []).some((c) => c.observe?.includes('turtle_segments'));
+const isStdin = (f: Found) => (f.item.cases ?? []).some((c) => c.stdin !== undefined);
+
+/** Unit 3's Try-it for the inline run: a given-values one (a hard-coded answer is meaningful), else any. */
+const unit3 = tryits('unit-03').sort((a, b) => Number(b.item.given !== undefined) - Number(a.item.given !== undefined))[0] ?? null;
+const unit1 = tryits('unit-01').find(isStdin) ?? null;
+const unit6 = tryits('unit-06').find(isTurtle) ?? null;
+
+const tryitId = (f: Found) => f.item.key.split('/').at(-1)!;
+const unitDir = (f: Found) => join(REPO, BOOK, 'units', f.entry);
+
+interface NbCell {
+  cell_type: string;
+  source: string | string[];
+  metadata?: { tryit?: string };
+}
+const text = (s: string | string[]) => (Array.isArray(s) ? s.join('') : s);
+
+/** The Try-it's reference solution, from `lesson-solutions.ipynb` (a turtle Try-it: its asset). */
+function solution(f: Found): string {
+  const nb = JSON.parse(readFileSync(join(unitDir(f), 'lesson-solutions.ipynb'), 'utf-8')) as { cells: NbCell[] };
+  const at = nb.cells.findIndex((c) => c.cell_type === 'markdown' && c.metadata?.tryit === tryitId(f));
+  const cell = nb.cells.slice(at + 1).find((c) => c.cell_type === 'code');
+  if (at < 0 || !cell) throw new Error(`no solution for ${f.item.key}`);
+  let source = text(cell.source);
+  const asset = join(unitDir(f), 'assets', `solutions_tryit_${tryitId(f)}.py`);
+  if (/run_path\s*\(/.test(source) && existsSync(asset)) source = readFileSync(asset, 'utf-8');
+  return withoutGivens(f, withoutAsserts(source));
+}
+
+/**
+ * The solution without its top-level `assert` lines: the teacher's self-checks pin case 1's
+ * values (`assert message == "Too many books"`), so they would fail every other case.
+ */
+const withoutAsserts = (source: string) =>
+  source
+    .split('\n')
+    .filter((l) => !/^assert\b/.test(l))
+    .join('\n');
+
+/** The code below the Given panel: the solution without its own given lines. */
+function withoutGivens(f: Found, source: string): string {
+  const given = f.item.given;
+  if (!given) return source;
+  if (source.startsWith(given.block)) return source.slice(given.block.length);
+  const lines = source.split('\n');
+  for (const name of given.names) {
+    const i = lines.findIndex((l) => new RegExp(`^${name}\\s*=`).test(l));
+    if (i >= 0) lines.splice(i, 1);
+  }
+  return lines.join('\n');
+}
+
+/** What the reference prints on case 1 (CPython), as a program that prints it whatever the values. */
+function hardCoded(f: Found): string {
+  const body = solution(f);
+  const program = `${f.item.given?.block ?? ''}${body}`;
+  const result = spawnSync('uv', ['run', '--quiet', 'python', '-c', program], { cwd: REPO, encoding: 'utf-8' });
+  if (result.status !== 0) throw new Error(`python failed: ${result.stderr}`);
+  return `import sys\nsys.stdout.write(${JSON.stringify(result.stdout)})\n`;
+}
+
+const TEN = '10/10 cases passed (100%).';
+
+/** Open the Try-it's reading view at its panel and return its practice section. */
+async function openTryit(page: Page, f: Found): Promise<Locator> {
+  await page.goto(`/${f.book}/${f.entry}/`);
+  await page.locator('body[data-checks-ready]').waitFor({ state: 'attached' });
+  const item = page.locator(`[data-kind="try-it"] section.practice-item[data-item-key="${f.item.key}"]`);
+  await item.scrollIntoViewIfNeeded();
+  return item;
+}
+
+test.describe('unit 3: a Try-it in the reading view', () => {
+  test.skip(unit3 === null, 'needs unit 3\'s Try-its (plan tryit-001 Phase E)');
+
+  test('it sits in a "Try it" panel inside its concept card, with the Given panel, editor, Run and Check', async ({ page }) => {
+    const item = await openTryit(page, unit3!);
+    const panel = item.locator('xpath=..');
+    await expect(panel).toHaveAttribute('data-kind', 'try-it');
+    await expect(panel).toHaveClass(/panel-tryit-panel/);
+    await expect(panel.locator('> .panel-label')).toHaveText('Try it');
+    expect(await panel.evaluate((el) => el.closest('section.concept-card') !== null)).toBe(true);
+    await expect(item.locator('h4')).toHaveText(unit3!.item.label);
+    await expect(item.locator('[data-run-item]')).toBeVisible();
+    await expect(item.locator('[data-check-item]')).toBeVisible();
+    if (unit3!.item.given) await expect(item.locator('[data-given-block]')).toHaveText(unit3!.item.given.block.trimEnd());
+    expect(await item.getAttribute('id')).toBe(await panel.getAttribute('data-tryit-anchor'));
+  });
+
+  test('the reference scores 10/10 and a hard-coded answer lower; the strip and the contents move', async ({ page }) => {
+    const item = await openTryit(page, unit3!);
+    await setCode(page, item, solution(unit3!));
+    expect(await check(item)).toBe(TEN);
+    expect(await caseRows(item)).toHaveLength(10);
+    const event = ((await stores(page)).events ?? []).filter((e) => e.item_key === unit3!.item.key).at(-1) as { revision?: string; kind?: string };
+    expect(event.kind).toBe('exercise');
+    await expect(item).toHaveAttribute('data-revision', event.revision!);
+
+    if (unit3!.item.given) {
+      await setCode(page, item, hardCoded(unit3!));
+      const verdict = await check(item);
+      expect(verdict).toMatch(/^\d+\/10 cases passed/);
+      expect(verdict).not.toBe(TEN);
+    }
+
+    // The strip under the title: a row of the Try-it's concepts (those the unit's strip shows) moved.
+    const moved = page.locator(unit3!.item.concepts.map((c) => `[data-concept-strip] [data-strip-concept="${c}"][data-state="percent"]`).join(', '));
+    await expect(moved.first()).toBeAttached();
+    // The contents list the Try-it with its best score (D8).
+    const score = page.locator(`a[data-toc-tryit="${unit3!.item.key}"] [data-toc-score]`);
+    await expect(score).toHaveText('best 100%');
+    // A Try-it never makes the unit done on its own: the status is at most in progress.
+    await expect(page.locator('[data-unit-status]')).not.toHaveAttribute('data-state', 'not-started');
+
+    // After a reload, still there.
+    await page.reload();
+    await page.locator('[data-concept-strip][data-ready]').waitFor({ state: 'attached' });
+    await expect(moved.first()).toBeAttached();
+    await expect(page.locator(`a[data-toc-tryit="${unit3!.item.key}"] [data-toc-score]`)).toHaveText('best 100%');
+  });
+
+  test('the book map links the Try-it to its panel', async ({ page }) => {
+    await page.goto(`/${BOOK}/`);
+    const link = page.locator(`[data-mastery] a[data-mastery-tryit][href^="/${BOOK}/${unit3!.entry}/#"]`).first();
+    const href = (await link.getAttribute('href'))!;
+    await page.goto(href);
+    const target = page.locator(':target');
+    await expect(target).toHaveAttribute('data-item-key', /\/lesson\//);
+    expect(await target.evaluate((el) => el.parentElement?.getAttribute('data-kind'))).toBe('try-it');
+  });
+
+  test('the practice page does not list it, and its count leaves it out', async ({ page }) => {
+    await page.goto(`/${BOOK}/${unit3!.entry}/practice/`);
+    await expect(page.locator('section.practice-item').first()).toBeAttached();
+    await expect(page.locator(`section.practice-item[data-item-key="${unit3!.item.key}"]`)).toHaveCount(0);
+    const exercises = allItems({ tryits: true }).filter((f) => f.book === BOOK && f.entry === unit3!.entry && f.item.kind !== 'try-it').length;
+    await expect(page.locator('section.practice-item')).toHaveCount(exercises);
+  });
+});
+
+test.describe('unit 1: the stdin input Try-it', () => {
+  test.skip(unit1 === null, 'needs unit 1\'s input Try-it (plan tryit-001 Phase E)');
+
+  test('a correct input() program scores 10/10', async ({ page }) => {
+    const item = await openTryit(page, unit1!);
+    await setCode(page, item, solution(unit1!));
+    expect(await check(item)).toBe(TEN);
+  });
+});
+
+test.describe('unit 6: a turtle Try-it', () => {
+  test.skip(unit6 === null, 'needs a unit-6 turtle Try-it (plan tryit-001 Phase E)');
+
+  test('a correct drawing scores 10/10, and a wrong side lower', async ({ page }) => {
+    const item = await openTryit(page, unit6!);
+    const right = solution(unit6!);
+    await setCode(page, item, right);
+    expect(await check(item)).toBe(TEN);
+    const wrong = right.replace(/forward\(([^)]*)\)/, 'forward(($1) + 7)');
+    expect(wrong).not.toBe(right);
+    await setCode(page, item, wrong);
+    const verdict = await check(item);
+    expect(verdict).toMatch(/^\d+\/10 cases passed/);
+    expect(verdict).not.toBe(TEN);
+  });
+});
+
+/** WCAG 2.2 A/AA tags: any violation carrying one fails (as e2e/a11y.spec.ts). */
+const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`axe on a lesson with a Try-it, ${scheme}`, () => {
+    test.skip(unit3 === null, 'needs unit 3\'s Try-its (plan tryit-001 Phase E)');
+    test.use({ colorScheme: scheme });
+    test('the panel, its editor and its case rows pass WCAG 2.2 AA', async ({ page }) => {
+      const item = await openTryit(page, unit3!);
+      await item.locator('[data-work][data-editor-ready]').waitFor();
+      await setCode(page, item, 'print(1)\n');
+      await check(item);
+      const results = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
+      const blocking = results.violations.filter((v) => v.tags.some((t) => WCAG_AA.includes(t)));
+      expect(blocking.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length}): ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+    });
+  });
+}
+
+test.describe('at phone width', () => {
+  test.skip(unit3 === null, 'needs unit 3\'s Try-its (plan tryit-001 Phase E)');
+  test('a lesson with a Try-it has no horizontal scroll at 360 px', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const item = await openTryit(page, unit3!);
+    await item.locator('[data-work][data-editor-ready]').waitFor();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    const box = await item.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+  });
+});

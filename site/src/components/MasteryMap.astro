@@ -4,7 +4,8 @@
  * site-ux-001 Phase F.5). Every concept appears, grouped by registry category (another book's
  * concepts under "From other books"), with no threshold. Each row links to where the concept is
  * introduced, the units that practise it, and, per unit, how many of its exercises are attributed
- * to it (one link to that unit's practice page).
+ * to it (one link to that unit's practice page), and each in-lesson Try-it attributed to it, linked
+ * to its panel on the unit's reading view (plan tryit-001 C.3; design 015 D5).
  *
  * The layout is static (masteryMap, site/src/lib/mastery.ts); the island
  * (src/scripts/mastery-map.ts) fills each bar from `/<book>/mastery.json`, the on-device card
@@ -36,8 +37,8 @@ const label = (category: string) => {
     <h2 id="mastery-heading">Concept mastery</h2>
     <p>
       How far you have got through each concept's practice: its quiz cards you know well (answered right twice, at least a day apart)
-      and your best score on each of its exercises, on the current version of each exercise's check.
-      A concept with no quiz card or exercise yet shows "{NO_PRACTICE_TEXT}".
+      and your best score on each of its exercises and in-lesson Try-its, on the current version of each one's check.
+      A concept with no quiz card, exercise or Try-it yet shows "{NO_PRACTICE_TEXT}".
       {hasCards && <> Practise with the <a href={`/${book.id}/cards/`}>quiz cards</a>.</>}
     </p>
     <details class="mastery-details" data-mastery-details>
@@ -64,6 +65,14 @@ const label = (category: string) => {
                     Practised in{' '}
                     {c.practisedIn.map((p, i) => (
                       <>{i > 0 && ', '}<a href={p.href}>{p.label}</a></>
+                    ))}
+                  </li>
+                )}
+                {c.tryits.length > 0 && (
+                  <li data-mastery-tryits>
+                    Try-its:{' '}
+                    {c.tryits.map((t, i) => (
+                      <>{i > 0 && ', '}<a href={t.href} data-mastery-tryit>{t.label}<span class="visually-hidden"> on {c.name}</span></a></>
                     ))}
                   </li>
                 )}

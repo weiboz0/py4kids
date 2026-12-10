@@ -102,7 +102,10 @@ def propose_kind(root: Path, book: str, item: Item) -> tuple[str, str]:
 
 
 def item_kind(root: Path, book: str, item: Item) -> tuple[str, str]:
-    """The kind the export uses: the confirmed tag, else the proposal."""
+    """The kind the export uses: the confirmed tag, else the proposal. A Try-it's kind is its
+    `cases.yaml` declaration or its cases' (`answers.tryit_kind`; plan tryit-001 A.3)."""
+    if item.mode == "try-it":
+        return answers.tryit_kind(item)
     confirmed = confirmed_kind(item)
     if confirmed is not None:
         return confirmed, f"confirmed by {TAG[confirmed]}"

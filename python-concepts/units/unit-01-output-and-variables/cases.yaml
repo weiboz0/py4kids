@@ -237,4 +237,18 @@ exercises:
       - {activity_name: "Garden Club", room_name: "Greenhouse"}
       - {activity_name: "Drama Club", room_name: "Stage"}
       - {activity_name: "Math Games", room_name: "Room D"}
-try-its: {}
+try-its:
+  u01t01:   # Welcome Reply (input, stdin form): the fixed welcome line, then the typed name
+    concept: input
+    stdin: true
+    cases:
+      - ["Maya"]
+      - ["Sam"]
+      - ["Ada Lovelace"]
+      - ["Li"]
+      - ["Priya"]
+      - ["O'Neil"]
+      - ["Jordan"]
+      - ["Bo"]
+      - ["Alexandria"]
+      - ["Mo Chen"]

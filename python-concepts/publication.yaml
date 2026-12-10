@@ -39,8 +39,9 @@ audit:
   # The print edition's soft page target (a warning only).
   print_page_target: 400
   # Turtle try-it figures per unit, and the Teacher's Edition real-program drawings.
+  # Unit 6 Lesson 1's "Try it yourself" became a D4 Try-it (plan tryit-001), which prints no figure.
   turtle_tryits:
-    unit-06-turtle-geometry: 3
+    unit-06-turtle-geometry: 2
   teacher_turtle_drawings: 21
   # [{phrase, kinds, chapters, reason}]: a banned phrase allowed only in chapters of these kinds
   # whose source matches a book-relative glob. This book needs none.

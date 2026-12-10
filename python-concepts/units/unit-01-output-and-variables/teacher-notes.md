@@ -27,9 +27,12 @@ load — so each is taught as a short **worked-example ladder** (minimal → one
   line). Comments; quotes; the new **Special characters** ladder: `\n`, `\t`, `\"`, then a triple-quoted
   three-line picture. No input yet (Lesson 1 is exempt from the real-input rule).
 - **Lesson 2 — Save Values (variable, naming, input).**
-  Assign values; choose clear names; then `input()` — the three try-it cells are real programs
+  Assign values; choose clear names; then `input()` — the three "Try it yourself" cells are real programs
   students run at home or with you live (e.g. `name = input("Name: ")`, then `print("Hello,", name)` —
   the comma form, because `+` comes in Lesson 3).
+  Close the `input()` section with the **Welcome Reply** Try-it (~5 min): students read a name and print
+  a fixed welcome line, then the name. On the site its Check runs 10 typed replies; in the notebook the
+  cell is not run, so students try it as a program, the same way as the "Try it yourself" cells.
 - **Lesson 3 — Assemble the Card (string-concat, f-string, error-messages).**
   `+`, then f-strings; the "real card" try-it cell reads two values and prints one f-string line.
   Finish with the deliberate broken/fixed traceback cells and the **Final build**.

@@ -5,15 +5,18 @@
  * unreviewed card and an unattempted item score 0; an item scores its current-revision best), and
  * the unit status line (done / in progress).
  *
- * - Card reviews happen on the deck page and Checks and checklists on the practice page, never on
- *   the reading page that holds the strip, so the strip reads the store on every page load (and
- *   on a back-forward cache restore), and skips `/<book>/mastery.json` then when the device holds
- *   nothing of the book (mastery-island.ts `hasBookProgress`); it re-renders, fetching it, after a
- *   progress import (`PROGRESS_IMPORTED_EVENT`).
+ * - Card reviews happen on the deck page and most Checks and checklists on the practice page, so
+ *   the strip reads the store on every page load (and on a back-forward cache restore), and skips
+ *   `/<book>/mastery.json` then when the device holds nothing of the book (mastery-island.ts
+ *   `hasBookProgress`); it re-renders, fetching it, after a progress import
+ *   (`PROGRESS_IMPORTED_EVENT`), and after a Check or a checklist on this page (`CHECK_EVENT`,
+ *   `CHECKLIST_EVENT`): an in-class Try-it is checked in the reading view (plan tryit-001, design
+ *   015 D8).
  * - A link to a teaching marker on this page (`data-teaches-key`) is pointed at the section that
  *   holds the marked block, when the reading view renders one.
  */
 
+import { CHECK_EVENT, CHECKLIST_EVENT } from '../lib/dom-events';
 import { fillStrip } from '../lib/mastery-fill';
 import { bindIsland, islandData } from '../lib/mastery-island';
 import type { MasteryProjection } from '../lib/mastery-score';
@@ -47,7 +50,7 @@ function main(): void {
   resolveAnchors(strip);
   const book = strip.dataset.book!;
   const entry = strip.dataset.entry!;
-  bindIsland(document, window, {
+  const refresh = bindIsland(document, window, {
     read: async (skipIfEmpty) => islandData(await sharedProgress(), book, loadProjection, skipIfEmpty),
     apply: (data) => {
       // null: nothing of this book on the device, and the build-time rows are already exact.
@@ -57,6 +60,8 @@ function main(): void {
     },
     fail: (error) => console.warn('py4kids concept strip:', error),
   });
+  document.addEventListener(CHECK_EVENT, () => void refresh(false));
+  document.addEventListener(CHECKLIST_EVENT, () => void refresh(false));
 }
 
 main();

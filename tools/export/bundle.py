@@ -5,7 +5,11 @@ Layout under `out_dir`:
 - `book.json`: the book manifest (`book`, `release`, `entries` in syllabus order, `concepts`,
   `glossary`, `reference_md`, `settings`, `pdfs`).
 - `entries/<entry-id>.json`: one unit, checkpoint or project (`lesson`, `intro`, `items`, `outro`,
-  `cards`, `files`). A glossary concept card sits in the entry of its term's first unit.
+  `cards`, `files`). A unit's `items` are its exercises and challenges, then its in-class Try-its
+  (schema 3.0.0; plan tryit-001 B.2): each Try-it item (`kind: try-it`, label `Try it: <title>`,
+  `number` its order among the unit's Try-its, `before: []`, `answer_visibility: none`) names its
+  lesson `tryit-panel` block in `block` (`…/lesson/<id>#panel`), and every panel is named by exactly
+  one Try-it item of its entry (`tryit_panel_findings`). A glossary concept card sits in the entry of its term's first unit.
   `entry.concepts` (schema 2.1.0) is the manifest's `introduces`/`practices` (a checkpoint's or
   project's `practices` only), a foreign id qualified as `<book>:<id>` (`concepts.entry_concepts`).
 - `files/<entry-id>/<path>`: every file a block or item lists, plus fixture pairs as
@@ -52,10 +56,9 @@ from tools.books import (
     publication_config,
 )
 from tools.publish import (
-    SOLUTION_SOURCE,
     allowed_source,
     entries,
-    is_solution_source,
+    is_hidden_solution_file,
     read_source,
 )
 
@@ -64,7 +67,7 @@ from .answers import SINGLE_TOKEN_NOTE, statement_tie_findings
 from .cards import concept_cards, glossary_records, predict_cards
 from .classify import tag_findings
 from .concepts import QualificationError, book_registry, entry_concepts
-from .ids import duplicate_key_findings, missing_id_findings
+from .ids import duplicate_key_findings, missing_id_findings, panel_key
 from .items import STEM, entry_content, export_item, item_concept_findings
 from .lesson import lesson_export
 from .probe import tracked_files
@@ -145,10 +148,10 @@ def _statement_title(entry_dir: Path, kind: str) -> str:
 
 def _shippable_source(bundle_path: str, source: Path, tracked: set[str], entry_dir: Path,
                       fixture: bool) -> None:
-    """Raise unless `source` may ship: never a solution source, `assets/verify/**` or solutions."""
+    """Raise unless `source` may ship: never a hidden solution file (`is_hidden_solution_file`:
+    a solution source, `assets/verify/**`, a solution notebook, a `solutions*` asset or notes)."""
     relative = Path(source).resolve().relative_to(Path(entry_dir).resolve())
-    if (is_solution_source(relative) or SOLUTION_SOURCE.match(relative.name)
-            or relative.name.startswith("solutions") or "teacher-notes" in relative.name):
+    if is_hidden_solution_file(relative):
         raise ValueError(f"FAIL: {bundle_path}: a solution source never ships ({relative.as_posix()})")
     if relative.as_posix() not in tracked:
         raise ValueError(f"FAIL: {bundle_path}: not a tracked student file ({relative.as_posix()})")
@@ -195,6 +198,34 @@ def _keys_of(entry: dict) -> list[str]:
     keys += [block["key"] for block in entry["outro"]]
     keys += [card["key"] for card in entry["cards"]]
     return keys
+
+
+def tryit_panel_findings(entry_id: str, entry: dict) -> list[str]:
+    """The Try-it item <-> panel association, both ways (plan tryit-001 "Keys and identity"): every
+    `try-it` item's `block` is its own key plus `#panel` and names a `tryit-panel` block of the same
+    entry's lesson, and every `tryit-panel` block is named by exactly one `try-it` item."""
+    panels = [block["key"] for block in (entry.get("lesson") or {}).get("blocks", [])
+              if block.get("type") == "tryit-panel"]
+    named: dict[str, int] = {}
+    findings = []
+    for item in entry["items"]:
+        if item.get("kind") != "try-it":
+            if "block" in item:
+                findings.append(f"FAIL: {item['key']}: only a Try-it item names a panel block")
+            continue
+        block = item.get("block")
+        if block != panel_key(item["key"]):
+            findings.append(f"FAIL: {item['key']}: a Try-it's block is its key plus #panel, "
+                            f"not {block}")
+        if block not in panels:
+            findings.append(f"FAIL: {item['key']}: names no tryit-panel block of {entry_id} "
+                            f"({block})")
+        named[block] = named.get(block, 0) + 1
+    for panel in panels:
+        if named.get(panel, 0) != 1:
+            findings.append(f"FAIL: {panel}: a tryit-panel block is named by "
+                            f"{named.get(panel, 0)} Try-it items of {entry_id}, not 1")
+    return findings
 
 
 def _note_lists(report: dict, key: str, notes: list[str]) -> None:
@@ -259,7 +290,7 @@ def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
         "classification": {},
         "self_check": {}, "derived_formats": [], "unmatched_samples": [], "single_token_outputs": [],
         "over_budget": {},
-        "notes": {}, "distractor_fallbacks": {},
+        "notes": {}, "distractor_fallbacks": {}, "tryits": {},
     }
     classification = {"total": 0, "confirmed": 0, "by_kind": {}, "unconfirmed": []}
     documents: dict[str, dict] = {}
@@ -317,6 +348,17 @@ def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
                     if data["check"]["over_budget"]:
                         report["over_budget"][key] = list(data["check"]["over_budget"])
                 _note_lists(report, key, exported.notes)
+        # The unit's Try-its, after its exercises (plan tryit-001 B.2). Their kind comes from
+        # cases.yaml (`answers.tryit_kind`), so they stay out of the check-* classification counts.
+        for item in (lesson.tryits if lesson else []):
+            report["tag_findings"] += tag_findings(item)
+            exported = export_item(root, book, item, timings)
+            data = exported.data
+            data["block"] = panel_key(data["key"])
+            report["metadata_findings"] += statement_tie_findings(item, exported.kind)
+            report["tryits"][data["key"]] = exported.kind
+            item_data.append(data)
+            _note_lists(report, data["key"], exported.notes)
 
         cards = predict_cards(lesson.blocks) if lesson else []
         if kind == "unit":
@@ -348,6 +390,9 @@ def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
             "intro": intro, "items": item_data, "outro": outro, "cards": cards,
             "files": sorted(set(listed)),
         }
+        association = tryit_panel_findings(entry_id, entry)
+        if association:
+            raise ExportError(association)
         documents[f"entries/{entry_id}.json"] = entry
         keys += _keys_of(entry)
         book_entries.append({"id": entry_id, "kind": kind, "title": title,

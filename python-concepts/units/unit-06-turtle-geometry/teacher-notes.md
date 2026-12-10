@@ -70,8 +70,11 @@ The three repairs (13–15) keep **No real version** — they fix given code.
 Use the real programs for the loop idea this unit is about: have students type a different count or length
 and compare the drawings (a count of 12 instead of 6 in a polygon loop draws twelve sides — the loop's
 count *is* the picture).
-Each lesson also has a "Try it yourself" input program (`assets/l1_square_input.py`,
-`assets/l2_polygon_input.py`, `assets/l3_ring_input.py`) run the same way as the other lesson files.
+Lesson 1 ends with the **Gap, Then Square** Try-it (~8 min): given `side` and `gap`, travel `gap` with
+the pen up, then draw the square. On the site its Check compares the drawn lines on 10 cases; in class,
+students save it as a `.py` file and run it like the other lesson files.
+Lessons 2 and 3 still have a "Try it yourself" input program (`assets/l2_polygon_input.py`,
+`assets/l3_ring_input.py`), run the same way.
 For the Colour-Alternating Ring's real program, a count that divides 360 (3, 4, 5, 6, 8, 9, 10, 12 …) turns
 by a whole number; other counts turn by a decimal, and adding decimals can leave the total a hair under 360,
 so the printed whole-number total can read 359 (it does for 13 squares).

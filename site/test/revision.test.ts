@@ -20,7 +20,8 @@ const DIR = join(import.meta.dirname, 'fixtures', 'revisions');
 const read = <T>(name: string) => JSON.parse(readFileSync(join(DIR, name), 'utf-8')) as T;
 const v210 = read<{ schema_version: string; items: Item[] }>('items-2.1.0.json');
 const v220 = read<{ schema_version: string; items: Item[] }>('items-2.2.0.json');
-const golden = read<Record<'2.1.0' | '2.2.0', Record<string, string>>>('golden.json');
+const v300 = read<{ schema_version: string; items: Item[] }>('items-3.0.0.json');
+const golden = read<Record<'2.1.0' | '2.2.0' | '3.0.0', Record<string, string>>>('golden.json');
 const MEDAL = 'python-concepts/unit-03-decisions/exercises/medal';
 
 describe('canonical JSON', () => {
@@ -82,6 +83,22 @@ describe('revision stability across the 2.1.0 -> 2.2.0 rebuild', () => {
 
   it('is sha256: + 64 hex digits', () => {
     for (const item of v220.items) expect(itemRevision(item)).toMatch(/^sha256:[0-9a-f]{64}$/);
+  });
+});
+
+describe('revision stability across the 2.2.0 -> 3.0.0 step (plan tryit-001 B.7)', () => {
+  it('keeps every existing item byte-identical; a Try-it item gets its own revision', () => {
+    expect(v300.schema_version).toBe('3.0.0');
+    for (const item of v300.items) {
+      if (item.kind === 'try-it') continue;
+      expect(itemRevision(item), item.key).toBe(golden['2.2.0'][item.key]);
+      expect(golden['3.0.0'][item.key]).toBe(golden['2.2.0'][item.key]);
+    }
+    expect(Object.keys(golden['3.0.0']).sort()).toEqual(Object.keys(golden['2.2.0']).sort());
+    const tryit = v300.items.find((i) => i.kind === 'try-it')!;
+    expect(tryit.block).toBe(`${tryit.key}#panel`);
+    // `block` is not check data: the revision is the same without it.
+    expect(itemRevision(tryit)).toBe(itemRevision({ ...tryit, block: undefined }));
   });
 });
 

@@ -21,7 +21,7 @@ test.describe.configure({ mode: 'parallel' });
 
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-/** The items of one practice page, in order. */
+/** The items of one practice page, in order (`allItems` leaves out the Try-its, which are in the reading view). */
 const itemsOf = (book: string, entry: string): Found[] => allItems().filter((f) => f.book === book && f.entry === entry);
 
 /**

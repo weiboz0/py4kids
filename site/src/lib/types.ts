@@ -1,6 +1,6 @@
 /**
  * Types for the plan-101 site bundle, hand-written to
- * `tools/export/schema/bundle.schema.json` (schema_version 2.2.0; design 012 D3, D11).
+ * `tools/export/schema/bundle.schema.json` (schema_version 3.0.0; design 012 D3, D11).
  *
  * The schema is the authority: the loader validates every file against it with Ajv, and
  * `site/test/schema-keys.test.ts` proves every key the site's code reads is declared there.
@@ -55,7 +55,12 @@ export type CodeBlockType =
   | 'starter';
 /** An answer unit shown collapsed behind its `summary` (aio books). */
 export type RevealBlockType = 'answer-reveal';
-export type BlockType = ProseBlockType | CodeBlockType | RevealBlockType;
+/**
+ * An in-class Try-it in the lesson (schema 3.0.0; design 015 D4): `md` its statement, `code` its
+ * starter. Its key is its item's key plus `#panel`; the item (`kind: 'try-it'`) names it in `block`.
+ */
+export type TryitPanelBlockType = 'tryit-panel';
+export type BlockType = ProseBlockType | CodeBlockType | RevealBlockType | TryitPanelBlockType;
 
 export interface Block {
   key: Key;
@@ -156,7 +161,8 @@ export type Check =
   | CheckPredict
   | CheckSelf;
 
-export type ItemKind = 'unit' | 'challenge' | 'checkpoint' | 'project' | 'practice' | 'mocktest';
+/** `try-it`: an in-class Try-it of a unit's lesson (schema 3.0.0), after the unit's exercises. */
+export type ItemKind = 'unit' | 'challenge' | 'checkpoint' | 'project' | 'practice' | 'mocktest' | 'try-it';
 export type PracticeSet = 'A' | 'B' | 'C';
 export type Difficulty = 'intro' | 'core' | 'advanced';
 
@@ -235,6 +241,8 @@ export interface Item {
   given?: Given;
   /** The item's 10 test cases (schema 2.2.0); when present they are the item's check. */
   cases?: Case[];
+  /** A Try-it's lesson panel block (schema 3.0.0): its key plus `#panel`; only on `try-it`. */
+  block?: Key;
 }
 
 export interface PredictCard {
@@ -285,7 +293,7 @@ export interface GlossaryTerm {
 export type PdfEdition = 'student-print' | 'student' | 'answer-key' | 'teacher';
 
 export interface BookFile {
-  schema_version: '2.2.0';
+  schema_version: '3.0.0';
   book: {
     id: string;
     title: string;
@@ -339,7 +347,7 @@ export interface EntryConcepts {
 }
 
 export interface EntryFile {
-  schema_version: '2.2.0';
+  schema_version: '3.0.0';
   entry: { id: EntryId; kind: EntryKind; title: string; concepts?: EntryConcepts };
   lesson: Lesson | null;
   intro: SideBlock[];
