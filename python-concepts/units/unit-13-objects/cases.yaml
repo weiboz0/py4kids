@@ -53,3 +53,57 @@ exercises:
       - {expr: "Crate(2.5, 2, 2).volume()"}
       - {expr: "Crate(2, 3, 4).height"}
       - {expr: "Crate(6, 7, 8).height"}
+try-its:
+  u13t01:   # Lamp Objects (class-def): each of the three attributes, an empty and a two-word room, two lamps keep separate rooms
+    concept: class-def
+    cases:
+      - {expr: 'Lamp("study").room'}
+      - {expr: 'Lamp("study").on'}
+      - {expr: 'Lamp("hall").brightness'}
+      - {expr: 'Lamp("kitchen").room'}
+      - {expr: '(Lamp("attic").room, Lamp("porch").room)'}
+      - {expr: 'Lamp("").room'}
+      - {expr: 'Lamp("Garage 2").on'}
+      - {expr: 'Lamp("den").brightness'}
+      - {setup: 'a = Lamp("x"); b = Lamp("y")', expr: '(a.room, b.room, a.on, b.brightness)'}
+      - {expr: 'Lamp("Living Room").room'}
+  u13t02:   # Hero Card (init-method): zero strength and speed, the parameter order (swapped values give a different power), every stored attribute
+    concept: init-method
+    cases:
+      - {expr: 'Hero("Kai", 5, 3).power'}
+      - {expr: 'Hero("Kai", 5, 3).speed'}
+      - {expr: 'Hero("Ivy", 0, 7).power'}
+      - {expr: 'Hero("Rex", 3, 5).power'}
+      - {expr: 'Hero("Rex", 3, 5).strength'}
+      - {expr: 'Hero("Zoe", 10, 0).power'}
+      - {expr: 'Hero("Max", 0, 0).power'}
+      - {expr: 'Hero("Lin", 8, 2).name'}
+      - {expr: '(Hero("A", 1, 2).power, Hero("B", 2, 1).power)'}
+      - {expr: '(Hero("Sky", 4, 9).name, Hero("Sky", 4, 9).strength, Hero("Sky", 4, 9).speed, Hero("Sky", 4, 9).power)'}
+  u13t03:   # Play a Round (attributes): points >= 0; points 0 (a life lost) and positive, repeated rounds, a changed score or lives before the call, two players kept separate; the attributes observed after the call
+    concept: attributes
+    cases:
+      - {setup: 'p = Player("Ana")', expr: 'play_round(p, 10)'}
+      - {setup: 'p = Player("Ana"); play_round(p, 10)', expr: 'play_round(p, 0)'}
+      - {setup: 'p = Player("Bo")', expr: 'play_round(p, 0)'}
+      - {setup: 'p = Player("Cy")', expr: '(play_round(p, 5), p.score, p.lives)'}
+      - {setup: 'p = Player("Di"); play_round(p, 0); play_round(p, 0)', expr: '(play_round(p, 0), p.lives)'}
+      - {setup: 'p = Player("Ed"); q = Player("Flo"); play_round(p, 7)', expr: '(play_round(q, 4), p.score, p.lives)'}
+      - {setup: 'p = Player("Gus")', expr: 'play_round(p, 100)'}
+      - {setup: 'p = Player("Hal"); p.score = 50', expr: 'play_round(p, 25)'}
+      - {setup: 'p = Player("Ivy"); p.lives = 1', expr: '(play_round(p, 0), p.score, p.lives)'}
+      - {setup: 'p = Player("Jo Lee"); play_round(p, 3)', expr: 'play_round(p, 3)'}
+  u13t04:   # Wallet Check (methods): coins exactly the price (True), one short and one over, zero coins and a zero price, a decimal price, two wallets kept separate, the owner stored
+    concept: methods
+    cases:
+      - {expr: 'Wallet("Ana", 12).can_afford(8)'}
+      - {expr: 'Wallet("Ana", 12).can_afford(12)'}
+      - {expr: 'Wallet("Bo", 3).can_afford(5)'}
+      - {expr: 'Wallet("Cy", 4).can_afford(5)'}
+      - {expr: 'Wallet("Di", 0).can_afford(0)'}
+      - {expr: 'Wallet("Ed", 0).can_afford(1)'}
+      - {expr: 'Wallet("Flo", 10).can_afford(9.5)'}
+      - {expr: '(Wallet("Gus", 2).can_afford(3), Wallet("Hal", 30).can_afford(3))'}
+      - {expr: 'Wallet("Ivy", 7).owner'}
+      - {setup: 'w = Wallet("Jo", 6)', expr: '(w.can_afford(6), w.can_afford(7), w.coins)'}
+try-its-complete: true

@@ -248,6 +248,9 @@ def book_flag(root: Path, book: str, flag: str) -> bool:
     ``labs`` (real-simulator labs: manifest ``lab:`` key, curriculum/labs.yaml, lab-check).
     ``teaching_markers`` (lesson ``teaches:`` cell markers and teaching-check; design 015 D4).
     ``test_cases`` (a unit's ``cases.yaml`` and cases-check; design 015 D1-D3).
+    ``try_its_complete`` (book-wide Try-it completeness: every unit's every introduced concept has
+    its Try-it, whatever a unit's ``try-its-complete`` key says; needs ``test_cases`` and
+    ``teaching_markers``; plan tryit-004 Phase 0).
     """
     configured = book_entry(root, book).get(flag, False)
     return configured if isinstance(configured, bool) else False

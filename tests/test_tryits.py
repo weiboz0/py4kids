@@ -620,6 +620,64 @@ def test_an_exact_counter_before_the_loop_counter_marker_is_accumulator(root):
                for f in found), found
 
 
+INIT_ONLY = "class Box:\n    def __init__(self, size):\n        self.size = size\n\n"
+WITH_METHOD = ("class Box:\n    def __init__(self, size):\n        self.size = size\n\n"
+               "    def double(self):\n        return self.size * 2\n\n")
+
+
+def _class_fixture(root: Path, solution_cell: str, solution_head: str) -> None:
+    """Register `class-def`, `init-method`, `attributes` and `methods`; open the first three at
+    unit 2's u2l03 marker (with `if-statement`: u02t1's band, the "Lesson 1" of the classes) and
+    `methods` at u2l07 (with `elif-else`: u02t2's band); prefix `solution_cell` with
+    `solution_head`."""
+    path = root / BOOK / "curriculum" / "concepts.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["concepts"] += [{"id": c, "name": c, "category": "x"}
+                         for c in ("class-def", "init-method", "attributes", "methods")]
+    path.write_text(yaml.safe_dump(data))
+    manifest = unit_dir(root, U2) / "manifest.yaml"
+    data = yaml.safe_load(manifest.read_text())
+    data["concepts"]["introduces"] += ["class-def", "init-method", "attributes", "methods"]
+    manifest.write_text(yaml.safe_dump(data))
+
+    def lesson(cells):
+        cell(cells, "u2l03").metadata["teaches"] += ["class-def", "init-method", "attributes"]
+        cell(cells, "u2l07").metadata["teaches"] += ["methods"]
+    edit_nb(root, U2, "lesson.ipynb", lesson)
+    body = HOT if solution_cell == "u2s02" else HOT_OR_MILD
+    edit_nb(root, U2, "lesson-solutions.ipynb", lambda cells: cell(cells, solution_cell).update(
+        source=solution_head + body))
+
+
+def test_an_init_only_class_before_the_methods_marker_is_not_methods(root):
+    """Plan tryit-004 Phase 0: an `__init__`-only class in the band where `init-method` is
+    taught but `methods` is not does not count as `methods` in Try-it closure."""
+    _class_fixture(root, "u2s02", INIT_ONLY)
+    assert teaching_fails(root, U2) == []
+
+
+@pytest.mark.parametrize("head", [
+    WITH_METHOD,
+    (INIT_ONLY + "class Bag:\n    def __init__(self, n):\n        self.n = n\n\n"
+     "    def empty(self):\n        return self.n == 0\n\n"),
+    ("class Box:\n    def __init__(self, size):\n        self.size = size\n\n"
+     "    class Lid:\n        def open(self):\n            return True\n\n"),
+    "class Box:\n    @staticmethod\n    def __init__(size):\n        pass\n\n",
+], ids=["second-method", "two-classes", "nested-class-method", "decorated-init"])
+def test_any_other_method_before_the_methods_marker_is_methods(root, head):
+    """A class with any method but an undecorated `__init__`, in any class body of the source,
+    is still `methods` before its marker."""
+    _class_fixture(root, "u2s02", head)
+    found = teaching_fails(root, U2)
+    assert any("Try-it u02t1: its lesson-solutions.ipynb cell u2s02 uses methods" in f
+               for f in found), found
+
+
+def test_a_second_method_after_the_methods_marker_passes(root):
+    _class_fixture(root, "u2s04", WITH_METHOD)
+    assert teaching_fails(root, U2) == []
+
+
 def test_stdin_is_exact_an_input_try_it_needs_the_stdin_form(root):
     edit_cases(root, U1, lambda d: d["try-its"]["u01t2"].update(concept="variable"))
     found = teaching_fails(root, U1)
@@ -744,6 +802,72 @@ def test_try_its_complete_needs_every_introduced_concept(root):
                       "no Try-it")], found
     edit_cases(root, U2, lambda d: d.update({"try-its-complete": False}))
     assert cases_fails(root, U2) == []
+
+
+def _flag_try_its_complete(root: Path) -> None:
+    path = root / "books.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["books"][0]["try_its_complete"] = True
+    path.write_text(yaml.safe_dump(data))
+    answers.clear_caches()
+
+
+def _drop_u02t2(root: Path) -> None:
+    edit_nb(root, U2, "lesson.ipynb", lambda cells: cells.__delitem__(slice(9, 11)))
+    edit_nb(root, U2, "lesson-solutions.ipynb", lambda cells: cells.__delitem__(slice(3, 5)))
+    edit_cases(root, U2, lambda d: (d["try-its"].pop("u02t2"),
+                                    d.update({"try-its-complete": False})))
+
+
+def _add_bare_unit(root: Path, unit: str, introduces: list[str]) -> Path:
+    """A unit with a lesson and exercises but no cases.yaml and no Try-it material."""
+    entry = unit_dir(root, unit)
+    write(entry / "manifest.yaml", yaml.safe_dump({"id": unit, "kind": "unit", "concepts": {
+        "introduces": introduces, "requires": [], "practices": []}}))
+    write_nb(entry / "lesson.ipynb", [md(f"{unit[5:7]}l0", "# Bare\n\nA hook.")])
+    write_nb(entry / "exercises.ipynb", [md(f"{unit[5:7]}e0", "# Exercises")])
+    write_nb(entry / "solutions.ipynb", [md(f"{unit[5:7]}s0", "# Solutions")])
+    git_add(root)
+    answers.clear_caches()
+    return entry
+
+
+def test_the_book_flag_overrides_a_units_try_its_complete_false(root):
+    """Plan tryit-004 Phase 0.3: in a `try_its_complete` book a concept without a Try-it fails
+    even where the unit says `try-its-complete: false`."""
+    _drop_u02t2(root)
+    assert cases_fails(root, U2) == []
+    _flag_try_its_complete(root)
+    found = cases_fails(root, U2)
+    assert found == [(f"FAIL: {U2}: the book flag try_its_complete is set but introduced concept "
+                      "elif-else has no Try-it")], found
+
+
+def test_the_book_flag_reaches_a_unit_with_no_cases_and_no_try_its(root):
+    unit = "unit-04-bare"
+    _add_bare_unit(root, unit, ["for-loop"])
+    assert cases_fails(root, unit) == []
+    _flag_try_its_complete(root)
+    found = cases_fails(root, unit)
+    assert found == [(f"FAIL: {unit}: the book flag try_its_complete is set but introduced "
+                      "concept for-loop has no Try-it")], found
+
+
+def test_the_book_flag_reports_a_malformed_cases_yaml(root):
+    unit = "unit-04-bare"
+    entry = _add_bare_unit(root, unit, [])
+    write(entry / "cases.yaml", "exercises: [unclosed\n")
+    _flag_try_its_complete(root)
+    found = cases_fails(root, unit)
+    assert any("not valid YAML" in f for f in found), found
+
+
+def test_the_book_flag_adds_no_cases_yaml_rule(root):
+    """A unit introducing nothing needs no cases.yaml under the flag."""
+    unit = "unit-04-bare"
+    _add_bare_unit(root, unit, [])
+    _flag_try_its_complete(root)
+    assert cases_fails(root, unit) == []
 
 
 # --- A.5 the lesson-solutions.ipynb policy -------------------------------------------------------

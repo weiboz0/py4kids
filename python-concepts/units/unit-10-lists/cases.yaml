@@ -391,3 +391,96 @@ exercises:
       - {expr: "life_step([\".#.\", \"###\", \".#.\"])"}
       - {expr: "life_step([\"#...\", \"....\", \"...#\"])"}
       - {setup: "b = [\".#.\", \".#.\", \".#.\"]", expr: "(life_step(b), b)"}
+try-its:
+  u10t01:   # Three Rounds (list-literal): bonus positive, zero and negative; zero first; decimals
+    concept: list-literal
+    cases:
+      - {expr: 'three_rounds(10, 5)'}
+      - {expr: 'three_rounds(7, 0)'}
+      - {expr: 'three_rounds(4, -3)'}
+      - {expr: 'three_rounds(0, 0)'}
+      - {expr: 'three_rounds(1, 1)'}
+      - {expr: 'three_rounds(100, 25)'}
+      - {expr: 'three_rounds(-5, 5)'}
+      - {expr: 'three_rounds(3, 10)'}
+      - {expr: 'three_rounds(0, -1)'}
+      - {expr: 'three_rounds(2.5, 0.5)'}
+  u10t02:   # Swap the Ends (list-index): nonempty; one, two and more items, equal ends; three cases observe the list is changed in place, one that the same list is returned
+    concept: list-index
+    cases:
+      - {expr: 'swap_ends(["Ana", "Bo", "Cy"])'}
+      - {expr: 'swap_ends([4, 9])'}
+      - {expr: 'swap_ends([7])'}
+      - {setup: 'r = [1, 2, 3, 4]', expr: '(swap_ends(r), r)'}
+      - {setup: 'r = [5, 6, 7]', expr: 'swap_ends(r) is r'}
+      - {expr: 'swap_ends(["x", "y", "z", "w", "v"])'}
+      - {expr: 'swap_ends([0, 0, 1])'}
+      - {expr: 'swap_ends([3, 3])'}
+      - {setup: 'r = ["solo"]', expr: '(swap_ends(r), r)'}
+      - {setup: 'r = [10, 20, 30]', expr: '(swap_ends(r), r[0], r[-1])'}
+  u10t03:   # All Above Zero (list-loop): empty (True), one item each way, zero is not above, a bad reading first, middle and last, decimals
+    concept: list-loop
+    cases:
+      - {expr: 'all_above_zero([3, 8, 1])'}
+      - {expr: 'all_above_zero([5, 0, 2])'}
+      - {expr: 'all_above_zero([])'}
+      - {expr: 'all_above_zero([-1])'}
+      - {expr: 'all_above_zero([1])'}
+      - {expr: 'all_above_zero([0])'}
+      - {expr: 'all_above_zero([2, 4, -3])'}
+      - {expr: 'all_above_zero([-2, 5, 6])'}
+      - {expr: 'all_above_zero([0.5, 0.1])'}
+      - {expr: 'all_above_zero([9, 9, 9, 0])'}
+  u10t04:   # Countdown List (list-append): start >= 0; 0 (empty), 1, 2, larger
+    concept: list-append
+    cases:
+      - {expr: 'countdown(5)'}
+      - {expr: 'countdown(1)'}
+      - {expr: 'countdown(0)'}
+      - {expr: 'countdown(2)'}
+      - {expr: 'countdown(3)'}
+      - {expr: 'countdown(10)'}
+      - {expr: 'countdown(7)'}
+      - {expr: 'countdown(4)'}
+      - {expr: 'countdown(12)'}
+      - {expr: 'countdown(6)'}
+  u10t05:   # Judges' Total (list-sort): at least three numbers; exactly three, all equal, ties at the ends, negatives, decimals, already sorted either way; two cases observe the list keeps its order
+    concept: list-sort
+    cases:
+      - {expr: 'judged_total([7, 9, 4, 8])'}
+      - {expr: 'judged_total([5, 5, 5])'}
+      - {expr: 'judged_total([10, 2, 6, 3, 9])'}
+      - {setup: 's = [9, 1, 5, 3]', expr: '(judged_total(s), s)'}
+      - {expr: 'judged_total([1, 2, 3])'}
+      - {expr: 'judged_total([3, 2, 1])'}
+      - {expr: 'judged_total([-4, 0, 4, -8])'}
+      - {expr: 'judged_total([6, 6, 1, 9, 9])'}
+      - {expr: 'judged_total([2.5, 1.5, 3.5])'}
+      - {setup: 's = [8, 7, 6, 5, 4]', expr: '(judged_total(s), s)'}
+  u10t06:   # Closest Guess (find-extreme): nonempty; one guess, nearest first, middle and last, a tie keeps the earlier, above and below the secret, negatives, an exact hit
+    concept: find-extreme
+    cases:
+      - {expr: 'closest_guess([10, 25, 18], 20)'}
+      - {expr: 'closest_guess([3, 7], 5)'}
+      - {expr: 'closest_guess([-4], 9)'}
+      - {expr: 'closest_guess([1, 2, 3], 3)'}
+      - {expr: 'closest_guess([50, 40, 30], 49)'}
+      - {expr: 'closest_guess([8, 12, 9], 10)'}
+      - {expr: 'closest_guess([-10, -3, 4], 0)'}
+      - {expr: 'closest_guess([6, 4, 6], 5)'}
+      - {expr: 'closest_guess([100, 0], 0)'}
+      - {expr: 'closest_guess([7, 13, 11], 12)'}
+  u10t07:   # Safe Readings (filter-into-list): empty, none kept, all kept, both ends included, just outside, repeats, decimals; one case observes the list is unchanged
+    concept: filter-into-list
+    cases:
+      - {expr: 'safe_readings([18, 40, 22, -5, 25], 15, 30)'}
+      - {expr: 'safe_readings([15, 30, 31], 15, 30)'}
+      - {expr: 'safe_readings([], 0, 10)'}
+      - {expr: 'safe_readings([1, 2, 3], 5, 9)'}
+      - {expr: 'safe_readings([5, 6, 7], 5, 7)'}
+      - {setup: 'r = [9, 20, 1]', expr: '(safe_readings(r, 5, 10), r)'}
+      - {expr: 'safe_readings([-3, -1, 0, 2], -2, 0)'}
+      - {expr: 'safe_readings([7, 7, 8], 7, 7)'}
+      - {expr: 'safe_readings([14.9, 15.0, 30.1], 15, 30)'}
+      - {expr: 'safe_readings([12, 3, 12], 10, 12)'}
+try-its-complete: true

@@ -13,32 +13,41 @@ decorators. `distance` uses `** 0.5`, never `math.sqrt`.
 
 ## Pacing
 
-Budget: three lessons of 60–90 minutes (OOP is the hardest unit — go slowly). Hook: "a map editor needs each
-marker to carry its x and y together and keep them after the program ends — a class bundles them into one
-object."
+Budget: three lessons of 60–90 minutes (OOP is the hardest unit — go slowly).
+Hook: "a map editor needs each marker to carry its x and y together and keep them after the program ends —
+a class bundles them into one object."
+Each concept closes with a boxed **Try-it** (about 5 minutes each), scored on 10 cases on the site.
+The score counts toward that concept but never gates progress, so let a stuck student move on and revisit it.
+The older cells that read typed input are **real-input cells**, run as programs at home or live.
 
 - **Lesson 1 — Build Objects with a Class (`class-def`, `init-method`, `attributes`).** A new first rung
   makes an object with ONE attribute (`class Marker:` with `self.label = label`); then `class Point:` with
   `def __init__(self, x, y): self.x = x; self.y = y`; create instances; read `p.x`. Explain **`self` as "THIS
   particular object"** (do NOT call it "scope"). The **identity beat:** make TWO instances, change one's
-  attribute, show the other is untouched. A try-it cell reads `x` and `y` and builds a `Point`. Trap:
+  attribute, show the other is untouched. A real-input cell reads `x` and `y` and builds a `Point`. Trap:
   forgetting `self`.
+  Try-its: **Lamp Objects** (define a class and make an object), **Hero Card** (`__init__` parameters),
+  **Play a Round** (change an object's attributes from a function).
+  Lamp Objects' `Lamp` (a boolean `on` and a `brightness`) is not Lesson 3's state-machine `Lamp`
+  (`"off"`/`"on"` with `press()`); say so if students notice the shared name.
 - **Lesson 2 — Methods Compute with Attributes (`methods`).** Methods that use attributes and RETURN a value:
   first a Rectangle with only `area` (one method), then `area`/`perimeter`/`describe` together, `distance` via `** 0.5`, `describe()` returning an f-string (not `__str__`); a
   `string-slice` on an attribute string (`short_code()` → `self.code[0:2]`). Contrast a method with a plain
   function that takes the object; then **a method that draws** — `draw()` builds rows of `"#" * self.width`
-  and returns `"\n".join(rows)` (`Rectangle("D-1", 5, 2)`), with a try-it cell that reads a width and
+  and returns `"\n".join(rows)` (`Rectangle("D-1", 5, 2)`), with a real-input cell that reads a width and
   height.
+  The **Wallet Check** Try-it writes a method that uses `self` and returns a bool.
 - **Lesson 3 — Save and Load an Object.** A class with a `save(path)` method (`file-write`) and a
   **module-level `load_point(path)`** that reads (`open(path, "r")`) and RETURNS a new object — the file reuse
   from Unit 12. Mutating methods (`Counter.increment`) are fine; assert the attribute after the call. New
   rungs: **a list as an attribute** (`Shelf` with `self.books = []` and `add`), **a dictionary as an
   attribute** (`Scoreboard` with `self.points = {}` and `record`), **objects in a list** (a loop over three
-  `Point`s), and **a state machine** (`Lamp` switching `"off"` ↔ `"on"` with `press()`). A try-it cell
+  `Point`s), and **a state machine** (`Lamp` switching `"off"` ↔ `"on"` with `press()`). A real-input cell
   reads `n` book titles into a `Shelf`.
 
 **60-minute cut:** teach L1 (class + attributes + identity) and L2's `area`/`describe` live; the persistence
 lesson (L3) and `distance` can wait / go to fast-finishers.
+Lamp Objects is the Try-it to move to homework first; keep Hero Card and Wallet Check in class.
 
 ## Exercises — core vs. More Practice vs. challenge
 

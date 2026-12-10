@@ -334,3 +334,44 @@ exercises:
       - {expr: "(update_high_scores([1, 2, 3], 4, \"p.txt\"), update_high_scores([5, 6, 7], 1, \"p.txt\"))"}
       - {expr: "update_high_scores([10, 8, 6], 2, \"r7.txt\")"}
       - {expr: "(update_high_scores([100, 200, 300, 400, 500], 250, \"r8.txt\"), open(\"r8.txt\").read().splitlines())"}
+try-its:
+  u12t01:   # Level-Up Note (file-write): level 0, negative and large, a two-word name; the exact file text on new paths; a same-path double call
+    concept: file-write
+    cases:
+      - {expr: 'save_level_up("Mira", 4, "levels.txt")'}
+      - {expr: '(save_level_up("Leo", 0, "r1.txt"), open("r1.txt").read())'}
+      - {expr: '(save_level_up("Ada", 9, "r2.txt"), open("r2.txt").read())'}
+      - {expr: '(save_level_up("Bo Kim", 41, "r3.txt"), open("r3.txt").read())'}
+      - {expr: '(save_level_up("Zed", -1, "notes.txt"), open("notes.txt").read())'}
+      - {expr: '(save_level_up("A", 1, "p.txt"), save_level_up("B", 2, "p.txt"), open("p.txt").read())'}
+      - {expr: 'save_level_up("Nia", 99, "r4.txt")'}
+      - {expr: '(save_level_up("Mira", 4, "levels.txt"), open("levels.txt").read())'}
+      - {expr: '(save_level_up("x", 7, "r5.txt"), open("r5.txt").read())'}
+      - {expr: 'save_level_up("Omar", 12, "levels.txt")'}
+  u12t02:   # Receipt File (with-statement): count 0 and 1, a decimal price, a two-word item; the exact file text on new paths; a same-path double call
+    concept: with-statement
+    cases:
+      - {expr: 'save_receipt("pencil", 2, 3, "receipt.txt")'}
+      - {expr: '(save_receipt("pencil", 2, 3, "r1.txt"), open("r1.txt").read())'}
+      - {expr: '(save_receipt("eraser", 1, 1, "r2.txt"), open("r2.txt").read())'}
+      - {expr: '(save_receipt("glue stick", 3, 4, "r3.txt"), open("r3.txt").read())'}
+      - {expr: '(save_receipt("ruler", 5, 0, "r4.txt"), open("r4.txt").read())'}
+      - {expr: '(save_receipt("pen", 1.5, 4, "sale.txt"), open("sale.txt").read())'}
+      - {expr: '(save_receipt("a", 2, 2, "p.txt"), save_receipt("b", 3, 3, "p.txt"), open("p.txt").read())'}
+      - {expr: 'save_receipt("notebook", 4, 10, "r5.txt")'}
+      - {expr: 'save_receipt("tape", 0, 7, "receipt.txt")'}
+      - {expr: '(save_receipt("paint", 12, 2, "r6.txt"), open("r6.txt").read().splitlines())'}
+  u12t03:   # Count the Saved Words (file-read): empty text (0), one word, extra and leading spaces, a newline inside the note; counts on new paths; the saved text observed once; a same-path double save (the second note only)
+    concept: file-read
+    cases:
+      - {expr: '(save_note("the rover is home", "note.txt"), count_words("note.txt"))'}
+      - {expr: '(save_note("", "empty.txt"), count_words("empty.txt"))'}
+      - {expr: '(save_note("hello", "r1.txt"), count_words("r1.txt"))'}
+      - {expr: '(save_note("  two   spaces  ", "r2.txt"), count_words("r2.txt"))'}
+      - {expr: '(save_note("line one\nline two", "r3.txt"), count_words("r3.txt"))'}
+      - {expr: '(save_note("one two three", "p.txt"), save_note("four", "p.txt"), count_words("p.txt"))'}
+      - {expr: '(save_note("a b", "r4.txt"), open("r4.txt").read())'}
+      - {expr: '(save_note("Mira saved 3 notes today", "r5.txt"), count_words("r5.txt"))'}
+      - {expr: '(save_note("x y z", "note.txt"), count_words("note.txt"))'}
+      - {expr: '(save_note("go!", "log.txt"), count_words("log.txt"))'}
+try-its-complete: true

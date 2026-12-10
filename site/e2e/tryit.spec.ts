@@ -16,7 +16,11 @@
  * - **units 5–9 (plan tryit-003 Phase D.3):** one case-backed Try-it in each of units 5, 7, 8 and 9
  *   scores 10/10 with its reference and lower with a wrong answer (unit 8: without
  *   `random.seed(seed)`); unit 6's `turtle-basics` Try-it scores 10/10 with a correct drawing and
- *   lower with a wrong pen size or colour.
+ *   lower with a wrong pen size or colour;
+ * - **units 10–13 (plan tryit-004 Phase D.3):** one case-backed Try-it in each of units 10–13
+ *   scores 10/10 with its reference and lower with a wrong answer: on units 10 and 11 a function
+ *   that always returns case 1's value; on unit 12 a function that writes to the wrong path, and
+ *   one that appends instead of replacing; on unit 13 a method that compares with `>` for `>=`.
  *
  * The Try-its arrive with plan tryit-001 Phase E (the pilot content). Until the exported bundle
  * carries them, each group is skipped. The reference solutions are read from the repo's
@@ -363,6 +367,63 @@ test.describe('unit 6: the turtle-basics Try-it (plan tryit-003)', () => {
     }
   });
 });
+
+/**
+ * Plan tryit-004 (units 10–13), Phase D.3. Units 10 and 11: the first expression Try-it (u10t01,
+ * u11t01), whose wrong answer is a function that always returns case 1's value. Unit 12: the
+ * `file-write` Try-it (u12t01), whose wrong answers write to a fixed wrong path (every case that
+ * reads its own path back fails) and open the file in append mode (each case runs in a fresh folder,
+ * so only case 6, the same-path double call, keeps the old line). Unit 13: the `methods` Try-it (u13t04), whose
+ * `can_afford` compares with `>` (wrong when the coins are exactly the price).
+ */
+const unit10Expr = tryits('unit-10').find((f) => isExpr(f) && f.item.key.endsWith('/u10t01')) ?? null;
+const unit11Expr = tryits('unit-11').find((f) => isExpr(f) && f.item.key.endsWith('/u11t01')) ?? null;
+const unit12Write = tryits('unit-12').find((f) => isExpr(f) && f.item.key.endsWith('/u12t01')) ?? null;
+const unit13Method = tryits('unit-13').find((f) => isExpr(f) && f.item.key.endsWith('/u13t04')) ?? null;
+
+/** The reference with its one `open(path, "w")` changed by `change` (which must apply). */
+function reopened(f: Found, change: string): string {
+  const right = solution(f);
+  const pattern = /open\(path, "w"\)/;
+  if (!pattern.test(right)) throw new Error(`no open(path, "w") in ${f.item.key}`);
+  return right.replace(pattern, change);
+}
+const wrongPath = (f: Found) => reopened(f, 'open("other.txt", "w")');
+const appending = (f: Found) => reopened(f, 'open(path, "a")');
+
+/** The reference with its `>=` comparison changed to `>`. */
+function strictlyMore(f: Found): string {
+  const right = solution(f);
+  if (!/coins >= price/.test(right)) throw new Error(`no coins >= price in ${f.item.key}`);
+  return right.replace(/coins >= price/, 'coins > price');
+}
+
+for (const [unit, found, plan, wrongs, what] of [
+  ['unit 10', unit10Expr, 'the three_rounds Try-it u10t01', [hardCodedCall], 'a function that always returns case 1\'s value'],
+  ['unit 11', unit11Expr, 'the player_card Try-it u11t01', [hardCodedCall], 'a function that always returns case 1\'s value'],
+  ['unit 12', unit12Write, 'the file-write Try-it u12t01', [wrongPath, appending], 'a write to the wrong path or in append mode'],
+  ['unit 13', unit13Method, 'the methods Try-it u13t04', [strictlyMore], 'a method comparing with > for >='],
+] as const) {
+  test.describe(`${unit}: a case-backed Try-it in the reading view (plan tryit-004)`, () => {
+    test.skip(found === null, `needs ${unit}'s Try-its: ${plan} (plan tryit-004 Phase A)`);
+
+    test(`the reference scores 10/10, and ${what} lower`, async ({ page }) => {
+      const item = await openTryit(page, found!);
+      const right = solution(found!);
+      await setCode(page, item, right);
+      expect(await check(item)).toBe(TEN);
+      expect(await caseRows(item)).toHaveLength(10);
+      for (const wrong of wrongs) {
+        const answer = wrong(found!);
+        expect(answer).not.toBe(right);
+        await setCode(page, item, answer);
+        const verdict = await check(item);
+        expect(verdict).toMatch(/^\d+\/10 cases passed/);
+        expect(verdict).not.toBe(TEN);
+      }
+    });
+  });
+}
 
 /** WCAG 2.2 A/AA tags: any violation carrying one fails (as e2e/a11y.spec.ts). */
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
