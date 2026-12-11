@@ -1,5 +1,5 @@
 {
- "schema_version": "2.3.0",
+ "schema_version": "3.0.0",
  "items": [
   {
    "before": [],
@@ -279,164 +279,30 @@
    ]
   },
   {
-   "before": [],
-   "answer_visibility": "none",
-   "files": [],
-   "starter": "",
-   "statement_md": "Read two lines.",
+   "key": "python-concepts/unit-03-decisions/lesson/u03t1",
+   "kind": "try-it",
+   "number": 1,
+   "label": "Try it: Hot day",
+   "title": "Hot day",
+   "division": [],
    "stretch": false,
-   "division": [
-    "junior"
-   ],
-   "kind": "unit",
-   "key": "acsl/unit-00-acsl-foundations/exercises/sum",
-   "number": 2,
-   "label": "Exercise 2",
-   "title": "Sum",
    "concepts": [
-    "input-parse"
+    "if-statement"
    ],
+   "statement_md": "Print `hot` when `temp` is above 25.",
+   "starter": "temp = 30\n\n# Print hot.\n",
+   "files": [],
    "check": {
-    "kind": "stdin-cases",
-    "match": "line",
-    "cpu_ms": 300,
-    "answer_format": {
-     "case": "sensitive",
-     "whitespace": "lines",
-     "hint": "Print exactly the lines the statement asks for."
-    },
+    "kind": "self-check",
+    "requirements": [
+     "Print hot."
+    ],
     "turtle": false,
     "confirmed": true
    },
-   "cases": [
-    {
-     "n": 1,
-     "stdin": [
-      "0",
-      "0"
-     ],
-     "hash": "sha256:47b56632907d6c6435287c47bb78a42210186f1afca74798da26d4131e50d158"
-    },
-    {
-     "n": 2,
-     "stdin": [
-      "1",
-      "2"
-     ],
-     "hash": "sha256:38fcde7f602376e3a92d094162fb73080b0b9d93b54167a54b4b7902495853ae"
-    },
-    {
-     "n": 3,
-     "stdin": [
-      "2",
-      "4"
-     ],
-     "hash": "sha256:26bf6cb9df564de02dd1723dd704f6b9419a10fe261ee3d52f92a235f2ddd0ce"
-    },
-    {
-     "n": 4,
-     "stdin": [
-      "3",
-      "6"
-     ],
-     "hash": "sha256:695aa01e5b4916eb9369577d6f09c39df795c86a85386b458e0fb464f468ffe9"
-    },
-    {
-     "n": 5,
-     "stdin": [
-      "4",
-      "8"
-     ],
-     "hash": "sha256:c811d10347b4ba480f5a07bee390cc5d444d0410b327249f68be97bdb59d364e"
-    },
-    {
-     "n": 6,
-     "stdin": [
-      "5",
-      "10"
-     ],
-     "hash": "sha256:26f3d75886d3d4b4c4ba13214c40e15dc40fc9e9303e4018eb3e945d4a0a5ad1"
-    },
-    {
-     "n": 7,
-     "stdin": [
-      "6",
-      "12"
-     ],
-     "hash": "sha256:ba8753fb0d4b64cb6ec42ba3e80e0b5e4660793328a703112db3017925b2d65a"
-    },
-    {
-     "n": 8,
-     "stdin": [
-      "7",
-      "14"
-     ],
-     "hash": "sha256:daa9b6ade9c576c5ec161e08458a67eb9a1d112e8120b32fce7d1b7be9ae8999"
-    },
-    {
-     "n": 9,
-     "stdin": [
-      "8",
-      "16"
-     ],
-     "hash": "sha256:11749ffb121237ba1bb1f72966ab65a6cec271d573947fec0b02a0be76b109f5"
-    },
-    {
-     "n": 10,
-     "stdin": [
-      "9",
-      "18"
-     ],
-     "hash": "sha256:d784a646f9fed50dee41e22a244dbac3bf6b790d2476876ccb2b3a737613cbeb"
-    }
-   ]
-  },
-  {
-   "before": [],
    "answer_visibility": "none",
-   "files": [],
-   "starter": "",
-   "statement_md": "Read two lines.",
-   "stretch": false,
-   "division": [
-    "junior"
-   ],
-   "kind": "unit",
-   "key": "acsl/unit-04-prefix-infix-postfix/exercises/ex3",
-   "number": 3,
-   "label": "Exercise 3",
-   "title": "Postfix",
-   "concepts": [
-    "postfix-eval"
-   ],
-   "check": {
-    "kind": "fixtures",
-    "match": "line",
-    "over_budget": [],
-    "cpu_ms": 100,
-    "turtle": false,
-    "confirmed": true,
-    "cases": [
-     {
-      "n": 1,
-      "in_file": "files/unit-04-prefix-infix-postfix/fixtures/ex3/1.in",
-      "out_file": "files/unit-04-prefix-infix-postfix/fixtures/ex3/1.out",
-      "sample": true
-     },
-     {
-      "n": 2,
-      "in_file": "files/unit-04-prefix-infix-postfix/fixtures/ex3/2.in",
-      "out_file": "files/unit-04-prefix-infix-postfix/fixtures/ex3/2.out",
-      "sample": false
-     },
-     {
-      "n": 3,
-      "in_file": "files/unit-04-prefix-infix-postfix/fixtures/ex3/3.in",
-      "out_file": "files/unit-04-prefix-infix-postfix/fixtures/ex3/3.out",
-      "sample": false
-     }
-    ]
-   }
+   "before": [],
+   "block": "python-concepts/unit-03-decisions/lesson/u03t1#panel"
   }
  ]
 }

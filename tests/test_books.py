@@ -20,7 +20,7 @@ from tools.books import (
 
 REPO = Path(__file__).resolve().parents[1]
 FLAGS = ("publication", "judge", "patterns", "acsl", "site", "labs", "teaching_markers",
-         "test_cases")
+         "test_cases", "try_its_complete")
 
 
 def load_catalog():
@@ -139,6 +139,7 @@ def test_registry_feature_flags_are_booleans():
         "labs": ["roar"],
         "teaching_markers": ["python-concepts", "acsl"],
         "test_cases": ["python-concepts", "acsl"],
+        "try_its_complete": ["python-concepts"],
     }
 
 
@@ -153,14 +154,14 @@ def test_registry_documents_every_flag():
 def test_ci_local_reads_every_flag():
     text = (REPO / "scripts/ci-local.sh").read_text(encoding="utf-8")
     assert ('for flag in ("publication", "judge", "patterns", "acsl", "site", "labs", '
-            '"teaching_markers", "test_cases")') in text
+            '"teaching_markers", "test_cases", "try_its_complete")') in text
     assert 'has_flag acsl "$flags"' in text and "acsl-check" in text
     assert 'has_flag labs "$flags"' in text and "lab-check" in text
     assert 'has_flag teaching_markers "$flags"' in text and "teaching-check" in text
     assert 'has_flag test_cases "$flags"' in text and "cases-check" in text
     # aio books carry no teaching markers (design 015 D4): step 1 rejects the flag on them.
-    assert ('("judge", "patterns", "acsl", "labs", "teaching_markers", "test_cases") '
-            'if flag in book') in text
+    assert ('("judge", "patterns", "acsl", "labs", "teaching_markers", "test_cases", '
+            '"try_its_complete") if flag in book') in text
 
 
 def test_acsl_is_covered_by_the_id_guards():
@@ -416,7 +417,8 @@ def test_registry_content_model_and_aio_round():
             assert content_model(REPO, book_id) == "py4kids" and aio_round(REPO, book_id) is None
             continue
         assert not any(flag in book for flag in ("judge", "patterns", "acsl", "labs",
-                                                 "teaching_markers", "test_cases")), book_id
+                                                 "teaching_markers", "test_cases",
+                                                 "try_its_complete")), book_id
         assert book.get("publication") is True, book_id  # aio editions (design 014 D6, plan aio-002)
         assert book.get("site") is True, book_id  # the website (design 014 D7, plan aio-003)
     text = (REPO / "books.yaml").read_text(encoding="utf-8")
@@ -530,3 +532,35 @@ def test_ci_local_step1_rejects_bad_aio_entries(tmp_path, entry, message):
     result = _run_step1(tmp_path, [{"id": "ok"}, {"id": "bad", **entry}])
     assert result.returncode != 0
     assert "FAIL: book 'bad':" in result.stderr and message in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("entry", "message"),
+    [
+        ({"teaching_markers": True, "try_its_complete": True},
+         "try_its_complete requires test_cases and teaching_markers"),
+        ({"test_cases": True, "try_its_complete": True},
+         "try_its_complete requires test_cases and teaching_markers"),
+        ({"test_cases": True, "teaching_markers": True, "try_its_complete": "true"},
+         "try_its_complete must be a boolean"),
+        ({"content_model": "aio", "aio_round": 1, "try_its_complete": True},
+         "not allowed on an aio book: try_its_complete"),
+    ],
+    ids=["without-test-cases", "without-teaching-markers", "non-boolean", "aio-book"],
+)
+def test_ci_local_step1_rejects_bad_try_its_complete(tmp_path, entry, message):
+    """Plan tryit-004 Phase 0.2: the book-wide completeness flag needs both Try-it flags, is a
+    real boolean, and is not allowed on an aio book."""
+    result = _run_step1(tmp_path, [{"id": "ok"}, {"id": "bad", **entry}])
+    assert result.returncode != 0
+    assert "FAIL: book 'bad':" in result.stderr and message in result.stderr
+
+
+def test_ci_local_step1_accepts_try_its_complete(tmp_path):
+    result = _run_step1(tmp_path, [
+        {"id": "a", "test_cases": True, "teaching_markers": True, "try_its_complete": True},
+        {"id": "b", "test_cases": True, "teaching_markers": True, "try_its_complete": False},
+    ])
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["a teaching_markers test_cases try_its_complete",
+                                          "b teaching_markers test_cases"]

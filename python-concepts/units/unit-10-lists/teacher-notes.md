@@ -16,6 +16,9 @@ Function form throughout; built-ins `len`/`min`/`max`/`sum`/`sorted` are availab
 ## Pacing
 
 Budget: three lessons of 60–90 minutes.
+Each concept closes with a boxed **Try-it** (about 5 minutes each), scored on 10 cases on the site;
+the score counts toward that concept but never gates progress, so let a stuck student move on and revisit
+it. The older cells that read typed input are **real-input cells**, run as programs at home or live.
 
 - **Lesson 1 — Build and Read (`list-literal`, `list-index`, `list-append`, `list-loop`).** The old dense
   first cell is now a ladder: a literal, index 0, a negative index, `len`, changing one item through its
@@ -24,23 +27,27 @@ Budget: three lessons of 60–90 minutes.
   raise `ValueError` when the value is missing, so guard with `in`); the index loop; **slices**
   (`nums[1:3]`, `nums[::-1]`) and **list equality** (`[1, 2] == [2, 1]` is False — order matters). Then
   **read several numbers on one line**: `"7 3 8".split()` is a list of strings, `int(parts[0])`, a loop that
-  converts every piece, and `"-".join(parts)` (join over a list). Two try-it cells read a line of numbers
+  converts every piece, and `"-".join(parts)` (join over a list). Two real-input cells read a line of numbers
   and read `n` then `n` lines.
+  Try-its (~20 min): **Three Rounds** (a list literal) and **Swap the Ends** (indexes) after the literal
+  rungs, **All Above Zero** (a loop over a list) after the value loop, **Countdown List** (`append`).
 - **Lesson 2 — Order and Choose (`list-sort`, `find-extreme`).** `nums.sort()` sorts in place and **returns
   `None`** (teach the `scores = nums.sort()` → `None` trap — the list twin of print-vs-return); `sorted(nums)`
   returns a new list and leaves the original alone. `min`/`max`/`sum` builtins vs a hand-written
   **find-extreme** loop seeded `best = nums[0]` (NOT `0` — it breaks on all-negative data); the loop earns
-  its keep as **argmax** (position of the max, or the longest word — `max(key=…)` is not taught). A try-it cell reads a line of numbers and prints them sorted.
+  its keep as **argmax** (position of the max, or the longest word — `max(key=…)` is not taught). A real-input cell reads a line of numbers and prints them sorted.
+  Try-its: **Judges' Total** (`sorted`) and **Closest Guess** (a running-best scan, no `max`/`min`).
 - **Lesson 3 — Filter and Combine (`filter-into-list`).** Build a new list of items passing a test with
   `append` inside an `if` in a loop (NOT a comprehension); **prefix sums** (append a running total each step);
   then the new **grid** section — `grid[1]` (a row), `grid[1][0]` (row, then column), a nested loop that
   builds one row string per inner list and `"\n".join(rows)`, a list of strings as a picture, and a
-  try-it cell that reads a row count and then the rows; put it together (keep the above-average scores,
-  using `sum`/`len` for the average).
+  real-input cell that reads a row count and then the rows; put it together (keep the above-average scores,
+  using `sum`/`len` for the average). The **Safe Readings** Try-it filters into a new list.
 
 **60-minute cut:** Lesson 1 is the densest — teach the literal/index/`append` rungs and the one-line
 parsing live, and hand the in-place methods over as a worksheet (each is one line). Lesson 3's prefix-sums
-build can wait; keep filtering (the headline technique) and the first two grid rungs.
+build can wait; keep filtering (the headline technique) and the first two grid rungs. Try-its to move to homework first:
+Three Rounds and Countdown List (Lesson 1), then Judges' Total; keep Closest Guess and Safe Readings in class.
 
 ## Exercises — core vs. More Practice vs. challenge
 

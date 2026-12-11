@@ -106,7 +106,7 @@ So for **every** stdin case, in both runtimes:
 - python-concepts' existing stdin case hashes stay unchanged, and a test proves it;
 - end-to-end tests cover `input()`, `sys.stdin.readline()`, `sys.stdin.read()`, a blank input line and reading past EOF (an `EOFError` from `input()` and `""` from `readline()`, as in CPython).
 
-**The bundle shape (schema 2.3.0, a required step).** A converted item's own `check` becomes a new kind, **`stdin-cases`**:
+**The bundle shape (schema 3.1.0, a required step).** A converted item's own `check` becomes a new kind, **`stdin-cases`**:
 ```
 check: { kind: "stdin-cases", match: "line", cpu_ms: <measured>,
          answer_format: { case: "sensitive", whitespace: "lines",
@@ -115,7 +115,7 @@ cases: [ { n, stdin: [lines], hash }, … ×10 ]          # the existing top-lev
 ```
 - No `.in` or `.out` file of a converted item is copied into the site (`bundle.py`'s fixture copier skips `stdin-cases`). The inputs travel inside `cases`; expected outputs exist only as hashes. Case 1's expected output is in the statement.
 - The heading tag that classification confirms becomes `check-stdin-cases` for these items (`classify.item_kind`), and the confirmation logs follow.
-- **Schema 2.3.0** adds:
+- **Schema 3.1.0** adds:
   - the `stdin-cases` check kind;
   - the `lines` whitespace value.
 
@@ -197,7 +197,7 @@ cases: [ { n, stdin: [lines], hash }, … ×10 ]          # the existing top-lev
   5. The `lines` whitespace mode, copying `_output_lines` exactly, in `normalise.py`, `normalise.ts` and the case module, with shared hash vectors and the judge-equivalence corpus.
   6. The independent verifier's fixture source and the structural leak checks, with their negative tests.
 - **Phase C: export and site (an Opus subagent).**
-  1. **Schema 2.3.0** (the `stdin-cases` kind, the `lines` value) and every reader listed in the Decision.
+  1. **Schema 3.1.0** (the `stdin-cases` kind, the `lines` value) and every reader listed in the Decision.
   2. Export: converted items get the `stdin-cases` check and the `cases` array, with no fixture files copied. The classification tag `check-stdin-cases` and the confirmation logs follow. Unconverted fixtures items are unchanged.
   3. `casesProjection` reads `answer_format` and `cpu_ms` from a `stdin-cases` check, with the budget `caseBudget(cpu_ms)`. Timings are measured and kept for converted items.
   4. vitest for each reader on a `stdin-cases` item: the projection's format and budget, the revision, the mastery map, the concept strip, the pager glyph and the result rows.
@@ -222,7 +222,7 @@ cases: [ { n, stdin: [lines], hash }, … ×10 ]          # the existing top-lev
     - heading-split text preservation and the retired-ID mapping;
     - usaco-bronze's fixtures, export and site behaviour unchanged.
   - **Schema and bundles:**
-    - 2.3.0 validates a `stdin-cases` item and rejects an expected-output field on it;
+    - 3.1.0 validates a `stdin-cases` item and rejects an expected-output field on it;
     - other books' bundles are byte-identical once the schema version and `release.content_hash` are normalised, with every item revision unchanged.
   - **Revision stability:**
     - a changed `.in` line, or a semantically changed `.out`, changes a converted item's revision; a trailing-whitespace-only `.out` edit does not;
@@ -291,7 +291,7 @@ cases: [ { n, stdin: [lines], hash }, … ×10 ]          # the existing top-lev
 ### Round 2 (77a608a8)
 
 - `[codex]` **REJECT** (gpt-6.2-sol). Folded:
-  - MUST, the bundle representation → the `stdin-cases` check kind, schema 2.3.0 (required), `answer_format` with `hint`, and no fixture files copied.
+  - MUST, the bundle representation → the `stdin-cases` check kind, schema 3.1.0 (required), `answer_format` with `hint`, and no fixture files copied.
   - MUST, execution was bound to the notebook cell rather than the judge solver → `case_solution`'s fixture branch runs the solver file, and coverage, hashes and `unreachable` all refer to it.
   - MUST, input override is not fixture stdin → `sys.stdin` (and `open(0)`) bound in both runtimes; prompts recorded as unobserved; tests for blank lines and EOF.
   - MUST, the timing budget → `caseBudget(cpu_ms)` and kept timing entries, with a browser 10/10 test of each reference solver.
@@ -372,7 +372,7 @@ cases: [ { n, stdin: [lines], hash }, … ×10 ]          # the existing top-lev
   - The table is `companions/acsl-cases-001-attribution.md`. Checkpoints are deferred to `acsl-cases-005`.
 - **The mechanism** (keyed on the `judge` and `test_cases` flags and the opt-in list `acsl/curriculum/fixture-cases.yaml`):
   - fixture case rules 1–9 in `cases-check`;
-  - the `stdin-cases` bundle check, under schema 2.3.0;
+  - the `stdin-cases` bundle check, under schema 3.1.0;
   - each converted program exercise ships ten stdin cases with hashed observations, and no fixture files;
   - the `lines` whitespace mode, an exact copy of the judge's line-exact rule, in Python, TypeScript and the case module, shown equivalent to the judge on every fixture plus near-miss mutations;
   - verbatim runs of the judge solver;
@@ -386,6 +386,7 @@ cases: [ { n, stdin: [lines], hash }, … ×10 ]          # the existing top-lev
   - rule 6's size limit is the per-case `.in` + `.out` sum, the same measure as `over_budget`;
   - `cases_book.py` drops `judge`, because rule 7 rejects a `cases.yaml` in a judge book;
   - `io.open(0)`, `builtins.open(0)` and `os.read(0)` bypass the stdin binding; this is recorded.
+- **Schema step renumbered (merge of `main`).** This plan was written and gated as the minor step 2.2.0 → 2.3.0. Before it merged, `tryit-001` shipped the breaking step 2.2.0 → 3.0.0 (the `try-it` item kind). The branch was merged with `main`, and its additions (the `stdin-cases` check kind and the `lines` whitespace value) became the minor step **3.0.0 → 3.1.0** on top of 3.0.0, so every "2.3.0" in this plan now reads 3.1.0. The site-check cache version is 6. The revision fixture `items-2.3.0.json` became `items-3.1.0.json` (3.0.0's items plus the two acsl items), and `golden.json` gains a `3.1.0` set computed in Python; no item revision changes across 3.0.0 → 3.1.0.
 - **Release note.** Students' earlier passes on the 21 converted items show as "passed an earlier version". Each converted unit's teacher notes say so.
 - **Verification:**
   - pytest (the stdin-cases, cases, split, concept, teaching, normalise, runner and case-norm suites, and the slow python-concepts pin);

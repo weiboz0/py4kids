@@ -11,6 +11,10 @@
  *   every item's concepts, its check revision (`revision.ts`), how it is scored and whether it is
  *   a core exercise. The score itself lives in `mastery-score.ts`, which the islands import; this
  *   module is build-time only (it reads the glossary and practice-page anchors).
+ * - In-class Try-its (plan tryit-001 C.3; design 015 D4, D5) are evidence like exercises: they
+ *   count toward their concepts in the strip and the map, and the map links each one by its
+ *   reading-view anchor. They are never core (the done rule ignores them) and never counted as
+ *   exercises.
  */
 
 import type { LoadedBook } from './bundle';
@@ -20,6 +24,8 @@ import { blocksByKey, lessonBlocks } from './lesson-blocks';
 import { scoringOf, type MasteryProjection, type ProjectedItem } from './mastery-score';
 import { itemRevision } from './revision';
 import { contentModel, lessonTree, type LessonTree } from './sections';
+import { itemAnchors } from './checks';
+import { isTryit, tryitAnchorsOf } from './tryits';
 import type { ConceptId, ConceptRef, EntryId, Item } from './types';
 
 export { conceptMastery, type MasteryProjection } from './mastery-score';
@@ -251,8 +257,10 @@ export interface MapConcept {
   introduced: TeachingLink | null;
   /** The entries whose `concepts.practices` name it. */
   practisedIn: MapLink[];
-  /** Per unit with exercises attributed to it: the unit's practice page and how many. */
+  /** Per unit with exercises attributed to it: the unit's practice page and how many (Try-its aside). */
   exercises: { practice: MapLink; count: number }[];
+  /** Each in-class Try-it attributed to it: its panel on the unit's reading view (plan tryit-001 C.3). */
+  tryits: MapLink[];
 }
 
 export interface MasteryMap {
@@ -297,14 +305,26 @@ export function masteryMap(book: LoadedBook, options: ConceptOptions = {}): Mast
   // Practising entries and attributed unit exercises, per concept.
   const practisedIn = new Map<ConceptRef, MapLink[]>();
   const exercises = new Map<ConceptRef, { practice: MapLink; count: number }[]>();
+  const tryits = new Map<ConceptRef, MapLink[]>();
   for (const { record, data } of book.entries) {
     const entry = { href: entryHref(book.id, record.id), label: entryLabel(book, record.id) };
     for (const id of distinct(data.entry.concepts?.practices ?? [])) practisedIn.set(id, [...(practisedIn.get(id) ?? []), entry]);
     if (record.kind !== 'unit') continue;
     const practice = { href: `${entryHref(book.id, record.id)}practice/`, label: entry.label };
     const counts = new Map<ConceptRef, number>();
-    for (const item of data.items) for (const id of distinct(item.concepts)) counts.set(id, (counts.get(id) ?? 0) + 1);
+    for (const item of data.items) {
+      if (isTryit(item)) continue;
+      for (const id of distinct(item.concepts)) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
     for (const [id, count] of counts) exercises.set(id, [...(exercises.get(id) ?? []), { practice, count }]);
+    // Each Try-it by its panel's anchor on the reading view (design 015 D5).
+    const anchors = tryitAnchorsOf(book, record.id, itemAnchors(data.items));
+    for (const item of data.items) {
+      const anchor = anchors.get(item.key);
+      if (anchor === undefined) continue;
+      const link = { href: `${entry.href}#${anchor}`, label: `${entry.label}: ${item.label}` };
+      for (const id of distinct(item.concepts)) tryits.set(id, [...(tryits.get(id) ?? []), link]);
+    }
   }
 
   const groups: MasteryMap['groups'] = [];
@@ -324,6 +344,7 @@ export function masteryMap(book: LoadedBook, options: ConceptOptions = {}): Mast
       introduced: teachingLink(concept, options),
       practisedIn: practisedIn.get(id) ?? [],
       exercises: exercises.get(id) ?? [],
+      tryits: tryits.get(id) ?? [],
     });
   }
   // The foreign and unregistered groups after the registry's categories.
@@ -339,7 +360,8 @@ export function projectedItem(item: Item): ProjectedItem {
     concepts: distinct(item.concepts),
     revision: itemRevision(item),
     scoring: scoringOf(cased ? 'cases' : item.check.kind),
-    core: !item.stretch && item.kind !== 'challenge',
+    // A Try-it is practice, never core: the unit's done rule ignores it (design 015 D4).
+    core: !item.stretch && item.kind !== 'challenge' && !isTryit(item),
   };
 }
 

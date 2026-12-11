@@ -14,27 +14,45 @@
 #      site/dist/ and runner/dist/ are the deployable release. A placeholder (`.example`)
 #      production domain is refused: set the real one first (Phase F).
 #      With --target stand-in: stop after step 2 (the stand-in build stays in the dists).
+#   --after-ci skips step 2 for a redeploy of a tree whose suites already passed: the operator
+#      vouches that scripts/ci-local.sh passed with its site stage in scope (not `SKIP: site`) on
+#      this tree, or on a branch that differs from it only by main's own ci-local-verified commits.
+#      Nothing here can check that. What only a release has, its PDF links, is still checked: the
+#      production unit tests and the build audit (site/e2e/build-audit.spec.ts, a static scan of
+#      dist/) run on the production build. It needs --target production, a pdfs-YYYY-MM-DD tag and a
+#      clean working tree, untracked files included (an untracked notebook would enter the export).
 # Every build fails on a file over Cloudflare Pages' 25 MiB limit and writes release.json
 # (release_id) into both dists (deploy/release.mjs).
 #
-# Usage: scripts/build-release.sh <tag> [--target production|stand-in] [--skip-e2e]
+# Usage: scripts/build-release.sh <tag> [--target production|stand-in] [--skip-e2e] [--after-ci]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-usage() { echo "usage: scripts/build-release.sh <tag> [--target production|stand-in] [--skip-e2e]" >&2; exit 2; }
+usage() { echo "usage: scripts/build-release.sh <tag> [--target production|stand-in] [--skip-e2e] [--after-ci]" >&2; exit 2; }
 [[ $# -ge 1 ]] || usage
 tag="$1"; shift
 [[ "$tag" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "FAIL: build-release: not a release tag: $tag" >&2; exit 2; }
 target=production
 e2e=1
+after_ci=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --target) [[ $# -ge 2 ]] || usage; target="$2"; shift 2 ;;
     --skip-e2e) e2e=0; shift ;;
+    --after-ci) after_ci=1; shift ;;
     *) usage ;;
   esac
 done
 [[ "$target" == production || "$target" == stand-in ]] || usage
+if [[ "$after_ci" == 1 ]]; then
+  [[ "$target" == production ]] || { echo "FAIL: build-release: --after-ci skips the stand-in build; it needs --target production" >&2; exit 2; }
+  [[ "$tag" =~ ^pdfs-[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "FAIL: build-release: --after-ci needs a pdfs-YYYY-MM-DD release tag, not $tag" >&2; exit 2; }
+  tree_status=$(git status --porcelain) || { echo "FAIL: build-release: git status failed" >&2; exit 1; }
+  if [[ -n "$tree_status" ]]; then
+    echo "FAIL: build-release: --after-ci needs a clean working tree, untracked files included (ci-local verified a tree, not local edits)" >&2
+    exit 1
+  fi
+fi
 
 if [[ -n "${PY4KIDS_TEST_HOOKS:-}" ]]; then
   echo "FAIL: build-release: PY4KIDS_TEST_HOOKS is set; a release never carries the test-only hooks" >&2
@@ -57,13 +75,17 @@ if [[ "$target" == production ]]; then
     }'
 fi
 
-echo "build-release: stand-in build for ${PY4KIDS_SITE_ORIGIN:-local site} / ${PY4KIDS_RUNNER_ORIGIN:-local runner} (release $tag)"
-PY4KIDS_TARGET=local bash scripts/build-site.sh --release "$tag"
-PY4KIDS_TARGET=local "${SITE_PNPM[@]}" -C site test
-"${SITE_PNPM[@]}" -C runner test
-uv run pytest -q tests/test_site_*.py tests/test_runner_harness.py
-if [[ "$e2e" == 1 ]]; then
-  PY4KIDS_TARGET=local "${SITE_PNPM[@]}" -C site e2e
+if [[ "$after_ci" == 1 ]]; then
+  echo "build-release: --after-ci: no stand-in build; assumes ci-local passed, site stage included, on this tree ($(git rev-parse --short HEAD))"
+else
+  echo "build-release: stand-in build for ${PY4KIDS_SITE_ORIGIN:-local site} / ${PY4KIDS_RUNNER_ORIGIN:-local runner} (release $tag)"
+  PY4KIDS_TARGET=local bash scripts/build-site.sh --release "$tag"
+  PY4KIDS_TARGET=local "${SITE_PNPM[@]}" -C site test
+  "${SITE_PNPM[@]}" -C runner test
+  uv run pytest -q tests/test_site_*.py tests/test_runner_harness.py
+  if [[ "$e2e" == 1 ]]; then
+    PY4KIDS_TARGET=local "${SITE_PNPM[@]}" -C site e2e
+  fi
 fi
 
 if [[ "$target" == stand-in ]]; then
@@ -77,5 +99,12 @@ unset PY4KIDS_SITE_ORIGIN PY4KIDS_RUNNER_ORIGIN
 bash scripts/build-site.sh --release "$tag"
 "${SITE_PNPM[@]}" -C site test
 "${SITE_PNPM[@]}" -C runner test
+if [[ "$after_ci" == 1 ]]; then
+  # The stand-in suites were the only check of the release PDF links' shape; keep it. The audit
+  # only reads dist/, but Playwright starts its local servers: those need the local origins. The
+  # test-dist overrides are cleared so it scans this production build, not an inherited one.
+  env -u PY4KIDS_TEST_SITE_DIST -u PY4KIDS_TEST_RUNNER_DIST PY4KIDS_TARGET=local \
+    "${SITE_PNPM[@]}" -C site exec playwright test --project=site e2e/build-audit.spec.ts
+fi
 echo "build-release: production release $tag built in site/dist and runner/dist ($(node -e 'console.log(JSON.parse(require("fs").readFileSync("site/dist/release.json","utf8")).release_id)'))"
 echo "build-release: not deployed (plan 105 Phase F deploys, after the user confirms)"

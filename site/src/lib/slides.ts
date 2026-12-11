@@ -26,6 +26,9 @@
  *   the slides (they still show in the reading view);
  * - a lesson in titled parts (aio, `buildLessonSlides`) breaks at every part boundary, and each
  *   part opens with a title slide (its title; keyed `<first block key>#part`);
+ * - an in-class Try-it's panel (`tryit-panel`, plan tryit-001 C.4; design 015 D4) is a `try-it`
+ *   slide of its own, always fresh: its statement only (the editor stays in the reading view), so
+ *   no notice joins it and its words are its statement's; its starter is not on the slide;
  * - a marked section's first slide (the first slide holding a block with a `teaches` marker,
  *   plan site-ux-001 D.5) carries that block's concepts as `teaches`, for the player's concept
  *   chip. Nothing else changes, so the audit is unchanged.
@@ -180,7 +183,7 @@ export type SlidePart =
   | { kind: 'block'; key: string; block: Block }
   | { kind: 'title'; key: string; title: string };
 
-export type SlideKind = 'prose' | 'notice' | 'code' | 'tryit' | 'demo' | 'figure' | 'title';
+export type SlideKind = 'prose' | 'notice' | 'code' | 'tryit' | 'demo' | 'figure' | 'title' | 'try-it';
 
 export interface Slide {
   kind: SlideKind;
@@ -206,10 +209,17 @@ function slideKindOf(type: BlockType): SlideKind {
 }
 
 const isCodeSlide = (s: Slide | undefined): s is Slide =>
-  s !== undefined && s.kind !== 'prose' && s.kind !== 'notice' && s.kind !== 'title';
+  s !== undefined && s.kind !== 'prose' && s.kind !== 'notice' && s.kind !== 'title' && s.kind !== 'try-it';
 
-/** Words a code block puts on its slide: tokens of its code and its stored output. */
+/** An in-class Try-it's panel: a statement slide of its own (no notice, no code). */
+const isTryitPanel = (b: Block | undefined): boolean => b?.type === 'tryit-panel';
+
+/**
+ * Words a code block puts on its slide: tokens of its code and its stored output (a Try-it panel:
+ * its statement's words).
+ */
 export function codeWords(block: Block): number {
+  if (isTryitPanel(block)) return countWords(block.md ?? '');
   const tokens = (text: string | undefined) => (text ?? '').split(/\s+/).filter((t) => t !== '').length;
   return tokens(block.code) + tokens(block.output);
 }
@@ -293,7 +303,7 @@ export function buildSlides(blocks: readonly Block[], limits: Partial<SlideLimit
           return;
         }
         const next = visible[i + 1];
-        if (simple && next !== undefined && !PROSE_TYPES.has(next.type) && !breaksBefore(next, previousCell) &&
+        if (simple && next !== undefined && !PROSE_TYPES.has(next.type) && !isTryitPanel(next) && !breaksBefore(next, previousCell) &&
             codeWords(next) + words <= maxWords) {
           pending = { block, units };
           return;
@@ -303,6 +313,13 @@ export function buildSlides(blocks: readonly Block[], limits: Partial<SlideLimit
         return;
       }
       pack(block, units, 'prose', forced || STARTS_SLIDE.has(block.type));
+      return;
+    }
+
+    // A Try-it: its own fresh slide, the statement only.
+    if (isTryitPanel(block)) {
+      slides.push({ kind: 'try-it', parts: [{ kind: 'block', key: block.key, block }], words: codeWords(block) });
+      packing = null;
       return;
     }
 
@@ -432,6 +449,7 @@ export function auditBook(book: string, entries: readonly AuditEntry[], config: 
       for (const part of slide.parts) {
         if (part.kind === 'title') continue;
         if (part.kind === 'block') {
+          if (isTryitPanel(part.block)) continue; // its starter is not on the slide
           const lines = codeLines(part.block);
           if (lines > config.maxCodeLines) {
             find({ kind: 'code-lines', entry: entry.id, key: part.key, size: lines, limit: config.maxCodeLines });

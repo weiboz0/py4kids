@@ -250,6 +250,9 @@ def book_flag(root: Path, book: str, flag: str) -> bool:
     ``test_cases`` (a unit's ``cases.yaml`` and cases-check; design 015 D1-D3; in a ``judge``
     book, the ``curriculum/fixture-cases.yaml`` opt-in list of units whose fixtures are the ten
     cases, plan acsl-cases-001).
+    ``try_its_complete`` (book-wide Try-it completeness: every unit's every introduced concept has
+    its Try-it, whatever a unit's ``try-its-complete`` key says; needs ``test_cases`` and
+    ``teaching_markers``; plan tryit-004 Phase 0).
     """
     configured = book_entry(root, book).get(flag, False)
     return configured if isinstance(configured, bool) else False

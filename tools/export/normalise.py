@@ -9,7 +9,7 @@ The steps, in order (an item's `answer_format` picks `case`, `whitespace` and `a
 2. **Whitespace.** `collapse` (the default) turns every run of Unicode whitespace in a line into one
    space and strips each line. `exact` only strips trailing whitespace from each line, keeping tabs,
    leading indentation and inner runs. Both then drop leading and trailing blank lines.
-   `lines` (schema 2.3.0; plan acsl-cases-001) is the contest judge's line rule exactly
+   `lines` (schema 3.1.0; plan acsl-cases-001) is the contest judge's line rule exactly
    (`tools/judge.py` `_output_lines`): it replaces step 1 with Python's `str.splitlines()` (every
    separator it knows, `\v`, `\f`, `\x1c`-`\x1e`, `\x85`, U+2028 and U+2029 included),
    `str.rstrip()`s each line, and drops only trailing empty lines (leading blank lines stay). Two

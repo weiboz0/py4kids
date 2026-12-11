@@ -12,31 +12,38 @@ Function form throughout; dict equality is order-independent, so `assert tally(.
 
 ## Pacing
 
-Budget: three lessons of 60–90 minutes. Open with a concrete problem ("given this list of votes, which option
-won and by how many?") before the first `{}` — the motivation for a labelled tally.
+Budget: three lessons of 60–90 minutes.
+Open with a concrete problem ("given this list of votes, which option won and by how many?") before the
+first `{}` — the motivation for a labelled tally.
+Each concept closes with a boxed **Try-it** (about 5 minutes each), scored on 10 cases on the site.
+The score counts toward that concept but never gates progress, so let a stuck student move on and revisit it.
+The older cells that read typed input are **real-input cells**, run as programs at home or live.
 
 - **Lesson 1 — Key/Value Maps (`dict-literal`, `dict-access`).** `{}` literals; `d[key]`; `key in d` tests
   KEYS not values (state it); the `KeyError` for a missing key (shown as a written traceback, then the safe
   `d.get(key, default)`); add/update with `d[key] = value`, then the new rung that updates a stored number
   (`counts["blue"] = counts["blue"] + 1`). The first code cell is now split: the literal and a printed
   dictionary first, then one `d[key]` read, then the function. A lookup table (Roman values, levels) and a
-  try-it cell that reads a Roman symbol and looks it up.
+  real-input cell that reads a Roman symbol and looks it up.
+  Try-its: **Player Card** (a dictionary literal) and **Restock** (`in`, then add or update).
 - **Lesson 2 — Loop over a Dictionary (`dict-loop`).** `for key in d`, then the new rung showing that keys
   come back **in the order they were added** (`"zinc"`, `"iron"`, `"neon"`) — the rule Letter Tally Chart
   relies on; `for key, value in d.items()` ("two
   loop names, one per pair"); `keys()`/`values()`; sum the values; find the key with the largest value
-  (`find-extreme` over `items()` — assume a unique maximum, or "ties → the first key wins"). A try-it cell
+  (`find-extreme` over `items()` — assume a unique maximum, or "ties → the first key wins"). A real-input cell
   reads `n` records `name score` into a dictionary and totals them.
+  The **Bill Total** Try-it loops over a dictionary.
 - **Lesson 3 — Build Maps from Data.** A frequency tally with the missing-key idiom
   (`if k in d: d[k] = d[k] + 1` / `else: d[k] = 1`, or `d.get(k, 0) + 1`); group-by-first-letter (`word[0]`,
   each value a LIST built with the explicit `if letter in d: d[letter].append(w)` / `else: d[letter] = [w]`);
   new rungs tally the letters of one word and show that two dictionaries are equal when they hold the same
   pairs (`==`, order-independent); a sorted leaderboard and a keys-passing-a-test filter; then **Read
-  records** (`"Rin 12".split()`, `int(parts[1])`) with try-it cells that tally a typed line of words and
+  records** (`"Rin 12".split()`, `int(parts[1])`) with real-input cells that tally a typed line of words and
   read `n` records.
 
 **60-minute cut:** in Lesson 3 keep the frequency tally live; group-by (dict of lists, Ex6 First-Letter
 Shelves) is the reach — under the cut, move Ex6 to the fast-finisher tier and teach it only if time allows.
+Player Card is the Try-it to move to homework first.
 
 ## Exercises — core vs. More Practice vs. challenge
 

@@ -28,6 +28,7 @@ from tools.books import (
     publication_config,
 )
 from tools.fake_turtle import imports_turtle
+from tools.tryits import LESSON_SOLUTIONS, RUN_ASSET, asset_path, lesson_tryits, solution_groups
 from tools.turtle_figure import figure_tikz
 from tools.turtle_real import real_programs
 
@@ -161,6 +162,21 @@ def redundant_starter(source: str, statement: str) -> bool:
     return all(line in statement for line in starter_code_lines(source))
 
 
+HIDDEN_NOTEBOOKS = ('solutions.ipynb', 'lesson-solutions.ipynb')
+
+
+def is_hidden_solution_file(path: Path) -> bool:
+    """The shared source-exclusion predicate (plan tryit-001 A.6): a solution notebook
+    (`solutions.ipynb`, `lesson-solutions.ipynb`), any `solutions*` asset (`solutions_exN*.py`,
+    `solutions_challengeN*.py`, a Try-it's `solutions_tryit_<id>.py`), a solution source
+    (`is_solution_source`) or teacher notes. `allowed_source` (the editions) and
+    `probe.shippable` / `bundle._shippable_source` (the site) both refuse it."""
+    path = Path(path)
+    return (path.name in HIDDEN_NOTEBOOKS or path.name.startswith('solutions')
+            or 'teacher-notes' in path.name or is_solution_source(path)
+            or bool(SOLUTION_SOURCE.match(path.name)))
+
+
 def allowed_source(path: Path, edition: str, setup_source: str | None = None) -> bool:
     """Single gate for every source read by the student-family builders.
 
@@ -170,11 +186,7 @@ def allowed_source(path: Path, edition: str, setup_source: str | None = None) ->
         return True
     if edition not in EDITIONS:
         return False
-    if 'teacher-notes' in path.name or path.name == 'solutions.ipynb':
-        return False
-    if path.parts and path.parts[-1].startswith('solutions_'):
-        return False
-    if is_solution_source(path):
+    if is_hidden_solution_file(path):
         return False
     if edition == 'answer-key':
         return path.name in ANSWER_KEY_SOURCES
@@ -414,6 +426,71 @@ def tryit_ahead_assets(markdown_cell, later_cells, entry: Path) -> set[str]:
     """
     return {name for cell in later_cells if plain_tryit(cell)
             for name in [_named_identical_asset(cell, markdown_cell, entry)] if name}
+
+
+# In-class Try-its (design 015 D4, plan tryit-001 Phase D): a `try-it` lesson cell and its starter
+# print as one `tryitbox` panel where they sit in the lesson, in every edition; the Teacher's Edition
+# adds the solution from `lesson-solutions.ipynb` in a `tryitsolution` panel inside the box. Cases are
+# site-only and never print. Inventory records: `tryit:<id>` (kind `try-it`) for the box, the starter's
+# own cell id (kind `try-it starter`), and in the Teacher's Edition `tryit-solution:<id>`.
+TRYIT_RECORD = 'tryit:'
+TRYIT_SOLUTION_RECORD = 'tryit-solution:'
+TRYIT_STARTER_KIND = 'try-it starter'
+
+
+def chapter_tryits(cells, entry: Path) -> dict[str, object]:
+    """The lesson's Try-its (`tools.tryits.lesson_tryits`) keyed by their `try-it` cell id.
+
+    A malformed Try-it (no starter, two starters, a bad heading) is a publisher error: the notebook
+    checks report it too, but the publisher never guesses."""
+    found, findings = lesson_tryits(cells, entry.name)
+    if findings:
+        raise ValueError(findings[0])
+    return {tryit.id: tryit for tryit in found}
+
+
+def tryit_starter_ids(cells, entry: Path) -> set[str]:
+    """The ids of the lesson's Try-it starter cells: never routed by `route_code`."""
+    return {tryit.starter.id for tryit in chapter_tryits(cells, entry).values()}
+
+
+def tryit_solutions(entry: Path, edition: str) -> dict[str, str]:
+    """Each Try-it's rendered solution (Teacher's Edition only): the `lesson-solutions.ipynb` cell
+    through `render_solution_code`, or, for a turtle Try-it whose cell runs
+    `assets/solutions_tryit_<id>.py`, that asset's source (the cell itself is only the stub harness)."""
+    if edition != 'teacher':
+        raise ValueError(f'{edition} source boundary: {entry / LESSON_SOLUTIONS}')
+    path = entry / LESSON_SOLUTIONS
+    if not path.is_file():
+        return {}
+    groups, findings = solution_groups(notebook(path, edition).cells, f'{entry.name}/{LESSON_SOLUTIONS}')
+    if findings:
+        raise ValueError(findings[0])
+    out = {}
+    for group in groups:
+        cell = group.code[0]
+        if RUN_ASSET.search(cell.source):
+            asset = asset_path(entry, group.id)
+            source = strip_turtle_directives(read_source(asset, edition))
+            out[group.id] = (f'**assets/{asset.name}**\n\n'
+                             + code_block(source).replace('```python', '```{.python .answer-code}', 1))
+        else:
+            out[group.id] = render_solution_code(cell.source)
+    return out
+
+
+def tryit_box(tryit, solution: str | None) -> str:
+    """One Try-it's panel: its title, its statement and its starter (and, when given, its solution)."""
+    body = tryit.statement.source.split('\n', 1)
+    statement = body[1].strip() if len(body) > 1 else ''
+    parts = [f'**Try it: {tryit.title}**']
+    if statement:
+        parts.append(statement)
+    if tryit.starter.source.strip():
+        parts.append(code_block(tryit.starter.source))
+    if solution is not None:
+        parts.append(panel('tryitsolution', solution))
+    return panel('tryitbox', '\n\n'.join(part.rstrip() for part in parts))
 
 
 def teacher_notes(source: str) -> str:
@@ -1274,10 +1351,29 @@ def render_chapter(entry: Path, kind: str, edition: str, config: PublicationConf
         rendered_turtles: set[tuple[tuple[int, str], ...]] = set()
         rendered_tryits: set[str] = set()
         cells = n.cells[1:]
+        # Try-it consumption comes first (plan tryit-001): a `try-it` cell and its starter become one
+        # box before any routing, so the old `tryit` routes never see a starter.
+        tryits = chapter_tryits(cells, entry)
+        starters = {tryit.starter.id for tryit in tryits.values()}
+        solutions = tryit_solutions(entry, edition) if tryits and edition == 'teacher' else {}
         for position, c in enumerate(cells):
+            if c.id in tryits:
+                tryit = tryits[c.id]
+                if edition == 'teacher' and tryit.id not in solutions:
+                    raise ValueError(f'FAIL: {entry.name}: Try-it {tryit.id} has no solution in '
+                                     f'{LESSON_SOLUTIONS}')
+                chapter.append(tryit_box(tryit, solutions.get(tryit.id)))
+                inventory.append({'id': TRYIT_RECORD + tryit.id, 'kind': 'try-it'})
+                inventory.append({'id': tryit.starter.id, 'kind': TRYIT_STARTER_KIND})
+                if edition == 'teacher':
+                    inventory.append({'id': TRYIT_SOLUTION_RECORD + tryit.id, 'kind': 'try-it solution'})
+                continue
+            if c.id in starters:
+                continue
             if c.cell_type == 'markdown':
                 chapter.append(markdown_blocks(c.source, lesson_heading=lesson_heading))
-                rendered_tryits |= tryit_ahead_assets(c, cells[position + 1:], entry)
+                rendered_tryits |= tryit_ahead_assets(c, [cell for cell in cells[position + 1:]
+                                                          if cell.id not in starters], entry)
                 assets, records = asset_blocks(c.source, entry, edition, seen, entry.name,
                                                rendered_turtles, rendered_tryits)
                 if assets:

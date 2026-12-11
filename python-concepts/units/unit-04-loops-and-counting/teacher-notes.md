@@ -17,32 +17,43 @@ This is the first unit where the **accumulator idiom `x = x + …` is student-au
 
 Budget: three lessons of 60–90 minutes; worked-example ladders, one new idea per code cell, a *Notice* per
 rung.
+Each concept closes with a boxed **Try-it** (about 5 minutes each, ~35 in all), scored on 10 cases.
+Students type the answer in the boxed cell and press Check on the site;
+the score counts toward that concept but never gates progress, so let a stuck student move on and
+revisit it. The older interactive cells, headed **Try it yourself**, are separate: real programs
+students run at home or with you live.
 
 - **Lesson 1 — Repeat and Keep Count (`while`, `loop-counter`).** Open on a real repetition problem. Teach
   the **reassignment rung first** (`count = 0; count = count + 1; print(count)`, Notice: "the right side is
   computed with the OLD value, then saved"). Then the counter loop. Two deliberate beats: (a) the
-  **infinite-loop** cell (a try-it cell that forgot `i = i + 1`) — Notice on why it never stops and **how
+  **infinite-loop** hang-demo cell (it forgot `i = i + 1`) — Notice on why it never stops and **how
   to stop it: Kernel → Interrupt (or Ctrl-C)**; (b) an **off-by-one** repair (`while i < 5` prints 0–4 vs
   `while i <= 5` prints 0–5) and a `NameError` traceback beat (using `total` before `total = 0`).
-  A real-input try-it cell reads a starting number and counts down from it.
+  A real-input Try it yourself cell reads a starting number and counts down from it.
+  Try-its: **Row Labels** (`while`) and **Pages Read** (a loop counter). Both step with `i = i + 1`
+  only, since `+=` arrives in Lesson 2.
 - **Lesson 2 — Accumulate Totals and Counts (`accumulator`, running-total, count-by-condition).** Point back
   to Unit 02's 5050 peek ("you saw this — now you write it"). Build a running total, then the new
   **`+=` rung** (`total += number` is shorthand for `total = total + number` — either form is accepted
   from here on). Count how many values pass a test (elif tiers). The digit tools now climb in three rungs:
   **count the digits** (`4827` → 4), then the digit sum, then **best-so-far** (largest digit of 4827:
-  `if d > best: best = d`). A try-it cell reads numbers until 0 and prints their total — written with a
+  `if d > best: best = d`). A Try it yourself cell reads numbers until 0 and prints their total — written with a
   plain condition (`while number != 0:`, reading again at the end of the body), because `break` comes in
-  Lesson 3.
+  Lesson 3. Try-its: **Range Sum** (running total), **Doubling Cells** (accumulator, no `**`) and **Odd
+  Numbers in a Range** (count by condition).
 - **Lesson 3 — Stop at a Computed Goal (`break`, `sentinel-loop`).** `break` now arrives in two steps: first
   inside an ordinary `while n <= 100:` loop (leave early when a goal is met), then the `while True: … break`
   exit-from-the-middle shape. The final build is a plain `while n != 1:` Collatz loop; the `steps` counter
-  counts the passes and supplies the printed summary (`Steps: N`). A try-it cell reads `n` and prints
-  its Collatz steps, and another lets a human play the guessing game against the computer's secret.
+  counts the passes and supplies the printed summary (`Steps: N`). A Try it yourself cell reads `n` and
+  prints its Collatz steps, and another lets a human play the guessing game against the computer's secret.
+  Try-its: **Savings Jar** (stop at a computed goal, before `break`) and **First Shared Multiple**
+  (`while True` with `break`).
 
 60-MINUTE CUT: L1 — keep the reassignment rung, the counter loop, and the infinite-loop/off-by-one beats
-live; run the `NameError` beat as a "try it". L2 — teach `+=` and the digit count live; leave the
-largest-digit rung as a "try it". L3 — teach `break` in the ordinary loop live; the `while True:` rung and
-the guessing-game cell are good self-serve rungs.
+live; run the `NameError` beat as self-serve. L2 — teach `+=` and the digit count live; leave the
+largest-digit rung to self-serve. L3 — teach `break` in the ordinary loop live; the `while True:` rung and
+the guessing-game cell are good self-serve rungs. Try-its go to homework first; keep Row Labels and
+Savings Jar in class, since they are the cleanest checks of `while` and of the computed stop.
 
 ## Exercises — core vs. More Practice vs. challenge
 

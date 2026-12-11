@@ -1,7 +1,7 @@
 /**
  * ACSL's converted fixtures in a real browser (plan acsl-cases-001 Phase E, "Site"): a converted
  * unit's program exercise is a `stdin-cases` item, its ten judge fixtures shipped as design 015
- * hashed cases (schema 2.3.0).
+ * hashed cases (schema 3.1.0).
  *
  * - every converted unit 00-03 item's reference solver (`acsl/units/<u>/assets/ex<N>.py`, read
  *   from the repository, never from the site) scores 10/10 through the practice page's Check, one

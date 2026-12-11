@@ -35,7 +35,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from tools.publish import SOLUTION_SOURCE, is_solution_source
+from tools.publish import is_hidden_solution_file
 
 SENTINEL = "--py4kids-probe-sentinel-5d1c--"
 FILE_NAME = re.compile(r"[\w./-]*\w\.[A-Za-z][A-Za-z0-9]{0,7}")
@@ -232,10 +232,9 @@ def tracked_files(entry_dir: Path) -> list[str]:
 
 
 def shippable(relative: str) -> bool:
-    """A tracked file a block may list: never a solution source, `assets/verify/**` or solution."""
-    path = Path(relative)
-    return not (is_solution_source(path) or SOLUTION_SOURCE.match(path.name)
-                or path.name.startswith("solutions"))
+    """A tracked file a block may list: never a hidden solution file (`is_hidden_solution_file`:
+    a solution source, `assets/verify/**`, a solution notebook or a `solutions*` asset)."""
+    return not is_hidden_solution_file(Path(relative))
 
 
 def named_files(constants, tracked: set[str]) -> list[str]:

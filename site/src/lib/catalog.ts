@@ -17,6 +17,8 @@ export interface CatalogCard extends BookLink {
 }
 
 export const bookHref = (id: string): string => `/${id}/`;
+/** An entry's reading page. It lives here, beside `bookHref`, so `page-context.ts` can use it too. */
+export const entryHref = (book: string, entry: string): string => `${bookHref(book)}${entry}/`;
 
 /** The header's book switcher. */
 export function bookLinks(books: LoadedBook[]): BookLink[] {

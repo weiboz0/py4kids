@@ -301,3 +301,20 @@ body:has(.deck) main {
   margin: 0.5rem 0 0;
   background: #fff;
 }
+
+/* An in-class Try-it's slide (plan tryit-001 C.4; design 015 D4): its statement in the Try-it
+   panel's own colour (sections.css tokens); the class does it together, the editor stays in the
+   reading view. */
+.slide-tryit-panel {
+  padding: 0.6em 0.9em;
+  border: 1px solid var(--panel-tryit-in-edge);
+  border-left-width: 6px;
+  border-radius: 8px;
+  background: var(--panel-tryit-in);
+}
+
+.slide-tryit-panel > .slide-label {
+  color: var(--label-tryit-in);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}

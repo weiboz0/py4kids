@@ -1,5 +1,5 @@
 /**
- * The `stdin-cases` check kind (schema 2.3.0; plan acsl-cases-001 Phase C.4): a converted contest
+ * The `stdin-cases` check kind (schema 3.1.0; plan acsl-cases-001 Phase C.4): a converted contest
  * program judged on its ten fixture cases as design 015 hashed cases. Each reader on a
  * `stdin-cases` item: the projection's format (`lines`, never a silent `collapse`) and budget
  * (`caseBudget(cpu_ms)`), the pass rule under the judge's line rule, the revision (the `lines`

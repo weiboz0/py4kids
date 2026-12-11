@@ -1,6 +1,6 @@
 local names = {opener=true, output=true, codeoutput=true, notice=true, tryit=true, errordemo=true,
   hangdemo=true, program=true, challenge=true, realprog=true, datafile=true,
-  teacher=true, starter=true, goals=true, recap=true}
+  teacher=true, starter=true, goals=true, recap=true, tryitbox=true, tryitsolution=true}
 function Header(el)
   if not FORMAT:match('latex') then return nil end
   -- Quarto gives the heading-less the-index.qmd an empty chapter: a blank page before

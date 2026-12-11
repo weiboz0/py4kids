@@ -33,7 +33,11 @@
    (k >= 2) expected text (its normalised stdout, or its observed value) found in the item's
    shipped page fails unless it also appears in the item's own statement or starter. A single
    short token (`PUBLIC_WORD`: `4`, `True`, `Gold`) is public vocabulary and never flagged.
-8. **Converted fixtures** (schema 2.3.0; plan acsl-cases-001). The opt-in list
+   A Try-it (schema 3.0.0; plan tryit-001 B.4) is covered like an exercise: `case_exports` reads
+   each unit's Try-its through the one enumerator (`items.tryit_items`), so a case-backed Try-it
+   ships exactly its `cases.yaml` entry's cases; its solution (`lesson-solutions.ipynb`, a turtle
+   Try-it's `assets/solutions_tryit_<id>.py`) is in the hidden corpora and never released.
+8. **Converted fixtures** (schema 3.1.0; plan acsl-cases-001). The opt-in list
    (`fixture-cases.yaml`) is read independently: every program exercise of a listed unit ships
    the `stdin-cases` check and nothing else does; its check holds exactly `kind`, `match: line`,
    `cpu_ms`, `turtle`, `confirmed` and the `lines` answer format with its hint (no expected
@@ -85,11 +89,13 @@ from tools.publish import (
     student_answer_text,
 )
 from tools.publish_audit import solution_leak
+from tools.tryits import is_tryit_cell
 from tools.turtle_figure import turtle_segments
 
 from . import answers
 from .bundle import UNRELEASED, _settings, dumps, pdf_links, schema_findings
 from .concepts import QualificationError, Registry, book_registry, entry_concepts, resolves
+from .ids import PANEL
 from .lesson import ROUTE_TYPES
 from .normalise import normalise
 from .timing import CACHE_DIR, TimingCache
@@ -109,7 +115,8 @@ COUNTED_FIELDS = frozenset({
 TIES = {
     "schema": "the bundle validates against the schema (enums, consts and sha256 patterns)",
     "keys": "a key is a cell id of a statement or lesson notebook the entry maps (plus its part, "
-            "`asset:` or `predict` suffix), or a glossary card key of a registered concept",
+            "`asset:` or `predict` suffix, or a `try-it` cell's `panel`), or a glossary card key "
+            "of a registered concept",
     "ids": "book, entry and entry-file ids are the book's and its syllabus entries'",
     "paths": "a bundle path names a copied file whose repo source exists",
     "release": "the release tag is `unreleased` or `pdfs-<date>` and `pdfs` are its links",
@@ -123,7 +130,7 @@ TIES = {
                 "or qualified `<book>:<id>` ids of the named book's registry",
     "divisions": "an item's divisions are the season ladder's",
     "titles": "titles are the book's, the entry notebook's H1 and the item's own heading text; "
-              "labels are `<Exercise|Question|...> <number>`",
+              "labels are `<Exercise|Question|...> <number>`, or a Try-it's `Try it: <title>`",
     "predict program": "a predict item's program is its own starter or statement code",
     "assert functions": "assert function names are called by the item's counted asserts",
     "glossary cards": "a concept card's term and definition are its glossary record's and its "
@@ -134,6 +141,8 @@ TIES = {
                    "entry's declared givens (`split_given`)",
     "case inputs": "an item's `cases` inputs (given values, setup, expr, stdin, files, observe) "
                    "are its `cases.yaml` entry's, in order (check 7)",
+    "tryit panel": "a Try-it item's `statement_md` and `starter` repeat its `tryit-panel` block "
+                   "(the panel's Markdown below its heading, and its code) exactly",
     "concept lists": "an entry's `entry.concepts` equals its manifest's lists after the exporter's "
                      "deterministic qualification, and a block's `teaches` equals its source "
                      "cell's `metadata.teaches` (on the cell's first block only)",
@@ -166,22 +175,35 @@ FIELD_TIES = {
 TREE_TIES = {"release": "release", "pdfs": "release", "settings": "settings"}  # book.json config
 CARD_TIED = frozenset({"definition_md", "term"})  # a concept card repeats its glossary record
 # Fields that repeat another bundle field by design: check 1 skips them, the tie holds them.
-REPEATS = frozenset({"predict program", "assert functions", "glossary cards", "given split"})
+REPEATS = frozenset({"predict program", "assert functions", "glossary cards", "given split",
+                     "tryit panel"})
 CASE_KEYS = frozenset({"n", "given", "setup", "expr", "stdin", "files", "observe", "hash"})
 CASE_FORMS = ({"given"}, {"expr"}, {"setup", "expr"}, {"stdin"})
 PUBLIC_WORD = 5  # a single word token this short is public vocabulary (`4`, `True`, `Gold`)
+def released_item(item: dict) -> bool:
+    """The released-answer filter: only an odd unit exercise (`kind: unit`, a number, visibility
+    `after-attempt`) has its answer in the baseline. A Try-it (`kind: try-it`) never does, whatever
+    its fields say: its solution (`lesson-solutions.ipynb`, `assets/solutions_tryit_*.py`) stays
+    hidden (plan tryit-001 A.6)."""
+    if item.get("kind") == "try-it":
+        return False
+    return (item.get("answer_visibility") == "after-attempt" and item.get("kind") == "unit"
+            and isinstance(item.get("number"), int))
+
+
 # Item fields that are not its page: the released answer (shown after an attempt by design), the
 # check data the client never projects for a cased item, and the case inputs themselves.
 CASE_LEAK_SKIP = ("answer_md", "answer_figures", "check/source", "check/program", "cases",
                   "given", "statement_md", "starter")
 HASHED_KINDS = ("answer", "predict", "expected-output")
-# A `stdin-cases` check's only keys (schema 2.3.0): anything else could carry an expected text.
+# A `stdin-cases` check's only keys (schema 3.1.0): anything else could carry an expected text.
 STDIN_CASES_CHECK_KEYS = frozenset({"kind", "match", "cpu_ms", "answer_format", "turtle",
                                     "confirmed"})
 STEM = {"unit": "exercises", "checkpoint": "checkpoint", "project": "brief"}
 STEMS = frozenset({"lesson", *STEM.values()})
 ENTRY_DIR = {"unit": "units", "checkpoint": "checkpoints", "project": "projects"}
 LABEL = re.compile(r"^(Exercise|Question|Challenge|Problem|Milestone) (\d+)$")
+TRYIT_LABEL = "Try it: "  # a Try-it item's label is `Try it: <title>` (schema 3.0.0)
 RELEASE_TAG = re.compile(r"^pdfs-\d{4}-\d{2}-\d{2}$")
 PROSE_MIN = 40
 LONG_STREAM = 30  # `solution_leak` embeds only streams this long
@@ -215,6 +237,12 @@ def _pointer(string: BundleString) -> list[str]:
     return string.where.split(":", 1)[1].split("/")
 
 
+def _is_tryit_key(key: str) -> bool:
+    """A Try-it item's key: `book/entry/lesson/<id>` (no statement notebook item is keyed `lesson`)."""
+    parts = key.split("/")
+    return len(parts) == 4 and parts[2] == "lesson" and "#" not in parts[3]
+
+
 def tie_of(string: BundleString) -> str | None:
     """The named tie check (`TIES`) that holds this string, or None when check 2 counts it."""
     pointer = _pointer(string)
@@ -222,6 +250,9 @@ def tie_of(string: BundleString) -> str | None:
         return "schema"  # a sha256 pattern holds no text
     if len(pointer) >= 3 and pointer[0] == "items" and pointer[2] in ("cases", "given"):
         return "case inputs" if pointer[2] == "cases" else "given split"  # schema 2.2.0
+    if (len(pointer) == 3 and pointer[0] == "items" and pointer[2] in ("statement_md", "starter")
+            and _is_tryit_key(string.owner)):
+        return "tryit panel"  # schema 3.0.0: the item repeats its panel block
     if pointer[0] in TREE_TIES:
         return TREE_TIES[pointer[0]]
     if pointer[0] == "cards" and string.field in CARD_TIED:
@@ -599,9 +630,7 @@ class AnswerModel:
             if any("cases" in item for item in document["items"]) and cases_file.is_file():
                 # The case inputs ship by design (D3); cases.yaml holds no expected text.
                 out.append(Source(self._rel(cases_file), cases_file.read_text(encoding="utf-8")))
-            released = [item for item in document["items"]
-                        if item.get("answer_visibility") == "after-attempt"
-                        and item["kind"] == "unit" and isinstance(item.get("number"), int)]
+            released = [item for item in document["items"] if released_item(item)]
             if released:
                 sources = student_answer_sources(entry_dir)
                 solutions = self._rel(entry_dir / "solutions.ipynb")
@@ -795,11 +824,12 @@ class AnswerModel:
     @cached_property
     def case_exports(self) -> dict[str, tuple]:
         """item key -> (repo item, its `cases.yaml` entry, its `CaseExport` or the `ValueError`
-        deriving it raised) for every unit exercise with an entry."""
+        deriving it raised) for every unit exercise and case-backed Try-it with an entry (the
+        Try-its through the one enumerator, `items.tryit_items`)."""
         from tools.cases import FLAG
 
         from .classify import item_kind
-        from .items import entry_items
+        from .items import entry_items, tryit_items
 
         out: dict[str, tuple] = {}
         if not book_flag(self.root, self.book, FLAG):
@@ -809,7 +839,10 @@ class AnswerModel:
             if not entry_id.startswith("unit-") or not (
                     (entry_dir / "cases.yaml").is_file() or entry_dir.name in converted):
                 continue
-            for item in entry_items(self.root, self.book, entry_dir, "unit"):
+            # A Try-it mismatch raises (a check-7 FAIL); the export already refused it.
+            units = [*entry_items(self.root, self.book, entry_dir, "unit"),
+                     *tryit_items(self.root, self.book, entry_dir)]
+            for item in units:
                 try:
                     entry = answers.case_entry(self.root, self.book, item)
                 except ValueError as error:
@@ -980,6 +1013,32 @@ class AnswerModel:
                                f"{', '.join(where[:3])}")
         return out
 
+    def _tie_tryit_panel(self, bundle: Bundle) -> list[str]:
+        """A Try-it item's `statement_md` and `starter` (never counted: they repeat the panel) equal
+        its `tryit-panel` block's Markdown below the heading and its code; only a `try-it` item
+        is keyed `…/lesson/<id>`."""
+        from .lesson import panel_statement
+
+        out = []
+        for record, document in _entry_docs(bundle):
+            panels = {block["key"]: block for block in (document["lesson"] or {}).get("blocks", [])
+                      if block.get("type") == "tryit-panel"}
+            for item in document["items"]:
+                if item.get("kind") != "try-it":
+                    if _is_tryit_key(item["key"]):
+                        out.append(f"FAIL: {item['key']}: only a Try-it item is keyed by a "
+                                   "lesson cell")
+                    continue
+                panel = panels.get(item.get("block"))
+                if panel is None:
+                    out.append(f"FAIL: {item['key']}: names no tryit-panel block of "
+                               f"{record['id']}")
+                    continue
+                if (item["statement_md"] != panel_statement(panel.get("md", ""))
+                        or item["starter"] != panel.get("code")):
+                    out.append(f"FAIL: {item['key']}: statement_md or starter is not its panel's")
+        return out
+
     def _tie_given_split(self, bundle: Bundle) -> list[str]:
         """Held by check 7 (`_case_projection` compares `given` with the re-derived split); here
         only the shape: every `given` string sits on an item that also ships cases."""
@@ -998,6 +1057,9 @@ class AnswerModel:
 
     def _prose_findings(self, bundle: Bundle, baseline: list[Source]) -> list[str]:
         labels = {(record["id"], item["label"]): item["key"] for record, _i, item in _items(bundle)}
+        # A lesson-solutions.ipynb paragraph is owned by `Try it: <id>` (`answers`), not the label.
+        labels.update({(record["id"], f"{TRYIT_LABEL}{item['key'].rsplit('/', 1)[-1]}"): item["key"]
+                       for record, _i, item in _items(bundle) if item.get("kind") == "try-it"})
         corpus: dict[str, answers.HiddenSource] = {}
         for paragraph in self.hidden_prose:
             text = _squash(paragraph.text)
@@ -1078,6 +1140,9 @@ class AnswerModel:
                 continue
             if position == len(suffix) - 1 and part == "predict":
                 continue
+            if (position == 0 and len(suffix) == 1 and part == PANEL and _stem == "lesson"
+                    and is_tryit_cell(_cells[_index])):
+                continue  # a Try-it's panel block (schema 3.0.0)
             name = part.removeprefix("asset:")
             if (position == 0 and part.startswith("asset:") and ".." not in name.split("/")
                     and (self.entry_dirs[entry_id] / "assets" / name).is_file()):
@@ -1306,12 +1371,17 @@ class AnswerModel:
     def _exported_titles(self) -> dict[str, str]:
         """Every item's title as the exporter derives it from its heading (exact tie, content
         review 3): a title may not carry any other text, even text found in its own statement."""
-        from .items import entry_content
+        from .items import entry_content, tryit_items
 
         kinds = {"units": "unit", "checkpoints": "checkpoint", "projects": "project"}
-        return {item.key: item.title for entry_dir in self.entry_dirs.values()
-                for item in entry_content(self.root, self.book, entry_dir,
-                                          kinds[entry_dir.parent.name]).items}
+        titles = {item.key: item.title for entry_dir in self.entry_dirs.values()
+                  for item in entry_content(self.root, self.book, entry_dir,
+                                            kinds[entry_dir.parent.name]).items}
+        for entry_dir in self.entry_dirs.values():
+            if kinds[entry_dir.parent.name] == "unit":
+                titles.update({item.key: item.title
+                               for item in tryit_items(self.root, self.book, entry_dir)})
+        return titles
 
     def _tie_titles(self, bundle: Bundle) -> list[str]:
         book = bundle.documents["book.json"]
@@ -1325,6 +1395,13 @@ class AnswerModel:
                 out.append(f"FAIL: {self.book}: {record['id']}: entry title is not the H1 of its "
                            f"notebook")
             for item in document["items"]:
+                if item.get("kind") == "try-it":
+                    if item["label"] != f"{TRYIT_LABEL}{item['title']}":
+                        out.append(f"FAIL: {item['key']}: label {item['label']} is not "
+                                   f"`{TRYIT_LABEL}<title>`")
+                    if item["title"] != self._exported_titles.get(item["key"]):
+                        out.append(f"FAIL: {item['key']}: title is not the Try-it's heading text")
+                    continue
                 label = LABEL.match(item["label"])
                 if not label or (isinstance(item.get("number"), int)
                                  and int(label[2]) != item["number"]):

@@ -9,7 +9,11 @@ exercises:
   12: {cases: [{setup: "pts = [(1, 2), (0, 1)]", expr: "closest_point(pts, (0, 0)) is pts[1]"}]}
   30: {stdin: true, cases: [["Sam"], ...], observe: "count", files: {"scores.txt": "3\\n5\\n"}}
   9: {given: [n], cases: [...], unreachable: [{line: "else:", reason: "..."}]}
-try-its: {}               # reserved for tryit-001
+try-its:                  # the lesson's Try-its, by Try-it id (plan tryit-001)
+  u03l020: {concept: if-statement, given: [temp], cases: [{temp: 30}, ...]}
+  u01l012: {concept: print, check: expected-output}
+try-its-complete: true    # optional: every introduced concept has its Try-it (the book flag
+                          # try_its_complete overrides false)
 ```
 
 Each entry has exactly one form:
@@ -28,7 +32,7 @@ lines, as the other checks print). A given value may be written `"py: <literal>"
 cannot spell, such as a tuple (`decode_given`).
 
 `cases_findings` is `cases-check` (plan cases-001 Phase B.3), for books with the `test_cases`
-flag. In a unit whose `cases.yaml` has `complete: true`, every case-able exercise (any check but
+flag; it also runs the Try-it enumerator and rules of `tools.tryits` on every unit. In a unit whose `cases.yaml` has `complete: true`, every case-able exercise (any check but
 `predict` and `self-check`) has an entry; with `complete: false` only the listed entries are
 checked. A `predict` item takes no entry; any other item may take one (a `self-check` item that
 reads `input()` or draws with turtle becomes case-checked by its stdin or `observe:` entry, which
@@ -62,7 +66,7 @@ complete: false                              # true: every unit must be listed
 The list, never a pair count, decides everything: a listed unit's program exercises (a judged
 `assets/ex<N>.py` item) are design 015 ten-case items whose cases are the judge's fixture pairs
 `assets/ex<N>/1..10.in|.out` (`fixture_entry`: a stdin entry built from the `.in` files, run on
-the solver file itself, verbatim), exported as the `stdin-cases` check kind (schema 2.3.0).
+the solver file itself, verbatim), exported as the `stdin-cases` check kind (schema 3.1.0).
 Unlisted units and every checkpoint keep the judge contract and the `fixtures` export. A
 `cases.yaml` in a `judge` + `test_cases` book fails (fixture rule 7). `cases-check` applies the
 nine fixture case rules (`fixture_rule_findings`, `stdin_tag_findings`):
@@ -92,12 +96,23 @@ format itself, not a concept being practised (the plan's recorded extension of d
 `write_fixture_outputs` writes a missing `.out` from the solver's `case_runs` stdout and refuses
 to overwrite an existing `.out` that differs (`py4kids-tools --book <b> --unit <u>
 fixture-outputs`).
+
+**Try-its** (design 015 D4; plan tryit-001 Phase A.3). `try-its:` maps each Try-it id (its
+`try-it` lesson cell's id) to `concept:` (one concept id) plus either a case form (any of the
+three forms above, with the same keys) or, for D4's single-check concepts only, `check:` with no
+cases: `expected-output` for `print` and `string-literal`, `self-check` for `run-program`,
+`comment` and `naming` (the schema's names). `try-its-complete: true` asks that every introduced
+concept of the unit has its Try-it (the staged completeness rule). In a book with the registry
+flag `try_its_complete` (plan tryit-004 Phase 0) the rule holds for every unit, `false` and a
+unit with no `cases.yaml` included. The Try-it rules of cases-check
+(the one-to-one match, D3's rules, the starter rules) are in `tools.tryits`.
 """
 
 from __future__ import annotations
 
 import ast
 import importlib.util
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -107,7 +122,14 @@ import yaml
 CASES_FILE = "cases.yaml"
 CASE_COUNT = 10
 FORMS = ("given-values", "expression", "stdin")
-TOP_KEYS = {"complete", "exercises", "try-its"}
+TOP_KEYS = {"complete", "exercises", "try-its", "try-its-complete"}
+# D4's single-check Try-its (the complete list): concept -> its check kind.
+SINGLE_CHECK_TRYITS = {
+    "print": "expected-output", "string-literal": "expected-output",
+    "run-program": "self-check", "comment": "self-check", "naming": "self-check",
+}
+TRYIT_CHECKS = ("expected-output", "self-check")
+TRYIT_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # an nbformat cell id
 ENTRY_KEYS = {
     "given-values": {"given", "cases", "observe", "files", "unreachable"},
     "expression": {"cases", "files", "unreachable"},
@@ -160,10 +182,23 @@ class CaseEntry:
 
 
 @dataclass
+class TryItEntry:
+    """One Try-it's `cases.yaml` entry: its declared `concept`, and either `check: "cases"` with
+    its case `entry`, or a single check (`expected-output` or `self-check`) with no entry."""
+
+    id: str
+    key: str
+    concept: str
+    check: str
+    entry: CaseEntry | None = None
+
+
+@dataclass
 class CaseFile:
     complete: bool | None
     exercises: dict[int, CaseEntry]
-    try_its: dict[str, CaseEntry]
+    try_its: dict[str, TryItEntry]
+    try_its_complete: bool = False
 
 
 def _fail(scope: str, detail: str) -> str:
@@ -360,12 +395,59 @@ def parse_cases(data: object, scope: str) -> tuple[CaseFile | None, list[str]]:
         findings += entry_findings
         if entry is not None:
             exercises[number] = entry
-    try_its = data.get("try-its", {})
-    if not isinstance(try_its, dict):
+    try_its: dict[str, TryItEntry] = {}
+    raw_try_its = data.get("try-its", {})
+    if raw_try_its is None:
+        raw_try_its = {}
+    if not isinstance(raw_try_its, dict):
         findings.append(_fail(scope, "`try-its` must be a mapping"))
-    elif try_its:
-        findings.append(_fail(scope, "`try-its` is reserved for tryit-001 and must be empty"))
-    return CaseFile(complete=complete, exercises=exercises, try_its={}), findings
+        raw_try_its = {}
+    for tryit_id, raw in raw_try_its.items():
+        if not isinstance(tryit_id, str) or not TRYIT_ID.fullmatch(tryit_id):
+            findings.append(_fail(scope, f"Try-it key {tryit_id!r} is not a cell id"))
+            continue
+        entry, entry_findings = _check_tryit(f"{scope} try-it {tryit_id}", tryit_id, raw)
+        findings += entry_findings
+        if entry is not None:
+            try_its[tryit_id] = entry
+    try_its_complete = data.get("try-its-complete", False)
+    if not isinstance(try_its_complete, bool):
+        findings.append(_fail(scope, "`try-its-complete` must be true or false"))
+        try_its_complete = False
+    return CaseFile(complete=complete, exercises=exercises, try_its=try_its,
+                    try_its_complete=try_its_complete), findings
+
+
+def _check_tryit(scope: str, tryit_id: str, raw: object) -> tuple[TryItEntry | None, list[str]]:
+    """One `try-its:` entry: `concept:` plus a case form, or `check:` for a single-check concept."""
+    if not isinstance(raw, dict):
+        return None, [_fail(scope, "a Try-it entry must be a mapping")]
+    concept = raw.get("concept")
+    if not isinstance(concept, str) or not concept.strip():
+        return None, [_fail(scope, "a Try-it entry needs `concept:`, one concept id")]
+    if "check" in raw:
+        check = raw["check"]
+        findings = []
+        extra = set(raw) - {"concept", "check"}
+        if extra:
+            findings.append(_fail(scope, f"a single-check Try-it takes no other keys: "
+                                         f"{sorted(map(str, extra))}"))
+        if check not in TRYIT_CHECKS:
+            return None, [*findings, _fail(scope, f"`check` is one of {', '.join(TRYIT_CHECKS)}, "
+                                                  f"not {check!r}")]
+        if concept not in SINGLE_CHECK_TRYITS:
+            return None, [*findings, _fail(scope, f"only D4's single-check concepts "
+                                                  f"({', '.join(SINGLE_CHECK_TRYITS)}) take "
+                                                  f"`check:`; {concept} needs a case form")]
+        if SINGLE_CHECK_TRYITS[concept] != check:
+            findings.append(_fail(scope, f"a {concept} Try-it is checked by "
+                                         f"{SINGLE_CHECK_TRYITS[concept]}, not {check}"))
+        return TryItEntry(tryit_id, scope, concept, check), findings
+    body = {k: v for k, v in raw.items() if k != "concept"}
+    entry, findings = _check_entry(scope, body)
+    if entry is None:
+        return None, findings
+    return TryItEntry(tryit_id, scope, concept, "cases", entry), findings
 
 
 def load_cases(path: Path) -> tuple[CaseFile | None, list[str]]:
@@ -392,6 +474,7 @@ def unit_cases(unit_dir: Path) -> tuple[CaseFile | None, list[str]]:
 # --- cases-check (plan cases-001 Phase B.3) --------------------------------------------------------
 
 FLAG = "test_cases"
+TRYITS_COMPLETE_FLAG = "try_its_complete"
 CASE_FILENAME = "<case>"
 # `answer` joins for consistency only (a short answer is single-check; python-concepts has none).
 SINGLE_CHECK_KINDS = ("predict", "self-check", "answer")
@@ -998,8 +1081,12 @@ def write_fixture_outputs(root: Path, book: str, unit: str | None = None) -> lis
 def _unit_findings(root: Path, book: str, unit_dir: Path) -> list[str]:
     from tools.export.classify import item_kind
     from tools.export.items import entry_items
+    from tools.tryits import tryit_findings, unit_tryits
 
     parsed, findings = unit_cases(unit_dir)
+    tryits, match = unit_tryits(root, book, unit_dir)
+    findings += match
+    findings += tryit_findings(root, book, unit_dir, tryits, parsed)
     if parsed is None:
         return findings
     items = {item.number: item for item in entry_items(root, book, unit_dir, "unit")
@@ -1034,18 +1121,29 @@ def cases_findings(root: Path, book: str, unit: str | None = None) -> list[str]:
     units, findings = unit_dirs(root, book, unit)
     if findings:
         return findings
+    from tools.tryits import has_tryits
+
     flagged = book_flag(root, book, FLAG)
     judged = book_flag(root, book, JUDGE_FLAG)
     _parsed, opt_in = load_fixture_cases(root, book)
     findings += opt_in
     converted = set(_parsed.converted) if _parsed is not None and not opt_in else set()
+    # Book-wide Try-it completeness (plan tryit-004 Phase 0.3): every unit is visited, straight
+    # to `_unit_findings` (whose loader reports a malformed cases.yaml), never through the
+    # `has_tryits` probe.
+    complete = flagged and book_flag(root, book, TRYITS_COMPLETE_FLAG)
     for unit_dir in units:
-        if (unit_dir / CASES_FILE).is_file():
+        has_cases = (unit_dir / CASES_FILE).is_file()
+        if flagged and judged and has_cases:
+            findings.append(_fail(unit_dir.name, "fixture rule 7: a judge book's cases are "
+                                                 "its fixtures; remove cases.yaml"))
+        elif complete:
+            findings += _unit_findings(Path(root), book, unit_dir)
+        elif has_cases or has_tryits(unit_dir):
             if not flagged:
-                findings.append(_fail(unit_dir.name, f"cases.yaml needs the {FLAG!r} book flag"))
-            elif judged:
-                findings.append(_fail(unit_dir.name, "fixture rule 7: a judge book's cases are "
-                                                     "its fixtures; remove cases.yaml"))
+                what = "cases.yaml" if has_cases else "Try-its"
+                findings.append(_fail(unit_dir.name, f"{what} need{'s' if has_cases else ''} the "
+                                                     f"{FLAG!r} book flag"))
             else:
                 findings += _unit_findings(Path(root), book, unit_dir)
         if flagged and judged and unit_dir.name in converted:

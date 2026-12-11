@@ -13,7 +13,7 @@
  * - `files`: the item's files;
  * - `answer_format`: the check's format, its authored fields exactly as written (no default is
  *   filled in, so a format that omits `whitespace` keeps its revision when the default changes);
- *   a `stdin-cases` check's `lines` format (schema 2.3.0; plan acsl-cases-001) enters too, as the
+ *   a `stdin-cases` check's `lines` format (schema 3.1.0; plan acsl-cases-001) enters too, as the
  *   expected-output, answer and predict formats do.
  *
  * The canonical JSON has sorted keys and no insignificant whitespace. Absent or empty top-level

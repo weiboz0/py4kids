@@ -15,15 +15,19 @@ built in Unit 04.
 ## Pacing
 
 Budget: three lessons of 60–90 minutes; one new idea per code cell, a *Notice* per rung.
+Each concept closes with a boxed **Try-it** (about 5 minutes each), scored on 10 cases on the site;
+the score counts toward that concept but never gates progress, so let a stuck student move on and revisit
+it. The older cells that read typed input are **real-input cells**, run as programs at home or live.
 
 - **Lesson 1 — Visit a Range (`for`, `range`).** Reproduce Unit 04's 5050 sum as
   `for n in range(1, 101): total = total + n` — same result, less typing (the motivation for `range`).
   Teach `range(n)` and `range(a, b)` with the Notice **"the stop value is not included"**; then the new
-  step rungs `range(0, 20, 5)` and `range(10, 0, -1)` (count down with a negative step). A real-input
-  try-it cell reads `n` and prints 1 to `n`.
+  step rungs `range(0, 20, 5)` and `range(10, 0, -1)` (count down with a negative step). Try-its:
+  **Stair Climb** (`for`) and **Liftoff by Steps** (a negative-step `range`). A real-input cell reads `n`
+  and prints 1 to `n`.
 - **Lesson 2 — Calculate across a Range.** Running total and count-by-condition over a range →
   **FizzBuzz** (an `elif` ladder inside a `for`) → the new **`continue`** rung (skip multiples of 3 in
-  1–10) → a try-it cell that reads `n` and prints FizzBuzz up to it → the early exit **before** the flag:
+  1–10) → a real-input cell that reads `n` and prints FizzBuzz up to it → the early exit **before** the flag:
   find the first divisor of 91 and `break` (→ 7) → the full prime flag (spec `n ≥ 2`; `range(2, 2)` is
   empty so `n == 2` stays prime).
 - **Lesson 3 — Put One Loop inside Another (`nested-loops`) and the ASCII pattern ladder.** First ONE loop
@@ -34,10 +38,12 @@ Budget: three lessons of 60–90 minutes; one new idea per code cell, a *Notice*
   `print()`, a single number row `1 2 3 4 5`, the multiplication table, and the new **width rung**
   `f"{number:3}"` (pads on the left so table columns line up — used by Challenge 29). Then the **pattern
   ladder** in design order: inverted triangle (`range(h, 0, -1)`), right-aligned triangle
-  `" " * (h - r) + "*" * r`, centered pyramid `" " * (h - r) + "*" * (2 * r - 1)`. A try-it cell reads
-  a height and draws the pyramid. Final build.
+  `" " * (h - r) + "*" * r`, centered pyramid `" " * (h - r) + "*" * (2 * r - 1)`. The **Seat Labels** Try-it
+  (nested loops) comes right after the single number row; a real-input cell reads a height and draws the
+  pyramid. Final build.
 
-60-MINUTE CUT: L1 — the negative-step rung is a good "try it". L2 — primality can wait; keep `continue` and
+60-MINUTE CUT: L1 — the negative-step rung is a good self-serve rung, and Liftoff by Steps can go home.
+Keep Seat Labels in class: it is the first nested loop students write themselves. L2 — primality can wait; keep `continue` and
 FizzBuzz live. L3 — teach the triangle and the table live; hand the pattern ladder over as a worksheet
 (each rung is one formula change).
 
@@ -72,6 +78,8 @@ solution cells never call `input()`; type a real program in and draw a pyramid o
 
 - `range` bounds: `range(1, 5)` gives 1–4, not 1–5 — the stop value is excluded; with a negative step,
   `range(10, 0, -1)` stops at 1.
+- A trailing space after the last label in **Seat Labels**: the site's Check ignores it (it compares
+  output with spaces collapsed), so look for it when you read their code.
 - Nested-loop indentation: the inner body is 8 spaces; `print(row)` belongs at 4 (after the inner loop).
 - Forgetting to reset `row = ""` at the start of each outer pass — the rows grow into one long line.
 - Trailing spaces in art: build only the leading spaces, never pad the right side.

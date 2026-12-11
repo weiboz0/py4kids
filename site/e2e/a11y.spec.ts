@@ -1,9 +1,10 @@
 /**
  * Accessibility (plan 103 Phase F): axe on every page template, in the light and the dark
  * colour scheme, after the page's islands have run, plus acsl unit 08's math lesson (its MathML
- * must be in the accessibility tree). Zero violations carrying a WCAG 2.2 AA tag (wcag2a,
- * wcag2aa, wcag21a, wcag21aa, wcag22aa), whatever their impact (plan 103 content review, [sol] 3);
- * best-practice-only violations are printed.
+ * must be in the accessibility tree), and an entry page with the unit switcher open (plan
+ * site-ux-002). Zero violations carrying a WCAG 2.2 AA tag (wcag2a, wcag2aa, wcag21a, wcag21aa,
+ * wcag22aa), whatever their impact (plan 103 content review, [sol] 3); best-practice-only
+ * violations are printed.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
@@ -40,6 +41,16 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(results.passes.length).toBeGreaterThan(0);
       });
     }
+
+    // Plan site-ux-002: the header's unit switcher, open, on an entry page.
+    test(`the unit switcher, open (${TEMPLATES.practice})`, async ({ page }) => {
+      await page.goto(TEMPLATES.practice!);
+      await settle(page);
+      await page.locator('nav.unit-switcher summary').click();
+      await page.locator('nav.unit-switcher ul').waitFor();
+      const results = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
+      expect(results.violations.filter(isBlocking).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+    });
   });
 }
 

@@ -10,7 +10,7 @@
  */
 
 import type { LoadedBook, LoadedEntry } from './bundle';
-import { bookHref } from './catalog';
+import { bookHref, entryHref } from './catalog';
 import { escapeHtml, focusableMath, highlightCode, renderInline, renderMarkdown, renderOutput } from './markdown';
 import { ISSUES_URL, REPORT_LABEL, reportHref } from './report';
 import { turtleSvg } from './turtle';
@@ -24,12 +24,14 @@ import { CASE_COUNT, eventKindOf, type CheckKind, type EventKind } from './check
 import { groupLabels, saysChallenge } from './pager';
 import { lessonBlocks, lessonParts } from './lesson-blocks';
 import { itemRevision } from './revision';
-import { chips as conceptChips, contentModel, lessonTree, stepBadges, tocOf, type LessonTree, type SectionBand, type SectionCard, type TocView } from './sections';
+import { chips as conceptChips, contentModel, lessonTree, stepBadges, tocOf, type LessonTree, type SectionBand, type SectionCard, type TocTryit, type TocView } from './sections';
+import { isTryit, TRYIT_LABEL, tryitAnchorsOf } from './tryits';
+import { scoringOf, type Scoring } from './mastery-score';
 import type { Block, Check, ConceptRef, EntryKind, Item } from './types';
 
 export { ISSUES_URL, REPORT_LABEL, reportHref };
 
-export const entryHref = (book: string, entry: string) => `${bookHref(book)}${entry}/`;
+export { entryHref };
 export const practiceHref = (book: string, entry: string) => `${entryHref(book, entry)}practice/`;
 export const slidesHref = (book: string, entry: string) => `${entryHref(book, entry)}slides/`;
 export const reviewHref = (book: string, entry: string) => `${entryHref(book, entry)}review/`;
@@ -59,9 +61,12 @@ export const BLOCK_LABELS: Record<Block['type'], string | null> = {
   program: 'Program',
   starter: 'Starter',
   'answer-reveal': null,
+  // An in-class Try-it (schema 3.0.0; design 015 D7): its practice section (editor, Run, Check)
+  // in the reading view (`tryitPanel`); this static form only when no item names the panel.
+  'tryit-panel': TRYIT_LABEL,
 };
 
-const PANEL_TYPES = new Set<Block['type']>(['opener', 'goals', 'recap', 'notice', 'tryit', 'error-demo', 'hang-demo', 'program', 'starter']);
+const PANEL_TYPES = new Set<Block['type']>(['opener', 'goals', 'recap', 'notice', 'tryit', 'error-demo', 'hang-demo', 'program', 'starter', 'tryit-panel']);
 
 /** The last heading in a block's Markdown, outside code fences, as plain text. */
 export function lastHeading(md: string): string | undefined {
@@ -79,6 +84,28 @@ export interface RenderOptions {
   book?: string;
   /** Make display math keyboard-reachable (`focusableMath`; aio books). */
   focusMath?: boolean;
+  /**
+   * The entry's Try-its by panel block key (plan tryit-001 C.1): a `tryit-panel` named here renders
+   * as its D7 panel holding a placeholder (`tryitMarker`) where the page puts its practice section.
+   */
+  tryits?: ReadonlyMap<string, TryitPanel>;
+}
+
+/** The placeholder of a Try-it's practice section in a rendered panel (`readingSegments` splits on it). */
+export const tryitMarker = (index: number): string => `<!--py4kids:try-it:${index}-->`;
+const TRYIT_MARKER = /<!--py4kids:try-it:(\d+)-->/;
+
+/**
+ * A Try-it's D7 panel (design 015 D4, D7; plan tryit-001 C.1): its own colour token, the "Try it"
+ * label and the panel's anchor (`data-tryit-anchor`; the practice section inside holds the id),
+ * around the placeholder of its practice section.
+ */
+function renderTryitPanel(block: Block, panel: TryitPanel): string {
+  return (
+    `<div class="block block-tryit-panel panel panel-tryit-panel" data-key="${escapeHtml(block.key)}" data-kind="try-it" ` +
+    `data-tryit-anchor="${escapeHtml(panel.anchor)}">\n` +
+    `<p class="panel-label" aria-hidden="true">${escapeHtml(TRYIT_LABEL)}</p>\n${tryitMarker(panel.index)}\n</div>`
+  );
 }
 
 /** Is the book an aio book (`book.content_model: aio`)? */
@@ -101,6 +128,8 @@ function renderReveal(block: Block, options: RenderOptions): string {
 export function renderBlock(block: Block, heading: string, options: RenderOptions = {}): string {
   const type = block.type;
   if (type === 'answer-reveal') return renderReveal(block, options);
+  const panel = type === 'tryit-panel' ? options.tryits?.get(block.key) : undefined;
+  if (panel) return renderTryitPanel(block, panel);
   const label = BLOCK_LABELS[type];
   const parts: string[] = [];
   if (label) parts.push(`<p class="panel-label">${escapeHtml(label)}</p>`);
@@ -135,7 +164,8 @@ export function renderBlocks(blocks: Block[], fallbackHeading: string, options: 
   let heading = fallbackHeading;
   return blocks.map((block) => {
     const html = renderBlock(block, heading, options);
-    if (block.md !== undefined) heading = lastHeading(block.md) ?? heading;
+    // A Try-it's panel heading ("Try it: …") does not name the figures after it.
+    if (block.md !== undefined && block.type !== 'tryit-panel') heading = lastHeading(block.md) ?? heading;
     return html;
   });
 }
@@ -169,10 +199,16 @@ export function entryPaths(books: LoadedBook[]): { book: string; entry: string }
   return books.flatMap((b) => b.book.entries.map((r) => ({ book: b.id, entry: r.id })));
 }
 
-/** The practice pages: every entry that has items. */
+/**
+ * An in-class Try-it (schema 3.0.0) is practice inside the lesson, never on the practice page
+ * (design 015 D4): its panel in the reading view holds its editor, Run and Check (`tryitPanel`).
+ */
+export { isTryit };
+
+/** The practice pages: every entry that has items (Try-its aside). */
 export function practicePaths(books: LoadedBook[]): { book: string; entry: string }[] {
   return books.flatMap((b) =>
-    b.entries.filter((e) => e.data.items.length > 0).map((e) => ({ book: b.id, entry: e.record.id })),
+    b.entries.filter((e) => e.data.items.some((item) => !isTryit(item))).map((e) => ({ book: b.id, entry: e.record.id })),
   );
 }
 
@@ -192,7 +228,15 @@ export interface ReadingView {
    * lesson (no band) is its blocks in order; a checkpoint or project with no lesson, its intro.
    */
   blocks: string[];
-  /** The on-page contents (bands and their cards); null for a flat lesson or no lesson. */
+  /**
+   * The same page as segments (plan tryit-001 C.1): HTML runs, and each Try-it's practice section
+   * where its panel's placeholder sits (the page renders it with PracticeItem). Without Try-its,
+   * one HTML segment per entry of `blocks`.
+   */
+  segments: ReadingSegment[];
+  /** The entry's Try-its in item order, each with its panel's anchor (design 015 D7). */
+  tryits: TryitPanel[];
+  /** The on-page contents (bands, their cards and Try-its); null for a flat lesson or no lesson. */
   toc: TocView | null;
   hasLesson: boolean;
   /** Any lesson code is read-only (aio): the page says so once (design 012 D4). */
@@ -210,6 +254,69 @@ export interface ReadingView {
   reportHref: string;
 }
 
+/** One piece of the reading view: HTML, or a Try-it's practice section (rendered by the page). */
+export type ReadingSegment = { kind: 'html'; html: string } | { kind: 'tryit'; tryit: TryitPanel };
+
+/** A Try-it in the reading view (plan tryit-001 C.1, C.3; design 015 D7, D8). */
+export interface TryitPanel {
+  /** Its position among the entry's Try-its (its placeholder's number). */
+  index: number;
+  /** The item key and its panel block's key. */
+  key: string;
+  blockKey: string;
+  /** The panel's anchor on the reading view: the practice section's id (`tryitAnchorsOf`). */
+  anchor: string;
+  /** "Try it: <title>". */
+  label: string;
+  /** The practice section's view model (the Given panel, the editor, Run, Check, result rows). */
+  item: PracticeItem;
+  /** The item's check revision and scoring, for the contents' best score (D8). */
+  revision: string;
+  scoring: Scoring;
+}
+
+/** The entry's Try-its with their practice sections, in item order. */
+export function tryitPanels(book: LoadedBook, entryId: string): TryitPanel[] {
+  const entry = findEntry(book, entryId);
+  const items = entry.data.items;
+  const routes = itemAnchors(items);
+  const anchors = tryitAnchorsOf(book, entryId, routes);
+  const aio = isAioBook(book);
+  const out: TryitPanel[] = [];
+  items.forEach((item, i) => {
+    if (!isTryit(item) || item.block === undefined) return;
+    const anchor = anchors.get(item.key)!;
+    const view = practiceItem(book.id, entryId, item, routes[i]!, book.book.release.content_hash, aio);
+    out.push({
+      index: out.length,
+      key: item.key,
+      blockKey: item.block,
+      anchor,
+      label: item.label,
+      // The panel's heading is the label alone ("Try it: <title>"); the check route keeps the route anchor.
+      item: { ...view, anchor, title: item.label },
+      revision: view.revision,
+      scoring: scoringOf(view.checkKind),
+    });
+  });
+  return out;
+}
+
+/** Split rendered blocks at the Try-it placeholders into the page's segments. */
+export function readingSegments(blocks: readonly string[], tryits: readonly TryitPanel[]): ReadingSegment[] {
+  if (tryits.length === 0) return blocks.map((html) => ({ kind: 'html', html }));
+  const out: ReadingSegment[] = [];
+  const pieces = blocks.join('\n').split(new RegExp(TRYIT_MARKER.source));
+  pieces.forEach((piece, i) => {
+    if (i % 2 === 0) {
+      if (piece !== '') out.push({ kind: 'html', html: piece });
+    } else {
+      out.push({ kind: 'tryit', tryit: tryits[Number(piece)]! });
+    }
+  });
+  return out;
+}
+
 export function readingView(book: LoadedBook, entryId: string): ReadingView {
   const entry = findEntry(book, entryId);
   const data = entry.data;
@@ -217,8 +324,10 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
   const lesson = data.lesson;
   const parts = lessonParts(lesson);
   const all = lessonBlocks(lesson);
-  const itemCount = data.items.length;
-  const options = { runnable: lesson !== null, book: book.id, focusMath: isAioBook(book) };
+  const itemCount = data.items.filter((item) => !isTryit(item)).length;
+  const tryits = lesson === null ? [] : tryitPanels(book, entryId);
+  const byPanel = new Map(tryits.map((t) => [t.blockKey, t]));
+  const options: RenderOptions = { runnable: lesson !== null, book: book.id, focusMath: isAioBook(book), tryits: byPanel };
   const tree = lesson === null ? null : lessonTree(lesson, contentModel(book));
   const blocks =
     lesson === null || tree === null
@@ -237,7 +346,9 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
     kind: entry.record.kind,
     title,
     blocks,
-    toc: tree === null ? null : tocOf(tree),
+    segments: readingSegments(blocks, tryits),
+    tryits,
+    toc: tree === null ? null : tocOf(tree, tocTryits(tryits)),
     hasLesson: lesson !== null,
     readOnlyCode: all.some((b) => b.runnable === false && b.code !== undefined),
     reviewHref: data.review !== undefined ? reviewHref(book.id, entryId) : null,
@@ -249,6 +360,11 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
     ...neighbours(book, entryId),
     reportHref: reportHref(`${book.id}/${entryId}`, book.book.release.content_hash),
   };
+}
+
+/** The contents' Try-it entries by panel block key (design 015 D8). */
+function tocTryits(tryits: readonly TryitPanel[]): Map<string, TocTryit> {
+  return new Map(tryits.map((t) => [t.blockKey, { id: t.anchor, title: t.label, key: t.key, revision: t.revision, scoring: t.scoring }]));
 }
 
 /** A lesson part's heading in the reading view (aio). */
@@ -587,13 +703,16 @@ export function practiceView(book: LoadedBook, entryId: string): PracticeView {
   const data = entry.data;
   const kind = entry.record.kind;
   const contentHash = book.book.release.content_hash;
+  // Anchors over the full item list, as `itemRoutes` computes them, so a check route and its page
+  // anchor agree; the Try-its (after the exercises) are then left off the practice page.
   const anchors = itemAnchors(data.items);
+  const shown = data.items.flatMap((item, i) => (isTryit(item) ? [] : [{ item, anchor: anchors[i]! }]));
   const groups = groupLabels(
-    data.items.map((item) => item.before.map((b) => b.md)),
+    shown.map(({ item }) => item.before.map((b) => b.md)),
     lastHeading,
   );
-  const items = data.items.map((item, i) => {
-    const view = practiceItem(book.id, entryId, item, anchors[i]!, contentHash, aio);
+  const items = shown.map(({ item, anchor }, i) => {
+    const view = practiceItem(book.id, entryId, item, anchor, contentHash, aio);
     const { label, start } = groups[i]!;
     return { ...view, group: label, groupStart: start, stretchTag: view.stretch && !saysChallenge(label) };
   });

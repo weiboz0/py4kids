@@ -1,0 +1,229 @@
+# Unit 8 test cases (design 015 D1-D3; plan cases-005 Phase B).
+# Every entry is the expression form: each case is an `expr` evaluated after the student's code;
+# its value and the stdout it prints are checked. Exactly 10 distinct cases per entry; case 1 is
+# the worked sample's first call.
+# Every random function reseeds itself (Exercise 9 with its `seed`, Exercise 11 once per bar), so no
+# expected result depends on the case prelude's seed. Each of the 15 randomised entries has a
+# double-call case: a function seeded only once at the top of the cell gets its second call wrong.
+# Exercises 7, 16 and 17 are turtle self-check items.
+complete: true
+exercises:
+  1:   # Dice Total: rolls >= 1; one roll, a long run; two double-call cases (same and different counts)
+    cases:
+      - {expr: "roll_total(4)"}
+      - {expr: "roll_total(7)"}
+      - {expr: "roll_total(10)"}
+      - {expr: "roll_total(1)"}
+      - {expr: "roll_total(2)"}
+      - {expr: "roll_total(3)"}
+      - {expr: "roll_total(20)"}
+      - {expr: "roll_total(50)"}
+      - {expr: "(roll_total(4), roll_total(4))"}
+      - {expr: "(roll_total(7), roll_total(3))"}
+  2:   # Heads Counter: zero flips, one flip (tails only), both branches; a double-call case
+    cases:
+      - {expr: "count_heads(6)"}
+      - {expr: "count_heads(14)"}
+      - {expr: "count_heads(20)"}
+      - {expr: "count_heads(1)"}
+      - {expr: "count_heads(0)"}
+      - {expr: "count_heads(2)"}
+      - {expr: "count_heads(9)"}
+      - {expr: "count_heads(40)"}
+      - {expr: "(count_heads(6), count_heads(6))"}
+      - {expr: "count_heads(100)"}
+  3:   # Bonus-Round Score: zero rounds, one round (the subtract branch, -1), both branches; a double-call case
+    cases:
+      - {expr: "bonus_score(5)"}
+      - {expr: "bonus_score(8)"}
+      - {expr: "bonus_score(12)"}
+      - {expr: "bonus_score(1)"}
+      - {expr: "bonus_score(0)"}
+      - {expr: "bonus_score(2)"}
+      - {expr: "bonus_score(3)"}
+      - {expr: "bonus_score(30)"}
+      - {expr: "(bonus_score(5), bonus_score(10))"}
+      - {expr: "bonus_score(100)"}
+  4:   # Target Roll Counter: target 1-6; zero and one trial, a hit and a miss on one roll; a double-call case
+    cases:
+      - {expr: "count_targets(12, 3)"}
+      - {expr: "count_targets(30, 6)"}
+      - {expr: "count_targets(50, 1)"}
+      - {expr: "count_targets(1, 2)"}
+      - {expr: "count_targets(1, 1)"}
+      - {expr: "count_targets(6, 5)"}
+      - {expr: "count_targets(20, 4)"}
+      - {expr: "count_targets(100, 2)"}
+      - {expr: "(count_targets(12, 3), count_targets(12, 4))"}
+      - {expr: "count_targets(0, 6)"}
+  5:   # Even-Roll Percentage: trials >= 0; zero trials (0.0 via max), one trial, odd counts; a double-call case
+    cases:
+      - {expr: "even_percent(10)"}
+      - {expr: "even_percent(25)"}
+      - {expr: "even_percent(100)"}
+      - {expr: "even_percent(0)"}
+      - {expr: "even_percent(1)"}
+      - {expr: "even_percent(3)"}
+      - {expr: "even_percent(7)"}
+      - {expr: "even_percent(40)"}
+      - {expr: "(even_percent(5), even_percent(10))"}
+      - {expr: "even_percent(1000)"}
+  6:   # Quarter-Circle Estimate: trials >= 0; zero trials (0.0), one trial, points inside and outside; a double-call case
+    cases:
+      - {expr: "estimate_pi(20)"}
+      - {expr: "estimate_pi(200)"}
+      - {expr: "estimate_pi(2000)"}
+      - {expr: "estimate_pi(0)"}
+      - {expr: "estimate_pi(1)"}
+      - {expr: "estimate_pi(2)"}
+      - {expr: "estimate_pi(5)"}
+      - {expr: "estimate_pi(50)"}
+      - {expr: "(estimate_pi(20), estimate_pi(20))"}
+      - {expr: "estimate_pi(500)"}
+  8:   # Die Face Art: all six faces; pip "o" and five other one-character pips (never "." or a space)
+    cases:
+      - {expr: "die_face(1, \"o\")"}
+      - {expr: "die_face(5, \"o\")"}
+      - {expr: "die_face(6, \"o\")"}
+      - {expr: "die_face(4, \"#\")"}
+      - {expr: "die_face(2, \"o\")"}
+      - {expr: "die_face(3, \"*\")"}
+      - {expr: "die_face(1, \"@\")"}
+      - {expr: "die_face(6, \"x\")"}
+      - {expr: "die_face(2, \"O\")"}
+      - {expr: "die_face(5, \"+\")"}
+  9:   # Roll Until Six: target 1-6, several seeds; a target hit on the first roll and a long wait; a double-call case
+    cases:
+      - {expr: "rolls_until(6, 4)"}
+      - {expr: "rolls_until(5, 4)"}
+      - {expr: "rolls_until(1, 4)"}
+      - {expr: "rolls_until(2, 4)"}
+      - {expr: "rolls_until(4, 2)"}
+      - {expr: "rolls_until(6, 1)"}
+      - {expr: "rolls_until(1, 3)"}
+      - {expr: "rolls_until(3, 1)"}
+      - {expr: "rolls_until(2, 5)"}
+      - {expr: "(rolls_until(6, 4), rolls_until(6, 4))"}
+  10:  # Longest Heads Streak: zero and one flip, a streak broken by tails, results 0, 1, 3 and 4; a double-call case
+    cases:
+      - {expr: "longest_heads(20)"}
+      - {expr: "longest_heads(0)"}
+      - {expr: "longest_heads(1)"}
+      - {expr: "longest_heads(3)"}
+      - {expr: "longest_heads(8)"}
+      - {expr: "longest_heads(9)"}
+      - {expr: "longest_heads(10)"}
+      - {expr: "longest_heads(40)"}
+      - {expr: "longest_heads(100)"}
+      - {expr: "(longest_heads(20), longest_heads(8))"}
+  11:  # Two-Dice Histogram: zero pairs (empty bars), one pair, one- and two-digit labels; a reseed per bar; a double-call case
+    cases:
+      - {expr: "two_dice_histogram(36)"}
+      - {expr: "two_dice_histogram(0)"}
+      - {expr: "two_dice_histogram(1)"}
+      - {expr: "two_dice_histogram(2)"}
+      - {expr: "two_dice_histogram(5)"}
+      - {expr: "two_dice_histogram(10)"}
+      - {expr: "two_dice_histogram(12)"}
+      - {expr: "two_dice_histogram(100)"}
+      - {expr: "two_dice_histogram(360)"}
+      - {expr: "(two_dice_histogram(1), two_dice_histogram(1))"}
+  12:  # Pig Turn: goal >= 1; goal reached (2, 5) and a 1 ending the turn (0); results 0, 2, 5; a double-call case
+    cases:
+      - {expr: "pig_turn(20)"}
+      - {expr: "pig_turn(2)"}
+      - {expr: "pig_turn(1)"}
+      - {expr: "pig_turn(3)"}
+      - {expr: "pig_turn(5)"}
+      - {expr: "pig_turn(6)"}
+      - {expr: "pig_turn(4)"}
+      - {expr: "pig_turn(100)"}
+      - {expr: "pig_turn(7)"}
+      - {expr: "(pig_turn(20), pig_turn(3))"}
+  13:  # Nim Winner: multiples of 4 (False) and not (True); zero, one to three, large piles
+    cases:
+      - {expr: "first_player_wins(12)"}
+      - {expr: "first_player_wins(13)"}
+      - {expr: "first_player_wins(4)"}
+      - {expr: "first_player_wins(1)"}
+      - {expr: "first_player_wins(2)"}
+      - {expr: "first_player_wins(3)"}
+      - {expr: "first_player_wins(8)"}
+      - {expr: "first_player_wins(15)"}
+      - {expr: "first_player_wins(100)"}
+      - {expr: "first_player_wins(0)"}
+  14:  # Three Heads in a Row: length 1-9 (kept short); streaks reset by tails; a double-call case
+    cases:
+      - {expr: "flips_to_streak(3)"}
+      - {expr: "flips_to_streak(2)"}
+      - {expr: "flips_to_streak(1)"}
+      - {expr: "flips_to_streak(4)"}
+      - {expr: "flips_to_streak(5)"}
+      - {expr: "flips_to_streak(6)"}
+      - {expr: "flips_to_streak(7)"}
+      - {expr: "flips_to_streak(8)"}
+      - {expr: "flips_to_streak(9)"}
+      - {expr: "(flips_to_streak(3), flips_to_streak(3))"}
+  15:  # Average Roll: rolls >= 1; one roll (a float such as 2.0), long runs; a double-call case
+    cases:
+      - {expr: "average_roll(10)"}
+      - {expr: "average_roll(1)"}
+      - {expr: "average_roll(2)"}
+      - {expr: "average_roll(3)"}
+      - {expr: "average_roll(4)"}
+      - {expr: "average_roll(8)"}
+      - {expr: "average_roll(16)"}
+      - {expr: "average_roll(100)"}
+      - {expr: "(average_roll(5), average_roll(10))"}
+      - {expr: "average_roll(7)"}
+  18:  # Highest Twenty-Sided Roll: zero trials (0), one trial, a new high and a kept high; a double-call case
+    cases:
+      - {expr: "highest_roll(3)"}
+      - {expr: "highest_roll(10)"}
+      - {expr: "highest_roll(30)"}
+      - {expr: "highest_roll(1)"}
+      - {expr: "highest_roll(0)"}
+      - {expr: "highest_roll(2)"}
+      - {expr: "highest_roll(5)"}
+      - {expr: "highest_roll(100)"}
+      - {expr: "(highest_roll(3), highest_roll(3))"}
+      - {expr: "highest_roll(1000)"}
+  19:  # Multiples in a Random Range: n 1-20 (1 counts every draw, 20 only 20); zero trials; a discriminating double call
+    cases:
+      - {expr: "count_multiples(10, 4)"}
+      - {expr: "count_multiples(25, 5)"}
+      - {expr: "count_multiples(40, 3)"}
+      - {expr: "count_multiples(1, 4)"}
+      - {expr: "count_multiples(5, 1)"}
+      - {expr: "count_multiples(20, 20)"}
+      - {expr: "count_multiples(30, 2)"}
+      - {expr: "count_multiples(0, 7)"}
+      - {expr: "(count_multiples(10, 4), count_multiples(25, 5))"}
+      - {expr: "count_multiples(100, 7)"}
+  20:  # Random Password: length >= 0; zero (empty string), one, the alphabet's length and longer; a double-call case
+    cases:
+      - {expr: "random_password(6)"}
+      - {expr: "random_password(2)"}
+      - {expr: "random_password(0)"}
+      - {expr: "random_password(1)"}
+      - {expr: "random_password(3)"}
+      - {expr: "random_password(10)"}
+      - {expr: "random_password(20)"}
+      - {expr: "random_password(32)"}
+      - {expr: "(random_password(6), random_password(6))"}
+      - {expr: "random_password(50)"}
+try-its:
+  u08t01:   # Coin String (random-module): flips >= 1; seeds and flips vary (seed 4 recurs with other flips), one-flip cases with each outcome; a double-call case (a seed outside the function fails)
+    concept: random-module
+    cases:
+      - {expr: 'coin_string(4, 5)'}
+      - {expr: 'coin_string(4, 1)'}
+      - {expr: 'coin_string(1, 5)'}
+      - {expr: 'coin_string(2, 5)'}
+      - {expr: 'coin_string(5, 1)'}
+      - {expr: 'coin_string(7, 8)'}
+      - {expr: 'coin_string(10, 3)'}
+      - {expr: 'coin_string(4, 12)'}
+      - {expr: 'coin_string(3, 10)'}
+      - {expr: '(coin_string(42, 4), coin_string(42, 4))'}
+try-its-complete: true

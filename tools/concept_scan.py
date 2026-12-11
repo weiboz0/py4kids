@@ -564,7 +564,9 @@ def _is_verify_cell(path: Path, tags: object, judge_book: bool) -> bool:
 
 def entry_notebooks(entry_dir: Path, kind: str):
     if kind == "unit":
-        names = ["lesson.ipynb", "exercises.ipynb", "solutions.ipynb"]
+        # lesson-solutions.ipynb: the Try-its' solutions (plan tryit-001 A.6); their turtle
+        # assets (`assets/solutions_tryit_*.py`) come with every other asset below.
+        names = ["lesson.ipynb", "exercises.ipynb", "solutions.ipynb", "lesson-solutions.ipynb"]
     elif kind == "checkpoint":
         names = ["checkpoint.ipynb", "solutions.ipynb"]
     else:

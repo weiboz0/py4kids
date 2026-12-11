@@ -1,0 +1,549 @@
+# Unit 4 test cases (design 015 D1-D3; plan cases-003 Phase B).
+# Each entry: the declared givens in starter order and exactly 10 distinct cases; case 1 is the
+# worked sample. Cases cover every branch and every numeric boundary in the statement, inside each
+# exercise's stated domain (plan cases-003 companion section 4).
+complete: true
+exercises:
+  1:   # Training-Lap Counter: positive lap_goal (smallest goal 1)
+    given: [lap_goal]
+    cases:
+      - {lap_goal: 6}
+      - {lap_goal: 1}
+      - {lap_goal: 2}
+      - {lap_goal: 3}
+      - {lap_goal: 4}
+      - {lap_goal: 5}
+      - {lap_goal: 7}
+      - {lap_goal: 10}
+      - {lap_goal: 12}
+      - {lap_goal: 20}
+  2:   # Repair the Last Number: last >= 0 (0 prints a single line); observes the final i = last + 1
+    given: [last]
+    observe: i
+    cases:
+      - {last: 5}
+      - {last: 0}
+      - {last: 1}
+      - {last: 2}
+      - {last: 3}
+      - {last: 4}
+      - {last: 6}
+      - {last: 7}
+      - {last: 9}
+      - {last: 10}
+  3:   # Fundraiser Running Total: positive last_amount (smallest 1)
+    given: [last_amount]
+    cases:
+      - {last_amount: 12}
+      - {last_amount: 1}
+      - {last_amount: 2}
+      - {last_amount: 3}
+      - {last_amount: 4}
+      - {last_amount: 5}
+      - {last_amount: 10}
+      - {last_amount: 20}
+      - {last_amount: 50}
+      - {last_amount: 100}
+  4:   # Multiples-of-Four Count: positive last_turn; boundaries 3|4 (first marker) and 7|8, 12|13
+    given: [last_turn]
+    cases:
+      - {last_turn: 20}
+      - {last_turn: 1}
+      - {last_turn: 3}
+      - {last_turn: 4}
+      - {last_turn: 5}
+      - {last_turn: 7}
+      - {last_turn: 8}
+      - {last_turn: 12}
+      - {last_turn: 13}
+      - {last_turn: 40}
+  5:   # Factorial Machine: n exactly 1 through 10 (the whole domain)
+    given: [n]
+    cases:
+      - {n: 6}
+      - {n: 1}
+      - {n: 2}
+      - {n: 3}
+      - {n: 4}
+      - {n: 5}
+      - {n: 7}
+      - {n: 8}
+      - {n: 9}
+      - {n: 10}
+  6:   # Digit-Sum Scanner: positive n; one digit, 9|10 and 99|100 digit-count boundaries, inner zeros
+    given: [n]
+    cases:
+      - {n: 7314}
+      - {n: 1}
+      - {n: 9}
+      - {n: 10}
+      - {n: 99}
+      - {n: 100}
+      - {n: 505}
+      - {n: 12345}
+      - {n: 808080}
+      - {n: 9999}
+  7:   # Collatz Steps: positive n; 1 skips the loop (0 steps), powers of two never take the odd branch
+    given: [n]
+    cases:
+      - {n: 7}
+      - {n: 1}
+      - {n: 2}
+      - {n: 3}
+      - {n: 6}
+      - {n: 9}
+      - {n: 27}
+      - {n: 16}
+      - {n: 97}
+      - {n: 12}
+  8:   # Shared-Tile Size: positive a, b; a > b, a < b, a == b (loop skipped), 1 on either side
+    given: [a, b]
+    cases:
+      - {a: 84, b: 36}
+      - {a: 36, b: 84}
+      - {a: 5, b: 5}
+      - {a: 1, b: 7}
+      - {a: 7, b: 1}
+      - {a: 12, b: 18}
+      - {a: 17, b: 5}
+      - {a: 100, b: 75}
+      - {a: 48, b: 180}
+      - {a: 9, b: 6}
+  9:   # Score-Tier Census: positive last_score; tier boundaries 4|5 and 8|9, high tier counted past 9
+    given: [last_score]
+    cases:
+      - {last_score: 12}
+      - {last_score: 1}
+      - {last_score: 3}
+      - {last_score: 4}
+      - {last_score: 5}
+      - {last_score: 8}
+      - {last_score: 9}
+      - {last_score: 10}
+      - {last_score: 15}
+      - {last_score: 20}
+  10:   # Countdown Liftoff: start >= 1 (1 prints one count before Liftoff!)
+    given: [start]
+    cases:
+      - {start: 5}
+      - {start: 1}
+      - {start: 2}
+      - {start: 3}
+      - {start: 4}
+      - {start: 6}
+      - {start: 7}
+      - {start: 8}
+      - {start: 10}
+      - {start: 12}
+  11:   # Count the Digits: positive n; 9|10, 99|100 digit boundaries, inner and trailing zeros
+    given: [n]
+    cases:
+      - {n: 90210}
+      - {n: 1}
+      - {n: 9}
+      - {n: 10}
+      - {n: 99}
+      - {n: 100}
+      - {n: 12345}
+      - {n: 7}
+      - {n: 1000000}
+      - {n: 55555}
+  12:   # Reverse a Number: positive n whose last digit is not 0; one digit, inner zeros, palindromes
+    given: [n]
+    cases:
+      - {n: 3721}
+      - {n: 1}
+      - {n: 7}
+      - {n: 12}
+      - {n: 21}
+      - {n: 101}
+      - {n: 1234}
+      - {n: 98765}
+      - {n: 5551}
+      - {n: 1000001}
+  13:   # Palindrome Number: positive n; both sentences (palindrome / not), one digit, a trailing 0
+    given: [n]
+    cases:
+      - {n: 12321}
+      - {n: 1}
+      - {n: 7}
+      - {n: 11}
+      - {n: 12}
+      - {n: 121}
+      - {n: 123}
+      - {n: 1221}
+      - {n: 12345}
+      - {n: 10}
+  14:   # Doubling Past a Limit: value >= 1, limit >= 2 * value; limit exactly 2 * value (2 doublings) and just above
+    given: [value, limit]
+    cases:
+      - {value: 5, limit: 500}
+      - {value: 1, limit: 2}
+      - {value: 1, limit: 3}
+      - {value: 3, limit: 6}
+      - {value: 3, limit: 7}
+      - {value: 2, limit: 100}
+      - {value: 10, limit: 1000}
+      - {value: 7, limit: 50}
+      - {value: 4, limit: 64}
+      - {value: 1, limit: 1000}
+  15:   # Sum of Even Digits: positive n; no even digits, only even digits, 0 counts as even
+    given: [n]
+    cases:
+      - {n: 482615}
+      - {n: 1}
+      - {n: 2}
+      - {n: 13579}
+      - {n: 2468}
+      - {n: 8}
+      - {n: 10}
+      - {n: 200}
+      - {n: 9081726354}
+      - {n: 7}
+  16:   # Count the Odd Digits: positive n; no odd digits, only odd digits, zeros
+    given: [n]
+    cases:
+      - {n: 73185}
+      - {n: 1}
+      - {n: 2}
+      - {n: 13579}
+      - {n: 2468}
+      - {n: 10}
+      - {n: 9}
+      - {n: 111}
+      - {n: 90807}
+      - {n: 5}
+  17:   # Largest Digit: positive n; largest first, last, repeated, and a 0 digit
+    given: [n]
+    cases:
+      - {n: 58193}
+      - {n: 1}
+      - {n: 9}
+      - {n: 10}
+      - {n: 123}
+      - {n: 321}
+      - {n: 555}
+      - {n: 90}
+      - {n: 1000}
+      - {n: 4071}
+  18:   # Loop-Built Star Bar: n >= 1 (one star is the smallest bar)
+    given: [n]
+    cases:
+      - {n: 7}
+      - {n: 1}
+      - {n: 2}
+      - {n: 3}
+      - {n: 4}
+      - {n: 5}
+      - {n: 10}
+      - {n: 12}
+      - {n: 15}
+      - {n: 20}
+  19:   # First Square Over 300: 1 <= limit < 10000; square boundaries 99|100 and 323|324, top 9999
+    given: [limit]
+    cases:
+      - {limit: 300}
+      - {limit: 1}
+      - {limit: 5}
+      - {limit: 10}
+      - {limit: 99}
+      - {limit: 100}
+      - {limit: 324}
+      - {limit: 1000}
+      - {limit: 9800}
+      - {limit: 9999}
+  20:   # Fix the Infinite Loop: stop >= 1 (1 prints only 0)
+    given: [stop]
+    cases:
+      - {stop: 5}
+      - {stop: 1}
+      - {stop: 2}
+      - {stop: 3}
+      - {stop: 4}
+      - {stop: 6}
+      - {stop: 7}
+      - {stop: 8}
+      - {stop: 10}
+      - {stop: 12}
+  21:   # Fix the Missing Starting Value: last >= 1 (1 adds a single number)
+    given: [last]
+    cases:
+      - {last: 4}
+      - {last: 1}
+      - {last: 2}
+      - {last: 3}
+      - {last: 5}
+      - {last: 6}
+      - {last: 7}
+      - {last: 10}
+      - {last: 12}
+      - {last: 20}
+  22:   # Fix the Missing Colon: n >= 1 (1 prints a single line)
+    given: [n]
+    cases:
+      - {n: 3}
+      - {n: 1}
+      - {n: 2}
+      - {n: 4}
+      - {n: 5}
+      - {n: 6}
+      - {n: 7}
+      - {n: 8}
+      - {n: 10}
+      - {n: 12}
+  23:   # Fix the Unindented Body: last >= 1 (1 adds a single number)
+    given: [last]
+    cases:
+      - {last: 3}
+      - {last: 1}
+      - {last: 2}
+      - {last: 4}
+      - {last: 5}
+      - {last: 6}
+      - {last: 8}
+      - {last: 10}
+      - {last: 15}
+      - {last: 25}
+  24:   # Lucky Sevens: positive n; no sevens, only sevens, a single 7, zeros
+    given: [n]
+    cases:
+      - {n: 707172}
+      - {n: 7}
+      - {n: 1}
+      - {n: 77}
+      - {n: 70}
+      - {n: 17}
+      - {n: 123}
+      - {n: 7777}
+      - {n: 100007}
+      - {n: 98765}
+  25:   # Savings Streak: deposit >= 1, weeks >= 1 (one week adds only the first deposit)
+    given: [deposit, weeks]
+    cases:
+      - {deposit: 10, weeks: 8}
+      - {deposit: 1, weeks: 1}
+      - {deposit: 5, weeks: 1}
+      - {deposit: 10, weeks: 2}
+      - {deposit: 20, weeks: 3}
+      - {deposit: 1, weeks: 10}
+      - {deposit: 15, weeks: 4}
+      - {deposit: 100, weeks: 5}
+      - {deposit: 3, weeks: 12}
+      - {deposit: 25, weeks: 6}
+  26:   # Triangular Numbers: limit >= 2 (2 prints one term); 45|46 straddles a term, 46 and 50 are a boundary pair
+    given: [limit]
+    cases:
+      - {limit: 50}
+      - {limit: 2}
+      - {limit: 4}
+      - {limit: 7}
+      - {limit: 11}
+      - {limit: 16}
+      - {limit: 22}
+      - {limit: 45}
+      - {limit: 46}
+      - {limit: 100}
+  27:   # Decimal to Binary: positive n; 1, powers of two and their neighbours
+    given: [n]
+    cases:
+      - {n: 37}
+      - {n: 1}
+      - {n: 2}
+      - {n: 3}
+      - {n: 8}
+      - {n: 10}
+      - {n: 15}
+      - {n: 16}
+      - {n: 255}
+      - {n: 1000}
+  28:   # Guessing Robot: secret 1-100 other than 50; both ends, both narrowing branches, next to 50
+    given: [secret]
+    cases:
+      - {secret: 42}
+      - {secret: 1}
+      - {secret: 100}
+      - {secret: 25}
+      - {secret: 75}
+      - {secret: 49}
+      - {secret: 51}
+      - {secret: 13}
+      - {secret: 88}
+      - {secret: 99}
+  29:   # Countdown Bars: start >= 1 (1 prints one row)
+    given: [start]
+    cases:
+      - {start: 4}
+      - {start: 1}
+      - {start: 2}
+      - {start: 3}
+      - {start: 5}
+      - {start: 6}
+      - {start: 7}
+      - {start: 8}
+      - {start: 10}
+      - {start: 12}
+  30:   # Remainder GCD: positive a, b; a < b (first remainder swaps), a == b, 1, coprime, multiples
+    given: [a, b]
+    cases:
+      - {a: 252, b: 105}
+      - {a: 105, b: 252}
+      - {a: 7, b: 7}
+      - {a: 1, b: 9}
+      - {a: 9, b: 1}
+      - {a: 17, b: 5}
+      - {a: 48, b: 18}
+      - {a: 100, b: 75}
+      - {a: 13, b: 26}
+      - {a: 81, b: 27}
+  31:   # Probe Mission 19: positive n; 1 breaks at once (0 steps), even and odd updates
+    given: [n]
+    cases:
+      - {n: 19}
+      - {n: 1}
+      - {n: 2}
+      - {n: 3}
+      - {n: 6}
+      - {n: 7}
+      - {n: 9}
+      - {n: 27}
+      - {n: 97}
+      - {n: 12}
+  32:   # Collatz Peak: positive n; 1 skips the loop, powers of two keep the start as the peak
+    given: [n]
+    cases:
+      - {n: 15}
+      - {n: 1}
+      - {n: 2}
+      - {n: 3}
+      - {n: 7}
+      - {n: 8}
+      - {n: 16}
+      - {n: 27}
+      - {n: 9}
+      - {n: 12}
+  33:   # Powers of Two: count 1 through 16 (1 prints only 2^0; 16 is the top)
+    given: [count]
+    cases:
+      - {count: 8}
+      - {count: 1}
+      - {count: 2}
+      - {count: 3}
+      - {count: 4}
+      - {count: 5}
+      - {count: 6}
+      - {count: 10}
+      - {count: 12}
+      - {count: 16}
+  34:   # Count the Steps: positive a, b; a > b, a < b, a == b (no subtraction steps), 1, coprime
+    given: [a, b]
+    cases:
+      - {a: 270, b: 192}
+      - {a: 192, b: 270}
+      - {a: 6, b: 6}
+      - {a: 1, b: 8}
+      - {a: 8, b: 1}
+      - {a: 17, b: 5}
+      - {a: 48, b: 18}
+      - {a: 100, b: 75}
+      - {a: 13, b: 26}
+      - {a: 81, b: 27}
+try-its:
+  u04t01:   # Row Labels (while-loop): rows >= 1; smallest value 1
+    concept: while-loop
+    given: [rows]
+    cases:
+      - {rows: 3}
+      - {rows: 1}
+      - {rows: 2}
+      - {rows: 4}
+      - {rows: 5}
+      - {rows: 6}
+      - {rows: 7}
+      - {rows: 8}
+      - {rows: 10}
+      - {rows: 12}
+  u04t02:   # Pages Read (loop-counter): 1 <= first_page <= last_page; equal pages, adjacent pages
+    concept: loop-counter
+    given: [first_page, last_page]
+    cases:
+      - {first_page: 5, last_page: 8}
+      - {first_page: 1, last_page: 1}
+      - {first_page: 1, last_page: 2}
+      - {first_page: 3, last_page: 3}
+      - {first_page: 10, last_page: 20}
+      - {first_page: 1, last_page: 10}
+      - {first_page: 7, last_page: 9}
+      - {first_page: 50, last_page: 99}
+      - {first_page: 2, last_page: 30}
+      - {first_page: 100, last_page: 101}
+  u04t03:   # Square Tiles (running-total): 1 <= first <= last <= 50; first == last at both ends, adjacent at both ends, full range
+    concept: running-total
+    given: [first, last]
+    cases:
+      - {first: 2, last: 4}
+      - {first: 1, last: 1}
+      - {first: 50, last: 50}
+      - {first: 1, last: 2}
+      - {first: 49, last: 50}
+      - {first: 1, last: 50}
+      - {first: 3, last: 3}
+      - {first: 5, last: 9}
+      - {first: 10, last: 20}
+      - {first: 1, last: 10}
+  u04t04:   # Doubling Cells (accumulator): hours 0..20; zero hours (no pass), ends 0 and 20
+    concept: accumulator
+    given: [hours]
+    cases:
+      - {hours: 3}
+      - {hours: 0}
+      - {hours: 1}
+      - {hours: 2}
+      - {hours: 4}
+      - {hours: 5}
+      - {hours: 8}
+      - {hours: 10}
+      - {hours: 16}
+      - {hours: 20}
+  u04t05:   # Odd Numbers in a Range (count-by-condition): 0 <= first <= last; single even, single odd, zero, even and odd ends
+    concept: count-by-condition
+    given: [first, last]
+    cases:
+      - {first: 1, last: 10}
+      - {first: 0, last: 0}
+      - {first: 1, last: 1}
+      - {first: 2, last: 2}
+      - {first: 0, last: 1}
+      - {first: 2, last: 9}
+      - {first: 3, last: 3}
+      - {first: 4, last: 7}
+      - {first: 10, last: 30}
+      - {first: 5, last: 15}
+  u04t06:   # Savings Jar (sentinel-loop): goal, weekly >= 1; exact multiple, overshoot, weekly above the goal
+    concept: sentinel-loop
+    given: [goal, weekly]
+    cases:
+      - {goal: 20, weekly: 6}
+      - {goal: 12, weekly: 4}
+      - {goal: 1, weekly: 1}
+      - {goal: 5, weekly: 10}
+      - {goal: 10, weekly: 10}
+      - {goal: 100, weekly: 7}
+      - {goal: 11, weekly: 5}
+      - {goal: 2, weekly: 1}
+      - {goal: 50, weekly: 25}
+      - {goal: 30, weekly: 4}
+  u04t07:   # First Shared Multiple (break-statement): a, b in 1..12; both 1, equal, one divides the other, coprime
+    concept: break-statement
+    given: [a, b]
+    cases:
+      - {a: 4, b: 6}
+      - {a: 1, b: 1}
+      - {a: 2, b: 3}
+      - {a: 5, b: 5}
+      - {a: 3, b: 9}
+      - {a: 12, b: 11}
+      - {a: 8, b: 12}
+      - {a: 1, b: 7}
+      - {a: 6, b: 1}
+      - {a: 10, b: 4}
+try-its-complete: true

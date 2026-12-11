@@ -10,7 +10,7 @@
  * - `whitespace: 'exact'`: line endings fold to `\n` and trailing whitespace is stripped from each
  *   line; tabs, leading indentation and inner runs are kept.
  * - Both drop leading and trailing blank lines.
- * - `whitespace: 'lines'` (schema 2.3.0; plan acsl-cases-001): the contest judge's line rule,
+ * - `whitespace: 'lines'` (schema 3.1.0; plan acsl-cases-001): the contest judge's line rule,
  *   `tools/judge.py` `_output_lines` exactly: Python's `str.splitlines()` (every separator it
  *   knows), `str.rstrip()` per line, trailing empty lines dropped and leading ones kept.
  *   `splitLines` and `TRAILING` port Python's separator and whitespace sets (JavaScript's own

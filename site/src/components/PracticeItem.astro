@@ -20,12 +20,15 @@ import { READ_ONLY_LINE, REPORT_LABEL } from '../lib/entry';
 
 interface Props {
   item: PracticeItem;
-  /** The heading level: 2 on the practice page, 3 under a mock test's day heading. */
-  level?: 2 | 3;
+  /**
+   * The heading level: 2 on the practice page, 3 under a mock test's day heading, 4 for an
+   * in-class Try-it inside its concept card (plan tryit-001 C.1).
+   */
+  level?: 2 | 3 | 4;
 }
 
 const { item, level = 2 } = Astro.props;
-const Heading = level === 3 ? 'h3' : 'h2';
+const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
 ---
 <section
   class="practice-item"

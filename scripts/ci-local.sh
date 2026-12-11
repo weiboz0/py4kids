@@ -111,12 +111,20 @@ for book in catalog["books"]:
         rnd = book.get("aio_round")
         if not isinstance(rnd, int) or isinstance(rnd, bool) or rnd < 1:
             sys.exit(f"FAIL: book {book['id']!r}: an aio book requires a positive integer aio_round")
-        forbidden = [flag for flag in ("judge", "patterns", "acsl", "labs", "teaching_markers", "test_cases") if flag in book]
+        forbidden = [flag for flag in ("judge", "patterns", "acsl", "labs", "teaching_markers", "test_cases", "try_its_complete") if flag in book]
         if forbidden:
             sys.exit(f"FAIL: book {book['id']!r}: flags not allowed on an aio book: {', '.join(forbidden)}")
     elif "aio_round" in book:
         sys.exit(f"FAIL: book {book['id']!r}: aio_round is allowed only on a content_model: aio book")
-    flags = [flag for flag in ("publication", "judge", "patterns", "acsl", "site", "labs", "teaching_markers", "test_cases") if book.get(flag) is True]
+    # try_its_complete (plan tryit-004 Phase 0.2): book-wide Try-it completeness, a boolean that
+    # needs both the test_cases and teaching_markers flags (a quoted "true" must not disable it).
+    if "try_its_complete" in book:
+        if not isinstance(book["try_its_complete"], bool):
+            sys.exit(f"FAIL: book {book['id']!r}: try_its_complete must be a boolean")
+        if book["try_its_complete"] and not (book.get("test_cases") is True
+                                             and book.get("teaching_markers") is True):
+            sys.exit(f"FAIL: book {book['id']!r}: try_its_complete requires test_cases and teaching_markers")
+    flags = [flag for flag in ("publication", "judge", "patterns", "acsl", "site", "labs", "teaching_markers", "test_cases", "try_its_complete") if book.get(flag) is True]
     print(book["id"], *flags)
 PY
 )"

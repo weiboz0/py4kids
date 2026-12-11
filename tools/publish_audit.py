@@ -1,6 +1,7 @@
 """Audit generated publication projects against notebook sources and rendered PDFs."""
 from __future__ import annotations
 
+import io
 import json
 import re
 import subprocess
@@ -26,6 +27,9 @@ from tools.publish import (
     ITEM,
     NOTICE,
     STDIN_NOTE,
+    TRYIT_RECORD,
+    TRYIT_SOLUTION_RECORD,
+    TRYIT_STARTER_KIND,
     answer_chapter_heading,
     challenge_solution_assets,
     code_block,
@@ -52,6 +56,7 @@ from tools.publish import (
     tryit_run_asset,
     unit_challenges,
 )
+from tools.tryits import LESSON_SOLUTIONS, RUN_ASSET, asset_path, lesson_tryits, solution_groups
 from tools.turtle_real import real_programs
 
 # The ban lists live in tools.books (INDEPENDENCE_BANS, STUDENT_BANS, ANSWER_BANS), where
@@ -345,6 +350,48 @@ def printed_code(qmd: str) -> list[tuple]:
     return result
 
 
+def tryit_box_spans(qmd: str) -> list[tuple[int, int]]:
+    """Each `::: {.tryitbox}` panel's span (to its own closing fence: nested panels close first)."""
+    out = []
+    for match in re.finditer(r'(?m)^::: \{\.tryitbox\}\n', qmd):
+        depth = 1
+        for line in re.finditer(r'(?m)^:::(.*)$', qmd[match.end():]):
+            depth += 1 if line[1].strip() else -1
+            if depth == 0:
+                out.append((match.start(), match.end() + line.end()))
+                break
+    return out
+
+
+def without_own_starter(qmd: str, title: str, starter_source: str) -> str:
+    """The chapter text less the Try-it's own starter block, as the publisher prints it in its own box
+    (`tools.publish.tryit_box`: the box headed `**Try it: <title>**`, the starter's `code_block` the last
+    part before any solution panel). Only that one exact rendered block is removed; everything else
+    (prose, the statement and any fence in it, every other box) stays, for the comment guard."""
+    heading = f'**Try it: {title}**'
+    rendered = code_block(starter_source).rstrip()
+    for start, end in tryit_box_spans(qmd):
+        box = qmd[start:end]
+        if box.split('\n', 2)[1:2] != [heading]:
+            continue
+        cut = box.rfind('\n\n' + rendered + '\n')
+        if cut < 0:
+            return qmd
+        kept = box[:cut] + box[cut + len(rendered) + 2:]
+        return qmd[:start] + kept + qmd[end:]
+    return qmd
+
+
+def comment_texts(source: str) -> list[str]:
+    """Each comment's text, stripped of `#` and whitespace, non-empty; none for untokenizable code."""
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
+    except (tokenize.TokenError, SyntaxError):
+        return []
+    texts = (token.string.lstrip('#').strip() for token in tokens if token.type == tokenize.COMMENT)
+    return [text for text in texts if text]
+
+
 def _tokenize_if_complete(source: str) -> tuple:
     try:
         return code_tokens(source)
@@ -362,11 +409,14 @@ def leak_findings(root: Path, book_id: str, chapters: list[dict], project: Path,
     kind and id (e.g. `unit unit-01-x`), so a body-scan leak points at the chapter that holds it.
     """
     located = []  # (where, printed code blocks) per scanned chapter, in chapter order
+    located_text = []  # (where, the whole printed chapter text), for the Try-it comment guard
     for chapter in chapters:
         if chapter['kind'] not in kinds:
             continue
         where = 'answers' if chapter['kind'] == 'answers' else f"{chapter['kind']} {chapter['id']}"
-        located.append((where, printed_code((project / chapter['file']).read_text(encoding='utf-8'))))
+        qmd = (project / chapter['file']).read_text(encoding='utf-8')
+        located.append((where, printed_code(qmd)))
+        located_text.append((where, qmd))
     findings = []
     for id_, entry in entries(book_path(root, book_id), 'student'):
         kind = id_.split('-', 1)[0]
@@ -395,6 +445,28 @@ def leak_findings(root: Path, book_id: str, chapters: list[dict], project: Path,
                     findings.append(f"FAIL: {edition}: {where}: solution leak from {id_} {section['heading']}")
         if kind != 'unit':
             continue
+        # A Try-it's solution (its lesson-solutions.ipynb cell and any solutions_tryit_<id>.py asset)
+        # prints in no student-family edition (plan tryit-001 Phase D). A solution CELL whose tokens
+        # equal its own starter's is public code plus comments: it alone is left out of the token
+        # comparison (an asset stream is always compared), and its comments are guarded instead,
+        # against the whole printed chapter text less the starter in its own box (plan tryit-002 Phase 0.3).
+        tryit_sources = tryit_solution_sources(entry)
+        starters = tryit_starter_streams(entry) if tryit_sources else {}
+        titles = _lesson_titles(entry) if tryit_sources else {}
+        starter_sources = _lesson_starters(entry) if tryit_sources else {}
+        for tryit_id, sources in tryit_sources.items():
+            starter = starters.get(tryit_id, ())
+            compared = [stream for origin, stream in sources
+                        if not (origin == 'cell' and stream and stream == starter)]
+            comments = tryit_skipped_comments(entry, tryit_id, starter) if len(compared) < len(sources) else []
+            leaked = [where for where, blocks in located if any(solution_leak(block, compared) for block in blocks)]
+            if comments:
+                leaked += [where for where, text in located_text
+                           if any(comment in without_own_starter(text, titles.get(tryit_id, ''),
+                                                                   starter_sources.get(tryit_id, ''))
+                                  for comment in comments)]
+            for where in dict.fromkeys(leaked):
+                findings.append(f'FAIL: {edition}: {where}: solution leak from {id_} Try-it {tryit_id}')
         # Unnumbered challenges print no answer in any student-family edition (plan 098 A3).
         for challenge in unit_challenges(solutions.cells)[1]:
             number = challenge['number']
@@ -405,6 +477,90 @@ def leak_findings(root: Path, book_id: str, chapters: list[dict], project: Path,
             for where in dict.fromkeys(where for where, blocks in located
                                        if any(solution_leak(block, sources) for block in blocks)):
                 findings.append(f'FAIL: {edition}: {where}: solution leak from {id_} Challenge {number}')
+    return findings
+
+
+def tryit_solution_sources(entry: Path) -> dict[str, list[tuple[str, tuple]]]:
+    """Each Try-it's hidden solution code (`lesson-solutions.ipynb`), as `(origin, token stream)`
+    pairs: its solution cell (`'cell'`) and, for a turtle Try-it, its
+    `assets/solutions_tryit_<id>.py` (`'asset'`)."""
+    path = entry / LESSON_SOLUTIONS
+    if not path.is_file():
+        return {}
+    groups, _ = solution_groups(notebook(path, 'teacher').cells)
+    out = {}
+    for group in groups:
+        if group.id is None:
+            continue
+        sources = [('cell', _tokenize_if_complete(cell.source)) for cell in group.code]
+        if any(RUN_ASSET.search(cell.source) for cell in group.code):
+            asset = asset_path(entry, group.id)
+            if asset.is_file():
+                sources.append(('asset', _tokenize_if_complete(asset.read_text(encoding='utf-8'))))
+        out[group.id] = sources
+    return out
+
+
+def _lesson_starters(entry: Path) -> dict[str, str]:
+    found, _ = lesson_tryits(notebook(entry / 'lesson.ipynb', 'student').cells)
+    return {t.id: t.starter.source for t in found if t.starter is not None}
+
+
+def _lesson_titles(entry: Path) -> dict[str, str]:
+    found, _ = lesson_tryits(notebook(entry / 'lesson.ipynb', 'student').cells)
+    return {t.id: t.title for t in found}
+
+
+def tryit_starter_streams(entry: Path) -> dict[str, tuple]:
+    """Each lesson Try-it's starter as a token stream (`()` when empty or untokenizable)."""
+    return {tryit_id: _tokenize_if_complete(source) for tryit_id, source in _lesson_starters(entry).items()}
+
+
+def tryit_skipped_comments(entry: Path, tryit_id: str, starter: tuple) -> list[str]:
+    """The comments of a Try-it's solution cells that equal its own non-empty starter stream, less
+    the starter's own comments (which print in its box by design)."""
+    if not starter:
+        return []
+    path = entry / LESSON_SOLUTIONS
+    groups, _ = solution_groups(notebook(path, 'teacher').cells)
+    public = set(comment_texts(_lesson_starters(entry).get(tryit_id, '')))
+    out = []
+    for group in groups:
+        if group.id != tryit_id:
+            continue
+        for cell in group.code:
+            if _tokenize_if_complete(cell.source) == starter:
+                out += [text for text in comment_texts(cell.source) if text not in public]
+    return list(dict.fromkeys(out))
+
+
+def lesson_tryit_ids(entry: Path) -> tuple[list[str], set[str], set[str]]:
+    """The lesson's Try-it ids in order, their starter cell ids and their statement cell ids."""
+    found, _ = lesson_tryits(notebook(entry / 'lesson.ipynb', 'student').cells)
+    return ([t.id for t in found], {t.starter.id for t in found if t.starter is not None},
+            {t.id for t in found})
+
+
+def tryit_findings(id_: str, qmd: str, inventory: list[dict], entry: Path, edition: str) -> list[str]:
+    """A unit chapter prints each lesson Try-it once, boxed, in lesson order (inventory `tryit:<id>`
+    records, `::: {.tryitbox}` panels); the Teacher's Edition adds exactly one solution box per Try-it
+    (`tryit-solution:<id>`, `::: {.tryitsolution}`) and no other edition any (plan tryit-001 Phase D)."""
+    findings = []
+    ids, _, _ = lesson_tryit_ids(entry)
+    recorded = [r['id'].removeprefix(TRYIT_RECORD) for r in inventory if r['id'].startswith(TRYIT_RECORD)]
+    solved = [r['id'].removeprefix(TRYIT_SOLUTION_RECORD) for r in inventory
+              if r['id'].startswith(TRYIT_SOLUTION_RECORD)]
+    if recorded != ids:
+        findings.append(f'FAIL: {edition}: {id_}: Try-it inventory {recorded} differs from the lesson {ids}')
+    if solved != (ids if edition == 'teacher' else []):
+        findings.append(f'FAIL: {edition}: {id_}: Try-it solution inventory {solved}')
+    lesson = re.split(r'(?m)^## Exercises\n', qmd, maxsplit=1)[0]
+    if lesson.count('::: {.tryitbox}') != len(ids) or qmd.count('::: {.tryitbox}') != len(ids):
+        findings.append(f'FAIL: {edition}: {id_}: expected {len(ids)} Try-it boxes in the lesson, '
+                        f"got {qmd.count('::: {.tryitbox}')}")
+    solutions = qmd.count('::: {.tryitsolution}')
+    if solutions != (len(ids) if edition == 'teacher' else 0):
+        findings.append(f'FAIL: {edition}: {id_}: {solutions} Try-it solution boxes')
     return findings
 
 
@@ -503,7 +659,8 @@ def _turtle_drawing_findings(entry: Path, qmd: str, edition: str,
         return []
     findings = []
     lesson = notebook(entry / 'lesson.ipynb', 'student')
-    tryits = [cell for cell in lesson.cells if cell.cell_type == 'code'
+    _, starters, _ = lesson_tryit_ids(entry)  # D4 Try-it starters print in their box, never routed
+    tryits = [cell for cell in lesson.cells if cell.cell_type == 'code' and cell.id not in starters
               and _expected_lesson_kind(cell) == 'tryit+figure']
     lesson_qmd = qmd.rsplit('## Exercises', 1)[0]
     for cell in tryits:
@@ -519,7 +676,8 @@ def _turtle_drawing_findings(entry: Path, qmd: str, edition: str,
     run_tryits = [(cell, _expected_lesson_kind(cell),
                    tryit_run_asset(cell, cells[index + 1] if index + 1 < len(cells) else None, entry))
                   for index, cell in enumerate(cells)
-                  if cell.cell_type == 'code' and _expected_lesson_kind(cell) in ('tryit-stdin', 'tryit')]
+                  if cell.cell_type == 'code' and cell.id not in starters
+                  and _expected_lesson_kind(cell) in ('tryit-stdin', 'tryit')]
     expected_notes = sum(kind == 'tryit-stdin' and run_asset is None for _, kind, run_asset in run_tryits)
     if lesson_qmd.count(STDIN_NOTE) != expected_notes:
         findings.append(f'FAIL: {edition}: {entry.name}: expected {expected_notes} stdin try-it notes, '
@@ -567,7 +725,8 @@ def _notice_count(cells):
 def _expected_notices(entry: Path) -> int:
     lesson = notebook(entry / 'lesson.ipynb', 'student')
     exercise = notebook(entry / 'exercises.ipynb', 'student')
-    count = _notice_count(lesson.cells)
+    _, _, statements = lesson_tryit_ids(entry)  # a Try-it statement prints in its box, unpanelled
+    count = _notice_count([cell for cell in lesson.cells if cell.id not in statements])
     preface, groups = item_groups(exercise.cells, 'Exercise')
     lead_in, challenges = unit_challenges(exercise.cells)
     count += _notice_count(preface) + _notice_count(lead_in)
@@ -955,8 +1114,9 @@ def audit(root: Path, book_id: str) -> list[str]:
     for id_, entry in entries(book, 'student'):
         if not id_.startswith('unit-'):
             continue
+        _, starters, _ = lesson_tryit_ids(entry)
         for c in notebook(entry / 'lesson.ipynb', 'student').cells:
-            if c.cell_type != 'code':
+            if c.cell_type != 'code' or c.id in starters:
                 continue
             tags = c.metadata.get('tags', [])
             for tag, ids in source_tags.items():
@@ -1109,10 +1269,13 @@ def _audit_edition(root: Path, book_id: str, book: Path, edition: str, edition_p
         lesson_ids = ({c.id for c in notebook(entry / 'lesson.ipynb', 'student').cells}
                       if kind == 'unit' else set())
         item_kinds = starter_kinds(entry, kind, edition)
-        expected_codes = [(c.id, _expected_lesson_kind(c) if c.id in lesson_ids
+        tryit_starters = lesson_tryit_ids(entry)[1] if kind == 'unit' else set()
+        expected_codes = [(c.id, TRYIT_STARTER_KIND if c.id in tryit_starters
+                           else _expected_lesson_kind(c) if c.id in lesson_ids
                            else item_kinds.get(c.id, ('starter', ''))[0])
                           for c in cells if c.cell_type == 'code']
-        actual_codes = [(x['id'], x['kind']) for x in chapter['inventory'] if not x['id'].startswith(('asset:', 'data:'))]
+        actual_codes = [(x['id'], x['kind']) for x in chapter['inventory']
+                        if not x['id'].startswith(('asset:', 'data:', TRYIT_RECORD, TRYIT_SOLUTION_RECORD))]
         if actual_codes != expected_codes or len({cell_id for cell_id, _ in actual_codes}) != len(actual_codes):
             findings.append(f'FAIL: {edition}: {id_}: typed code inventory')
         source = entry / ('exercises.ipynb' if kind == 'unit' else 'checkpoint.ipynb' if kind == 'checkpoint' else 'brief.ipynb')
@@ -1126,6 +1289,7 @@ def _audit_edition(root: Path, book_id: str, book: Path, edition: str, edition_p
             findings.append(f'FAIL: {edition}: {id_}: rendered item titles')
         if kind == 'unit':
             findings.extend(notice_count_findings(id_, qmd, entry, edition))
+            findings.extend(tryit_findings(id_, qmd, chapter['inventory'], entry, edition))
         if kind == 'unit':
             findings.extend(f'FAIL: {edition}: {finding.removeprefix("FAIL: ")}'
                             for finding in panel_findings(id_, qmd, config.lesson_heading))

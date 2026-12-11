@@ -1,6 +1,6 @@
 /**
  * Types for the plan-101 site bundle, hand-written to
- * `tools/export/schema/bundle.schema.json` (schema_version 2.3.0; design 012 D3, D11).
+ * `tools/export/schema/bundle.schema.json` (schema_version 3.1.0; design 012 D3, D11).
  *
  * The schema is the authority: the loader validates every file against it with Ajv, and
  * `site/test/schema-keys.test.ts` proves every key the site's code reads is declared there.
@@ -25,7 +25,7 @@ export interface AnswerFormat {
   /** Typed form -> canonical form, applied after whitespace and case (plan 102 Phase 0). */
   aliases?: Record<string, string>;
   /**
-   * `collapse` when absent (plan 102 Phase 0). `lines` (schema 2.3.0; plan acsl-cases-001) is the
+   * `collapse` when absent (plan 102 Phase 0). `lines` (schema 3.1.0; plan acsl-cases-001) is the
    * contest judge's line rule (`tools/judge.py` `_output_lines`), a `stdin-cases` check's format.
    */
   whitespace?: 'collapse' | 'exact' | 'lines';
@@ -58,7 +58,12 @@ export type CodeBlockType =
   | 'starter';
 /** An answer unit shown collapsed behind its `summary` (aio books). */
 export type RevealBlockType = 'answer-reveal';
-export type BlockType = ProseBlockType | CodeBlockType | RevealBlockType;
+/**
+ * An in-class Try-it in the lesson (schema 3.0.0; design 015 D4): `md` its statement, `code` its
+ * starter. Its key is its item's key plus `#panel`; the item (`kind: 'try-it'`) names it in `block`.
+ */
+export type TryitPanelBlockType = 'tryit-panel';
+export type BlockType = ProseBlockType | CodeBlockType | RevealBlockType | TryitPanelBlockType;
 
 export interface Block {
   key: Key;
@@ -117,7 +122,7 @@ export interface CheckFixtures extends CheckBase {
   cpu_ms: number;
 }
 
-/** The `stdin-cases` format: exactly this (schema 2.3.0). */
+/** The `stdin-cases` format: exactly this (schema 3.1.0). */
 export interface LinesFormat {
   case: 'sensitive';
   whitespace: 'lines';
@@ -125,7 +130,7 @@ export interface LinesFormat {
 }
 
 /**
- * A converted contest program (schema 2.3.0; plan acsl-cases-001): judged on its ten fixture
+ * A converted contest program (schema 3.1.0; plan acsl-cases-001): judged on its ten fixture
  * cases as design 015 hashed cases. The cases are the item's top-level `cases` (stdin form); no
  * expected output or fixture file ships, so the check holds only the comparison and the budget.
  */
@@ -180,7 +185,8 @@ export type Check =
   | CheckPredict
   | CheckSelf;
 
-export type ItemKind = 'unit' | 'challenge' | 'checkpoint' | 'project' | 'practice' | 'mocktest';
+/** `try-it`: an in-class Try-it of a unit's lesson (schema 3.0.0), after the unit's exercises. */
+export type ItemKind = 'unit' | 'challenge' | 'checkpoint' | 'project' | 'practice' | 'mocktest' | 'try-it';
 export type PracticeSet = 'A' | 'B' | 'C';
 export type Difficulty = 'intro' | 'core' | 'advanced';
 
@@ -262,6 +268,8 @@ export interface Item {
   given?: Given;
   /** The item's 10 test cases (schema 2.2.0); when present they are the item's check. */
   cases?: Case[];
+  /** A Try-it's lesson panel block (schema 3.0.0): its key plus `#panel`; only on `try-it`. */
+  block?: Key;
 }
 
 export interface PredictCard {
@@ -312,7 +320,7 @@ export interface GlossaryTerm {
 export type PdfEdition = 'student-print' | 'student' | 'answer-key' | 'teacher';
 
 export interface BookFile {
-  schema_version: '2.3.0';
+  schema_version: '3.1.0';
   book: {
     id: string;
     title: string;
@@ -366,7 +374,7 @@ export interface EntryConcepts {
 }
 
 export interface EntryFile {
-  schema_version: '2.3.0';
+  schema_version: '3.1.0';
   entry: { id: EntryId; kind: EntryKind; title: string; concepts?: EntryConcepts };
   lesson: Lesson | null;
   intro: SideBlock[];

@@ -1,0 +1,486 @@
+# Unit 10 test cases (design 015 D1-D3; plan cases-004 Phase B).
+# Every entry is the expression form: each case is an `expr` (with a `setup` that binds the list
+# it observes) evaluated after the student's code; its value and the stdout it prints are checked.
+# Exactly 10 distinct cases per entry; case 1 is the worked sample's first call.
+# Every function that must build a new list has a case observing `(f(x), x)` on an input a wrong
+# in-place version would change; Ex 16 and 24 change their list on purpose and are observed the
+# same way, with one `f(x) is x` case. Exercises 4, 10, 14, 36 and 37 are self-check items.
+complete: true
+exercises:
+  1:   # Score Snapshot: nonempty; one item, negatives, a zero total; one case observes the list is unchanged
+    cases:
+      - {expr: "score_snapshot([6, 9, 4])"}
+      - {expr: "score_snapshot([12])"}
+      - {expr: "score_snapshot([-2, 5, 1, 3])"}
+      - {expr: "score_snapshot([0])"}
+      - {expr: "score_snapshot([1, 1, 1, 1])"}
+      - {expr: "score_snapshot([100, -100])"}
+      - {expr: "score_snapshot([5, 5])"}
+      - {expr: "score_snapshot([2, 4, 6, 8, 10])"}
+      - {expr: "score_snapshot([-3])"}
+      - {setup: "s = [7, 0, 0]", expr: "(score_snapshot(s), s)"}
+  2:   # Scale Every Score: empty, one item, factors 0, 1, negative and decimal; two cases observe the list is unchanged
+    cases:
+      - {expr: "scaled_scores([3, 7, 2], 4)"}
+      - {expr: "scaled_scores([-2, 5, 0], 3)"}
+      - {expr: "scaled_scores([], 9)"}
+      - {expr: "scaled_scores([1], 0)"}
+      - {expr: "scaled_scores([2, 4], -1)"}
+      - {expr: "scaled_scores([1, 2, 3], 1)"}
+      - {expr: "scaled_scores([10], 0.5)"}
+      - {expr: "scaled_scores([5, 5, 5], 2)"}
+      - {setup: "s = [1, 2]", expr: "(scaled_scores(s, 3), s)"}
+      - {setup: "s = [4, -6, 0]", expr: "(scaled_scores(s, -2), s)"}
+  3:   # Round-to-Round Changes: nonempty; one item (empty result), no change, rises and falls; one case observes the list is unchanged
+    cases:
+      - {expr: "round_changes([5, 9, 8, 14])"}
+      - {expr: "round_changes([20, 15, 10])"}
+      - {expr: "round_changes([7])"}
+      - {expr: "round_changes([1, 1])"}
+      - {expr: "round_changes([0, 10])"}
+      - {expr: "round_changes([3, 3, 3])"}
+      - {expr: "round_changes([-5, 5, -5])"}
+      - {expr: "round_changes([100, 0])"}
+      - {expr: "round_changes([2, 9])"}
+      - {setup: "s = [1, 2, 4, 8, 16]", expr: "(round_changes(s), s)"}
+  5:   # Winning Position: nonempty; one item, largest first, middle and last, ties keep the earliest, negatives
+    cases:
+      - {expr: "position_of_largest([14, 22, 17])"}
+      - {expr: "position_of_largest([-8, -3, -10])"}
+      - {expr: "position_of_largest([9, 12, 12, 4])"}
+      - {expr: "position_of_largest([5])"}
+      - {expr: "position_of_largest([1, 2, 3])"}
+      - {expr: "position_of_largest([3, 2, 1])"}
+      - {expr: "position_of_largest([4, 4, 4])"}
+      - {expr: "position_of_largest([0, -1])"}
+      - {expr: "position_of_largest([-1, 0])"}
+      - {expr: "position_of_largest([7, 1, 7])"}
+  6:   # Progress Totals: empty, one item, zeros, negatives; one case observes the list is unchanged
+    cases:
+      - {expr: "progress_totals([4, 6, 3])"}
+      - {expr: "progress_totals([10, 0, 5, 2])"}
+      - {expr: "progress_totals([])"}
+      - {expr: "progress_totals([1])"}
+      - {expr: "progress_totals([0, 0])"}
+      - {expr: "progress_totals([-2, 5])"}
+      - {expr: "progress_totals([1, 1, 1, 1])"}
+      - {expr: "progress_totals([100])"}
+      - {expr: "progress_totals([3, -3, 3])"}
+      - {setup: "p = [7, 8]", expr: "(progress_totals(p), p)"}
+  7:   # Above the Team Average: nonempty; all equal and one item (empty result), a decimal average, strictly greater; one case observes the list is unchanged
+    cases:
+      - {expr: "above_average([9, 15, 12, 20])"}
+      - {expr: "above_average([4, 4, 4])"}
+      - {expr: "above_average([-6, -2, -4])"}
+      - {expr: "above_average([5])"}
+      - {expr: "above_average([1, 2])"}
+      - {expr: "above_average([1, 2, 3])"}
+      - {expr: "above_average([0, 0, 10])"}
+      - {expr: "above_average([2.5, 3.5])"}
+      - {expr: "above_average([1, 1, 1, 5])"}
+      - {setup: "s = [10, 0, 0]", expr: "(above_average(s), s)"}
+  8:   # Numbers on One Line: space-separated integers; empty line, one number, negatives, zeros, extra spaces
+    cases:
+      - {expr: "parse_numbers(\"4 9 2 15\")"}
+      - {expr: "parse_numbers(\"-3 0\")"}
+      - {expr: "parse_numbers(\"\")"}
+      - {expr: "parse_numbers(\"7\")"}
+      - {expr: "parse_numbers(\"  1   2  \")"}
+      - {expr: "parse_numbers(\"100 -100\")"}
+      - {expr: "parse_numbers(\"0 0 0\")"}
+      - {expr: "parse_numbers(\"42 7\")"}
+      - {expr: "parse_numbers(\"-1\")"}
+      - {expr: "parse_numbers(\"3 1 4 1 5\")"}
+  9:   # Second Largest: at least two distinct values; exactly two (either order), three or more distinct, repeated top, negatives
+    cases:
+      - {expr: "second_largest([7, 19, 4, 19, 12])"}
+      - {expr: "second_largest([5, 3])"}
+      - {expr: "second_largest([3, 5])"}
+      - {expr: "second_largest([1, 2, 3])"}
+      - {expr: "second_largest([2, 2, 1])"}
+      - {expr: "second_largest([10, 9, 8, 7])"}
+      - {expr: "second_largest([-1, -5, -3])"}
+      - {expr: "second_largest([4, 4, 6, 6])"}
+      - {expr: "second_largest([0, 100, 50, 99])"}
+      - {expr: "second_largest([8, 1, 8, 1, 5])"}
+  11:   # Median: nonempty; odd length (an int), even length (an average), one item, unsorted input; one case observes the list is unchanged
+    cases:
+      - {expr: "median([9, 2, 7, 4, 5])"}
+      - {expr: "median([8, 3, 6, 1])"}
+      - {expr: "median([5])"}
+      - {expr: "median([1, 2])"}
+      - {expr: "median([3, 1, 2])"}
+      - {expr: "median([4, 4])"}
+      - {expr: "median([10, 20, 30, 40])"}
+      - {expr: "median([-3, -1, -2])"}
+      - {expr: "median([1, 2, 3, 4, 100])"}
+      - {setup: "m = [6, 1, 4, 3]", expr: "(median(m), m)"}
+  12:   # Mode: nonempty; one item, all different (the first wins), ties keep the first-seen value, negatives
+    cases:
+      - {expr: "mode([4, 2, 4, 7, 2, 4])"}
+      - {expr: "mode([5])"}
+      - {expr: "mode([1, 2])"}
+      - {expr: "mode([2, 1, 1, 2])"}
+      - {expr: "mode([3, 3, 1])"}
+      - {expr: "mode([1, 3, 3])"}
+      - {expr: "mode([7, 7, 7])"}
+      - {expr: "mode([-1, -1, 0])"}
+      - {expr: "mode([0, 1, 2, 0, 1, 2])"}
+      - {expr: "mode([9, 8, 8, 9, 9])"}
+  13:   # Remove Duplicates: empty, one item, all the same, none repeated, first-appearance order; one case observes the list is unchanged
+    cases:
+      - {expr: "dedupe([5, 3, 5, 8, 3, 1])"}
+      - {expr: "dedupe([])"}
+      - {expr: "dedupe([1])"}
+      - {expr: "dedupe([2, 2, 2])"}
+      - {expr: "dedupe([1, 2, 3])"}
+      - {expr: "dedupe([3, 2, 1, 2, 3])"}
+      - {expr: "dedupe([0, 0, 1])"}
+      - {expr: "dedupe([-1, 1, -1])"}
+      - {expr: "dedupe([4, 4, 5, 5])"}
+      - {setup: "n = [9, 8, 9, 7, 8]", expr: "(dedupe(n), n)"}
+  15:   # Top Three: at least three items; exactly three, ties, negatives, already sorted either way; one case observes the list is unchanged
+    cases:
+      - {expr: "top_three([14, 3, 27, 9, 18, 21])"}
+      - {expr: "top_three([1, 2, 3])"}
+      - {expr: "top_three([3, 2, 1])"}
+      - {expr: "top_three([5, 5, 5])"}
+      - {expr: "top_three([10, 9, 8, 7])"}
+      - {expr: "top_three([-1, -2, -3, -4])"}
+      - {expr: "top_three([0, 100, 50])"}
+      - {expr: "top_three([2, 2, 1, 3])"}
+      - {expr: "top_three([7, 7, 8, 6])"}
+      - {setup: "n = [4, 9, 1, 7]", expr: "(top_three(n), n)"}
+  16:   # Queue at the Counter: "Cal" after position 0; the list is changed in place (observed with the result), one "Cal" left after pop(0), only the first "Cal" removed, the same list returned
+    cases:
+      - {expr: "after_rush([\"Ada\", \"Ben\", \"Cal\"])"}
+      - {setup: "q = [\"Zed\", \"Cal\"]", expr: "(after_rush(q), q)"}
+      - {setup: "q = [\"Cal\", \"Ben\", \"Cal\"]", expr: "(after_rush(q), q)"}
+      - {setup: "q = [\"A\", \"B\", \"C\", \"Cal\", \"Cal\"]", expr: "(after_rush(q), q)"}
+      - {setup: "q = [\"Bo\", \"Cal\", \"Di\"]", expr: "(after_rush(q), q)"}
+      - {setup: "q = [\"Cal\", \"Cal\"]", expr: "(after_rush(q), q)"}
+      - {setup: "q = [\"Mia\", \"Cal\"]", expr: "(after_rush(q), q)"}
+      - {setup: "q = [\"Ann\", \"Bob\", \"Cal\", \"Dee\", \"Cal\"]", expr: "(after_rush(q), q)"}
+      - {setup: "q = [\"X\", \"Y\", \"Z\", \"Cal\"]", expr: "(after_rush(q), q)"}
+      - {setup: "q = [\"Ada\", \"Ben\", \"Cal\", \"Dee\"]", expr: "after_rush(q) is q"}
+  17:   # Find the Seat: found first, middle and last, missing, empty list, duplicates give the first index, case-sensitive
+    cases:
+      - {expr: "seat_of([\"Kim\", \"Lu\", \"Max\"], \"Lu\")"}
+      - {expr: "seat_of([\"Kim\", \"Lu\", \"Max\"], \"Zed\")"}
+      - {expr: "seat_of([], \"A\")"}
+      - {expr: "seat_of([\"A\"], \"A\")"}
+      - {expr: "seat_of([\"A\", \"B\", \"A\"], \"A\")"}
+      - {expr: "seat_of([\"x\", \"y\"], \"y\")"}
+      - {expr: "seat_of([\"Kim\"], \"kim\")"}
+      - {expr: "seat_of([\"a\", \"b\", \"c\", \"d\"], \"d\")"}
+      - {expr: "seat_of([\"Lu\", \"Lu\"], \"Lu\")"}
+      - {expr: "seat_of([\"p\", \"q\"], \"r\")"}
+  18:   # Bar Chart: equal lengths, values >= 1; empty lists, one bar, value 1, long labels and bars
+    cases:
+      - {expr: "bar_chart([\"Mon\", \"Tue\", \"Wed\"], [3, 5, 2])"}
+      - {expr: "bar_chart([], [])"}
+      - {expr: "bar_chart([\"A\"], [1])"}
+      - {expr: "bar_chart([\"Sat\", \"Sun\"], [10, 1])"}
+      - {expr: "bar_chart([\"x\", \"y\", \"z\"], [1, 2, 3])"}
+      - {expr: "bar_chart([\"Mon\"], [7])"}
+      - {expr: "bar_chart([\"a\", \"b\"], [2, 2])"}
+      - {expr: "bar_chart([\"Long label\"], [4])"}
+      - {expr: "bar_chart([\"1\", \"2\", \"3\", \"4\"], [4, 3, 2, 1])"}
+      - {expr: "bar_chart([\"Q\"], [12])"}
+  19:   # Grid Printer: values 0 or 1; no rows, an empty row, one cell of each value, one row, one column
+    cases:
+      - {expr: "grid_text([[1, 0, 1], [0, 1, 0]])"}
+      - {expr: "grid_text([])"}
+      - {expr: "grid_text([[1]])"}
+      - {expr: "grid_text([[0]])"}
+      - {expr: "grid_text([[1, 1], [1, 1]])"}
+      - {expr: "grid_text([[0, 0, 0]])"}
+      - {expr: "grid_text([[1], [0], [1]])"}
+      - {expr: "grid_text([[1, 0], [0, 1], [1, 1]])"}
+      - {expr: "grid_text([[0, 1, 1, 0]])"}
+      - {expr: "grid_text([[]])"}
+  20:   # Tic-Tac-Toe Winner: never both marks winning; X and O by row, column and each diagonal, an empty board, two draws
+    cases:
+      - {expr: "winner([\"XOX\", \"OXO\", \"OOX\"])"}
+      - {expr: "winner([\"OOO\", \"XX.\", \"X..\"])"}
+      - {expr: "winner([\"XOX\", \"XOO\", \"OXX\"])"}
+      - {expr: "winner([\"XO.\", \"XO.\", \"X..\"])"}
+      - {expr: "winner([\"XOX\", \"XO.\", \".O.\"])"}
+      - {expr: "winner([\"O.X\", \".X.\", \"XO.\"])"}
+      - {expr: "winner([\"OX.\", \"XO.\", \"X.O\"])"}
+      - {expr: "winner([\"O.O\", \".O.\", \"XXX\"])"}
+      - {expr: "winner([\"...\", \"...\", \"...\"])"}
+      - {expr: "winner([\"XXO\", \"OOX\", \"XOX\"])"}
+  21:   # Magic Square Check: 3x3 integers; magic squares (all equal, zeros, negatives), first and last row fail, a column fail, a main-diagonal fail, an anti-diagonal fail
+    cases:
+      - {expr: "is_magic([[2, 7, 6], [9, 5, 1], [4, 3, 8]])"}
+      - {expr: "is_magic([[1, 2, 3], [4, 5, 6], [7, 8, 9]])"}
+      - {expr: "is_magic([[1, 2, 3], [2, 3, 1], [1, 1, 4]])"}
+      - {expr: "is_magic([[1, 2, 3], [3, 1, 2], [2, 3, 1]])"}
+      - {expr: "is_magic([[5, 5, 5], [5, 5, 5], [5, 5, 5]])"}
+      - {expr: "is_magic([[4, 9, 2], [3, 5, 7], [8, 1, 6]])"}
+      - {expr: "is_magic([[-2, -7, -6], [-9, -5, -1], [-4, -3, -8]])"}
+      - {expr: "is_magic([[0, 0, 0], [0, 0, 0], [0, 0, 0]])"}
+      - {expr: "is_magic([[1, 2, 3], [2, 3, 1], [3, 1, 2]])"}
+      - {expr: "is_magic([[1, 1, 1], [1, 1, 1], [1, 1, 2]])"}
+  22:   # Running Maximum: nonempty; one item, rising, falling, ties, negatives; one case observes the list is unchanged
+    cases:
+      - {expr: "running_max([3, 7, 2, 9, 4])"}
+      - {expr: "running_max([5])"}
+      - {expr: "running_max([1, 2, 3])"}
+      - {expr: "running_max([3, 2, 1])"}
+      - {expr: "running_max([2, 2])"}
+      - {expr: "running_max([-5, -1, -9])"}
+      - {expr: "running_max([0, 10, 5, 20])"}
+      - {expr: "running_max([4, 4, 5, 4])"}
+      - {expr: "running_max([9])"}
+      - {setup: "n = [1, 3, 2, 4]", expr: "(running_max(n), n)"}
+  23:   # Fix the Index Error: nonempty; one item, two items, the last item differs from every other
+    cases:
+      - {expr: "last_score([8, 5, 6])"}
+      - {expr: "last_score([1])"}
+      - {expr: "last_score([1, 2])"}
+      - {expr: "last_score([0, 0, 0, 9])"}
+      - {expr: "last_score([-3])"}
+      - {expr: "last_score([5, 4, 3, 2, 1])"}
+      - {expr: "last_score([100, 7])"}
+      - {expr: "last_score([2, 2])"}
+      - {expr: "last_score([10, 20, 30])"}
+      - {expr: "last_score([4, 3])"}
+  24:   # Fix the Missing Value: the list is changed in place (observed with the result); no 7, one 7, two 7s (only the first goes), empty, 17 and 70 are not 7, the same list returned
+    cases:
+      - {expr: "drop_seven([4, 5])"}
+      - {setup: "n = [7]", expr: "(drop_seven(n), n)"}
+      - {setup: "n = [7, 7]", expr: "(drop_seven(n), n)"}
+      - {setup: "n = [1, 7, 2]", expr: "(drop_seven(n), n)"}
+      - {setup: "n = [7, 1, 7]", expr: "(drop_seven(n), n)"}
+      - {setup: "n = []", expr: "(drop_seven(n), n)"}
+      - {setup: "n = [4, 5, 6]", expr: "(drop_seven(n), n)"}
+      - {setup: "n = [17, 70]", expr: "(drop_seven(n), n)"}
+      - {setup: "n = [6, 8, 7]", expr: "(drop_seven(n), n)"}
+      - {setup: "n = [3, 7, 9]", expr: "drop_seven(n) is n"}
+  25:   # Fix the String Sum: space-separated integers; empty line (0), one number, negatives, extra spaces
+    cases:
+      - {expr: "total_of_line(\"4 5\")"}
+      - {expr: "total_of_line(\"\")"}
+      - {expr: "total_of_line(\"7\")"}
+      - {expr: "total_of_line(\"1 2 3\")"}
+      - {expr: "total_of_line(\"-4 4\")"}
+      - {expr: "total_of_line(\"10 20 30\")"}
+      - {expr: "total_of_line(\"0\")"}
+      - {expr: "total_of_line(\"  3   3 \")"}
+      - {expr: "total_of_line(\"100 -1\")"}
+      - {expr: "total_of_line(\"9 9 9 9\")"}
+  26:   # Smallest Gap: at least two items; exactly two (either order), a zero gap, a later smaller gap, negatives; one case observes the list is unchanged
+    cases:
+      - {expr: "smallest_gap([15, 3, 9, 22, 11])"}
+      - {expr: "smallest_gap([1, 2])"}
+      - {expr: "smallest_gap([5, 1])"}
+      - {expr: "smallest_gap([1, 1, 5])"}
+      - {expr: "smallest_gap([10, 20, 30])"}
+      - {expr: "smallest_gap([0, 100, 50, 51])"}
+      - {expr: "smallest_gap([-5, 5, -4])"}
+      - {expr: "smallest_gap([3, 3])"}
+      - {expr: "smallest_gap([1, 4, 9, 16, 17])"}
+      - {setup: "n = [20, 4, 11, 9]", expr: "(smallest_gap(n), n)"}
+  27:   # Is It Sorted?: empty and one item, ties allowed, a drop at the start, middle and end; one case observes the list is unchanged
+    cases:
+      - {expr: "is_sorted([2, 5, 5, 9])"}
+      - {expr: "is_sorted([4, 1, 6])"}
+      - {expr: "is_sorted([])"}
+      - {expr: "is_sorted([1])"}
+      - {expr: "is_sorted([1, 1])"}
+      - {expr: "is_sorted([2, 1])"}
+      - {expr: "is_sorted([1, 2, 3, 4])"}
+      - {expr: "is_sorted([-2, -1, 0])"}
+      - {expr: "is_sorted([5, 5, 4])"}
+      - {setup: "n = [1, 3, 2]", expr: "(is_sorted(n), n)"}
+  28:   # Long Words: empty list, the length exactly at the minimum (kept), minimum 0, none kept, all kept; one case observes the list is unchanged
+    cases:
+      - {expr: "long_words([\"sled\", \"umbrella\", \"sky\", \"lantern\"], 5)"}
+      - {expr: "long_words([], 3)"}
+      - {expr: "long_words([\"a\"], 1)"}
+      - {expr: "long_words([\"a\"], 2)"}
+      - {expr: "long_words([\"hi\", \"hello\"], 0)"}
+      - {expr: "long_words([\"same\", \"size\"], 4)"}
+      - {expr: "long_words([\"abc\", \"de\"], 3)"}
+      - {expr: "long_words([\"x\", \"yy\", \"zzz\"], 2)"}
+      - {expr: "long_words([\"word\"], 5)"}
+      - {setup: "w = [\"aa\", \"bbb\", \"aa\", \"c\"]", expr: "(long_words(w, 3), w)"}
+  29:   # Common Elements: either list empty, none shared, all shared in a new order, repeats in first kept; one case observes both lists unchanged
+    cases:
+      - {expr: "common([3, 8, 5, 12], [5, 3, 7])"}
+      - {expr: "common([], [1])"}
+      - {expr: "common([1], [])"}
+      - {expr: "common([1, 2, 3], [3, 2, 1])"}
+      - {expr: "common([1, 1, 2], [1])"}
+      - {expr: "common([4, 5], [6, 7])"}
+      - {expr: "common([0], [0])"}
+      - {expr: "common([-1, 2], [2, -1])"}
+      - {expr: "common([1, 2], [2, 2])"}
+      - {setup: "a = [9, 8, 9, 1]\nb = [9, 1]", expr: "(common(a, b), a, b)"}
+  30:   # Class Average: nonempty; one item, a whole-number mean (still a float), a decimal mean, negatives, zeros
+    cases:
+      - {expr: "average_of([12, 15, 9, 20])"}
+      - {expr: "average_of([5])"}
+      - {expr: "average_of([1, 2])"}
+      - {expr: "average_of([1, 2, 3])"}
+      - {expr: "average_of([0, 0])"}
+      - {expr: "average_of([-4, 4])"}
+      - {expr: "average_of([10, 20, 30, 41])"}
+      - {expr: "average_of([2.5, 3.5])"}
+      - {expr: "average_of([1, 1, 1, 2])"}
+      - {expr: "average_of([100])"}
+  31:   # Keep Approved Values: either list empty, none kept, all kept, repeats kept in order; one case observes both lists unchanged
+    cases:
+      - {expr: "keep_approved([7, 2, 7, 5], [2, 5])"}
+      - {expr: "keep_approved([3, 3, 8], [3, 9])"}
+      - {expr: "keep_approved([4, 6], [1, 2])"}
+      - {expr: "keep_approved([], [1])"}
+      - {expr: "keep_approved([1], [])"}
+      - {expr: "keep_approved([1, 2, 3], [1, 2, 3])"}
+      - {expr: "keep_approved([5, 5, 5], [5])"}
+      - {expr: "keep_approved([0], [0, 1])"}
+      - {expr: "keep_approved([-1, 1], [1])"}
+      - {setup: "v = [1, 2, 1, 2, 3]\na = [2]", expr: "(keep_approved(v, a), v, a)"}
+  32:   # Longest Word Position: nonempty; one word, longest first, middle and last, ties keep the earliest, an empty word
+    cases:
+      - {expr: "position_of_longest([\"owl\", \"panther\", \"fox\"])"}
+      - {expr: "position_of_longest([\"kiwi\", \"apricot\", \"fig\"])"}
+      - {expr: "position_of_longest([\"sun\", \"map\", \"key\"])"}
+      - {expr: "position_of_longest([\"a\"])"}
+      - {expr: "position_of_longest([\"a\", \"bb\"])"}
+      - {expr: "position_of_longest([\"bb\", \"a\"])"}
+      - {expr: "position_of_longest([\"aa\", \"bb\", \"ccc\"])"}
+      - {expr: "position_of_longest([\"\", \"x\"])"}
+      - {expr: "position_of_longest([\"tie\", \"tie\"])"}
+      - {expr: "position_of_longest([\"one\", \"three\", \"seven\"])"}
+  33:   # Vertical Bar Chart: values >= 0, max >= 1; max 1 (one row), zeros, equal bars, rising and falling
+    cases:
+      - {expr: "vertical_bars([2, 4, 1])"}
+      - {expr: "vertical_bars([1])"}
+      - {expr: "vertical_bars([3])"}
+      - {expr: "vertical_bars([1, 1])"}
+      - {expr: "vertical_bars([0, 2])"}
+      - {expr: "vertical_bars([3, 0, 3])"}
+      - {expr: "vertical_bars([1, 2, 3])"}
+      - {expr: "vertical_bars([3, 2, 1])"}
+      - {expr: "vertical_bars([5, 0])"}
+      - {expr: "vertical_bars([2, 2, 4])"}
+  34:   # Minesweeper Counts: nonempty rectangular boards; one cell of each kind, all mines, no mines, corners and edges, one row, one column; one case observes the board is unchanged
+    cases:
+      - {expr: "mine_counts([\"*..\", \"...\", \".*.\"])"}
+      - {expr: "mine_counts([\".\"])"}
+      - {expr: "mine_counts([\"*\"])"}
+      - {expr: "mine_counts([\"**\", \"**\"])"}
+      - {expr: "mine_counts([\"...\", \"...\", \"...\"])"}
+      - {expr: "mine_counts([\"*.*\"])"}
+      - {expr: "mine_counts([\"*\", \".\"])"}
+      - {expr: "mine_counts([\".*.\", \"***\", \".*.\"])"}
+      - {expr: "mine_counts([\"*...*\"])"}
+      - {setup: "b = [\"....\", \".*..\", \"...*\"]", expr: "(mine_counts(b), b)"}
+  35:   # Game of Life Step: nonempty rectangular boards; survival with 2 and 3, birth with exactly 3, death by isolation and crowding, a still life, an empty board; one case observes the board is unchanged
+    cases:
+      - {expr: "life_step([\"...\", \"###\", \"...\"])"}
+      - {expr: "life_step([\"##\", \"##\"])"}
+      - {expr: "life_step([\"#\"])"}
+      - {expr: "life_step([\"...\", \"...\", \"...\"])"}
+      - {expr: "life_step([\"##.\", \"#..\", \"...\"])"}
+      - {expr: "life_step([\"###\", \"###\", \"###\"])"}
+      - {expr: "life_step([\"#.#\"])"}
+      - {expr: "life_step([\".#.\", \"###\", \".#.\"])"}
+      - {expr: "life_step([\"#...\", \"....\", \"...#\"])"}
+      - {setup: "b = [\".#.\", \".#.\", \".#.\"]", expr: "(life_step(b), b)"}
+try-its:
+  u10t01:   # Three Rounds (list-literal): bonus positive, zero and negative; zero first; decimals
+    concept: list-literal
+    cases:
+      - {expr: 'three_rounds(10, 5)'}
+      - {expr: 'three_rounds(7, 0)'}
+      - {expr: 'three_rounds(4, -3)'}
+      - {expr: 'three_rounds(0, 0)'}
+      - {expr: 'three_rounds(1, 1)'}
+      - {expr: 'three_rounds(100, 25)'}
+      - {expr: 'three_rounds(-5, 5)'}
+      - {expr: 'three_rounds(3, 10)'}
+      - {expr: 'three_rounds(0, -1)'}
+      - {expr: 'three_rounds(2.5, 0.5)'}
+  u10t02:   # Swap the Ends (list-index): nonempty; one, two and more items, equal ends; three cases observe the list is changed in place, one that the same list is returned
+    concept: list-index
+    cases:
+      - {expr: 'swap_ends(["Ana", "Bo", "Cy"])'}
+      - {expr: 'swap_ends([4, 9])'}
+      - {expr: 'swap_ends([7])'}
+      - {setup: 'r = [1, 2, 3, 4]', expr: '(swap_ends(r), r)'}
+      - {setup: 'r = [5, 6, 7]', expr: 'swap_ends(r) is r'}
+      - {expr: 'swap_ends(["x", "y", "z", "w", "v"])'}
+      - {expr: 'swap_ends([0, 0, 1])'}
+      - {expr: 'swap_ends([3, 3])'}
+      - {setup: 'r = ["solo"]', expr: '(swap_ends(r), r)'}
+      - {setup: 'r = [10, 20, 30]', expr: '(swap_ends(r), r[0], r[-1])'}
+  u10t03:   # All Above Zero (list-loop): empty (True), one item each way, zero is not above, a bad reading first, middle and last, decimals
+    concept: list-loop
+    cases:
+      - {expr: 'all_above_zero([3, 8, 1])'}
+      - {expr: 'all_above_zero([5, 0, 2])'}
+      - {expr: 'all_above_zero([])'}
+      - {expr: 'all_above_zero([-1])'}
+      - {expr: 'all_above_zero([1])'}
+      - {expr: 'all_above_zero([0])'}
+      - {expr: 'all_above_zero([2, 4, -3])'}
+      - {expr: 'all_above_zero([-2, 5, 6])'}
+      - {expr: 'all_above_zero([0.5, 0.1])'}
+      - {expr: 'all_above_zero([9, 9, 9, 0])'}
+  u10t04:   # Countdown List (list-append): start >= 0; 0 (empty), 1, 2, larger
+    concept: list-append
+    cases:
+      - {expr: 'countdown(5)'}
+      - {expr: 'countdown(1)'}
+      - {expr: 'countdown(0)'}
+      - {expr: 'countdown(2)'}
+      - {expr: 'countdown(3)'}
+      - {expr: 'countdown(10)'}
+      - {expr: 'countdown(7)'}
+      - {expr: 'countdown(4)'}
+      - {expr: 'countdown(12)'}
+      - {expr: 'countdown(6)'}
+  u10t05:   # Judges' Total (list-sort): at least three numbers; exactly three, all equal, ties at the ends, negatives, decimals, already sorted either way; two cases observe the list keeps its order
+    concept: list-sort
+    cases:
+      - {expr: 'judged_total([7, 9, 4, 8])'}
+      - {expr: 'judged_total([5, 5, 5])'}
+      - {expr: 'judged_total([10, 2, 6, 3, 9])'}
+      - {setup: 's = [9, 1, 5, 3]', expr: '(judged_total(s), s)'}
+      - {expr: 'judged_total([1, 2, 3])'}
+      - {expr: 'judged_total([3, 2, 1])'}
+      - {expr: 'judged_total([-4, 0, 4, -8])'}
+      - {expr: 'judged_total([6, 6, 1, 9, 9])'}
+      - {expr: 'judged_total([2.5, 1.5, 3.5])'}
+      - {setup: 's = [8, 7, 6, 5, 4]', expr: '(judged_total(s), s)'}
+  u10t06:   # Closest Guess (find-extreme): nonempty; one guess, nearest first, middle and last, a tie keeps the earlier, above and below the secret, negatives, an exact hit
+    concept: find-extreme
+    cases:
+      - {expr: 'closest_guess([10, 25, 18], 20)'}
+      - {expr: 'closest_guess([3, 7], 5)'}
+      - {expr: 'closest_guess([-4], 9)'}
+      - {expr: 'closest_guess([1, 2, 3], 3)'}
+      - {expr: 'closest_guess([50, 40, 30], 49)'}
+      - {expr: 'closest_guess([8, 12, 9], 10)'}
+      - {expr: 'closest_guess([-10, -3, 4], 0)'}
+      - {expr: 'closest_guess([6, 4, 6], 5)'}
+      - {expr: 'closest_guess([100, 0], 0)'}
+      - {expr: 'closest_guess([7, 13, 11], 12)'}
+  u10t07:   # Safe Readings (filter-into-list): empty, none kept, all kept, both ends included, just outside, repeats, decimals; one case observes the list is unchanged
+    concept: filter-into-list
+    cases:
+      - {expr: 'safe_readings([18, 40, 22, -5, 25], 15, 30)'}
+      - {expr: 'safe_readings([15, 30, 31], 15, 30)'}
+      - {expr: 'safe_readings([], 0, 10)'}
+      - {expr: 'safe_readings([1, 2, 3], 5, 9)'}
+      - {expr: 'safe_readings([5, 6, 7], 5, 7)'}
+      - {setup: 'r = [9, 20, 1]', expr: '(safe_readings(r, 5, 10), r)'}
+      - {expr: 'safe_readings([-3, -1, 0, 2], -2, 0)'}
+      - {expr: 'safe_readings([7, 7, 8], 7, 7)'}
+      - {expr: 'safe_readings([14.9, 15.0, 30.1], 15, 30)'}
+      - {expr: 'safe_readings([12, 3, 12], 10, 12)'}
+try-its-complete: true

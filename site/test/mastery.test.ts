@@ -85,7 +85,7 @@ describe('the map without a threshold', () => {
   it('lists a concept with no attributed evidence at all', () => {
     const bare = fakeBook(B, [{ id: 'lonely', name: 'Lonely', category: 'basics' }], [{ id: 'unit-01' }]);
     expect(masteryMap(bare).groups).toEqual([
-      { category: 'basics', concepts: [{ id: 'lonely', name: 'Lonely', cards: 0, items: 0, introduced: null, practisedIn: [], exercises: [] }] },
+      { category: 'basics', concepts: [{ id: 'lonely', name: 'Lonely', cards: 0, items: 0, introduced: null, practisedIn: [], exercises: [], tryits: [] }] },
     ]);
     const projection = masteryProjection(bare);
     expect(projection.concepts).toEqual(['lonely']);

@@ -86,6 +86,11 @@ def block(data) -> str:
 
 def check_control(check, bundle_dir: Path) -> str:
     kind = check["kind"]
+    if kind == "stdin-cases":
+        # Plan acsl-cases-001 (schema 3.1.0): a converted contest program is checked on the item's
+        # top-level `cases`; its check holds only how output is compared, never an expected text.
+        hint = html.escape(check["answer_format"]["hint"])
+        return f'<p class="case-runner" data-match="{check["match"]}">{hint}</p>'
     css = CONTROL[kind]
     if kind == "fixtures":
         rows = []

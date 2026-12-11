@@ -36,7 +36,7 @@ from tools.export import answers
 from tools.export.answer_model import AnswerModel
 from tools.export.bundle import dumps, export_book, schema_findings
 from tools.export.classify import item_kind, propose_kind
-from tools.export.items import entry_items, export_item
+from tools.export.items import entry_items, export_item, tryit_items
 from tools.export.normalise import case_hash, normalise
 from tools.export.timing import CACHE_DIR, cache_path
 from tools.judge import _output_lines, judge_findings, outputs_match
@@ -615,7 +615,7 @@ def test_bundle_validates_against_schema_2_3_0(book):
     for path in [book.bundle / "book.json", *sorted((book.bundle / "entries").glob("*.json"))]:
         kind = "book_file" if path.name == "book.json" else "entry_file"
         assert schema_findings(path.name, json.loads(path.read_text()), kind) == []
-    assert json.loads((book.bundle / "book.json").read_text())["schema_version"] == "2.3.0"
+    assert json.loads((book.bundle / "book.json").read_text())["schema_version"] == "3.1.0"
 
 
 def test_converted_item_ships_the_stdin_cases_check_and_hashed_cases(book):
@@ -699,7 +699,7 @@ def test_a_solver_whose_output_changes_changes_the_hash(book, tmp_path):
     assert [c["hash"] for c in spaced.cases] == [c["hash"] for c in after.cases]
 
 
-# --- schema 2.3.0 -------------------------------------------------------------------------------
+# --- schema 3.1.0 -------------------------------------------------------------------------------
 
 
 ONE_OF = "is not valid under any of the given schemas"
@@ -979,14 +979,16 @@ def test_fixture_books_export_byte_identical_to_schema_2_2_0(tmp_path):
 
 @pytest.mark.slow
 def test_python_concepts_case_hashes_and_cases_check_are_unchanged():
-    """Every python-concepts case hash re-derives to its schema 2.2.0 value (stdin semantics and
-    the lines mode change none of them), and cases-check still finds nothing."""
+    """Every python-concepts case hash, of an exercise or a Try-it, re-derives to its value under
+    the tools on `main` before this plan (schema 3.0.0; stdin semantics and the lines mode change
+    none of them), and cases-check still finds nothing."""
     pinned = json.loads((ROOT / "tests" / "data" / "python-concepts-case-hashes.json").read_text())
     derived: dict[str, list[str]] = {}
     for unit in sorted((ROOT / "python-concepts" / "units").glob("unit-*")):
         if not (unit / "cases.yaml").is_file():
             continue
-        for item in entry_items(ROOT, "python-concepts", unit, "unit"):
+        for item in [*entry_items(ROOT, "python-concepts", unit, "unit"),
+                     *tryit_items(ROOT, "python-concepts", unit)]:
             entry = answers.case_entry(ROOT, "python-concepts", item)
             if entry is None:
                 continue

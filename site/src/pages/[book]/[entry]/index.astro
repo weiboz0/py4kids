@@ -14,12 +14,19 @@
  * lesson bands, concept cards with chips, step badges; src/lib/sections.ts); the concept strip sits
  * right under the title; the page uses LessonLayout, with the on-page contents (LessonToc and its
  * island src/scripts/toc.ts) in the left column at >= 1100 px and a "Contents" disclosure below.
+ *
+ * Plan tryit-001 C.1 (design 015 D4, D7): each in-class Try-it renders in place, inside its concept
+ * card, as a "Try it" panel holding its practice section (the PracticeItem component: the Given
+ * panel, the editor, Run, Check and the result rows). The reading view's segments interleave the
+ * rendered HTML with those sections; the check island (src/scripts/practice.ts) runs them as on
+ * the practice page. No inline script (the strict CSP).
  */
 import type { GetStaticPaths } from 'astro';
 import LessonLayout from '../../../layouts/LessonLayout.astro';
 import ConceptStrip from '../../../components/ConceptStrip.astro';
 import LessonToc from '../../../components/LessonToc.astro';
 import MocktestView from '../../../components/MocktestView.astro';
+import PracticeItem from '../../../components/PracticeItem.astro';
 import { getBook, getBooks } from '../../../lib/bundle';
 import { entryPaths, readingView, READ_ONLY_LINE, REPORT_LABEL } from '../../../lib/entry';
 import { PRACTICE_LABELS } from '../../../lib/book-page';
@@ -57,7 +64,9 @@ const practiceLabel = PRACTICE_LABELS[view.kind];
   </Fragment>
   {view.toc && <LessonToc slot="toc" toc={view.toc} />}
   <article class="lesson" data-pagefind-body data-run-href={view.runHref ?? undefined}>
-    {view.blocks.map((html) => <Fragment set:html={html} />)}
+    {view.segments.map((segment) =>
+      segment.kind === 'html' ? <Fragment set:html={segment.html} /> : <PracticeItem item={segment.tryit.item} level={4} />,
+    )}
   </article>
   {view.practiceHref && (
     <p><a class="button-link" href={view.practiceHref}>Go to the {practiceLabel.toLowerCase()} ({view.practiceCount})</a></p>
@@ -77,4 +86,5 @@ const practiceLabel = PRACTICE_LABELS[view.kind];
 <script>
   import '../../../scripts/lesson-run.ts';
   import '../../../scripts/toc.ts';
+  import '../../../scripts/practice.ts';
 </script>

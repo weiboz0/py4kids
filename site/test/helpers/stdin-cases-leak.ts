@@ -1,5 +1,5 @@
 /**
- * The structural leak check for converted contest programs (schema 2.3.0; plan acsl-cases-001),
+ * The structural leak check for converted contest programs (schema 3.1.0; plan acsl-cases-001),
  * on a built `dist/`. A `stdin-cases` item's expected outputs exist only as case hashes, so:
  *
  * - no fixture file of it (`<book>/files/<entry>/fixtures/ex<N>/...`, `.in` or `.out`) is served;

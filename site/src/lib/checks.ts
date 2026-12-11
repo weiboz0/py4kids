@@ -177,7 +177,7 @@ function clientCase(c: Case, names: string[]): ClientTestCase {
 /**
  * A converted item's projection (design 015 D3): exactly `kind`, `key`, `cases`, `format`,
  * `budget_ms` and `files`. The item's own check (its asserts or sample hash) stays in the bundle.
- * A `stdin-cases` item (schema 2.3.0; plan acsl-cases-001) takes its `lines` format from its
+ * A `stdin-cases` item (schema 3.1.0; plan acsl-cases-001) takes its `lines` format from its
  * check (never a silent `collapse`) and its per-case budget from its `cpu_ms` (`caseBudget`).
  */
 export function casesProjection(book: string, item: Item): CasesCheck {

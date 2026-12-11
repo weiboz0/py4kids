@@ -35,6 +35,10 @@ books_version: 2
 #                single-check; a unit short answer with no detected concepts is attributed to
 #                its unit's `introduces:` (else its book-owned `practices:`) unless its heading
 #                cell's `concepts:` metadata overrides it.
+#   try_its_complete: book-wide Try-it completeness (plan tryit-004): every unit's every
+#                `introduces:` id has its Try-it, including a unit with no cases.yaml, whatever
+#                a unit's `try-its-complete` key says; enforced by cases-check. Requires
+#                test_cases and teaching_markers. Not allowed on an `aio` book.
 #
 # `dependency_group` (string, not a boolean flag): the name of the `pyproject.toml`
 # [dependency-groups] entry a book's heavy commands must run under (design 011 §7). When set,
@@ -81,6 +85,7 @@ books:
   site: true
   teaching_markers: true
   test_cases: true
+  try_its_complete: true
 - id: usaco-bronze
   number: 2
   root: usaco-bronze

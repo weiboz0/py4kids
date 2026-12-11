@@ -12,6 +12,11 @@ inputs — and runs its real version, typing values and watching the verdict cha
 ## Pacing
 
 Budget: three lessons of 60–90 minutes; one new idea per code cell, a *Notice* per rung.
+Each concept closes with a **Try-it** (about 5 minutes each, ~20 in all): Sunscreen Reminder (`if`),
+Ticket Type (`if`/`else`), Ride Check (`or`) and Library Checkout (nesting).
+Students type the answer in the boxed cell and press Check on the site, which runs 10 cases;
+the score counts toward that concept but never gates progress, so let a stuck student move on and
+revisit it.
 The opening leap-year cell is marked as a **preview** — students read it; they build every part of it
 by the end of the unit.
 
