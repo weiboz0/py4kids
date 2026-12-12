@@ -137,8 +137,8 @@ def test_registry_feature_flags_are_booleans():
         "acsl": ["acsl"],
         "site": ["python-projects", "python-concepts", "usaco-bronze", "acsl", "aio-ml", "aio-dl"],
         "labs": ["roar"],
-        "teaching_markers": ["python-concepts"],
-        "test_cases": ["python-concepts"],
+        "teaching_markers": ["python-concepts", "acsl"],
+        "test_cases": ["python-concepts", "acsl"],
         "try_its_complete": ["python-concepts"],
     }
 

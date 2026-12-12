@@ -37,8 +37,10 @@ def items_of(root, folder, entry, kind):
 
 
 def test_kinds_and_tags():
-    assert KINDS == ("fixtures", "answer", "asserts", "expected-output", "predict", "self-check")
-    assert TAG == {"fixtures": "check-fixtures", "answer": "check-answer",
+    assert KINDS == ("fixtures", "stdin-cases", "answer", "asserts", "expected-output", "predict",
+                     "self-check")
+    assert TAG == {"fixtures": "check-fixtures", "stdin-cases": "check-stdin-cases",
+                   "answer": "check-answer",
                    "asserts": "check-asserts", "expected-output": "check-expected-output",
                    "predict": "check-predict", "self-check": "check-self"}
 

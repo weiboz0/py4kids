@@ -52,7 +52,50 @@ pass the eight rules of design 015 D3:
 8. an expression entry's `setup` rebinds every global its `expr` reads (other than the solution's
    own functions, classes and imports).
 
-A stdin entry is allowed only on an exercise whose concepts include `input` (D3).
+A stdin entry is allowed only on an exercise whose concepts include `input` (D3), except a
+fixture-built entry (below).
+
+**Fixture cases** (plan acsl-cases-001). In a book with both the `judge` and `test_cases` flags,
+`<book>/curriculum/fixture-cases.yaml` opts units in, one by one:
+
+```yaml
+converted: [unit-00-acsl-foundations, ...]   # the converted units, by directory name
+complete: false                              # true: every unit must be listed
+```
+
+The list, never a pair count, decides everything: a listed unit's program exercises (a judged
+`assets/ex<N>.py` item) are design 015 ten-case items whose cases are the judge's fixture pairs
+`assets/ex<N>/1..10.in|.out` (`fixture_entry`: a stdin entry built from the `.in` files, run on
+the solver file itself, verbatim), exported as the `stdin-cases` check kind (schema 3.1.0).
+Unlisted units and every checkpoint keep the judge contract and the `fixtures` export. A
+`cases.yaml` in a `judge` + `test_cases` book fails (fixture rule 7). `cases-check` applies the
+nine fixture case rules (`fixture_rule_findings`, `stdin_tag_findings`):
+
+1. exactly the 10 pairs `1..10.in|.out`, the inputs distinct as line lists;
+2. `case_runs` on the solver is clean and stable on both seeded runs, and each run's stdout
+   matches its `.out` under the judge's `outputs_match(line_exact=True)`;
+3. the 10 expected observations (the `lines` normal form) are not all identical;
+4. coverage: the 10 runs execute every executable line of the solver file (`co_lines`, traced
+   under the solver's own filename), less the `unreachable:` lines of
+   `assets/ex<N>/unreachable.yaml` (each `{line, reason}`);
+5. `1.in` and `1.out` equal the statement's `### Sample Input` and `### Sample Output` fences
+   (the first fence of each section), in the `lines` normal form;
+6. no case's `.in` + `.out` is over the book's `fixture_budget_kb`, and the solver's measured
+   time per case fits its case budget (`timing.case_budget_ms`);
+7. no `cases.yaml` (fixtures are the only case store of a judge book);
+8. every `.in` is canonical text (read as bytes: empty or ending in `\n`, no `\r`); its lines
+   are `case_norm.stdin_lines` of it, and `case_norm.stdin_text` gives the file back;
+9. the opt-in list is authoritative: a program exercise is tagged (or classified)
+   `check-stdin-cases` exactly when its unit is listed; `check-stdin-cases` anywhere else (an
+   unlisted unit, a short answer, a checkpoint) fails, and so does `check-fixtures` in a listed
+   unit.
+
+D3's `input`-concept rule does not apply to a fixture-built entry: reading stdin is the contest
+format itself, not a concept being practised (the plan's recorded extension of design 015).
+
+`write_fixture_outputs` writes a missing `.out` from the solver's `case_runs` stdout and refuses
+to overwrite an existing `.out` that differs (`py4kids-tools --book <b> --unit <u>
+fixture-outputs`).
 
 **Try-its** (design 015 D4; plan tryit-001 Phase A.3). `try-its:` maps each Try-it id (its
 `try-it` lesson cell's id) to `concept:` (one concept id) plus either a case form (any of the
@@ -111,9 +154,22 @@ def load_case_norm():
 _case_norm = load_case_norm()
 
 
+@dataclass(frozen=True)
+class FixtureSource:
+    """Where a fixture-built entry comes from (plan acsl-cases-001): the judge solver file and
+    its fixture pairs. `filename` is the name the solver is compiled, traced and reported under
+    (`<entry dir>/assets/ex<N>.py`)."""
+
+    solver: Path
+    filename: str
+    inputs: tuple[Path, ...]
+    outputs: tuple[Path, ...]
+
+
 @dataclass
 class CaseEntry:
-    """One exercise's (or, later, Try-it's) parsed entry."""
+    """One exercise's (or, later, Try-it's) parsed entry. `fixture` is set on an entry built from
+    a converted unit's judge fixtures (`fixture_entry`), never on a `cases.yaml` entry."""
 
     key: str
     form: str
@@ -122,6 +178,7 @@ class CaseEntry:
     observe: str | None = None
     files: dict[str, str] = field(default_factory=dict)
     unreachable: list[dict[str, str]] = field(default_factory=list)
+    fixture: FixtureSource | None = None
 
 
 @dataclass
@@ -419,16 +476,17 @@ def unit_cases(unit_dir: Path) -> tuple[CaseFile | None, list[str]]:
 FLAG = "test_cases"
 TRYITS_COMPLETE_FLAG = "try_its_complete"
 CASE_FILENAME = "<case>"
-SINGLE_CHECK_KINDS = ("predict", "self-check")
+# `answer` joins for consistency only (a short answer is single-check; python-concepts has none).
+SINGLE_CHECK_KINDS = ("predict", "self-check", "answer")
 
 
-def _executable_lines(program: str) -> tuple[set[int], set[int]]:
+def _executable_lines(program: str, filename: str = CASE_FILENAME) -> tuple[set[int], set[int]]:
     """(every executable line of `program`, the lines of its function and method bodies), from
     the compiled code objects' line tables (`co_lines`): `else:`, comments and blank lines are
-    never executable."""
+    never executable. `filename` is the name the runs compiled it under."""
     import types
 
-    code = compile(program, CASE_FILENAME, "exec")
+    code = compile(program, filename, "exec")
     every: set[int] = set()
     bodies: set[int] = set()
 
@@ -483,14 +541,27 @@ def _definitions(solution: str) -> set[str]:
     return names
 
 
-def entry_rule_findings(item, entry: CaseEntry, runs=None) -> list[str]:
-    """Rules 2-8 for one exercise's entry (rule 1 is the loader's), on the reference solution."""
+def entry_rule_findings(item, entry: CaseEntry, runs=None, root: Path | None = None
+                        ) -> list[str]:
+    """Rules 2-8 for one exercise's entry (rule 1 is the loader's), on the reference solution.
+    A fixture-built entry (`entry.fixture`) takes the fixture case rules 2-6 instead
+    (`fixture_rule_findings`, which needs `root`), and D3's `input`-concept rule is skipped for
+    it, and only for it."""
     from tools.export import answers
 
     scope = entry.key
+    if entry.form == "stdin" and entry.fixture is None and "input" not in item.concepts:
+        input_rule = [_fail(scope, "a stdin entry needs an exercise whose concepts include "
+                                   "`input`")]
+    else:
+        input_rule = []
+    if entry.fixture is not None:
+        if root is None:
+            raise ValueError("fixture case rules need the book root")
+        return fixture_rule_findings(root, item, entry, runs)
     norm = _case_norm
     try:
-        solution = answers.case_solution(item)
+        solution = answers.case_solution(item, entry)
     except ValueError as error:
         return [str(error)]
     try:
@@ -526,9 +597,7 @@ def entry_rule_findings(item, entry: CaseEntry, runs=None) -> list[str]:
         if redefined:
             findings.append(_fail(scope, f"rule 7: the reference solution sets "
                                          f"{', '.join(redefined)} itself before reading it"))
-    if entry.form == "stdin" and "input" not in item.concepts:
-        findings.append(_fail(scope, "a stdin entry needs an exercise whose concepts include "
-                                     "`input`"))
+    findings += input_rule
     if entry.form == "expression":
         # Rule 8: setup rebinds every global expr reads (the solution's own definitions aside).
         own = _definitions(solution)
@@ -577,6 +646,12 @@ def entry_rule_findings(item, entry: CaseEntry, runs=None) -> list[str]:
         if not matched:
             findings.append(_fail(scope, f"rule 5: unreachable line {text!r} is not in the "
                                          "solution"))
+        elif len(matched) > 1:
+            findings.append(_fail(scope, f"rule 5: unreachable line {text!r} matches "
+                                         f"{len(matched)} lines of the solution (lines "
+                                         f"{', '.join(map(str, sorted(matched)))}); an excuse "
+                                         "must name exactly one line"))
+            continue
         excused |= matched
     ran = set().union(*(run.lines for run in runs))
     missed = sorted(region - ran - excused)
@@ -585,6 +660,422 @@ def entry_rule_findings(item, entry: CaseEntry, runs=None) -> list[str]:
         findings.append(_fail(scope, f"rule 5: the cases never run {len(missed)} line(s) of the "
                                      f"solution ({shown})"))
     return findings
+
+
+# --- fixture cases (plan acsl-cases-001) ------------------------------------------------------------
+
+FIXTURE_CASES_FILE = "fixture-cases.yaml"
+FIXTURE_TOP_KEYS = {"converted", "complete"}
+UNREACHABLE_FILE = "unreachable.yaml"
+JUDGE_FLAG = "judge"
+STDIN_CASES_KIND = "stdin-cases"
+
+
+@dataclass
+class FixtureCases:
+    """`<book>/curriculum/fixture-cases.yaml`: the converted units, and whether every unit is."""
+
+    converted: list[str]
+    complete: bool
+
+
+def fixture_cases_path(root: Path, book: str) -> Path:
+    from tools.books import book_path
+
+    return book_path(root, book) / "curriculum" / FIXTURE_CASES_FILE
+
+
+def load_fixture_cases(root: Path, book: str) -> tuple[FixtureCases | None, list[str]]:
+    """The book's opt-in list and its findings; `(None, [])` when the book has no file.
+
+    Valid only in a book with both the `judge` and `test_cases` flags; every listed unit must be
+    a unit directory of the book (listed once), and `complete: true` needs every unit listed."""
+    from tools.books import book_flag
+    from tools.notebooks import unit_dirs
+
+    path = fixture_cases_path(root, book)
+    if not path.is_file():
+        return None, []
+    scope = f"{book}/curriculum/{FIXTURE_CASES_FILE}"
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as error:
+        return None, [_fail(scope, f"not valid YAML: {error}")]
+    findings: list[str] = []
+    missing_flags = [flag for flag in (JUDGE_FLAG, FLAG) if not book_flag(root, book, flag)]
+    if missing_flags:
+        findings.append(_fail(scope, "valid only in a book with both the `judge` and "
+                                     f"`test_cases` flags (missing: {', '.join(missing_flags)})"))
+    if not isinstance(data, dict):
+        return None, [*findings, _fail(scope, "must be a mapping {converted, complete}")]
+    extra = set(data) - FIXTURE_TOP_KEYS
+    if extra:
+        findings.append(_fail(scope, f"unknown keys {sorted(map(str, extra))}"))
+    complete = data.get("complete")
+    if not isinstance(complete, bool):
+        findings.append(_fail(scope, "`complete` must be true or false"))
+        complete = False
+    converted = data.get("converted")
+    if not isinstance(converted, list) or not all(isinstance(u, str) for u in converted):
+        findings.append(_fail(scope, "`converted` must be a list of unit ids"))
+        converted = []
+    seen: set[str] = set()
+    for unit in converted:
+        if unit in seen:
+            findings.append(_fail(scope, f"{unit} is listed twice"))
+        seen.add(unit)
+    units, unit_findings = unit_dirs(root, book)
+    findings += unit_findings
+    names = [unit.name for unit in units]
+    for unit in converted:
+        if unit not in names:
+            findings.append(_fail(scope, f"{unit} is not a unit of the book"))
+    if complete:
+        for name in names:
+            if name not in seen:
+                findings.append(_fail(scope, f"complete: true but {name} is not listed"))
+    return FixtureCases(converted=list(dict.fromkeys(converted)), complete=complete), findings
+
+
+def converted_units(root: Path, book: str) -> frozenset[str]:
+    """The units the opt-in list converts (empty without a file). Raises `ValueError` (its
+    `FAIL:` lines) on an invalid file, so no export runs on a list it cannot trust."""
+    parsed, findings = load_fixture_cases(root, book)
+    if findings:
+        raise ValueError("\n".join(findings))
+    return frozenset(parsed.converted) if parsed is not None else frozenset()
+
+
+def program_solver(item) -> Path | None:
+    """A unit exercise's judge solver `assets/ex<N>.py` (a program exercise), or None."""
+    if item.entry_kind != "unit" or item.mode != "exercise" or item.number is None:
+        return None
+    solver = Path(item.entry_dir) / "assets" / f"ex{item.number}.py"
+    return solver if solver.is_file() else None
+
+
+def is_converted(root: Path, book: str, item) -> bool:
+    """Whether `item` is a program exercise of a unit the opt-in list converts."""
+    from tools.books import book_flag
+
+    if not (book_flag(root, book, JUDGE_FLAG) and book_flag(root, book, FLAG)):
+        converted_units(root, book)  # an opt-in file in such a book is invalid: it raises
+        return False
+    return program_solver(item) is not None and Path(item.entry_dir).name in converted_units(
+        root, book)
+
+
+def _fixture_scope(item) -> str:
+    return f"{Path(item.entry_dir).name} exercise {item.number}"
+
+
+def _load_unreachable(path: Path, scope: str) -> tuple[list[dict[str, str]], list[str]]:
+    if not path.is_file():
+        return [], []
+    where = f"{scope}: {path.parent.name}/{UNREACHABLE_FILE}"
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as error:
+        return [], [_fail(where, f"not valid YAML: {error}")]
+    if not isinstance(data, dict) or set(data) != {"unreachable"} or not isinstance(
+            data["unreachable"], list):
+        return [], [_fail(where, "must be a mapping {unreachable: [{line, reason}, ...]}")]
+    out, findings = [], []
+    for entry in data["unreachable"]:
+        if (not isinstance(entry, dict) or set(entry) != UNREACHABLE_KEYS
+                or not all(isinstance(entry[k], str) and entry[k].strip()
+                           for k in UNREACHABLE_KEYS)):
+            findings.append(_fail(where, "each `unreachable` item is {line, reason}, both text"))
+        else:
+            out.append(dict(entry))
+    return out, findings
+
+
+def read_stdin_fixture(path: Path) -> tuple[list[str] | None, str | None]:
+    """(the input lines, None) of a canonical `.in` file, or (None, why it is not canonical).
+
+    Read as **bytes**, before any newline translation (`read_text` would hide a CRLF)."""
+    data = Path(path).read_bytes()
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None, "is not UTF-8 text"
+    problem = _case_norm.canonical_stdin_problem(text)
+    if problem is not None:
+        return None, problem
+    return _case_norm.stdin_lines(text), None
+
+
+def fixture_entry(item, scope: str | None = None) -> tuple[CaseEntry | None, list[str]]:
+    """The stdin entry built from a program exercise's judge fixtures (rules 1 and 8 are its
+    shape findings), or `(None, [])` when the item is not a program exercise.
+
+    The cases are the `1..10.in` files' lines; the run program is the solver file, verbatim."""
+    solver = program_solver(item)
+    if solver is None:
+        return None, []
+    scope = scope or _fixture_scope(item)
+    stem = solver.stem
+    folder = solver.parent / stem
+    findings: list[str] = []
+    ins = {p.stem: p for p in folder.glob("*.in")} if folder.is_dir() else {}
+    outs = {p.stem: p for p in folder.glob("*.out")} if folder.is_dir() else {}
+    wanted = [str(n) for n in range(1, CASE_COUNT + 1)]
+    if set(ins) != set(wanted) or set(outs) != set(wanted):
+        found = sorted(set(ins) | set(outs), key=lambda name: (not name.isdigit(),
+                                                               int(name) if name.isdigit() else 0,
+                                                               name))
+        findings.append(_fail(scope, f"fixture rule 1: needs exactly the {CASE_COUNT} pairs "
+                                     f"1..{CASE_COUNT}.in|.out in assets/{stem}/; found "
+                                     f"{', '.join(found) or 'none'}"))
+    cases: list[list[str]] = []
+    inputs: list[Path] = []
+    outputs: list[Path] = []
+    seen: dict[tuple[str, ...], int] = {}
+    for name in wanted:
+        if name not in ins or name not in outs:
+            continue
+        lines, problem = read_stdin_fixture(ins[name])
+        if problem is not None:
+            findings.append(_fail(scope, f"fixture rule 8: assets/{stem}/{name}.in {problem}"))
+            continue
+        identity = tuple(lines)
+        if identity in seen:
+            findings.append(_fail(scope, f"fixture rule 1: {name}.in repeats "
+                                         f"{seen[identity]}.in (as input lines)"))
+        seen.setdefault(identity, int(name))
+        cases.append(lines)
+        inputs.append(ins[name])
+        outputs.append(outs[name])
+    unreachable, more = _load_unreachable(folder / UNREACHABLE_FILE, scope)
+    findings += more
+    source = FixtureSource(solver=solver, filename=f"{Path(item.entry_dir).name}/assets/{stem}.py",
+                           inputs=tuple(inputs), outputs=tuple(outputs))
+    return CaseEntry(key=scope, form="stdin", cases=cases, unreachable=unreachable,
+                     fixture=source), findings
+
+
+def _solver_seconds(root: Path, item, entry: CaseEntry) -> tuple[float, int]:
+    """(the solver's maximum CPU ms over the cases, its cpu_ms): the committed timing entry when
+    it is current, else one measured run per case."""
+    from tools.export import answers
+    from tools.export.timing import TimingCache, round_ms
+
+    fixture = entry.fixture
+    pairs = [(n, inp, outp) for n, (inp, outp) in
+             enumerate(zip(fixture.inputs, fixture.outputs, strict=True), start=1)]
+    fingerprint = answers.solver_fingerprint(fixture.solver, pairs)
+    found = TimingCache(root, item.book).entry(item.key) if item.book else None
+    if found and found.get("fingerprint") == fingerprint and isinstance(
+            found.get("measured_ms"), (int, float)) and isinstance(found.get("cpu_ms"), int):
+        return float(found["measured_ms"]), int(found["cpu_ms"])
+    measured, _cases = answers.measure_solver(fixture.solver, pairs, True, item.key, repeats=1)
+    return measured, round_ms(measured)
+
+
+def fixture_rule_findings(root: Path, item, entry: CaseEntry, runs=None) -> list[str]:
+    """Fixture case rules 2-6 for a fixture-built entry (rules 1 and 8 are `fixture_entry`'s,
+    7 and 9 the unit's): on the solver file, run verbatim under its own filename."""
+    from tools.books import site_config
+    from tools.export import answers
+    from tools.export.timing import case_budget_ms
+    from tools.judge import outputs_match
+
+    scope = entry.key
+    fixture = entry.fixture
+    assert fixture is not None
+    findings: list[str] = []
+    solver_text = fixture.solver.read_text(encoding="utf-8")
+    try:
+        compile(solver_text, fixture.filename, "exec")
+    except SyntaxError as error:
+        return [_fail(scope, f"the solver {fixture.filename} does not parse: {error.msg}")]
+    # Rule 6 (size): every case fits the book's fixture budget, so all 10 run in the browser.
+    budget = site_config(root, item.book).fixture_budget_kb * 1024 if item.book else None
+    for n, (inp, outp) in enumerate(zip(fixture.inputs, fixture.outputs, strict=True), start=1):
+        if budget is not None and inp.stat().st_size + outp.stat().st_size > budget:
+            findings.append(_fail(scope, f"fixture rule 6: case {n} is over the "
+                                         f"{budget // 1024} KB fixture budget"))
+    try:
+        runs = runs if runs is not None else answers.case_runs(item, entry)
+    except ValueError as error:
+        return [*findings, str(error)]
+    # Rule 2: clean, stable, and the judge's verdict on its own `.out`.
+    before = len(findings)
+    for run, outp in zip(runs, fixture.outputs, strict=True):
+        if run.status != "ok":
+            findings.append(_fail(scope, f"fixture rule 2: case {run.n}: the solver gives "
+                                         f"{run.status}: {run.detail}"))
+        elif not outputs_match(run.stdout, outp.read_text(encoding="utf-8"), line_exact=True):
+            findings.append(_fail(scope, f"fixture rule 2: case {run.n}: the solver's output "
+                                         f"does not match {outp.name}"))
+    if any(run.status != "ok" for run in runs):
+        return findings
+    # Rule 3: the 10 expected observations are not all identical.
+    observations = {_case_norm.lines_text(run.stdout) for run in runs}
+    if len(runs) > 1 and len(observations) == 1:
+        findings.append(_fail(scope, "fixture rule 3: all the cases give the same output"))
+    # Rule 4: coverage of every executable line of the solver file.
+    program = runs[0].program
+    every, _bodies = _executable_lines(program, fixture.filename)
+    source_lines = program.split("\n")
+    excused: set[int] = set()
+    for excuse in entry.unreachable:
+        text = excuse.get("line", "").strip()
+        matched = {i for i, line in enumerate(source_lines, start=1) if line.strip() == text}
+        if not matched:
+            findings.append(_fail(scope, f"fixture rule 4: unreachable line {text!r} is not in "
+                                         "the solver"))
+        elif len(matched) > 1:
+            findings.append(_fail(scope, f"fixture rule 4: unreachable line {text!r} matches "
+                                         f"{len(matched)} lines of the solver (lines "
+                                         f"{', '.join(map(str, sorted(matched)))}); an excuse "
+                                         "must name exactly one line"))
+            continue
+        excused |= matched
+    ran = set().union(*(run.lines for run in runs))
+    missed = sorted(every - ran - excused)
+    if missed:
+        shown = "; ".join(f"line {line}: {source_lines[line - 1].strip()}" for line in missed[:5])
+        findings.append(_fail(scope, f"fixture rule 4: the cases never run {len(missed)} line(s) "
+                                     f"of {fixture.filename} ({shown})"))
+    # Rule 5: case 1 is the statement's sample, input and output, in the `lines` normal form.
+    sample_in = answers.sample_input(item.statement_source)
+    sample_out = answers.sample_output(item.statement_source)
+    if sample_in is None or sample_out is None:
+        findings.append(_fail(scope, "fixture rule 5: the statement has no Sample Input and "
+                                     "Sample Output fences"))
+    else:
+        lines = _case_norm.lines_text
+        if lines(sample_in) != lines(fixture.inputs[0].read_text(encoding="utf-8")):
+            findings.append(_fail(scope, "fixture rule 5: 1.in is not the statement's Sample "
+                                         "Input"))
+        if lines(sample_out) != lines(fixture.outputs[0].read_text(encoding="utf-8")):
+            findings.append(_fail(scope, "fixture rule 5: 1.out is not the statement's Sample "
+                                         "Output"))
+    # Rule 6 (time): the solver's measured time per case fits the case budget (measured only on
+    # outputs rule 2 accepts: the measurement runs the judge's verdict too).
+    if len(findings) > before and any("fixture rule 2" in f for f in findings[before:]):
+        return findings
+    try:
+        measured, cpu_ms = _solver_seconds(root, item, entry)
+    except ValueError as error:
+        findings.append(_fail(scope, f"fixture rule 6: cannot measure the solver: {error}"))
+    else:
+        limit = case_budget_ms(cpu_ms)
+        if measured > limit:
+            findings.append(_fail(scope, f"fixture rule 6: the solver takes {measured:.0f} ms on "
+                                         f"a case, over its {limit} ms case budget"))
+    return findings
+
+
+def stdin_tag_findings(root: Path, book: str, unit_dirs_: list[Path],
+                       checkpoints: list[Path]) -> list[str]:
+    """Fixture rule 9: the opt-in list is authoritative over the classification (the confirmed
+    `check-*` tag first, as `classify.item_kind` takes it). A program exercise of a listed unit
+    is `stdin-cases`; nothing else is."""
+    from tools.export.classify import item_kind
+    from tools.export.items import entry_items
+
+    converted = converted_units(root, book)
+    findings: list[str] = []
+    for entry_dir, kind in [*((u, "unit") for u in unit_dirs_),
+                            *((c, "checkpoint") for c in checkpoints)]:
+        stem = "exercises" if kind == "unit" else "checkpoint"
+        if not (entry_dir / f"{stem}.ipynb").is_file():
+            continue
+        listed = kind == "unit" and entry_dir.name in converted
+        for item in entry_items(root, book, entry_dir, kind):
+            check = item_kind(root, book, item)[0]
+            program = program_solver(item) is not None
+            where = f"{entry_dir.name}: {item.label}"
+            if program and listed and check != STDIN_CASES_KIND:
+                findings.append(_fail(where, f"fixture rule 9: a program exercise of a unit in "
+                                             f"{FIXTURE_CASES_FILE} is classified {check}; tag "
+                                             "it check-stdin-cases"))
+            elif check == STDIN_CASES_KIND and not (program and listed):
+                why = ("its unit is not in " + FIXTURE_CASES_FILE) if program and kind == "unit" \
+                    else ("a checkpoint keeps check-fixtures" if kind == "checkpoint"
+                          else "it is not a program exercise")
+                findings.append(_fail(where, f"fixture rule 9: check-stdin-cases, but {why}"))
+    return findings
+
+
+def _fixture_unit_findings(root: Path, book: str, unit_dir: Path) -> list[str]:
+    from tools.export.items import entry_items
+
+    findings: list[str] = []
+    for item in entry_items(root, book, unit_dir, "unit"):
+        entry, shape = fixture_entry(item)
+        if entry is None:
+            continue
+        findings += shape
+        if not shape:
+            findings += entry_rule_findings(item, entry, root=Path(root))
+    return findings
+
+
+def write_fixture_outputs(root: Path, book: str, unit: str | None = None) -> list[str]:
+    """Write each program exercise's missing `.out` from its solver (`case_runs` stdout, run as
+    a case would be, on the canonical `.in`), in every unit (or `unit`), listed or not.
+
+    An existing `.out` is never overwritten: one with the same bytes is left as it is; one that
+    differs is reported (`FAIL:` when the judge would also see a different output, `WARN:` when
+    it differs only in what the judge ignores). Returns one line per pair written or refused."""
+    from tools.export import answers
+    from tools.export.items import entry_items
+    from tools.judge import outputs_match
+    from tools.notebooks import unit_dirs
+
+    units, findings = unit_dirs(root, book, unit)
+    out: list[str] = list(findings)
+    for unit_dir in units:
+        if not (unit_dir / "exercises.ipynb").is_file():
+            continue
+        for item in entry_items(root, book, unit_dir, "unit"):
+            solver = program_solver(item)
+            if solver is None:
+                continue
+            folder = solver.parent / solver.stem
+            numbered = sorted((int(p.stem), p) for p in folder.glob("*.in") if p.stem.isdigit()) \
+                if folder.is_dir() else []
+            scope = _fixture_scope(item)
+            cases, paths = [], []
+            for n, inp in numbered:
+                lines, problem = read_stdin_fixture(inp)
+                if problem is not None:
+                    out.append(_fail(scope, f"fixture rule 8: {inp.name} {problem}; not run"))
+                    continue
+                cases.append(lines)
+                paths.append((n, inp))
+            if not cases:
+                continue
+            entry = CaseEntry(key=scope, form="stdin", cases=cases, fixture=FixtureSource(
+                solver=solver, filename=f"{unit_dir.name}/assets/{solver.stem}.py",
+                inputs=tuple(p for _n, p in paths), outputs=()))
+            try:
+                runs = answers.case_runs(item, entry)
+            except ValueError as error:
+                out.append(str(error))
+                continue
+            for run, (n, inp) in zip(runs, paths, strict=True):
+                target = inp.with_suffix(".out")
+                rel = f"{unit_dir.name}/assets/{solver.stem}/{target.name}"
+                if run.status != "ok":
+                    out.append(_fail(scope, f"{inp.name}: the solver gives {run.status}: "
+                                            f"{run.detail}; {target.name} not written"))
+                elif not target.exists():
+                    target.write_text(run.stdout, encoding="utf-8", newline="")
+                    out.append(f"wrote: {rel}")
+                elif target.read_bytes() != run.stdout.encode("utf-8"):
+                    if outputs_match(run.stdout, target.read_text(encoding="utf-8"),
+                                     line_exact=True):
+                        out.append(f"WARN: {rel}: differs from the solver's output only in "
+                                   "whitespace the judge ignores; left as it is")
+                    else:
+                        out.append(_fail(scope, f"{rel} differs from the solver's output; "
+                                                "refusing to overwrite it"))
+    return out
 
 
 def _unit_findings(root: Path, book: str, unit_dir: Path) -> list[str]:
@@ -615,15 +1106,17 @@ def _unit_findings(root: Path, book: str, unit_dir: Path) -> list[str]:
                                              f"({kinds[number]}) has no cases"))
     for number in sorted(parsed.exercises):
         if number in items and kinds[number] != "predict":
-            findings += entry_rule_findings(items[number], parsed.exercises[number])
+            findings += entry_rule_findings(items[number], parsed.exercises[number], root=root)
     return findings
 
 
 def cases_findings(root: Path, book: str, unit: str | None = None) -> list[str]:
     """`cases-check`: every unit `cases.yaml` of a `test_cases` book, its completeness and the
-    eight case rules. A `cases.yaml` in a book without the flag fails."""
+    eight case rules. A `cases.yaml` in a book without the flag fails. In a `judge` book the
+    opt-in list (`fixture-cases.yaml`) and the nine fixture case rules apply instead, and a
+    `cases.yaml` fails (fixture rule 7)."""
     from tools.books import book_flag
-    from tools.notebooks import unit_dirs
+    from tools.notebooks import checkpoint_dirs, unit_dirs
 
     units, findings = unit_dirs(root, book, unit)
     if findings:
@@ -631,21 +1124,34 @@ def cases_findings(root: Path, book: str, unit: str | None = None) -> list[str]:
     from tools.tryits import has_tryits
 
     flagged = book_flag(root, book, FLAG)
+    judged = book_flag(root, book, JUDGE_FLAG)
+    _parsed, opt_in = load_fixture_cases(root, book)
+    findings += opt_in
+    converted = set(_parsed.converted) if _parsed is not None and not opt_in else set()
     # Book-wide Try-it completeness (plan tryit-004 Phase 0.3): every unit is visited, straight
     # to `_unit_findings` (whose loader reports a malformed cases.yaml), never through the
     # `has_tryits` probe.
     complete = flagged and book_flag(root, book, TRYITS_COMPLETE_FLAG)
     for unit_dir in units:
-        if complete:
+        has_cases = (unit_dir / CASES_FILE).is_file()
+        if flagged and judged and has_cases:
+            findings.append(_fail(unit_dir.name, "fixture rule 7: a judge book's cases are "
+                                                 "its fixtures; remove cases.yaml"))
+        elif complete:
             findings += _unit_findings(Path(root), book, unit_dir)
-            continue
-        has_cases, tryits = (unit_dir / CASES_FILE).is_file(), has_tryits(unit_dir)
-        if not has_cases and not tryits:
-            continue
-        if not flagged:
-            what = "cases.yaml" if has_cases else "Try-its"
-            findings.append(_fail(unit_dir.name, f"{what} need{'s' if has_cases else ''} the "
-                                                 f"{FLAG!r} book flag"))
-            continue
-        findings += _unit_findings(Path(root), book, unit_dir)
+        elif has_cases or has_tryits(unit_dir):
+            if not flagged:
+                what = "cases.yaml" if has_cases else "Try-its"
+                findings.append(_fail(unit_dir.name, f"{what} need{'s' if has_cases else ''} the "
+                                                     f"{FLAG!r} book flag"))
+            else:
+                findings += _unit_findings(Path(root), book, unit_dir)
+        if flagged and judged and unit_dir.name in converted:
+            findings += _fixture_unit_findings(Path(root), book, unit_dir)
+    if flagged and judged and not opt_in:
+        checkpoints: list[Path] = []
+        if unit is None:
+            found, missing = checkpoint_dirs(root, book)
+            checkpoints = found if not missing else []
+        findings += stdin_tag_findings(Path(root), book, units, checkpoints)
     return findings

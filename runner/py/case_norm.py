@@ -17,6 +17,11 @@ It provides:
 - **values** (D3): ``canonical``, the canonical text of an observed value;
 - **the case namespace**: ``input_override``, ``turtle_binding``, ``case_seed`` and
   ``CASE_PRELUDE``;
+- **stdin** (plan acsl-cases-001): ``stdin_text`` and ``stdin_lines`` (a case's lines to the
+  stream text and back, losslessly), ``canonical_stdin_problem`` (fixture rule 8) and
+  ``stdin_binding`` (``input`` and ``open(0)`` reading the one ``sys.stdin`` stream);
+- **the ``lines`` normal form** (plan acsl-cases-001): ``output_lines`` and ``lines_text``, a
+  verbatim copy of the contest judge's ``_output_lines`` (``tools/judge.py``);
 - **analysis**: ``redefines`` (the redefinition detector) and ``globals_read``;
 - **the observation encoding**: ``frame_observation``, the length-framed text that
   ``case_hash`` (``tools/export/normalise.py``, ``site/src/lib/normalise.ts``) hashes.
@@ -34,6 +39,7 @@ __all__ = [
     "CASE_PRELUDE",
     "CaseError",
     "canonical",
+    "canonical_stdin_problem",
     "case_prelude",
     "case_seed",
     "definitions_only",
@@ -42,9 +48,15 @@ __all__ = [
     "globals_bound",
     "globals_read",
     "input_override",
+    "lines_text",
+    "output_lines",
     "redefines",
     "replace_given",
     "split_given",
+    "stdin_binding",
+    "stdin_lines",
+    "stdin_stream",
+    "stdin_text",
     "strip_top_level_asserts",
     "turtle_binding",
 ]
@@ -335,6 +347,137 @@ def input_override(lines: Iterable[str]) -> Callable[..., str]:
         return queue.pop(0)
 
     return input
+
+
+# --- stdin (plan acsl-cases-001) -----------------------------------------------------------------
+
+
+def _check_lines(lines: Iterable[str]) -> list[str]:
+    queue = list(lines)
+    for line in queue:
+        if not isinstance(line, str) or "\n" in line or "\r" in line:
+            raise CaseError(f"a stdin line must be one line of text: {line!r}")
+    return queue
+
+
+def stdin_text(lines: Iterable[str]) -> str:
+    """The stdin stream of a case's input lines: ``"\n".join(lines) + "\n"`` when there is at
+    least one line, else ``""`` (the program sees end of input at once). The inverse of
+    ``stdin_lines`` on canonical text, byte for byte."""
+    queue = _check_lines(lines)
+    return "\n".join(queue) + "\n" if queue else ""
+
+
+def stdin_lines(text: str) -> list[str]:
+    """A canonical stdin text as its input lines: split on ``\n``, dropping the one final empty
+    string the terminal newline gives. Inner blank lines and leading spaces are kept; ``""`` is
+    ``[]`` and ``"\n"`` is ``[""]``. Raises ``CaseError`` on non-canonical text
+    (``canonical_stdin_problem``)."""
+    problem = canonical_stdin_problem(text)
+    if problem is not None:
+        raise CaseError(problem)
+    return text.split("\n")[:-1] if text else []
+
+
+def canonical_stdin_problem(text: str) -> str | None:
+    """Why ``text`` is not canonical stdin text, or None: canonical text is empty or ends with
+    ``\n``, and holds no ``\r`` (fixture rule 8; the caller reads the file as bytes, before any
+    newline translation)."""
+    if "\r" in text:
+        return "holds a carriage return (\\r); save it with LF line endings"
+    if text and not text.endswith("\n"):
+        return "does not end with a newline (its last line is unterminated)"
+    return None
+
+
+class _SharedStdin:
+    """``open(0)``: the case's ``sys.stdin`` stream, read in place, whose ``close`` (and a
+    ``with`` block's exit) leaves that stream open for later ``input()`` calls."""
+
+    def __init__(self, stream):
+        self._stream = stream
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+    def __iter__(self):
+        return iter(self._stream)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc) -> None:
+        return None
+
+    def close(self) -> None:
+        return None
+
+
+def stdin_binding(real_open=None) -> dict[str, Callable[..., object]]:
+    """The case-namespace binding of a stdin case: ``input`` and ``open``, both reading the one
+    ``sys.stdin`` stream (the runtime binds it to ``stdin_text`` of the case's lines).
+
+    ``input`` reads one line from ``sys.stdin`` at call time, without its newline, writes no
+    prompt (the prompt is not part of the observed output, D3) and raises ``EOFError`` at end of
+    input as CPython does; mixed ``input()`` and ``sys.stdin.readline()`` calls share the stream.
+    ``open(0)`` (file descriptor 0) returns that stream, and ``open(0, "rb")`` its binary
+    ``buffer`` (``stdin_stream``); every other ``open`` is the builtin.
+    """
+    import builtins as _builtins
+    import sys as _sys
+
+    opener = real_open if real_open is not None else _builtins.open
+
+    def input(prompt: object = "") -> str:  # replaces the builtin on purpose
+        del prompt  # the prompt is not part of the observed output
+        line = _sys.stdin.readline()
+        if line == "":
+            raise EOFError("EOF when reading a line")
+        return line.removesuffix("\n")
+
+    def open(file, *args, **kwargs):  # replaces the builtin on purpose
+        if type(file) is int and file == 0:
+            mode = args[0] if args else kwargs.get("mode", "r")
+            if isinstance(mode, str) and "b" in mode:
+                buffer = getattr(_sys.stdin, "buffer", None)
+                if buffer is None:
+                    raise OSError("stdin has no binary buffer")
+                return _SharedStdin(buffer)
+            return _SharedStdin(_sys.stdin)
+        return opener(file, *args, **kwargs)
+
+    return {"input": input, "open": open}
+
+
+def stdin_stream(text: str):
+    """The ``sys.stdin`` of a run: ``text`` as CPython's own stdin holds a piped file, a UTF-8
+    ``io.TextIOWrapper`` (universal newlines, as a ``subprocess`` child's stdin, so the judge's
+    view) over an ``io.BytesIO``, so ``sys.stdin.buffer`` reads the same bytes in binary
+    (``sys.stdin.buffer.read()``, ``readline()``). Text and binary reads share the input as they
+    do in CPython: the text layer reads ahead in chunks."""
+    import io as _io
+
+    return _io.TextIOWrapper(_io.BytesIO(text.encode("utf-8")), encoding="utf-8")
+
+
+# --- the ``lines`` normal form (plan acsl-cases-001) ----------------------------------------------
+# ``output_lines`` is ``tools/judge.py``'s ``_output_lines``, copied verbatim (a parity test
+# compares the source): Python's ``str.splitlines`` and ``str.rstrip``, trailing empty lines
+# dropped. ``lines_text`` joins it with ``\n``: the ``lines`` whitespace mode.
+
+
+def output_lines(text: str) -> list[str]:
+    lines = [line.rstrip() for line in text.splitlines()]
+    while lines and lines[-1] == "":
+        lines.pop()
+    return lines
+
+
+def lines_text(text: str) -> str:
+    """The ``lines`` normal form: ``output_lines(text)`` joined with ``\n``. Two outputs match
+    under the judge's ``outputs_match(line_exact=True)`` exactly when their normal forms are
+    equal."""
+    return "\n".join(output_lines(text))
 
 
 def _sibling_fake_turtle():

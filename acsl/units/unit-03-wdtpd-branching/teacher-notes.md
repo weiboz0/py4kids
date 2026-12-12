@@ -36,6 +36,8 @@ Budget: three lessons of 60–90 minutes, the last unit before the Contest 1 pra
 
 **60-minute cut:** keep the dialect table, the trace-table method and `if`/`elif` chains. Juniors can skip Lesson 3; for Intermediate students, move strings to homework.
 
+**Website:** Program exercises now have ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - Using Python's `int()` for ACSL `int` on a negative number (truncates instead of flooring).

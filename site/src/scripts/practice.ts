@@ -564,7 +564,9 @@ async function onRun(ctx: ItemContext): Promise<void> {
       ...runPrelude(ctx, check),
     });
     const parts = runOutput(result, { drawingLabel: `Your drawing for ${ctx.label}` });
-    if (sample) parts.unshift(el('p', 'run-note', 'Ran on the sample input.'));
+    // A fixtures item's sample, or a stdin-cases item's case 1 (its sample; `data-sample-run`).
+    const ranSample = sample !== undefined || (check.kind === 'cases' && ctx.section.dataset.sampleRun !== undefined && check.cases[0]?.stdin !== undefined);
+    if (ranSample) parts.unshift(el('p', 'run-note', 'Ran on the sample input.'));
     ctx.result.replaceChildren(...parts);
     await addAttempt(ctx, { kind: 'run', code, result: result.status === 'ok' ? 'done' : 'error' });
   } catch (error) {

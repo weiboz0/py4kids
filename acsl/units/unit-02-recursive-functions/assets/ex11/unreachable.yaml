@@ -1,0 +1,5 @@
+unreachable:
+  - line: return 0
+    reason: >-
+      q is only called from p as q(x // 2) with x > 1, so its argument is always at least 1
+      and the x <= 0 branch of q never runs.

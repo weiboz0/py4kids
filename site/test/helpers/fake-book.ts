@@ -79,7 +79,7 @@ export function fakeBook(id: string, concepts: Concept[], entries: FakeEntry[], 
     id,
     dir: `/fake/${id}`,
     book: {
-      schema_version: '3.0.0',
+      schema_version: '3.1.0',
       book: {
         id,
         title: 'Fake',
@@ -98,7 +98,7 @@ export function fakeBook(id: string, concepts: Concept[], entries: FakeEntry[], 
     entries: entries.map((e, i) => ({
       record: records[i]!,
       data: {
-        schema_version: '3.0.0',
+        schema_version: '3.1.0',
         entry: { id: e.id, kind: records[i]!.kind, title: records[i]!.title, ...(e.concepts ? { concepts: e.concepts } : {}) },
         lesson: { blocks: e.blocks ?? [] },
         intro: [],

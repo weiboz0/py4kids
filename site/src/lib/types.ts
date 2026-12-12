@@ -1,6 +1,6 @@
 /**
  * Types for the plan-101 site bundle, hand-written to
- * `tools/export/schema/bundle.schema.json` (schema_version 3.0.0; design 012 D3, D11).
+ * `tools/export/schema/bundle.schema.json` (schema_version 3.1.0; design 012 D3, D11).
  *
  * The schema is the authority: the loader validates every file against it with Ajv, and
  * `site/test/schema-keys.test.ts` proves every key the site's code reads is declared there.
@@ -24,8 +24,11 @@ export interface AnswerFormat {
   hint: string;
   /** Typed form -> canonical form, applied after whitespace and case (plan 102 Phase 0). */
   aliases?: Record<string, string>;
-  /** `collapse` when absent (plan 102 Phase 0). */
-  whitespace?: 'collapse' | 'exact';
+  /**
+   * `collapse` when absent (plan 102 Phase 0). `lines` (schema 3.1.0; plan acsl-cases-001) is the
+   * contest judge's line rule (`tools/judge.py` `_output_lines`), a `stdin-cases` check's format.
+   */
+  whitespace?: 'collapse' | 'exact' | 'lines';
 }
 
 /** One pen-down turtle move. Turtle space has y pointing up. */
@@ -119,6 +122,26 @@ export interface CheckFixtures extends CheckBase {
   cpu_ms: number;
 }
 
+/** The `stdin-cases` format: exactly this (schema 3.1.0). */
+export interface LinesFormat {
+  case: 'sensitive';
+  whitespace: 'lines';
+  hint: string;
+}
+
+/**
+ * A converted contest program (schema 3.1.0; plan acsl-cases-001): judged on its ten fixture
+ * cases as design 015 hashed cases. The cases are the item's top-level `cases` (stdin form); no
+ * expected output or fixture file ships, so the check holds only the comparison and the budget.
+ */
+export interface CheckStdinCases extends CheckBase {
+  kind: 'stdin-cases';
+  match: 'line';
+  /** The reference solver's max CPython ms (rounded up to 100); budget max(1 s, 10x), cap 10 s. */
+  cpu_ms: number;
+  answer_format: LinesFormat;
+}
+
 /** `hash` is never shown (plan 103). */
 export interface CheckAnswer extends CheckBase {
   kind: 'answer';
@@ -155,6 +178,7 @@ export interface CheckSelf extends CheckBase {
 
 export type Check =
   | CheckFixtures
+  | CheckStdinCases
   | CheckAnswer
   | CheckAsserts
   | CheckExpectedOutput
@@ -197,7 +221,10 @@ export interface Case {
   setup?: string;
   /** expression: the Python expression whose canonical value is observed. */
   expr?: string;
-  /** stdin: the lines fed to `input()`, one per call, with no prompt echoed. */
+  /**
+   * stdin: the case's input lines. The program's `sys.stdin` holds them as one stream (each
+   * ended by `\n`), read by `input()` (no prompt echoed), `sys.stdin.read*` and `open(0)` alike.
+   */
   stdin?: string[];
   /** Files (name -> text) the case's working directory starts with, beside the item's files. */
   files?: Record<string, string>;
@@ -293,7 +320,7 @@ export interface GlossaryTerm {
 export type PdfEdition = 'student-print' | 'student' | 'answer-key' | 'teacher';
 
 export interface BookFile {
-  schema_version: '3.0.0';
+  schema_version: '3.1.0';
   book: {
     id: string;
     title: string;
@@ -347,7 +374,7 @@ export interface EntryConcepts {
 }
 
 export interface EntryFile {
-  schema_version: '3.0.0';
+  schema_version: '3.1.0';
   entry: { id: EntryId; kind: EntryKind; title: string; concepts?: EntryConcepts };
   lesson: Lesson | null;
   intro: SideBlock[];

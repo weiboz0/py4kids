@@ -15,12 +15,14 @@
  *   and hashes, its answer format, budget and files; never its single check's asserts or hash.
  *   Each case runs in a fresh worker; the site normalises the raw observation with the format,
  *   frames it and compares `caseHash` with the case's hash.
+ * - `stdin-cases` (schema 3.1.0; plan acsl-cases-001): a converted contest program projects as
+ *   `cases` too, its format the `lines` rule and its budget the fixtures budget (`caseBudget`).
  */
 
 import { caseHash, frameObservation, normalise } from './normalise';
 import type { Segment } from './types';
 
-export type CheckKind = 'fixtures' | 'answer' | 'asserts' | 'expected-output' | 'predict' | 'self-check' | 'cases';
+export type CheckKind = 'fixtures' | 'stdin-cases' | 'answer' | 'asserts' | 'expected-output' | 'predict' | 'self-check' | 'cases';
 /**
  * `practice` (an aio unit's practice item), `mocktest` and `try-it` (an in-class Try-it, schema
  * 3.0.0) write `exercise` events (`eventKindOf`): a Try-it is an item attempt under its own key.
@@ -31,7 +33,8 @@ export type ItemKind = 'unit' | 'challenge' | 'checkpoint' | 'project' | 'practi
 export interface ClientFormat {
   case: 'sensitive' | 'insensitive';
   hint: string;
-  whitespace?: 'collapse' | 'exact';
+  /** `lines`: a `stdin-cases` item's format (schema 3.1.0), the contest judge's line rule. */
+  whitespace?: 'collapse' | 'exact' | 'lines';
   aliases?: Record<string, string>;
 }
 
@@ -181,7 +184,7 @@ export const CASE_MAX_MS = 10_000;
 
 /**
  * A fixture case's budget: max(1 s, 10x the reference solver's CPython time), capped at 10 s.
- * Schema 2.2.0 (since 1.1.0) requires `cpu_ms`; the 5 s default only guards a malformed or missing value.
+ * Also a `stdin-cases` case's (schema 3.1.0). Schema 3.1.0 (since 1.1.0) requires `cpu_ms`; the 5 s default only guards a malformed or missing value.
  */
 export function caseBudget(cpuMs: number | undefined): number {
   if (cpuMs === undefined || !Number.isFinite(cpuMs) || cpuMs < 0) return DEFAULT_BUDGET_MS;
@@ -302,14 +305,30 @@ export function caseRequest(c: ClientTestCase): CaseRequest {
   return out;
 }
 
-/** What a row shows of a case's inputs: "score = 72", "border(8, 5)", "input: Sam, 12". */
+/** How many characters of a stdin case's input lines a row shows (as `printedSummary`'s output). */
+export const INPUT_LABEL_MAX = 200;
+
+/**
+ * A stdin case's input lines for a row: "input: Sam / 12", joined with " / " like
+ * `printedSummary`. A long input is cut at `INPUT_LABEL_MAX` characters with "…" and names its
+ * line count: "input (101 lines): 100 / 1 / 2 / …".
+ */
+export function inputLabel(lines: string[], max = INPUT_LABEL_MAX): string {
+  if (lines.length === 0) return 'no input';
+  const joined = lines.join(' / ');
+  if (joined.length <= max) return `input: ${joined}`;
+  const count = lines.length === 1 ? '1 line' : `${lines.length} lines`;
+  return `input (${count}): ${joined.slice(0, max - 1)}…`;
+}
+
+/** What a row shows of a case's inputs: "score = 72", "border(8, 5)", "input: Sam / 12". */
 export function caseLabel(c: ClientTestCase): string {
   if (c.given !== undefined) return Object.entries(c.given).map(([name, value]) => `${name} = ${value}`).join(', ');
   if (c.expr !== undefined) {
     const setup = (c.setup ?? '').split('\n').map((l) => l.trim()).filter((l) => l !== '');
     return [...setup, c.expr].join('; ');
   }
-  if (c.stdin !== undefined) return c.stdin.length === 0 ? 'no input' : `input: ${c.stdin.join(', ')}`;
+  if (c.stdin !== undefined) return inputLabel(c.stdin);
   return `case ${c.n}`;
 }
 

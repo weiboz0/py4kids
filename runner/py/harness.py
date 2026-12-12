@@ -4,7 +4,8 @@ The worker loads this module into Pyodide once per worker and calls ``handle(req
 every ``run``; it returns the result fields as JSON. It runs under plain CPython too, which is how
 ``tests/test_runner_harness.py`` checks it. Per request it:
 
-- sets up stdin as an ``io.StringIO`` (``input()`` reads from it; at end of input ``input()``
+- sets up stdin as CPython holds a piped file (``case_norm.stdin_stream``: a UTF-8 text stream
+  with a binary ``.buffer``; ``input()`` reads from it; at end of input ``input()``
   raises ``EOFError`` and ``sys.stdin.read*`` returns ``''``, as in CPython);
 - uses one working directory per ``session`` (lesson cells keep the files they write; a check
   gets a fresh one) and writes the mounted ``files`` there;
@@ -16,11 +17,16 @@ every ``run``; it returns the result fields as JSON. It runs under plain CPython
   returning assert source), and a ``turtle`` check with the three-part rule;
 - runs a ``case`` check (plan cases-001, design 015 D2-D3) through the shared ``case_norm``
   module: the case's files, ``fake_turtle.reset()`` and its prelude (seed, Given block or
-  ``input`` override, ``turtle_segments`` binding), the redefinition detector (``redefines``, and
+  stdin binding, ``turtle_segments`` binding), the redefinition detector (``redefines``, and
   nothing runs), the student's code, an expression case's ``setup`` and ``expr`` with their
   stdout captured apart, and the raw observation (stdout, ``observed``, ``canonical``). The site
   normalises, frames and hashes it; nothing here knows the expected result. A run that carries a
   ``case`` with any other check (the Given panel's Run) gets the prelude only.
+- binds a stdin case's input (plan acsl-cases-001) as CPython would see a piped file:
+  ``sys.stdin`` is one stream holding ``case_norm.stdin_text`` of the case's lines (passed to
+  ``_execute`` as its ``stdin``), and ``input()`` and ``open(0)`` read that same stream
+  (``case_norm.stdin_binding``), so ``input()``, ``sys.stdin.readline()``, ``sys.stdin.read()``
+  and ``open(0).read()`` mix freely. ``input()`` writes no prompt (D3).
 
 Process-state isolation is the runner page's job (a fresh worker per check and per fixture case),
 not this module's.
@@ -170,7 +176,11 @@ class Harness:
         # the student's line numbers match the editor.
         status = self._prelude(module, case, cwd, out, err) if case else "ok"
         if status == "ok":
-            status = self._execute(module, code, filename, request["stdin"], cwd, out, err)
+            # A stdin case's Run (the sample's lines) reads them from sys.stdin as a Check does.
+            stdin = request["stdin"]
+            if case and "stdin_lines" in case:
+                stdin = case_norm.stdin_text(case["stdin_lines"])
+            status = self._execute(module, code, filename, stdin, cwd, out, err)
 
         results: list[dict] = []
         if check is not None:
@@ -212,8 +222,9 @@ class Harness:
     # --- test cases (plan cases-001) ------------------------------------------------------------
 
     def _prelude(self, module, case: dict, cwd: str, out, err) -> str:
-        """A case's prelude in ``module``: the seed, then the Given block or the ``input``
-        override, then the ``turtle_segments`` binding. The Given block runs as its own file
+        """A case's prelude in ``module``: the seed, then the Given block or the stdin binding
+        (``input`` and ``open(0)`` reading ``sys.stdin``, which the caller fills with the case's
+        lines), then the ``turtle_segments`` binding. The Given block runs as its own file
         (``<given>``), so the student's line numbers are the editor's."""
         source = case_norm.case_prelude(case["n"]) if "n" in case else ""
         block = case.get("given_block") or ""
@@ -221,10 +232,11 @@ class Harness:
             source += block if block.endswith("\n") else block + "\n"
         if "stdin_lines" in case:
             try:
-                module.__dict__["input"] = case_norm.input_override(case["stdin_lines"])
+                case_norm.stdin_text(case["stdin_lines"])  # one line of text per entry
             except case_norm.CaseError as error:
                 err.write(f"{error}\n")
                 return "error"
+            module.__dict__.update(case_norm.stdin_binding())
         module.__dict__.update(case_norm.turtle_binding(fake_turtle))
         if not source:
             return "ok"
@@ -263,7 +275,8 @@ class Harness:
         out, err = _Capture(), _Capture()
         status = self._prelude(module, case, cwd, out, err)
         if status == "ok":
-            status = self._execute(module, code, "main.py", "", cwd, out, err)
+            stdin = case_norm.stdin_text(case["stdin_lines"]) if "stdin_lines" in case else ""
+            status = self._execute(module, code, "main.py", stdin, cwd, out, err)
 
         observation = None
         stdout = out.getvalue()
@@ -342,7 +355,7 @@ class Harness:
         status = "ok"
         value = None
         try:
-            sys.stdin, sys.stdout, sys.stderr = io.StringIO(stdin), out, err
+            sys.stdin, sys.stdout, sys.stderr = case_norm.stdin_stream(stdin), out, err
             sys.modules["__main__"] = module
             os.chdir(cwd)
             if cwd not in sys.path:

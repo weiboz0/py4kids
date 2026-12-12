@@ -189,7 +189,7 @@ def test_schemas_are_valid_2020_12():
     assert BUNDLE["$schema"] == "https://json-schema.org/draft/2020-12/schema"
     assert EVENT["$schema"] == "https://json-schema.org/draft/2020-12/schema"
     assert BUNDLE["$id"] == f"py4kids/bundle/{SCHEMA_VERSION}"
-    assert SCHEMA_VERSION == "3.0.0"
+    assert SCHEMA_VERSION == "3.1.0"
 
 
 def _objects(node):

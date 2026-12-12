@@ -372,7 +372,7 @@ def test_site_check_cache_key_covers_the_case_module(site_root):
     `fake_turtle.py`) gives a new key and the export runs again."""
     from tools.export.check import CACHE_VERSION, cache_key
 
-    assert CACHE_VERSION == 5  # 5: schema 3.0.0 (plan tryit-001 B)
+    assert CACHE_VERSION == 6  # 5: schema 3.0.0 (tryit-001 B); 6: 3.1.0 (acsl-cases-001)
     (site_root / ".gitignore").write_text("build/\n")
     runner = site_root / "runner" / "py"
     runner.mkdir(parents=True, exist_ok=True)
@@ -381,7 +381,7 @@ def test_site_check_cache_key_covers_the_case_module(site_root):
     git(site_root, "add", "-A")
     git(site_root, "commit", "-q", "-m", "fixture")
     first = cache_key(site_root, "demo")
-    assert first is not None and first.startswith("v5;") and ";runner/py=" in first
+    assert first is not None and first.startswith("v6;") and ";runner/py=" in first
     (runner / "case_norm.py").write_text("# v2\n")
     assert cache_key(site_root, "demo") is None  # dirty: never read or write the cache
     git(site_root, "commit", "-qam", "case module change")

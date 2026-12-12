@@ -142,14 +142,37 @@ def _registry(root: Path, book: str) -> list[dict]:
     return [c for c in data.get("concepts", []) if isinstance(c, dict) and isinstance(c.get("id"), str)]
 
 
-def _manifest_concepts(entry_dir: Path) -> set[str]:
+def _manifest_lists(entry_dir: Path) -> dict[str, list[str]]:
     path = entry_dir / "manifest.yaml"
     if not path.is_file():
-        return set()
+        return {}
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     concepts = data.get("concepts") or {}
-    return {concept for key in ("introduces", "requires", "practices")
-            for concept in concepts.get(key) or [] if isinstance(concept, str)}
+    return {key: [c for c in concepts.get(key) or [] if isinstance(c, str)]
+            for key in ("introduces", "requires", "practices")}
+
+
+def _manifest_concepts(entry_dir: Path) -> set[str]:
+    return {concept for concepts in _manifest_lists(entry_dir).values() for concept in concepts}
+
+
+def _is_short_answer(item: Item) -> bool:
+    """A short answer: confirmed `check-answer`, or tagged `short-answer` with no other
+    `check-*` tag (the classifier's rule 2, without importing it)."""
+    tags = item.heading_cell.metadata.get("tags", [])
+    checks = [tag for tag in tags if tag.startswith("check-")]
+    return "check-answer" in checks or ("short-answer" in tags and not checks)
+
+
+def short_answer_default(entry_dir: Path, registered: set[str]) -> list[str]:
+    """The concepts a unit's short answer with none detected is attributed to in a `test_cases`
+    book (plan acsl-cases-001): the unit's `introduces:`, or, when it introduces none, the
+    book-owned (registered) concepts of its `practices:`."""
+    lists = _manifest_lists(entry_dir)
+    introduces = sorted(set(lists.get("introduces", [])) & registered)
+    if introduces:
+        return introduces
+    return sorted(set(lists.get("practices", [])) & registered)
 
 
 def item_concept_findings(root: Path, book: str, items: list[Item]) -> list[str]:
@@ -428,14 +451,19 @@ def _attribute_concepts(ctx: _Context, items: list[Item]) -> None:
     def concepts_of(source: str) -> list[str]:
         return _cell_concepts(profile, registered, source)
 
+    test_cases = book_flag(ctx.root, ctx.book, "test_cases")
     for item in items:
         authored = item.heading_cell.metadata.get("concepts")
         if isinstance(authored, list):
+            # An authored list wins, `concepts: []` ("practises none of them") included.
             item.concepts = list(dict.fromkeys(c for c in authored if isinstance(c, str)))
             continue
         found = set(concepts_of(item.starter)) if item.starter.strip() else set()
         found.update(answers.solution_concepts(item, concepts_of))
         item.concepts = sorted(found & allowed)
+        if not item.concepts and test_cases and ctx.kind == "unit" and _is_short_answer(item):
+            # Plan acsl-cases-001: a unit short answer has no code to detect concepts in.
+            item.concepts = short_answer_default(ctx.entry_dir, registered)
         if not item.concepts:
             item.notes.append("concepts: unattributed")
 
@@ -535,8 +563,11 @@ class ItemExport:
 
 def export_item(root: Path, book: str, item: Item, timings=None) -> ItemExport:
     """`timings` is the export's `TimingCache` (`check.cpu_ms`); None reads the committed cache."""
+    from tools.cases import converted_units
+
     from .classify import item_kind
 
+    converted_units(root, book)  # an invalid opt-in list fails the export (plan acsl-cases-001)
     kind, reason = item_kind(root, book, item)
     check, notes = answers._check(root, book, item, kind, timings)
     data = {
@@ -552,6 +583,10 @@ def export_item(root: Path, book: str, item: Item, timings=None) -> ItemExport:
     if entry is not None:  # schema 2.2.0: ten test cases (plan cases-001 B.2)
         if kind == "predict":
             raise ValueError(f"FAIL: {item.key}: a predict item takes no cases")
+        if entry.fixture is not None and kind != "stdin-cases":
+            # Plan acsl-cases-001 fixture rule 9: the opt-in list is authoritative.
+            raise ValueError(f"FAIL: {item.key}: its unit is in fixture-cases.yaml, so the "
+                             f"program exercise is check-stdin-cases, not check-{kind}")
         cases = answers.case_export(item, entry, check)
         _case_one_guard(item, entry, check, cases)
         if cases.given is not None:

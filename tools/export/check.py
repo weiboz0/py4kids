@@ -11,7 +11,8 @@ this order:
    statement, or `also_check` on a self-check item; plan 102 Phase 0);
 5. concept-override `FAIL:`s (unregistered `metadata.concepts` ids on lesson cells and items;
    a malformed or blockless `metadata.teaches` marker, schema 2.1.0);
-6. the answer-model findings (`answer_model_findings`, plan 101 Phase F); skipped for an aio
+6. the answer-model findings (`answer_model_findings`, plan 101 Phase F; check 8, a converted
+   `stdin-cases` item's check, timing and structural leak, plan acsl-cases-001); skipped for an aio
    book, whose export runs the D.10 leak guard instead (plan aio-003 H.5);
 7. classification coverage: with `classification: confirmed`, a `FAIL:` per item without a
    `check-*` tag; then one `INFO:` line with the confirmed/total count and the kinds (Try-its stay
@@ -37,9 +38,10 @@ from tools.books import content_model, site_config, site_config_errors
 from .bundle import ExportError, dumps, export_book
 from .ids import continuity_findings
 
-CACHE_VERSION = 5  # 2: the answer-model checks (plan 101 F); 3: the statement tie (plan 102);
-# 4: runner/py joins the key (the case module and the fake turtle; plan cases-001 B.4)
-# 5: schema 3.0.0, Try-it items and panels (plan tryit-001 B)
+CACHE_VERSION = 6  # 2: the answer-model checks (plan 101 F); 3: the statement tie (plan 102);
+# 4: runner/py joins the key (the case module and the fake turtle; plan cases-001 B.4);
+# 5: schema 3.0.0, Try-it items and panels (plan tryit-001 B);
+# 6: schema 3.1.0, the stdin-cases kind and answer-model check 8 (plan acsl-cases-001)
 
 
 def answer_model_findings(root: Path, book: str, bundle_dir: Path) -> list[str]:

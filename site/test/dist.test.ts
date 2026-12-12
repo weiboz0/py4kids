@@ -14,6 +14,7 @@ import { CSP, parseHeaders } from './helpers/headers';
 import { pagefindDir } from '../scripts/offline-manifest';
 import { lessonBlocks } from '../src/lib/lesson-blocks';
 import { itemRevision } from '../src/lib/revision';
+import { stdinCasesLeakFindings } from './helpers/stdin-cases-leak';
 
 const DIST = join(import.meta.dirname, '..', 'dist');
 const built = existsSync(join(DIST, 'index.html'));
@@ -175,6 +176,11 @@ describe.skipIf(!built)('site/dist', () => {
       if (r.item.check.kind === 'expected-output' || r.item.check.kind === 'answer') expect(text).not.toContain(r.item.check.hash);
       if (r.item.check.kind === 'asserts') expect(text).not.toContain('assert ');
     }
+  });
+
+  // Plan acsl-cases-001: a converted contest program's expected outputs exist only as case hashes.
+  it.skipIf(routes.length === 0)('serves no fixture file of a converted (stdin-cases) item and no expected field in its projection', () => {
+    expect(stdinCasesLeakFindings(DIST, loaded)).toEqual([]);
   });
 
   // A Try-it (plan tryit-001) is rendered in its lesson's reading view, never on the practice page.

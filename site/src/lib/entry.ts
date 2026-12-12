@@ -20,7 +20,7 @@ import { bookPage, glossaryView, notationView, referenceView } from './book-page
 import { slideDecks } from './slide-view';
 import { buildLessonSlides } from './slides';
 import { answerProjection, answerUrl, checkUrl, fileUrl, hasCases, isRunnable, itemAnchors, itemRoutes, runUrl, shipsAnswer } from './checks';
-import { eventKindOf, type CheckKind, type EventKind } from './check-model';
+import { CASE_COUNT, eventKindOf, type CheckKind, type EventKind } from './check-model';
 import { groupLabels, saysChallenge } from './pager';
 import { lessonBlocks, lessonParts } from './lesson-blocks';
 import { itemRevision } from './revision';
@@ -518,6 +518,11 @@ export interface PracticeItem {
   exact: boolean;
   /** The turtle rule applies. */
   turtle: boolean;
+  /**
+   * Run runs the statement's sample input (a fixtures item's sample, or a `stdin-cases` item's
+   * case 1, which is the sample): the button says "Run on the sample".
+   */
+  sampleRun: boolean;
   /** The check projection's URL (fetched when Check is pressed). */
   checkHref: string;
   /** The item's check revision (`revision.ts`, plan cases-001 D.1): status and checklist events read it. */
@@ -582,6 +587,7 @@ export function casesCheckLine(item: Item): string {
   const cases = item.cases ?? [];
   const count = plural(cases.length, 'case');
   const first = cases[0];
+  if (item.check.kind === 'stdin-cases') return checkLine(item.check);
   const names = (item.given?.names ?? []).map((n) => `\`${n}\``);
   if (first?.expr !== undefined)
     return `Checked by running your code, then trying it on ${count} and comparing what comes back with the expected results.`;
@@ -601,6 +607,8 @@ export function checkLine(check: Check): string {
       const how = check.match === 'line' ? 'line by line' : 'word by word';
       return `Checked by running your program on ${plural(check.cases.length, 'test input')} (${samples} sample, ${hidden} hidden) and comparing its output ${how}.${turtle}`;
     }
+    case 'stdin-cases':
+      return `Checked by running your program on ${plural(CASE_COUNT, 'test input')}, each with its own input, and comparing its output with the expected output line by line.${turtle}`;
     case 'answer':
       return `Checked by comparing your answer with the expected answer${check.answer_format.case === 'insensitive' ? ', ignoring capital letters' : ''}.${turtle}`;
     case 'expected-output':
@@ -619,7 +627,7 @@ export function checkLine(check: Check): string {
 
 const divisionName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
-const EDITOR_KINDS = new Set<CheckKind>(['fixtures', 'asserts', 'expected-output', 'self-check', 'cases']);
+const EDITOR_KINDS = new Set<CheckKind>(['fixtures', 'stdin-cases', 'asserts', 'expected-output', 'self-check', 'cases']);
 
 function practiceItem(book: string, entry: string, item: Item, anchor: string, contentHash: string, aio = false): PracticeItem {
   const check = item.check;
@@ -639,7 +647,7 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
   const typedFormat = check.kind === 'answer' || check.kind === 'predict' ? check.answer_format : null;
   // Narrow by kind, never with `in`: the schema-key test records every probe.
   const hint =
-    check.kind === 'answer' || check.kind === 'expected-output' || check.kind === 'predict'
+    check.kind === 'answer' || check.kind === 'expected-output' || check.kind === 'predict' || check.kind === 'stdin-cases'
       ? check.answer_format.hint
       : null;
   return {
@@ -666,6 +674,7 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     typed: typedFormat !== null,
     exact: typedFormat?.whitespace === 'exact',
     turtle: check.turtle,
+    sampleRun: checkKind === 'fixtures' || check.kind === 'stdin-cases',
     checkHref: checkUrl(book, entry, anchor),
     revision: itemRevision(item),
     answerHref: shipsAnswer(item) ? answerUrl(book, entry, anchor) : null,

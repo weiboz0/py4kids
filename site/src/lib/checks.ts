@@ -177,19 +177,24 @@ function clientCase(c: Case, names: string[]): ClientTestCase {
 /**
  * A converted item's projection (design 015 D3): exactly `kind`, `key`, `cases`, `format`,
  * `budget_ms` and `files`. The item's own check (its asserts or sample hash) stays in the bundle.
+ * A `stdin-cases` item (schema 3.1.0; plan acsl-cases-001) takes its `lines` format from its
+ * check (never a silent `collapse`) and its per-case budget from its `cpu_ms` (`caseBudget`).
  */
 export function casesProjection(book: string, item: Item): CasesCheck {
   const check = item.check;
-  const format =
-    check.kind === 'expected-output' || check.kind === 'answer' || check.kind === 'predict'
-      ? clientFormat(check.answer_format)
-      : { ...DEFAULT_CASE_FORMAT };
+  // A `stdin-cases` format is exactly {case, whitespace, hint} (the schema has no aliases on it).
+  const format: ClientFormat =
+    check.kind === 'stdin-cases'
+      ? { case: check.answer_format.case, hint: check.answer_format.hint, whitespace: check.answer_format.whitespace }
+      : check.kind === 'expected-output' || check.kind === 'answer' || check.kind === 'predict'
+        ? clientFormat(check.answer_format)
+        : { ...DEFAULT_CASE_FORMAT };
   return {
     kind: 'cases',
     key: item.key,
     cases: (item.cases ?? []).map((c) => clientCase(c, item.given?.names ?? [])),
     format,
-    budget_ms: DEFAULT_BUDGET_MS,
+    budget_ms: check.kind === 'stdin-cases' ? caseBudget(check.cpu_ms) : DEFAULT_BUDGET_MS,
     files: item.files.map((f) => clientFile(book, f)),
     revision: itemRevision(item),
   };
@@ -230,6 +235,9 @@ export function checkProjection(book: string, item: Item): ClientCheck {
       return { ...base, kind: check.kind, hash: check.hash, format: clientFormat(check.answer_format) };
     case 'self-check':
       return { ...base, kind: 'self-check', budget_ms: DEFAULT_BUDGET_MS, files };
+    case 'stdin-cases':
+      // The schema requires its cases, so `hasCases` has already taken it.
+      return casesProjection(book, item);
   }
 }
 

@@ -59,7 +59,9 @@ export type Check =
  *   runner answers `redefines` and runs nothing;
  * - `given_block`: the case's Given lines, run before the student's code (its own file, so the
  *   student's line numbers match the editor);
- * - `stdin_lines`: the lines `input()` returns (no prompt is written);
+ * - `stdin_lines`: the case's input lines: `sys.stdin` holds them as one stream (each line ended by
+ *   `\n`), which `input()` (no prompt is written), `sys.stdin.read*` and `open(0)` all read
+ *   (plan acsl-cases-001);
  * - `setup`, `expr`: an expression case, run after the student's code with stdout captured apart;
  * - `observe`: an expression evaluated after the program (given-values or stdin);
  * - `files`: written into the case's directory after the run's own `files`.

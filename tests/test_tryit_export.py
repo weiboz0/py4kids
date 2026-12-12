@@ -363,10 +363,11 @@ def test_a_tryit_solution_leaking_into_the_bundle_fails(exported, tmp_path):
 # --- B.5 schema 3.0.0 --------------------------------------------------------------------------------
 
 
-def test_schema_version_is_3_0_0(exported):
+def test_schema_version_is_3_1_0(exported):
+    # 3.0.0 (this plan), then 3.1.0 (acsl-cases-001's stdin-cases kind, a minor step on top).
     _root, out, _result = exported
-    assert SCHEMA_VERSION == "3.0.0" and SCHEMA["$id"] == "py4kids/bundle/3.0.0"
-    assert entry_doc(out, U1)["schema_version"] == "3.0.0"
+    assert SCHEMA_VERSION == "3.1.0" and SCHEMA["$id"] == "py4kids/bundle/3.1.0"
+    assert entry_doc(out, U1)["schema_version"] == "3.1.0"
     assert validate(entry_doc(out, U1), "entry_file") == []
 
 

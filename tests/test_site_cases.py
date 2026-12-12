@@ -266,6 +266,16 @@ def test_rule_1_and_unreachable_excuses(book):
     assert entry_rule_findings(item, short) == []
     short.unreachable.append({"line": "no such line", "reason": "r"})
     assert any("is not in the solution" in f for f in entry_rule_findings(item, short))
+    # An excuse that matches more than one line of the solution is refused (content review).
+    twice = copy.deepcopy(entry)
+    twice.unreachable = [{"line": "else:", "reason": "r"}]
+    found = entry_rule_findings(item, twice)
+    assert not any("matches" in f for f in found)  # MEDAL_SOLUTION has one `else:`
+    item.solution_group = copy.deepcopy(item.solution_group)
+    cell = next(c for c in item.solution_group["cells"] if c.cell_type == "code")
+    cell.source = cell.source + "if score < 0:\n    print(\"Merit\")\nelse:\n    pass\n"
+    found = entry_rule_findings(item, twice)
+    assert any("unreachable line 'else:' matches 2 lines of the solution" in f for f in found), found
 
 
 def test_completeness_both_modes(book, tmp_path):

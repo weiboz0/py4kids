@@ -25,7 +25,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--book", required=True)
     parser.add_argument("--unit")
     parser.add_argument("check", choices=(*CHECKS, "fill-outputs", "lesson-outputs-check", "publish",
-                                          "publish-audit", *SITE_COMMANDS))
+                                          "publish-audit", "fixture-outputs", *SITE_COMMANDS))
     parser.add_argument("--edition", choices=EDITION_CHOICES)
     # The site export (design 012; plan 101): `export`, `classify`, `site-check`.
     parser.add_argument("--out", type=Path, help="export: bundle directory (default site/content/<book>)")
@@ -83,7 +83,8 @@ def main(argv=None):
     if (
         arguments.unit
         and arguments.unit.startswith(("checkpoint-", "project-"))
-        and arguments.check in (UNIT_ONLY_CHECKS | {"fill-outputs", "lesson-outputs-check"})
+        and arguments.check in (UNIT_ONLY_CHECKS | {"fill-outputs", "lesson-outputs-check",
+                                                  "fixture-outputs"})
     ):
         kind = arguments.unit.split("-", 1)[0]
         print(
@@ -113,6 +114,19 @@ def main(argv=None):
             print(finding)
         if findings and any(finding.startswith("FAIL:") for finding in findings):
             return 1
+        return 0
+    if arguments.check == "fixture-outputs":
+        # Plan acsl-cases-001: write each program exercise's missing fixture `.out` from its
+        # solver; an existing `.out` that differs is refused (FAIL) or, when it differs only in
+        # what the judge ignores, left (WARN). Fails only on a FAIL: line.
+        from tools.cases import write_fixture_outputs
+
+        lines = write_fixture_outputs(arguments.root, arguments.book, arguments.unit)
+        for line in lines:
+            print(line)
+        if any(line.startswith("FAIL:") for line in lines):
+            return 1
+        print(f"fixture-outputs: {sum(line.startswith('wrote:') for line in lines)} written")
         return 0
     if arguments.check == "fill-outputs":
         findings = fill_outputs_findings(arguments.root, arguments.book, arguments.unit)

@@ -30,6 +30,8 @@ Budget: three lessons of 60–90 minutes, still inside the Contest 1 run-up.
 
 **60-minute cut:** keep the call-table method and multiple recursion; move the call-stack discussion and the tuple-returning Challenge to homework.
 
+**Website:** Program exercises now have ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - Stopping at the base case and giving its value as the answer, instead of substituting back up.

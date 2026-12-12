@@ -12,8 +12,9 @@ Layout under `out_dir`:
   one Try-it item of its entry (`tryit_panel_findings`). A glossary concept card sits in the entry of its term's first unit.
   `entry.concepts` (schema 2.1.0) is the manifest's `introduces`/`practices` (a checkpoint's or
   project's `practices` only), a foreign id qualified as `<book>:<id>` (`concepts.entry_concepts`).
-- `files/<entry-id>/<path>`: every file a block or item lists, plus fixture pairs as
-  `files/<entry-id>/fixtures/<stem>/<n>.in|.out`. Only git-tracked files `allowed_source(…,
+- `files/<entry-id>/<path>`: every file a block or item lists, plus a `fixtures` item's pairs as
+  `files/<entry-id>/fixtures/<stem>/<n>.in|.out` (never a converted `stdin-cases` item's: its
+  inputs travel in its `cases` and its expected outputs only as hashes; plan acsl-cases-001). Only git-tracked files `allowed_source(…,
   'student')` admits (plus tracked fixtures) are copied; a solution source, `assets/verify/**` or a
   `solutions*` file is never copied (`_shippable_source` asserts it).
 

@@ -308,8 +308,8 @@ def test_stale_cache_fails_the_timing_tie(turtle_demo, tmp_path):
     assert found == [f"FAIL: {EX1}: stale timing in {CACHE_DIR}/demo.json"]
 
 
-def test_schema_version_is_3_0_0():
-    assert SCHEMA_VERSION == "3.0.0"
+def test_schema_version_is_3_1_0():
+    assert SCHEMA_VERSION == "3.1.0"
 
 
 # --- the real books -----------------------------------------------------------------------------
@@ -332,7 +332,8 @@ def test_real_timing_cache_matches_the_fixtures_items(real_site_bundle, book):
     fixtures = {}
     for entry_id, _dir in entries(book_path(ROOT, book), "student"):
         for item in entry_doc(bundle, entry_id)["items"]:
-            if item["check"]["kind"] == "fixtures":
+            # A converted `stdin-cases` item keeps its entry (plan acsl-cases-001).
+            if item["check"]["kind"] in ("fixtures", "stdin-cases"):
                 fixtures[item["key"]] = item["check"]["cpu_ms"]
     assert fixtures and set(fixtures) == set(cache)
     assert all(fixtures[key] == cache[key]["cpu_ms"] for key in fixtures)

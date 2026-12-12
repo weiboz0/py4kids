@@ -69,6 +69,7 @@ RUN_TIMEOUT_S = 20
 SOLUTION_PREFIX = {"unit": "ex", "checkpoint": "q", "project": "p"}
 BUILTINS = frozenset(dir(builtins))
 SAMPLE_INPUT = re.compile(r"^#{2,6} Sample Input\b.*$", re.MULTILINE)
+SAMPLE_OUTPUT = re.compile(r"^#{2,6} Sample Output\b.*$", re.MULTILINE)
 ANY_HEADING = re.compile(r"^#{1,6} ", re.MULTILINE)
 FENCE = re.compile(r"^[ \t]*```[^\n]*\n(.*?)^[ \t]*```", re.MULTILINE | re.DOTALL)
 INLINE_CODE = re.compile(r"(?<!`)`([^`\n]+)`(?!`)")
@@ -457,7 +458,8 @@ def answer_format(item: Item, canonical: str) -> tuple[dict, list[str]]:
         if not _valid_answer_format(authored):
             raise ValueError(f"FAIL: {item.key}: metadata.answer_format must be {{case, hint}} "
                              "(plus optional aliases, whitespace) with case sensitive|insensitive, "
-                             "a non-empty hint, whitespace collapse|exact and aliases a non-empty "
+                             "a non-empty hint, whitespace collapse|exact|lines and aliases a "
+                             "non-empty "
                              "map of non-empty typed text to canonical text")
         fmt = {"case": authored["case"], "hint": authored["hint"]}
         if "aliases" in authored:
@@ -512,9 +514,8 @@ def fixture_files(root: Path, book: str, item: Item) -> list[tuple[str, Path]]:
     return out
 
 
-def sample_input(statement: str) -> str | None:
-    """The first code fence anywhere in the statement's first `Sample Input` section, or None."""
-    heading = SAMPLE_INPUT.search(statement)
+def _sample_fence(statement: str, heading_pattern: re.Pattern) -> str | None:
+    heading = heading_pattern.search(statement)
     if heading is None:
         return None
     rest = statement[heading.end():]
@@ -522,6 +523,17 @@ def sample_input(statement: str) -> str | None:
     section = rest[:following.start()] if following else rest
     fence = FENCE.search(section)
     return fence[1] if fence else None
+
+
+def sample_input(statement: str) -> str | None:
+    """The first code fence anywhere in the statement's first `Sample Input` section, or None."""
+    return _sample_fence(statement, SAMPLE_INPUT)
+
+
+def sample_output(statement: str) -> str | None:
+    """The first code fence anywhere in the statement's first `Sample Output` section, or None
+    (prose before the fence is skipped; plan acsl-cases-001 fixture rule 5)."""
+    return _sample_fence(statement, SAMPLE_OUTPUT)
 
 
 def solver_fingerprint(solver: Path, pairs: list[tuple[int, Path, Path]]) -> str:
@@ -580,8 +592,40 @@ def measure_solver(solver: Path, pairs: list[tuple[int, Path, Path]], line_exact
     return worst, len(pairs)
 
 
+# The `stdin-cases` check (schema 3.1.0; plan acsl-cases-001): a converted unit's program
+# exercise, judged on its ten fixture cases as design 015 hashed cases, line by line.
+STDIN_CASES_HINT = "Print exactly the lines the statement asks for."
+LINES_FORMAT = {"case": "sensitive", "whitespace": "lines", "hint": STDIN_CASES_HINT}
+
+
+def stdin_cases_check(root: Path, book: str, item: Item,
+                      timings: TimingCache | None = None) -> tuple[dict, list[str]]:
+    """The `stdin-cases` check body: `match: line`, the solver's `cpu_ms` (the committed timing
+    cache, keyed by the solver's and its fixtures' fingerprint, as a fixtures item's) and the
+    `lines` answer format. Its `cases` are the item's top-level `cases` (`case_export`); no
+    fixture file is copied for it."""
+    from tools.cases import is_converted
+
+    if not is_converted(root, book, item):
+        raise ValueError(f"FAIL: {item.key}: check-stdin-cases needs a program exercise "
+                         "(assets/ex<N>.py) of a unit listed in fixture-cases.yaml")
+    pairs = fixture_pairs(root, book, item)
+    if not pairs:
+        raise ValueError(f"FAIL: {item.key}: check-stdin-cases needs fixture pairs")
+    solver = Path(item.entry_dir) / "assets" / f"{solver_stem(item)}.py"
+    timings = timings if timings is not None else TimingCache(root, book)
+    cpu_ms = timings.cpu_ms(item.key, solver_fingerprint(solver, pairs),
+                            lambda: measure_solver(solver, pairs, True, item.key))
+    return {"match": "line", "cpu_ms": cpu_ms, "answer_format": dict(LINES_FORMAT)}, []
+
+
 def fixtures_check(root: Path, book: str, item: Item,
                    timings: TimingCache | None = None) -> tuple[dict, list[str]]:
+    from tools.cases import is_converted
+
+    if is_converted(root, book, item):
+        raise ValueError(f"FAIL: {item.key}: its unit is in fixture-cases.yaml, so the program "
+                         "exercise is check-stdin-cases, not check-fixtures (fixture rule 9)")
     pairs = fixture_pairs(root, book, item)
     if not pairs:
         raise ValueError(f"FAIL: {item.key}: check-fixtures needs a solver and fixture pairs")
@@ -774,6 +818,8 @@ def _check(root: Path, book: str, item: Item, kind: str,
     notes: list[str] = []
     if kind == "fixtures":
         body, notes = fixtures_check(root, book, item, timings)
+    elif kind == "stdin-cases":
+        body, notes = stdin_cases_check(root, book, item, timings)
     elif kind in ("answer", "predict", "expected-output"):
         canonical = canonical_text(item, kind)
         fmt, notes = answer_format(item, canonical)
@@ -1158,7 +1204,8 @@ RUNNER_PY = REPO_ROOT / "runner" / "py"
 CASE_FILENAME = "<case>"
 # The case driver: runs one case of one program in a fresh process, in a case-local working
 # directory, exactly as the browser harness composes it (D3): the case seed, the given block or
-# the `input` override, the turtle binding, the program, then (expression) `setup` and `expr` with
+# the stdin binding (sys.stdin holds the case's lines; input() and open(0) read it), the turtle
+# binding, the program, then (expression) `setup` and `expr` with
 # stdout captured apart, or (given-values, stdin) the `observe:` expression. It records the lines
 # of the program that ran (`sys.settrace`, for the coverage rule) and writes its result as JSON.
 _CASE_DRIVER = r'''
@@ -1182,8 +1229,12 @@ if spec["install_turtle"]:
 sys.path.insert(0, os.getcwd())
 namespace = {"__name__": "__main__", "__builtins__": builtins}
 namespace.update(case_norm.turtle_binding(fake_turtle))
+stdin = case_norm.stdin_stream("")
 if spec["stdin"] is not None:
-    namespace["input"] = case_norm.input_override(spec["stdin"])
+    # One stream, as the browser harness binds it: sys.stdin holds the case's text, and input()
+    # and open(0) read that same stream (case_norm.stdin_binding).
+    stdin = case_norm.stdin_stream(case_norm.stdin_text(spec["stdin"]))
+    namespace.update(case_norm.stdin_binding())
 lines = set()
 
 
@@ -1198,7 +1249,8 @@ def tracer(frame, event, arg):
 result = {"status": "ok", "stdout": "", "own_stdout": "", "observed": False, "canonical": None,
           "error": ""}
 observed_out, own_out = io.StringIO(), io.StringIO()
-real_stdout = sys.stdout
+real_stdout, real_stdin = sys.stdout, sys.stdin
+sys.stdin = stdin
 try:
     exec(compile(spec["prelude"], "<prelude>", "exec"), namespace)
     sys.stdout = own_out if spec["expr"] is not None else observed_out
@@ -1234,7 +1286,7 @@ except BaseException as error:  # every failure is the case's own result
     else:
         result["error"] = "".join(traceback.format_exception_only(type(error), error)).strip()
 finally:
-    sys.stdout = real_stdout
+    sys.stdout, sys.stdin = real_stdout, real_stdin
 result["stdout"] = observed_out.getvalue()
 result["own_stdout"] = own_out.getvalue()
 result["lines"] = sorted(lines)
@@ -1270,10 +1322,14 @@ def _case_norm():
     return cases._case_norm
 
 
-def case_solution(item: Item) -> str:
+def case_solution(item: Item, entry=None) -> str:
     """The reference solution the cases run: the solution cells' code, or for a turtle exercise
     whose solution cell runs `assets/solutions_exN*.py` (the course's turtle path), that asset; a
-    turtle Try-it's (`mode="try-it"`) is `assets/solutions_tryit_<id>.py`."""
+    turtle Try-it's (`mode="try-it"`) is `assets/solutions_tryit_<id>.py`. A fixture-built entry
+    (plan acsl-cases-001) runs the judge solver file `assets/ex<N>.py` (the solution cell mirrors
+    it, `tools/judge.py`'s mirror rule)."""
+    if entry is not None and getattr(entry, "fixture", None) is not None:
+        return entry.fixture.solver.read_text(encoding="utf-8")
     code = _solution_code(item)
     if item.mode == "try-it":
         # A turtle Try-it's solution cell runs `assets/solutions_tryit_<id>.py` (plan tryit-001).
@@ -1312,9 +1368,13 @@ def case_program(item: Item, entry, case) -> str:
     - given-values: the solution with its leading givens set to the case's values and every
       top-level assert removed;
     - expression: the solution's definitions only (`setup` and `expr` run after it);
-    - stdin: the solution with every top-level assert removed.
+    - stdin: the solution with every top-level assert removed;
+    - a fixture-built stdin entry (plan acsl-cases-001): the solver file **verbatim** (nothing
+      stripped), compiled under its own filename (`case_filename`).
     """
     norm = _case_norm()
+    if getattr(entry, "fixture", None) is not None:
+        return case_solution(item, entry)
     solution = case_solution(item)
     try:
         if entry.form == "given-values":
@@ -1325,6 +1385,13 @@ def case_program(item: Item, entry, case) -> str:
         return norm.strip_top_level_asserts(solution)
     except norm.CaseError as error:
         raise ValueError(f"FAIL: {item.key}: cases: {error}") from error
+
+
+def case_filename(entry) -> str:
+    """The filename a case's program is compiled, traced and reported under: the solver's own
+    path for a fixture-built entry, else `<case>`."""
+    fixture = getattr(entry, "fixture", None)
+    return fixture.filename if fixture is not None else CASE_FILENAME
 
 
 def item_file_map(item: Item) -> dict[str, Path]:
@@ -1342,7 +1409,7 @@ def item_file_map(item: Item) -> dict[str, Path]:
 def _case_run_once(program: str, files: tuple[tuple[str, str], ...],
                    mounts: tuple[tuple[str, str], ...], n: int, stdin: tuple[str, ...] | None,
                    setup: str | None, expr: str | None, observe: str | None, hash_seed: int,
-                   timeout_s: float) -> dict:
+                   timeout_s: float, filename: str = CASE_FILENAME) -> dict:
     """One run of one case in a fresh temporary directory holding only `mounts` (the item's
     files, entry-relative path -> repo path) and `files` (the case's own files, path -> text)."""
     norm = _case_norm()
@@ -1367,7 +1434,7 @@ def _case_run_once(program: str, files: tuple[tuple[str, str], ...],
             "case_norm": str(RUNNER_PY / "case_norm.py"),
             "fake_turtle": str(RUNNER_PY / "fake_turtle.py"),
             "install_turtle": install, "prelude": norm.case_prelude(n), "program": program,
-            "filename": CASE_FILENAME, "stdin": list(stdin) if stdin is not None else None,
+            "filename": filename, "stdin": list(stdin) if stdin is not None else None,
             "setup": setup, "expr": expr, "observe": observe,
         }), encoding="utf-8")
         try:
@@ -1392,6 +1459,7 @@ def case_runs(item: Item, entry, timeout_s: float = RUN_TIMEOUT_S) -> list[CaseR
     `RUN_TIMEOUT_S`), twice with hash seeds 0 and 1; the two runs must agree."""
     mounts = tuple(sorted((rel, str(path)) for rel, path in item_file_map(item).items()))
     files = tuple(sorted(entry.files.items()))
+    filename = case_filename(entry)
     out = []
     for n, case in enumerate(entry.cases, start=1):
         program = case_program(item, entry, case)
@@ -1400,7 +1468,7 @@ def case_runs(item: Item, entry, timeout_s: float = RUN_TIMEOUT_S) -> list[CaseR
         expr = case["expr"] if entry.form == "expression" else None
         observe = entry.observe if entry.form != "expression" else None
         runs = [_case_run_once(program, files, mounts, n, stdin, setup, expr, observe, seed,
-                               timeout_s) for seed in (0, 1)]
+                               timeout_s, filename) for seed in (0, 1)]
         first, second = runs
         status, detail = first["status"], first.get("error", "")
         keys = ("status", "stdout", "observed", "canonical")
@@ -1469,8 +1537,12 @@ def case_entry(root: Path, book: str, item: Item):
     """The item's `cases.yaml` entry (a `tools.cases.CaseEntry`), or None: only unit exercises and
     case-backed Try-its of a `test_cases` book have one. A Try-it's entry is read through the one
     Try-it enumerator (`tools.tryits.unit_tryits`; the item's own `TryIt` when it carries one). A
-    malformed `cases.yaml` raises `ValueError` (its findings)."""
-    from tools.cases import FLAG, unit_cases
+    malformed `cases.yaml` raises `ValueError` (its findings).
+
+    In a `judge` + `test_cases` book (plan acsl-cases-001) a program exercise of a unit in
+    `fixture-cases.yaml` has the entry built from its fixtures (`tools.cases.fixture_entry`; its
+    rule 1 and 8 findings raise), and a `cases.yaml` raises (fixture rule 7)."""
+    from tools.cases import CASES_FILE, FLAG, JUDGE_FLAG, fixture_entry, is_converted, unit_cases
 
     if item.mode == "try-it":
         if item.entry_kind != "unit" or not book_flag(root, book, FLAG):
@@ -1488,6 +1560,16 @@ def case_entry(root: Path, book: str, item: Item):
         return entry.entry if entry is not None and entry.check == "cases" else None
     if item.entry_kind != "unit" or item.mode != "exercise" or not book_flag(root, book, FLAG):
         return None
+    if book_flag(root, book, JUDGE_FLAG):
+        if (Path(item.entry_dir) / CASES_FILE).is_file():
+            raise ValueError(f"FAIL: {item.entry_dir.name}: fixture rule 7: a judge book's cases "
+                             "are its fixtures; remove cases.yaml")
+        if not is_converted(root, book, item):
+            return None
+        entry, findings = fixture_entry(item)
+        if findings:
+            raise ValueError("\n".join(findings))
+        return entry
     parsed, findings = unit_cases(item.entry_dir)
     if findings:
         raise ValueError("\n".join(findings))

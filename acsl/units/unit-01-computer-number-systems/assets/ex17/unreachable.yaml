@@ -1,0 +1,5 @@
+unreachable:
+  - line: return "0"
+    reason: >-
+      to_base is only called with a number from range(A, B + 1), and the constraints give
+      A >= 1, so it never receives 0.

@@ -17,6 +17,9 @@ export async function open(page: Page, found: Found): Promise<Locator> {
 
 /** Replace the editor's text (CodeMirror, in its shadow root) with `code`. */
 export async function setCode(page: Page, item: Locator, code: string): Promise<void> {
+  // CodeMirror mounts when the editor comes near the viewport: under a long statement (ACSL's
+  // traces) the section's top in view is not enough.
+  await item.locator('[data-work]').scrollIntoViewIfNeeded();
   await item.locator('[data-work][data-editor-ready]').waitFor();
   await item.locator('.cm-content').click();
   await page.keyboard.press('ControlOrMeta+a');

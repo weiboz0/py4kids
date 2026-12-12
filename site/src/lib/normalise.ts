@@ -10,6 +10,11 @@
  * - `whitespace: 'exact'`: line endings fold to `\n` and trailing whitespace is stripped from each
  *   line; tabs, leading indentation and inner runs are kept.
  * - Both drop leading and trailing blank lines.
+ * - `whitespace: 'lines'` (schema 3.1.0; plan acsl-cases-001): the contest judge's line rule,
+ *   `tools/judge.py` `_output_lines` exactly: Python's `str.splitlines()` (every separator it
+ *   knows), `str.rstrip()` per line, trailing empty lines dropped and leading ones kept.
+ *   `splitLines` and `TRAILING` port Python's separator and whitespace sets (JavaScript's own
+ *   `trimEnd` differs on U+001C..U+001F, U+0085 and U+FEFF).
  * - `case: 'insensitive'` applies Python's `str.casefold()`.
  * - `aliases` (`{typed: canonical}`) map the typed form, after whitespace and case.
  *
@@ -24,7 +29,7 @@ const LEADING = new RegExp(`^[${PY_WS}]+`);
 const TRAILING = new RegExp(`[${PY_WS}]+$`);
 
 export type Case = 'sensitive' | 'insensitive';
-export type Whitespace = 'collapse' | 'exact';
+export type Whitespace = 'collapse' | 'exact' | 'lines';
 
 export interface NormaliseOptions {
   case: Case;
@@ -69,7 +74,33 @@ function applyAliases(text: string, aliases: Record<string, string>, fold: boole
   return text.replace(pattern, (m) => table.get(m)!);
 }
 
+/** Python's `str.splitlines()` line boundaries (`\r\n` first, as one boundary). */
+const LINE_BREAK = /\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]/;
+
+/**
+ * Python's `str.splitlines()`: split at every boundary it knows, with no final empty part for a
+ * text that ends with a boundary (`'a\n'` gives `['a']`, `'\n'` gives `['']`, `''` gives `[]`).
+ */
+export function splitLines(text: string): string[] {
+  const parts = text.split(LINE_BREAK);
+  if (parts[parts.length - 1] === '') parts.pop();
+  return parts;
+}
+
+/** The `lines` normal form: `tools/judge.py` `_output_lines`, joined with `\n`. */
+export function linesText(text: string): string {
+  const lines = splitLines(text).map((line) => line.replace(TRAILING, ''));
+  while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  return lines.join('\n');
+}
+
 export function normalise(text: string, options: NormaliseOptions): string {
+  if (options.whitespace === 'lines') {
+    let out = linesText(text);
+    if (options.case === 'insensitive') out = casefold(out);
+    if (options.aliases) out = applyAliases(out, options.aliases, options.case === 'insensitive');
+    return out;
+  }
   const exact = options.whitespace === 'exact';
   const lines = text
     .replace(/\r\n/g, '\n')

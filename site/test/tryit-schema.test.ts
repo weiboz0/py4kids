@@ -47,15 +47,15 @@ function book(items: Item[] = [exercise, tryit]) {
 }
 
 describe('schema 3.0.0', () => {
-  it('binds the 3.0.0 schema id', () => {
-    expect(SCHEMA_ID).toBe('py4kids/bundle/3.0.0');
+  it('binds the current schema id (3.1.0 since acsl-cases-001)', () => {
+    expect(SCHEMA_ID).toBe('py4kids/bundle/3.1.0');
   });
 
   it('validates an entry with a try-it item and its panel, and rejects a 2.2.0 entry', () => {
     const { entry } = bundleValidator();
     const data: EntryFile = book().entries[0]!.data;
     expect(entry(data), JSON.stringify(entry.errors)).toBe(true);
-    expect(entry({ ...data, schema_version: '2.2.0' as unknown as '3.0.0' })).toBe(false);
+    expect(entry({ ...data, schema_version: '2.2.0' as unknown as '3.1.0' })).toBe(false);
     const noBlock = { ...data, items: [exercise, { ...tryit, block: undefined }] };
     expect(entry(JSON.parse(JSON.stringify(noBlock)))).toBe(false);
     const released = { ...data, items: [exercise, { ...tryit, answer_visibility: 'after-attempt', answer_md: 'x' }] };
