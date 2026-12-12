@@ -215,6 +215,7 @@ def test_conflicting_merge_fails(tmp_path, env):
         (["--pr", "--repo", ".", "--base", "main", "--head", "b" * 40], "not a commit id: main"),
         (["--pr", "--repo", ".", "--base", "0" * 40, "--head", "0" * 40], "not a commit id: 0000"),
         (["--pr", "--other"], "unknown argument: --other"),
+        (["--pr", "--pr"], "unknown argument: --pr"),
     ],
 )
 def test_bad_arguments_exit_2(args, message):
@@ -364,6 +365,17 @@ def test_unpushed_head_fails_closed(tmp_path, env):
     result = run_trusted(work, env, MAINS_SCRIPT)
     assert result.returncode == 1
     assert "is not the pushed origin/feature" in result.stderr
+    assert_cleaned_up(work, env)
+
+
+@pytestmark_uv
+def test_dirty_checkout_fails_closed(tmp_path, env):
+    origin, _ = stale_origin(tmp_path, env)
+    work = pushed_branch(tmp_path, env, origin, {"notes.md": "x\n"}, "origin/main")
+    write(work, {"notes.md": "changed\n"})
+    result = run_trusted(work, env, MAINS_SCRIPT)
+    assert result.returncode == 1
+    assert "uncommitted changes to tracked files" in result.stderr
     assert_cleaned_up(work, env)
 
 

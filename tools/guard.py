@@ -312,7 +312,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     trusted = _trusted_args(args)
     if trusted is None and (len(args) > 1 or (args and args[0] != "--pr")):
-        unknown = next(arg for arg in args if arg != "--pr")
+        unknown = next((arg for arg in args if arg != "--pr"), args[-1])
         print(f"{USAGE}   (unknown argument: {unknown})", file=sys.stderr)
         return 2
 
