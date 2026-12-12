@@ -54,7 +54,7 @@ New function `merge_tree_failures(root, trusted=...)`, called from `main` only u
 - `git ls-tree -r -z --name-only <tree>` (NUL-delimited, so a name git would quote, e.g. one with a tab, is matched verbatim); every path under a retired root is a failure `path under retired root: <path>`.
 - **Trusted run:** `guard.py --pr --repo PATH --base SHA --head SHA` (all four required together).
   The collision union is over `head` and `base`, the list is read from `base`, and the merge tree is `merge-tree --write-tree <base> <head>`; nothing is re-resolved or re-fetched, and the list must exist on `base`.
-  The guard's remaining checks (`books.yaml`, tracked secret/student-data/aio files, conflict markers) read the checkout, which the script requires to equal the pinned head (no change to a tracked file).
+  The guard's remaining checks (`books.yaml`, tracked secret/student-data/aio files, conflict markers) also read the pinned head (`git show <head>:books.yaml`, `git ls-tree -r -z <head>`, `git grep <head>`), never the checkout, and the branch's own list is read from `<head>` too.
   Each SHA must be a full object id naming a commit.
   Malformed or partial argument sets, a missing directory, or a non-commit SHA exit 2.
 
@@ -150,9 +150,13 @@ Each hit (a branch adding or modifying a path under `recsys/` or `roar/` relativ
 ### Round 3 (plan v3 + draft, `00a86bc4`) — round cap reached; closed by author decision
 
 - [codex] **REJECT** (gpt-6.2-sol).
-  - [FIXED, after the cap, not re-reviewed] MUST (partly closed): the guard's other trusted checks (`books.yaml`, `git ls-files`, `git grep`) still read the checkout, so a checkout that differs from the pinned head could hide a tracked-file violation → the trusted script now fails closed unless the checkout has no staged or unstaged change to a tracked file (so index and working tree equal the pinned head); test `test_dirty_checkout_fails_closed`.
+  - [FIXED — see confirmatory passes below] MUST (partly closed): the guard's other trusted checks (`books.yaml`, `git ls-files`, `git grep`) still read the checkout, so a checkout that differs from the pinned head could hide a tracked-file violation → the trusted script now fails closed unless the checkout has no staged or unstaged change to a tracked file (so index and working tree equal the pinned head); test `test_dirty_checkout_fails_closed`.
   - **[WONTFIX — author decision 2026-12-12] MUST: bind the checked base to the merge.** `main` can advance between the workflow's `test "$(git rev-parse origin/main)" = <base>` and GitHub's squash; `--match-head-commit` pins only the head. GitHub's merge API has no expected-base check, so closing this needs either a server-side mechanism (a required status check or merge queue — outside this plan's local-gate scope) or a rule that every writer to `main` is serialized. D6 itself states this residual (caught after the fact by the standing test). **Author decision (2026-12-12, option (a) "Accept the risk"):** the race between the base check and the squash is accepted as design 016 D6 states it; a stray file that lands that way is caught afterwards by the standing test (`tests/test_retired_roots.py`) at the next ci-local.
 - [opus] **APPROVE WITH NITS** (Opus 5.5). Round-2 MUSTs closed for the retired-root check; no fail-open path. SHOULD: the plan overstated what is pinned (only the collision union and the retired-root scan) → addressed by the clean-checkout requirement above. NIT: `--pr --pr` raised `StopIteration` → fixed, exits 2 (test added). NITs noted: the branch list is read from the working tree (harmless, union-only); messages name `origin/main` rather than the pinned SHA; the script could print a ready merge command.
+
+### Confirmatory passes on the author-resolved cap (requested by the coordinator, 2026-12-12)
+
+- [codex] pass A on `d45c88b1` (clean-checkout fix) — **REJECT** (gpt-6.2-sol). MUST: the checkout can still change between the cleanliness check and Python's reads → [FIXED] in the trusted run every guard input is read from the pinned `--head` commit (`git show <head>:books.yaml`, `git ls-tree -r -z <head>`, `git grep … <head>`, the branch list from `<head>`); test `test_trusted_checks_read_the_pinned_head_not_the_checkout` (secret unstaged from the index, conflict marker edited away, registry corrupted in the working tree — all still judged from the head). MUST (new): `[[ -z $(git status …) ]]` ignored git's exit status → [FIXED] moot: the cleanliness check is removed, since nothing reads the checkout any more. The `--pr --pr` fix was confirmed.
 
 ## Content Review
 

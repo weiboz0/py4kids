@@ -6,8 +6,9 @@
 #   s=$(git show origin/main:scripts/pre-merge-guard-from-main.sh) && [ -n "$s" ] && bash -c "$s" pre-merge-guard-from-main
 # It checks that the checkout's HEAD is the pushed branch head, pins that head and origin/main,
 # checks the pinned main out into a temporary worktree, and runs THAT checkout's `tools/guard.py`
-# against this repository at the pinned head and the proposed merge tree, so a stale branch's own
-# guard is never the gate. The temporary worktree is removed on every exit path. The script never relies on its own location.
+# against this repository at the pinned head (every input read from that commit, never from the
+# checkout) and the proposed merge tree, so a stale branch's own guard is never the gate.
+# The temporary worktree is removed on every exit path. The script never relies on its own location.
 set -euo pipefail
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -23,10 +24,6 @@ git -C "$repo" fetch -q origin "+refs/heads/$branch:refs/remotes/origin/$branch"
 head=$(git -C "$repo" rev-parse HEAD)
 pushed=$(git -C "$repo" rev-parse "refs/remotes/origin/$branch")
 [[ $head == "$pushed" ]] || fail "HEAD $head is not the pushed origin/$branch $pushed; push or pull first"
-# The guard's other checks (books.yaml, tracked files, conflict markers) read the checkout, so the
-# checkout must BE the pinned head: no staged or unstaged change to a tracked file.
-[[ -z $(git -C "$repo" status --porcelain --untracked-files=no) ]] \
-  || fail "uncommitted changes to tracked files; the checkout must equal the pushed head"
 # Pin main too: the trusted checkout, its retired-root list and the merge tree all use this commit.
 base=$(git -C "$repo" rev-parse refs/remotes/origin/main)
 

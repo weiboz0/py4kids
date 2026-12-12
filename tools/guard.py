@@ -201,9 +201,21 @@ def _paths(root: Path, ref: str) -> set[str]:
     return set(_git_lines(root, "ls-tree", "-r", "--name-only", ref))
 
 
-def guard_failures(root: Path, refs: Sequence[str]) -> list[str]:
+def _show(root: Path, ref: str, path: str) -> str:
+    shown = _git(root, "show", f"{ref}:{path}")
+    if shown.returncode != 0:
+        raise RuntimeError(f"git show {ref}:{path} failed: {shown.stderr.strip()}")
+    return shown.stdout
+
+
+def guard_failures(root: Path, refs: Sequence[str], head: str | None = None) -> list[str]:
+    """All checks except the merge tree. With `head` (the trusted run), every input is read from
+    that pinned commit, never from the checkout, which may change while the guard runs."""
     path_sets = {ref: _paths(root, ref) for ref in refs}
-    registry = yaml.safe_load((root / "books.yaml").read_text(encoding="utf-8"))
+    if head is None:
+        registry = yaml.safe_load((root / "books.yaml").read_text(encoding="utf-8"))
+    else:
+        registry = yaml.safe_load(_show(root, head, "books.yaml"))
     # The unit-/project-/checkpoint-NN rules are py4kids layout (design 014 D1); aio roots get
     # their own id rules (aio_collision_failures, keyed on content_model: aio).
     book_roots = [
@@ -219,7 +231,13 @@ def guard_failures(root: Path, refs: Sequence[str]) -> list[str]:
     ]
     failures.extend(aio_collision_failures(path_sets, aio_roots))
 
-    tracked = _git_lines(root, "ls-files")
+    if head is None:
+        tracked = _git_lines(root, "ls-files")
+    else:
+        listing = _git(root, "ls-tree", "-r", "-z", "--name-only", head)
+        if listing.returncode != 0:
+            raise RuntimeError(f"git ls-tree {head} failed: {listing.stderr.strip()}")
+        tracked = [path for path in listing.stdout.split("\0") if path]
     failures.extend(aio_tracked_path_failures(tracked, aio_roots))
     for path in sorted(tracked):
         name = path.rsplit("/", 1)[-1].lower()
@@ -233,6 +251,7 @@ def guard_failures(root: Path, refs: Sequence[str]) -> list[str]:
         "grep",
         "-nE",
         r"^(<{7}|={7}|>{7})( |$)",
+        *([] if head is None else [head]),
         "--",
         ":!scripts/pre-merge-guard.sh",
     )
@@ -243,21 +262,18 @@ def guard_failures(root: Path, refs: Sequence[str]) -> list[str]:
     return failures
 
 
-def _base_retired_roots(root: Path, base: str, *, required: bool) -> list[str]:
-    """The retired-root list as the merge base (`origin/main`, or the pinned main commit) has it.
+def _retired_roots_at(root: Path, ref: str, *, required: bool = False) -> list[str]:
+    """The retired-root list as commit `ref` has it.
 
     Main without the file has none: that is only the bootstrap state before split-002 merged, so the
-    trusted-base run (`required`) refuses it.
+    trusted-base run (`required`, for main) refuses it.
     """
-    listed = _git_lines(root, "ls-tree", "--name-only", base, "--", retired_roots.LIST_PATH)
+    listed = _git_lines(root, "ls-tree", "--name-only", ref, "--", retired_roots.LIST_PATH)
     if not listed:
         if required:
             raise ValueError(f"origin/main has no {retired_roots.LIST_PATH}")
         return []
-    shown = _git(root, "show", f"{base}:{retired_roots.LIST_PATH}")
-    if shown.returncode != 0:
-        raise RuntimeError(f"git show {base}:{retired_roots.LIST_PATH} failed: {shown.stderr.strip()}")
-    return retired_roots.parse(shown.stdout)
+    return retired_roots.parse(_show(root, ref, retired_roots.LIST_PATH))
 
 
 def merge_tree_failures(
@@ -272,7 +288,7 @@ def merge_tree_failures(
     failures: list[str] = []
     try:
         roots = sorted(
-            set(_base_retired_roots(root, base, required=trusted)) | set(retired_roots.load(root))
+            set(_retired_roots_at(root, base, required=trusted)) | set(_retired_roots_at(root, head))
         )
     except ValueError as error:
         return [f"retired-root list unreadable: {error}"]
@@ -349,7 +365,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             refs.append("origin/main")
 
     try:
-        failures = guard_failures(root, refs)
+        failures = guard_failures(root, refs, head if trusted is not None else None)
         if args[:1] == ["--pr"]:
             failures.extend(merge_tree_failures(root, base, head, trusted=trusted is not None))
     except RuntimeError as error:

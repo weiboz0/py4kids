@@ -131,6 +131,18 @@ def test_guard_scans_the_pinned_head_not_the_current_checkout(tmp_path, env):
     assert "FAIL: path under retired root: recsys/x.md" in result.stdout.splitlines()
 
 
+def test_trusted_checks_read_the_pinned_head_not_the_checkout(tmp_path, env):
+    # A committed secret-like file, a conflict marker and a registry entry in the pinned head are
+    # found even when the checkout's index and working tree no longer show them.
+    origin, _ = make_origin(tmp_path, env, LIST)
+    work = branch(tmp_path, env, origin, {".env": "x\n", "notes.md": "<<<<<<< ours\n"})
+    git(work, env, "rm", "-q", "--cached", ".env")
+    write(work, {"notes.md": "resolved\n", "books.yaml": "not: [valid"})
+    lines = run_guard(work, env).stdout.splitlines()
+    assert "FAIL: tracked secret-like file: .env" in lines
+    assert "FAIL: conflict markers found" in lines
+
+
 def test_clean_branch_passes(tmp_path, env):
     origin, _ = make_origin(tmp_path, env, LIST)
     work = branch(
@@ -365,17 +377,6 @@ def test_unpushed_head_fails_closed(tmp_path, env):
     result = run_trusted(work, env, MAINS_SCRIPT)
     assert result.returncode == 1
     assert "is not the pushed origin/feature" in result.stderr
-    assert_cleaned_up(work, env)
-
-
-@pytestmark_uv
-def test_dirty_checkout_fails_closed(tmp_path, env):
-    origin, _ = stale_origin(tmp_path, env)
-    work = pushed_branch(tmp_path, env, origin, {"notes.md": "x\n"}, "origin/main")
-    write(work, {"notes.md": "changed\n"})
-    result = run_trusted(work, env, MAINS_SCRIPT)
-    assert result.returncode == 1
-    assert "uncommitted changes to tracked files" in result.stderr
     assert_cleaned_up(work, env)
 
 
