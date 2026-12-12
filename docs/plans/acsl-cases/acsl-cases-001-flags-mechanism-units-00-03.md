@@ -358,6 +358,19 @@ cases: [ { n, stdin: [lines], hash }, … ×10 ]          # the existing top-lev
 - `[opus]` **APPROVE** (Opus 5.5): every round-1 finding is verified, its blind solution still scores 10/10 on the narrowed cases, all 210 inputs are still valid, and there are no new findings.
 - `[codex]` **APPROVE** (gpt-6.1-terra): no open findings. It checked all 19 marker placements, sampled overrides across units 00, 03, 09, 10 and 14, and spot-checked fixture inputs against their constraints.
 
+### Review 3 (ccef7b8a, the merge of origin/main): delta review — CONSENSUS
+
+The branch merged origin/main: cases-003..005, build-release `--after-ci`, site-ux-002 and tryit-001..004. tryit-001 brought schema 3.0.0.
+The branch's schema step was rebased to **3.0.0 → 3.1.0**, `CACHE_VERSION` went to 6, and the revision golden and the python-concepts case-hash pin were re-derived on main.
+
+- `[codex]` **APPROVE** (gpt-6.1-terra): no open findings in the integration. The only behaviour changes against main are the intended ones: the opener-cell exemption and the short-answer default.
+- `[opus]` **APPROVE** (Opus 5.5):
+  - the branch's own changes are re-applied byte for byte, and the two hand-resolved files were checked branch by branch;
+  - the schema's changes against main are exactly `stdin-cases` and `lines`;
+  - python-concepts behaves as on main: 24 pinned case hashes were re-derived with main's own tools, and the old pin entries are unchanged;
+  - revisions are unchanged.
+- **Noted for a later plan:** fixture rule 7 bans `cases.yaml` in a `judge` book, so ACSL Try-its need a home other than `cases.yaml` (`acsl-tryit-001`).
+
 ## Post-Execution Report
 
 **Shipped: design 015 for ACSL, part 1.** The flags, the per-unit fixture conversion and teaching markers, and units 00–03 converted to ten cases per program exercise.
@@ -398,7 +411,7 @@ cases: [ { n, stdin: [lines], hash }, … ×10 ]          # the existing top-lev
     - the structural leak check on the served site;
     - acsl offline;
   - acsl `cases-check`, `teaching-check`, `judge-check`, `site-check`, the slide audit and `build-pdf`.
-  - `scripts/ci-local.sh` solo on the final commit: see the PR.
+  - `scripts/ci-local.sh` on ccef7b8a: **ALL GREEN** (2026-12-11). It ran 269 site/site-sw/lighthouse, 25 PWA and 10 hooks e2e tests and 5 solver shards, on ports 4891/4892 in parallel with another session's run, by user decision.
 - **Follow-ups:**
   - `acsl-cases-002…`: units 04–15, including the three items with more than 10 cases;
   - `acsl-cases-005`: the checkpoints, with short-answer attribution;
