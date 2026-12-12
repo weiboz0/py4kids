@@ -157,6 +157,9 @@ Each hit (a branch adding or modifying a path under `recsys/` or `roar/` relativ
 ### Confirmatory passes on the author-resolved cap (requested by the coordinator, 2026-12-12)
 
 - [codex] pass A on `d45c88b1` (clean-checkout fix) — **REJECT** (gpt-6.2-sol). MUST: the checkout can still change between the cleanliness check and Python's reads → [FIXED] in the trusted run every guard input is read from the pinned `--head` commit (`git show <head>:books.yaml`, `git ls-tree -r -z <head>`, `git grep … <head>`, the branch list from `<head>`); test `test_trusted_checks_read_the_pinned_head_not_the_checkout` (secret unstaged from the index, conflict marker edited away, registry corrupted in the working tree — all still judged from the head). MUST (new): `[[ -z $(git status …) ]]` ignored git's exit status → [FIXED] moot: the cleanliness check is removed, since nothing reads the checkout any more. The `--pr --pr` fix was confirmed.
+- [codex] pass B on `352ccfce` — **APPROVE** (gpt-6.2-sol). Both pass-A findings closed; no new blocker.
+
+**Plan gate closed:** [codex] APPROVE (pass B) and [opus] APPROVE WITH NITS (round 3), with the round-3 base-to-squash MUST closed by the author's decision.
 
 ## Content Review
 
