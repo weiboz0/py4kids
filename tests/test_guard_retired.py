@@ -168,6 +168,28 @@ def test_branch_list_cannot_shrink_mains_list(tmp_path, env):
     assert "FAIL: path under retired root: recsys/new-file.md" in result.stdout.splitlines()
 
 
+@pytest.mark.parametrize("branch_list", ["recsys\nroar\n", None])
+def test_branch_cannot_drop_a_retired_root_from_the_list(tmp_path, env, branch_list):
+    origin, _ = make_origin(tmp_path, env, {"tools/retired_roots.txt": "recsys\nroar\nlater\n"})
+    work = branch(tmp_path, env, origin, {"notes.md": "x\n"})
+    if branch_list is None:
+        git(work, env, "rm", "-q", "tools/retired_roots.txt")
+    else:
+        write(work, {"tools/retired_roots.txt": branch_list})
+    git(work, env, "commit", "-q", "-am", "drop")
+    lines = run_guard(work, env).stdout.splitlines()
+    assert "FAIL: retired root dropped from tools/retired_roots.txt: later" in lines
+    if branch_list is None:
+        assert "FAIL: retired root dropped from tools/retired_roots.txt: recsys" in lines
+
+
+def test_branch_may_add_a_retired_root(tmp_path, env):
+    origin, _ = make_origin(tmp_path, env, LIST)
+    work = branch(tmp_path, env, origin, {"tools/retired_roots.txt": "recsys\nroar\nnewbook\n"})
+    result = run_guard(work, env)
+    assert (result.returncode, result.stdout) == (0, "pre-merge-guard: OK\n"), result.stderr
+
+
 def test_file_already_on_main_under_a_retired_root_fails(tmp_path, env):
     origin, _ = make_origin(tmp_path, env, {**LIST, "roar/left-behind.md": "x\n"})
     work = branch(tmp_path, env, origin, {"notes.md": "x\n"})

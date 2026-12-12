@@ -287,9 +287,8 @@ def merge_tree_failures(
     """
     failures: list[str] = []
     try:
-        roots = sorted(
-            set(_retired_roots_at(root, base, required=trusted)) | set(_retired_roots_at(root, head))
-        )
+        base_roots = _retired_roots_at(root, base, required=trusted)
+        roots = sorted(set(base_roots) | set(_retired_roots_at(root, head)))
     except ValueError as error:
         return [f"retired-root list unreadable: {error}"]
 
@@ -307,6 +306,18 @@ def merge_tree_failures(
     failures.extend(
         f"path under retired root: {path}" for path in retired_roots.retired_paths(paths, roots)
     )
+
+    # A retirement is permanent: the merged list must keep every root main's list has.
+    try:
+        merged_roots = _retired_roots_at(root, tree)
+    except ValueError as error:
+        failures.append(f"merged retired-root list unreadable: {error}")
+    else:
+        failures.extend(
+            f"retired root dropped from {retired_roots.LIST_PATH}: {name}"
+            for name in base_roots
+            if name not in merged_roots
+        )
     return failures
 
 

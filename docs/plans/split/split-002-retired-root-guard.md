@@ -51,6 +51,7 @@ New function `merge_tree_failures(root, trusted=...)`, called from `main` only u
   A list that fails to parse is a failure (fail closed).
 - **Merge tree:** `git merge-tree --write-tree origin/main HEAD` (git ≥ 2.38; this machine has 2.39).
   Exit 0: line 1 is the merged tree; exit 1: conflicts — reported as `proposed merge with origin/main has conflicts`, and the tree it wrote (which keeps a branch's edit of a file main deleted) is still scanned; any other exit, or a line 1 that is not an object id, fails closed.
+- **Retirement is permanent:** the list in the merged tree must keep every root of main's list; a dropped root is a failure `retired root dropped from tools/retired_roots.txt: <root>` (content gate, [codex] finding 1).
 - `git ls-tree -r -z --name-only <tree>` (NUL-delimited, so a name git would quote, e.g. one with a tab, is matched verbatim); every path under a retired root is a failure `path under retired root: <path>`.
 - **Trusted run:** `guard.py --pr --repo PATH --base SHA --head SHA` (all four required together).
   The collision union is over `head` and `base`, the list is read from `base`, and the merge tree is `merge-tree --write-tree <base> <head>`; nothing is re-resolved or re-fetched, and the list must exist on `base`.
