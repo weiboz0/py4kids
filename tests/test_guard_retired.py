@@ -389,6 +389,32 @@ def test_merge_step_fails_when_main_lacks_the_script(tmp_path, env):
     work = pushed_branch(tmp_path, env, origin, {"notes2.md": "x\n"}, "origin/main")
     result = run_trusted(work, env, MAINS_SCRIPT)
     assert result.returncode != 0
+    assert "pre-merge-guard: OK" not in result.stdout
+    assert_cleaned_up(work, env)
+
+
+@pytestmark_uv
+def test_wrapper_falls_back_to_the_branch_guard_while_main_lacks_the_script(tmp_path, env):
+    # Bootstrap only (before split-002 merged): main has no trusted script, so the branch's own
+    # wrapper runs the branch's guard, with a notice.
+    origin, _ = make_origin(tmp_path, env, {"notes.md": "x\n"})
+    files = {name: (REPO / name).read_text(encoding="utf-8") for name in GUARD_FILES}
+    files["scripts/pre-merge-guard.sh"] = (REPO / "scripts/pre-merge-guard.sh").read_text(encoding="utf-8")
+    work = pushed_branch(tmp_path, env, origin, {**files, **LIST, "recsys/x.md": "x\n"}, "origin/main")
+    fake_uv = tmp_path / "bin" / "uv"
+    fake_uv.parent.mkdir()
+    fake_uv.write_text('#!/bin/sh\nshift\nexec "$@"\n', encoding="utf-8")
+    fake_uv.chmod(0o755)
+    result = subprocess.run(
+        ["bash", "scripts/pre-merge-guard.sh", "--pr"],
+        cwd=work,
+        env=env | {"PATH": f"{fake_uv.parent}:{Path(sys.executable).parent}:{env['PATH']}"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert "running this branch's guard" in result.stderr
+    assert "FAIL: path under retired root: recsys/x.md" in result.stdout.splitlines()
 
 
 @pytestmark_uv

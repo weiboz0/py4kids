@@ -40,7 +40,7 @@ git -C "$repo" worktree add -q --detach "$tmp/main" "$base"
 # The interpreter is a throwaway uv environment holding only PyYAML (the guard's one dependency),
 # never the branch's project environment, so no code from the branch runs. Main's `tools` package
 # is imported from the temporary checkout (the working directory and PYTHONPATH).
-python=(uv run --isolated --no-project --with pyyaml python)
+python=(uv run --isolated --no-project --python 3.12 --with 'pyyaml>=6' python)
 
 # Merge only these: `gh pr merge --squash --match-head-commit <head>`, and only while origin/main is still <base>.
 echo "trusted-base guard: head $pushed (origin/$branch) base $base (origin/main)" >&2

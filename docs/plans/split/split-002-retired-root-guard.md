@@ -79,7 +79,7 @@ Tests (`tests/test_guard_retired.py`, group-free, real temporary git repositorie
    Residual: the seconds between that `test` and GitHub's squash; a retirement landing in that window is caught by the standing test at the next ci-local (D6's stated residual).
 3. `git worktree add --detach <mktemp -d>/main <base>`; traps on `EXIT` (and `INT TERM HUP` → exit) remove **only this run's** worktree (`git worktree remove --force`) and temp directory — no repository-wide prune.
 4. From that checkout, run **its** guard: `python -m tools.guard --pr --repo "$repo" --base <base> --head <head>` with the working directory and `PYTHONPATH` at the temporary checkout.
-   **Trusted interpreter:** `uv run --isolated --no-project --with pyyaml python` — a throwaway environment with only PyYAML (the guard's one dependency), never the branch's project or venv, so no branch code runs.
+   **Trusted interpreter:** `uv run --isolated --no-project --python 3.12 --with 'pyyaml>=6' python` — a throwaway environment with only PyYAML (the guard's one dependency), never the branch's project or venv, so no branch code runs.
    The tests use this same production invocation (no interpreter override).
 5. The exit status is the guard's.
 
@@ -151,7 +151,7 @@ Each hit (a branch adding or modifying a path under `recsys/` or `roar/` relativ
 ### Round 3 (plan v3 + draft, `00a86bc4`) — round cap reached; closed by author decision
 
 - [codex] **REJECT** (gpt-6.2-sol).
-  - [FIXED — see confirmatory passes below] MUST (partly closed): the guard's other trusted checks (`books.yaml`, `git ls-files`, `git grep`) still read the checkout, so a checkout that differs from the pinned head could hide a tracked-file violation → the trusted script now fails closed unless the checkout has no staged or unstaged change to a tracked file (so index and working tree equal the pinned head); test `test_dirty_checkout_fails_closed`.
+  - [FIXED — see confirmatory passes below] MUST (partly closed): the guard's other trusted checks (`books.yaml`, `git ls-files`, `git grep`) still read the checkout, so a checkout that differs from the pinned head could hide a tracked-file violation → first a clean-checkout requirement, then (after confirmatory pass A) replaced by reading every guard input from the pinned head; see below.
   - **[WONTFIX — author decision 2026-12-12] MUST: bind the checked base to the merge.** `main` can advance between the workflow's `test "$(git rev-parse origin/main)" = <base>` and GitHub's squash; `--match-head-commit` pins only the head. GitHub's merge API has no expected-base check, so closing this needs either a server-side mechanism (a required status check or merge queue — outside this plan's local-gate scope) or a rule that every writer to `main` is serialized. D6 itself states this residual (caught after the fact by the standing test). **Author decision (2026-12-12, option (a) "Accept the risk"):** the race between the base check and the squash is accepted as design 016 D6 states it; a stray file that lands that way is caught afterwards by the standing test (`tests/test_retired_roots.py`) at the next ci-local.
 - [opus] **APPROVE WITH NITS** (Opus 5.5). Round-2 MUSTs closed for the retired-root check; no fail-open path. SHOULD: the plan overstated what is pinned (only the collision union and the retired-root scan) → addressed by the clean-checkout requirement above. NIT: `--pr --pr` raised `StopIteration` → fixed, exits 2 (test added). NITs noted: the branch list is read from the working tree (harmless, union-only); messages name `origin/main` rather than the pinned SHA; the script could print a ready merge command.
 
@@ -164,7 +164,19 @@ Each hit (a branch adding or modifying a path under `recsys/` or `roar/` relativ
 
 ## Content Review
 
-(gate verdicts recorded here)
+Tooling-only plan: conventional code review by the gate roster (`docs/content-review-gate.md`).
+
+### Review 1 — [codex] gpt-6.1-terra (2026-12-12), on `d917de63`
+- **Verdict**: REJECT
+1. `[FIXED]` A branch could drop a later retired root from the list (adding no file under it), and later merges would lose that protection. Priority: Must Fix.
+   → Response: `merge_tree_failures` now requires the merged tree's list to keep every root of main's list (`retired root dropped from tools/retired_roots.txt: <root>`); tests drop one root, delete the whole list, and add a root (allowed). Commit `0bf9d1f5`.
+
+### Review 1 — [opus] Opus 5.5 (2026-12-12), on `d917de63`
+- **Verdict**: APPROVE WITH NITS
+1. `[FIXED]` The isolated interpreter names no Python version. Priority: Nice to Have. → `--python 3.12 --with 'pyyaml>=6'`.
+2. `[WONTFIX]` The collision union's `_paths` lists without `-z`. Priority: Nice to Have. → Pre-existing, affects only id-collision matching (not the retired-root scan); out of this plan's scope.
+3. `[FIXED]` The main-lacks-script test asserted only a nonzero exit; the wrapper's bootstrap fallback was untested. Priority: Nice to Have. → Asserts no OK and clean-up; new test `test_wrapper_falls_back_to_the_branch_guard_while_main_lacks_the_script`.
+4. `[FIXED]` Round-3 record still described the superseded clean-checkout fix. Priority: Nice to Have. → Reworded.
 
 ## Post-execution report
 
