@@ -67,25 +67,7 @@ Folders and PDF file names use the book id from `books.yaml`; the PDFs themselve
 
 `build-book.sh` replaces `acsl-*.pdf` (every edition is `<id>-<edition>.pdf`); `build-pdf.sh` replaces `syllabus.pdf` and `handouts/`.
 
-## `output/recsys/` — Applied Python: Recommendation Systems
-
-| File | What it is | Made by |
-|---|---|---|
-| `syllabus.pdf` | The Applied Python: Recommendation Systems syllabus | `scripts/build-pdf.sh --book recsys` |
-| `handouts/<unit>.pdf` | One exercise handout per unit, printed from its `exercises.ipynb` | `scripts/build-pdf.sh --book recsys` |
-
-`recsys` ships in **buildout** state (design 011): units, projects, and checkpoints — and therefore the handouts — land in `recsys-002+`.
-It is not a `publication` book, so it renders no student/teacher editions; `build-pdf.sh` replaces `syllabus.pdf` and `handouts/`.
-
-## `output/roar/` — Applied Python: Autonomous Racing
-
-| File | What it is | Made by |
-|---|---|---|
-| `syllabus.pdf` | The Applied Python: Autonomous Racing syllabus | `scripts/build-pdf.sh --book roar` |
-| `handouts/<unit>.pdf` | One exercise handout per unit, printed from its `exercises.ipynb` | `scripts/build-pdf.sh --book roar` |
-
-`roar` ships in **buildout** state (design 013): units, checkpoints and the capstone, and therefore the handouts, land in `roar-002` and later.
-It is not a `publication` book yet, so it renders no student/teacher editions; `build-pdf.sh` replaces `syllabus.pdf` and `handouts/`.
+`recsys` and `roar` moved to [weiboz0/py4rec](https://github.com/weiboz0/py4rec) and [weiboz0/py4roar](https://github.com/weiboz0/py4roar) (design 016); their PDFs are built there.
 
 ## `output/aio-ml/` — Machine Learning for the AI Olympiad
 
