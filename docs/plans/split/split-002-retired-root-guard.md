@@ -189,4 +189,31 @@ Tooling-only plan: conventional code review by the gate roster (`docs/content-re
 
 ## Post-execution report
 
-(written before shipping)
+**Shipped (2026-12-12).** Phases A–F as planned, plus what the gates added:
+- `tools/retired_roots.txt` (`recsys`, `roar`) and `tools/retired_roots.py` (whole-leading-segment matcher; a malformed entry fails).
+- `tools/guard.py --pr` checks the proposed merge tree: main's list united with the branch's, NUL-delimited listing, conflicts reported and still scanned, and the merged list must keep every root of main's list (content gate).
+  The trusted run `--pr --repo PATH --base SHA --head SHA` pins both commits and reads every input (`books.yaml`, tracked paths, conflict markers, the branch list) from the pinned head, never from the checkout (plan gate, confirmatory pass A).
+- `scripts/pre-merge-guard-from-main.sh`: HEAD must equal the pushed branch head; pins head and `origin/main`; runs main's `tools` from a temporary worktree under `uv run --isolated --no-project --python 3.12 --with 'pyyaml>=6'`; removes only its own worktree on every exit path.
+- `scripts/pre-merge-guard.sh --pr` hands off to main's copy of that script (falls back to the branch's guard, with a notice, only while main lacks it), so the command AGENTS.md names is the trusted step for every branch cut from now on.
+- `docs/development-workflow.md` Step 6 (author-authorized governance edit); split-001's follow-ups updated (D6 done; ci-001/ci-002 dropped by the author on 2026-12-11).
+
+**Deviations.**
+- **Process: implementation committed before the plan gate approved.** The draft implementation was committed with plan v2 (`ab336168`), while round 1 was still being folded and before any APPROVE.
+  It stayed on the feature branch and every later round reviewed it, but it is out of lifecycle order (plan gate before implementation).
+- **Plan-gate round cap.** Round 3 ended with [codex] REJECT. The author resolved its open MUST (main may move between the base check and GitHub's squash) by accepting the risk as design 016 D6 states it (2026-12-12, option (a)); the standing test catches such a landing at the next ci-local.
+  Two [codex] confirmatory passes followed on the other round-3 MUST: pass A rejected the first fix (a clean-checkout check) and found a status-exit hole in it; the fix was replaced by reading every input from the pinned head, and pass B approved.
+- **D6 point (2)** (ancestry check) omitted, with the author's leave; superseded by the trusted-base step.
+- **Clean-checkout check removed** in favour of pinned-head reads (see above), so the trusted step no longer refuses a dirty checkout; it does not need to.
+
+**Verification.** See "CI" below. Targeted guard tests at the final head: the five test files that import the guard or the list (`test_retired_roots`, `test_guard_retired`, `test_guard`, `test_guard_aio`, `test_book_ids`).
+Sweep (D6 point 3): no remote branch adds or modifies anything under `recsys/` or `roar/` (the only hit, the merged split-001 branch, only deletes); no open PRs.
+
+**Limitations / residual risks.**
+- The base-to-squash race (author-accepted; standing test catches it after the fact).
+- A merge made by hand without the workflow step, or a stale branch merged through its own pre-split-002 wrapper instead of the workflow's explicit command: the standing test fails on main at the next ci-local.
+- The trusted step needs uv able to provide Python 3.12 and PyYAML (cache or network); without them it fails closed.
+- `_paths` (collision union) still lists without `-z` (pre-existing; WONTFIX here).
+
+**Follow-ups.**
+- Run the real trusted step once on the repository right after merge (main's guard gains `--repo` only on merge).
+- When the aio books leave py4kids, add `aio-ml`/`aio-dl` to the list in the removal PR.
