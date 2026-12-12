@@ -75,10 +75,14 @@ def branch(tmp_path, env, origin, files, start="origin/main"):
     return work
 
 
-def run_guard(work, env, *args):
-    """Run the repository's own guard (the code under test) against `work`."""
+def run_guard(work, env, head="HEAD"):
+    """Run the repository's own guard (the code under test), trusted mode, on `work` pinned to
+    `head` and the freshly fetched origin/main."""
+    git(work, env, "fetch", "-q", "origin")
+    base = git(work, env, "rev-parse", "origin/main").strip()
+    head = git(work, env, "rev-parse", head).strip()
     return subprocess.run(
-        [sys.executable, "-m", "tools.guard", "--pr", "--repo", str(work), *args],
+        [sys.executable, "-m", "tools.guard", "--pr", "--repo", str(work), "--base", base, "--head", head],
         cwd=REPO,
         env=env | {"PYTHONPATH": str(REPO)},
         capture_output=True,
@@ -116,6 +120,15 @@ def test_quoted_path_under_a_retired_root_fails(tmp_path, env):
     origin, _ = make_origin(tmp_path, env, LIST)
     work = branch(tmp_path, env, origin, {"recsys/a\tb.md": "x\n"})
     assert "FAIL: path under retired root: recsys/a\tb.md" in run_guard(work, env).stdout
+
+
+def test_guard_scans_the_pinned_head_not_the_current_checkout(tmp_path, env):
+    origin, _ = make_origin(tmp_path, env, LIST)
+    work = branch(tmp_path, env, origin, {"recsys/x.md": "x\n"})
+    pinned = git(work, env, "rev-parse", "HEAD").strip()
+    git(work, env, "checkout", "-q", "--detach", "origin/main")
+    result = run_guard(work, env, head=pinned)
+    assert "FAIL: path under retired root: recsys/x.md" in result.stdout.splitlines()
 
 
 def test_clean_branch_passes(tmp_path, env):
@@ -194,7 +207,13 @@ def test_conflicting_merge_fails(tmp_path, env):
     ("args", "message"),
     [
         (["--repo", "."], "unknown argument: --repo"),
-        (["--pr", "--repo", "/nonexistent/py4kids"], "no such directory: /nonexistent/py4kids"),
+        (["--pr", "--repo", "."], "unknown argument: --repo"),
+        (
+            ["--pr", "--repo", "/nonexistent/py4kids", "--base", "a" * 40, "--head", "b" * 40],
+            "no such directory: /nonexistent/py4kids",
+        ),
+        (["--pr", "--repo", ".", "--base", "main", "--head", "b" * 40], "not a commit id: main"),
+        (["--pr", "--repo", ".", "--base", "0" * 40, "--head", "0" * 40], "not a commit id: 0000"),
         (["--pr", "--other"], "unknown argument: --other"),
     ],
 )

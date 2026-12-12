@@ -67,3 +67,15 @@ def test_no_tracked_path_is_under_a_retired_root():
         ["git", "ls-files", "-z"], cwd=REPO, capture_output=True, text=True, check=True
     ).stdout.split("\0")
     assert retired_roots.retired_paths(filter(None, tracked), retired_roots.load(REPO)) == []
+
+
+def test_trusted_merge_step_script_is_tracked():
+    # The wrapper falls back to the branch's own guard only while main lacks this script
+    # (bootstrap); keeping it tracked keeps that fallback from ever running on main's history.
+    tracked = subprocess.run(
+        ["git", "ls-files", "--error-unmatch", "scripts/pre-merge-guard-from-main.sh"],
+        cwd=REPO,
+        capture_output=True,
+        check=False,
+    )
+    assert tracked.returncode == 0

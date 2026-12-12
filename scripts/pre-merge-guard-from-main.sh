@@ -4,10 +4,10 @@
 # Run in the PR branch's checkout, after pushing it. `scripts/pre-merge-guard.sh --pr` runs MAIN's
 # copy of this script; by hand:
 #   s=$(git show origin/main:scripts/pre-merge-guard-from-main.sh) && [ -n "$s" ] && bash -c "$s" pre-merge-guard-from-main
-# It checks that the checkout's HEAD is the pushed branch head, checks out origin/main into a
-# temporary worktree, and runs THAT checkout's `tools/guard.py --pr` against this checkout (its HEAD
-# and the proposed merge tree), so a stale branch's own guard is never the gate. The temporary
-# worktree is removed on every exit path. The script never relies on its own location.
+# It checks that the checkout's HEAD is the pushed branch head, pins that head and origin/main,
+# checks the pinned main out into a temporary worktree, and runs THAT checkout's `tools/guard.py`
+# against this repository at the pinned head and the proposed merge tree, so a stale branch's own
+# guard is never the gate. The temporary worktree is removed on every exit path. The script never relies on its own location.
 set -euo pipefail
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -23,6 +23,8 @@ git -C "$repo" fetch -q origin "+refs/heads/$branch:refs/remotes/origin/$branch"
 head=$(git -C "$repo" rev-parse HEAD)
 pushed=$(git -C "$repo" rev-parse "refs/remotes/origin/$branch")
 [[ $head == "$pushed" ]] || fail "HEAD $head is not the pushed origin/$branch $pushed; push or pull first"
+# Pin main too: the trusted checkout, its retired-root list and the merge tree all use this commit.
+base=$(git -C "$repo" rev-parse refs/remotes/origin/main)
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/pre-merge-guard-main.XXXXXX")
 cleanup() {
@@ -32,14 +34,16 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
-git -C "$repo" worktree add -q --detach "$tmp/main" refs/remotes/origin/main
+git -C "$repo" worktree add -q --detach "$tmp/main" "$base"
 
 # The interpreter is a throwaway uv environment holding only PyYAML (the guard's one dependency),
 # never the branch's project environment, so no code from the branch runs. Main's `tools` package
 # is imported from the temporary checkout (the working directory and PYTHONPATH).
 python=(uv run --isolated --no-project --with pyyaml python)
 
+# Merge only these: `gh pr merge --squash --match-head-commit <head>`, and only while origin/main is still <base>.
+echo "trusted-base guard: head $pushed (origin/$branch) base $base (origin/main)" >&2
 cd "$tmp/main"
 status=0
-PYTHONPATH="$tmp/main" "${python[@]}" -m tools.guard --pr --repo "$repo" || status=$?
+PYTHONPATH="$tmp/main" "${python[@]}" -m tools.guard --pr --repo "$repo" --base "$base" --head "$pushed" || status=$?
 exit "$status"
