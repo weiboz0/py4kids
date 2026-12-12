@@ -48,8 +48,16 @@ Evaluate findings rigorously — push back with reasoning rather than agreeing p
 1. Post-execution report in the plan file (deviations, limitations, follow-ups).
 2. Update `decisions.md` and `TODO.md`.
 3. Final `scripts/ci-local.sh` run — must be green.
-4. Push; `GH_TOKEN=$(cat .gh-token) gh pr create`; `bash scripts/pre-merge-guard.sh --pr`;
-   squash-merge.
+4. Push; `GH_TOKEN=$(cat .gh-token) gh pr create`; `bash scripts/pre-merge-guard.sh --pr`; squash-merge.
+   The required merge guard is **main's**, not the branch's (trusted-base merge step, design 016 D6 point 4; plan split-002):
+   `pre-merge-guard.sh --pr` hands off to `origin/main`'s `scripts/pre-merge-guard-from-main.sh`,
+   which pins the pushed branch head (HEAD must equal it) and `origin/main`, checks the pinned main out into a temporary worktree,
+   and runs that checkout's `tools/guard.py` on the proposed merge tree; it prints the pinned `head` and `base`.
+   A branch whose own wrapper predates this runs main's copy directly:
+   `s=$(git show origin/main:scripts/pre-merge-guard-from-main.sh) && [ -n "$s" ] && bash -c "$s" pre-merge-guard-from-main`.
+   Merge exactly what was checked, one merge at a time:
+   `git fetch origin main && test "$(git rev-parse origin/main)" = <base> && gh pr merge --squash --match-head-commit <head>`;
+   if `main` has moved, run the guard again.
 
 ## Session Handoff
 

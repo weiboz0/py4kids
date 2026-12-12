@@ -51,9 +51,10 @@ py4aio is pushed; py4kids' aio copy is the one the site uses until that import l
 
 - In each new repository: reduce `ci-local.sh` to its steps, prune and adapt the copied tests, then one full `ci-local.sh` run.
 - Lock and output parity against py4kids at `S` (design 016 D2, §5).
-- The retired-root guard and trusted-base merge step (design 016 D6) in py4kids.
+- The retired-root guard and trusted-base merge step (design 016 D6) in py4kids: done by split-002.
 - aio: the pinned site import (design 016 D9, v3 amendment), then remove aio from py4kids.
 - ci-001 / ci-002 are unmerged; with the split they matter less. Decide whether to land them.
+  Decided: the author dropped ci-001 and ci-002 on 2026-12-11.
 
 ## Post-execution report
 

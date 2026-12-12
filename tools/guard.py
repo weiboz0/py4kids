@@ -11,6 +11,8 @@ from pathlib import Path
 
 import yaml
 
+from tools import retired_roots
+
 # One-release transition map (plan 091, design 008): branches cut before the book rename still
 # carry the old root folders; normalise them so their unit/project/checkpoint ids collide-check
 # against the new roots. Remove after one release.
@@ -199,9 +201,21 @@ def _paths(root: Path, ref: str) -> set[str]:
     return set(_git_lines(root, "ls-tree", "-r", "--name-only", ref))
 
 
-def guard_failures(root: Path, refs: Sequence[str]) -> list[str]:
+def _show(root: Path, ref: str, path: str) -> str:
+    shown = _git(root, "show", f"{ref}:{path}")
+    if shown.returncode != 0:
+        raise RuntimeError(f"git show {ref}:{path} failed: {shown.stderr.strip()}")
+    return shown.stdout
+
+
+def guard_failures(root: Path, refs: Sequence[str], head: str | None = None) -> list[str]:
+    """All checks except the merge tree. With `head` (the trusted run), every input is read from
+    that pinned commit, never from the checkout, which may change while the guard runs."""
     path_sets = {ref: _paths(root, ref) for ref in refs}
-    registry = yaml.safe_load((root / "books.yaml").read_text(encoding="utf-8"))
+    if head is None:
+        registry = yaml.safe_load((root / "books.yaml").read_text(encoding="utf-8"))
+    else:
+        registry = yaml.safe_load(_show(root, head, "books.yaml"))
     # The unit-/project-/checkpoint-NN rules are py4kids layout (design 014 D1); aio roots get
     # their own id rules (aio_collision_failures, keyed on content_model: aio).
     book_roots = [
@@ -217,7 +231,13 @@ def guard_failures(root: Path, refs: Sequence[str]) -> list[str]:
     ]
     failures.extend(aio_collision_failures(path_sets, aio_roots))
 
-    tracked = _git_lines(root, "ls-files")
+    if head is None:
+        tracked = _git_lines(root, "ls-files")
+    else:
+        listing = _git(root, "ls-tree", "-r", "-z", "--name-only", head)
+        if listing.returncode != 0:
+            raise RuntimeError(f"git ls-tree {head} failed: {listing.stderr.strip()}")
+        tracked = [path for path in listing.stdout.split("\0") if path]
     failures.extend(aio_tracked_path_failures(tracked, aio_roots))
     for path in sorted(tracked):
         name = path.rsplit("/", 1)[-1].lower()
@@ -231,6 +251,7 @@ def guard_failures(root: Path, refs: Sequence[str]) -> list[str]:
         "grep",
         "-nE",
         r"^(<{7}|={7}|>{7})( |$)",
+        *([] if head is None else [head]),
         "--",
         ":!scripts/pre-merge-guard.sh",
     )
@@ -241,30 +262,123 @@ def guard_failures(root: Path, refs: Sequence[str]) -> list[str]:
     return failures
 
 
+def _retired_roots_at(root: Path, ref: str, *, required: bool = False) -> list[str]:
+    """The retired-root list as commit `ref` has it.
+
+    Main without the file has none: that is only the bootstrap state before split-002 merged, so the
+    trusted-base run (`required`, for main) refuses it.
+    """
+    listed = _git_lines(root, "ls-tree", "--name-only", ref, "--", retired_roots.LIST_PATH)
+    if not listed:
+        if required:
+            raise ValueError(f"origin/main has no {retired_roots.LIST_PATH}")
+        return []
+    return retired_roots.parse(_show(root, ref, retired_roots.LIST_PATH))
+
+
+def merge_tree_failures(
+    root: Path, base: str = "origin/main", head: str = "HEAD", *, trusted: bool = False
+) -> list[str]:
+    """Refuse a proposed merge of `head` into `base` that puts any path under a retired root.
+
+    Design 016 D6: the list is read from main (`base`), so a branch cannot shrink it; the branch's
+    own list is united with it, which can only make the check stricter. The tree checked is the one
+    `git merge-tree --write-tree <base> <head>` writes, i.e. what the merge would land.
+    """
+    failures: list[str] = []
+    try:
+        base_roots = _retired_roots_at(root, base, required=trusted)
+        roots = sorted(set(base_roots) | set(_retired_roots_at(root, head)))
+    except ValueError as error:
+        return [f"retired-root list unreadable: {error}"]
+
+    merge = _git(root, "merge-tree", "--write-tree", base, head)
+    tree = merge.stdout.split("\n", 1)[0].strip()
+    if merge.returncode not in (0, 1) or not _OID.fullmatch(tree):
+        raise RuntimeError(f"git merge-tree --write-tree {base} {head} failed: {merge.stderr.strip()}")
+    if merge.returncode == 1:
+        failures.append("proposed merge with origin/main has conflicts")
+
+    listing = _git(root, "ls-tree", "-r", "-z", "--name-only", tree)
+    if listing.returncode != 0:
+        raise RuntimeError(f"git ls-tree {tree} failed: {listing.stderr.strip()}")
+    paths = [path for path in listing.stdout.split("\0") if path]
+    failures.extend(
+        f"path under retired root: {path}" for path in retired_roots.retired_paths(paths, roots)
+    )
+
+    # A retirement is permanent: the merged list must keep every root main's list has.
+    try:
+        merged_roots = _retired_roots_at(root, tree)
+    except ValueError as error:
+        failures.append(f"merged retired-root list unreadable: {error}")
+    else:
+        failures.extend(
+            f"retired root dropped from {retired_roots.LIST_PATH}: {name}"
+            for name in base_roots
+            if name not in merged_roots
+        )
+    return failures
+
+
+_OID = re.compile(r"[0-9a-f]{40}([0-9a-f]{24})?")
+USAGE = "usage: pre-merge-guard.sh [--pr]   (trusted run: --pr --repo PATH --base SHA --head SHA)"
+
+
+def _trusted_args(args: list[str]) -> dict[str, str] | None:
+    """Parse `--pr --repo PATH --base SHA --head SHA` (any order after --pr), or None."""
+    if args[:1] != ["--pr"] or len(args) != 7:
+        return None
+    pairs = dict(zip(args[1::2], args[2::2], strict=True))
+    if set(pairs) != {"--repo", "--base", "--head"}:
+        return None
+    return {key[2:]: value for key, value in pairs.items()}
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    if len(args) > 1 or (args and args[0] != "--pr"):
-        detail = f"   (unknown argument: {args[0]})" if args else ""
-        print(f"usage: pre-merge-guard.sh [--pr]{detail}", file=sys.stderr)
+    trusted = _trusted_args(args)
+    if trusted is None and (len(args) > 1 or (args and args[0] != "--pr")):
+        unknown = next((arg for arg in args if arg != "--pr"), args[-1])
+        print(f"{USAGE}   (unknown argument: {unknown})", file=sys.stderr)
         return 2
 
-    root = Path(__file__).resolve().parents[1]
-    refs = ["WORKTREE"]
-    if args == ["--pr"]:
-        fetch = _git(
-            root,
-            "fetch",
-            "-q",
-            "origin",
-            "+refs/heads/main:refs/remotes/origin/main",
-        )
-        if fetch.returncode != 0:
-            print("FAIL: origin/main fetch unavailable; --pr union is unverified", file=sys.stderr)
-            return 1
-        refs.append("origin/main")
+    if trusted is not None:
+        # Main's guard, run from a temporary checkout of the pinned main commit, gating a branch's
+        # checkout at its pinned pushed head (scripts/pre-merge-guard-from-main.sh; design 016 D6
+        # point 4). Both commits are pinned, so nothing is re-resolved or re-fetched here.
+        root = Path(trusted["repo"])
+        if not root.is_dir():
+            print(f"{USAGE}   (no such directory: {trusted['repo']})", file=sys.stderr)
+            return 2
+        root = root.resolve()
+        base, head = trusted["base"], trusted["head"]
+        for sha in (base, head):
+            if not _OID.fullmatch(sha) or _git(root, "cat-file", "-e", f"{sha}^{{commit}}").returncode:
+                print(f"{USAGE}   (not a commit id: {sha})", file=sys.stderr)
+                return 2
+        refs = [head, base]
+    else:
+        root = Path(__file__).resolve().parents[1]
+        base, head = "origin/main", "HEAD"
+        refs = ["WORKTREE"]
+        if args == ["--pr"]:
+            fetch = _git(
+                root,
+                "fetch",
+                "-q",
+                "origin",
+                "+refs/heads/main:refs/remotes/origin/main",
+            )
+            if fetch.returncode != 0:
+                print("FAIL: origin/main fetch unavailable; --pr union is unverified", file=sys.stderr)
+                return 1
+            refs.append("origin/main")
 
     try:
-        failures = guard_failures(root, refs)
+        failures = guard_failures(root, refs, head if trusted is not None else None)
+        if args[:1] == ["--pr"]:
+            failures.extend(merge_tree_failures(root, base, head, trusted=trusted is not None))
     except RuntimeError as error:
         print(f"FAIL: {error}", file=sys.stderr)
         return 1
