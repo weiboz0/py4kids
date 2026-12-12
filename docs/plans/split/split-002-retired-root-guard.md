@@ -205,7 +205,11 @@ Tooling-only plan: conventional code review by the gate roster (`docs/content-re
 - **D6 point (2)** (ancestry check) omitted, with the author's leave; superseded by the trusted-base step.
 - **Clean-checkout check removed** in favour of pinned-head reads (see above), so the trusted step no longer refuses a dirty checkout; it does not need to.
 
-**Verification.** See "CI" below. Targeted guard tests at the final head: the five test files that import the guard or the list (`test_retired_roots`, `test_guard_retired`, `test_guard`, `test_guard_aio`, `test_book_ids`).
+**CI.** One full `bash scripts/ci-local.sh --all-books`, started on `00a86bc4`: **ALL GREEN**, exit 0, 18 760 s (5 h 13 min on a shared, loaded machine), no SKIP lines (the aio overlap corpus was present in the worktree's git-ignored paths, never committed); no reruns.
+Steps 1–5 ran on the `00a86bc4` code. The guard changes after it (`d45c88b1` … `aebf5d7d`) landed while the run was in step 5, so steps 6 (site) and 7 (pre-merge guard) ran on the final guard code.
+The final head is covered by: that run's steps 3–7 (the later commits touch only `tools/guard.py`, the two guard scripts, guard tests and docs, none of which steps 3–5 read), plus a rerun on the final head of step 1's lint (`ruff check tools/ tests/ scripts/ runner/py`), the step-2 tests that import the guard or the list (`test_retired_roots`, `test_guard_retired`, `test_guard`, `test_guard_aio`, `test_book_ids`: 84 passed), and step 7 (`pre-merge-guard: OK`).
+
+**Verification.** Targeted guard tests at the final head: the five test files that import the guard or the list (`test_retired_roots`, `test_guard_retired`, `test_guard`, `test_guard_aio`, `test_book_ids`).
 Sweep (D6 point 3): no remote branch adds or modifies anything under `recsys/` or `roar/` (the only hit, the merged split-001 branch, only deletes); no open PRs.
 
 **Limitations / residual risks.**
