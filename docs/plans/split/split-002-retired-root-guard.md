@@ -1,6 +1,6 @@
 # Plan split-002 — Retired-root guard and the trusted-base merge step
 
-**v1** (2026-12-12), drafted for the plan gate.
+**v2** (2026-12-12). v2 folds plan-review round 1 ([codex] REJECT, 4 MUST + 2 SHOULD; [opus] REJECT, 2 MUST + 4 SHOULD + NITs).
 **Spec:** design 016 **D6, "Retired-root guard"**, points (1)–(4) (draft v2.10 on `feature/design-016-repo-split`; the design is not merged).
 **Record:** `docs/plans/split/split-001-move-recsys-roar-aio.md`, "Post-split sanity (follow-up)", third bullet.
 **Author decisions:** decision 7 ("trusted-base merge step") and the governance edit to `docs/development-workflow.md` that it names are author-authorized.
@@ -43,77 +43,84 @@ So `recsys/x.md` and `roar/a/b.py` match; `recsys-notes.md`, `roarer/x`, `docs/p
 
 ### Phase C — `tools/guard.py --pr` checks the proposed merge tree
 
-New function `merge_tree_failures(root)` called from `main` only under `--pr`, after the existing fresh fetch of `origin/main`:
-- **List from main:** `git show origin/main:tools/retired_roots.txt`.
+New function `merge_tree_failures(root, trusted=...)`, called from `main` only under `--pr`, after the existing fresh fetch of `origin/main`:
+- **List from main:** `git ls-tree origin/main -- tools/retired_roots.txt` decides presence (a git error raises and fails closed); if present, `git show origin/main:tools/retired_roots.txt`.
   The roots used are main's list **united with** the branch's own list (`root/tools/retired_roots.txt` if present).
-  Main's list is the authority the spec names (a branch cannot shrink it); the union only makes the check stricter, never weaker.
-  If main has no list file (true only until this PR merges), main contributes nothing.
-  A list that fails to parse is a guard failure (fail closed).
+  Main's list is the authority the spec names (a branch cannot shrink it); the union only makes the check stricter.
+  **Absent on main:** in the trusted run (`--repo`, Phase D) that is a failure; in the branch-local run it contributes nothing — the bootstrap state, true only until this PR merges.
+  A list that fails to parse is a failure (fail closed).
 - **Merge tree:** `git merge-tree --write-tree origin/main HEAD` (git ≥ 2.38; this machine has 2.39).
-  Exit 0: the first output line is the merged tree; exit 1: conflicts — the guard reports `proposed merge with origin/main has conflicts` as a failure and still scans the tree it wrote; any other exit fails closed.
-- `git ls-tree -r --name-only <tree>`; every path under a retired root is a failure `path under retired root: <path>`.
-- **Target repository:** `guard.py` gains an optional `--repo PATH` (only meaningful with `--pr`; default: the repository the guard file lives in, as today).
-  All of the guard's checks — the existing collision/secret/conflict-marker checks and the new merge-tree check — run against that repository.
-  This is what lets main's guard, run from a temporary checkout, gate a branch's checkout (Phase D).
-  The usage line becomes `pre-merge-guard.sh [--pr [--repo PATH]]`; unknown arguments still exit 2.
+  Exit 0: line 1 is the merged tree; exit 1: conflicts — reported as `proposed merge with origin/main has conflicts`, and the tree it wrote (which keeps a branch's edit of a file main deleted) is still scanned; any other exit, or a line 1 that is not an object id, fails closed.
+- `git ls-tree -r -z --name-only <tree>` (NUL-delimited, so a name git would quote, e.g. one with a tab, is matched verbatim); every path under a retired root is a failure `path under retired root: <path>`.
+- **Target repository:** `guard.py` gains `--pr --repo PATH`.
+  All of the guard's checks run against that repository, and `--repo` marks the **trusted** run (list required on main).
+  The usage line becomes `pre-merge-guard.sh [--pr [--repo PATH]]`; unknown arguments, `--repo` without `--pr`, and a missing directory exit 2.
 
-Tests (in `tests/test_guard_retired.py`, group-free, using temporary real git repositories: a bare `origin` plus a clone):
-- a branch adding `recsys/new-file.md` fails `--pr`;
-- a clean branch passes;
-- a branch whose own list file is empty, while main's lists `recsys`, adding `recsys/new-file.md` still fails;
-- a branch that adds `recsys-notes.md` and `docs/plans/recsys/MOVED.md` passes;
-- main without a list file: a branch adding `recsys/x.md` whose own list names `recsys` fails (union), and a branch with no list passes;
-- a conflicting merge fails with the conflict message;
-- `--repo` with a missing path, and `--repo` without `--pr`, exit 2.
+Tests (`tests/test_guard_retired.py`, group-free, real temporary git repositories: a bare `origin`, a `seed` clone publishing `main`, a `work` clone with the branch):
+- a branch adding `recsys/new-file.md` fails; a clean branch (including `recsys-notes.md`, `docs/plans/recsys/MOVED.md`) passes;
+- a branch whose own list is emptied while main's lists `recsys` still fails;
+- a file already on main under a retired root fails; a tab-containing name under `recsys/` fails;
+- a stale edit of a `recsys/` file main deleted reports both the conflict and the path; a plain conflict fails;
+- main's list malformed fails; trusted run with no list on main fails;
+- bootstrap (branch-local guard, no list on main): the branch's own list is enforced; no list anywhere passes;
+- bad arguments exit 2.
 
-### Phase D — `scripts/pre-merge-guard-from-main.sh`
+### Phase D — the trusted-base merge step
 
-The trusted-base merge step (D6 point 4).
-Run from the PR branch's checkout:
-1. `repo=$(git rev-parse --show-toplevel)`; fetch `+refs/heads/main:refs/remotes/origin/main` (fail closed if the fetch fails).
-2. `git worktree add --detach <tmp>/main origin/main` in a `mktemp -d` directory; a `trap … EXIT` removes the worktree (`git worktree remove --force`, then `rm -rf`, then `git worktree prune`) on every exit path.
-3. From that checkout, run **its** guard against the branch: `python -m tools.guard --pr --repo "$repo"`, with the working directory at the temporary checkout so `tools` imports from main's copy.
-   The interpreter is the branch repository's uv environment (`uv run --project "$repo" python`), which avoids a second `uv sync` in the temporary checkout; the guard needs only `pyyaml` and the stdlib.
-   `PRE_MERGE_GUARD_PYTHON` overrides the interpreter (used by the tests, which have no uv project).
-   `PYTHONPATH` is set to the temporary checkout so main's `tools` wins over any installed copy.
-4. The script's exit status is the guard's.
+`scripts/pre-merge-guard-from-main.sh` (D6 point 4). Run in the PR branch's checkout after pushing:
+1. `repo=$(git rev-parse --show-toplevel)`; fetch `+refs/heads/main:refs/remotes/origin/main` (fail closed).
+2. **The checked commit is the pushed PR head:** HEAD must be on a branch; fetch `origin/<branch>`; fail closed unless `HEAD` equals it ("push or pull first").
+   The merge then uses `gh pr merge --squash --match-head-commit <HEAD>`, so GitHub refuses if the PR head moved after the check.
+   If `main` moves after the check, the guard is run again (workflow text).
+3. `git worktree add --detach <mktemp -d>/main origin/main`; traps on `EXIT` (and `INT TERM HUP` → exit) remove **only this run's** worktree (`git worktree remove --force`) and temp directory — no repository-wide prune.
+4. From that checkout, run **its** guard: `python -m tools.guard --pr --repo "$repo"` with the working directory and `PYTHONPATH` at the temporary checkout.
+   **Trusted interpreter:** `uv run --isolated --no-project --with pyyaml python` — a throwaway environment with only PyYAML (the guard's one dependency), never the branch's project or venv, so no branch code runs.
+   The tests use this same production invocation (no interpreter override).
+5. The exit status is the guard's.
 
-Because a stale branch may carry an old or edited copy of this script too, the workflow runs **main's copy of the script**, not the branch's:
-`git fetch origin main && bash <(git show origin/main:scripts/pre-merge-guard-from-main.sh)`.
-The script therefore never relies on `$0`'s location.
+**Who runs main's copy.** AGENTS.md (not edited here) names `bash scripts/pre-merge-guard.sh --pr` as the merge guard.
+So the wrapper changes: with exactly `--pr`, it fetches `origin/main` and, if main has `scripts/pre-merge-guard-from-main.sh`, reads it (checked: a failed or empty read fails closed) and `exec`s **main's copy**.
+Only while main has no such script (before this PR merges) does it fall back to the branch's guard, with a notice.
+Every branch cut after this PR therefore gets the trusted path through the command AGENTS.md names.
+A branch whose wrapper predates this PR is covered by the workflow's explicit command, which never fails open:
+`s=$(git show origin/main:scripts/pre-merge-guard-from-main.sh) && [ -n "$s" ] && bash -c "$s" pre-merge-guard-from-main` (a failed `git show` stops the chain; unlike `bash <(git show …)`, which runs an empty script and exits 0).
+Residual: a stale branch merged with its own old `pre-merge-guard.sh --pr` instead of the workflow command; the standing test then fails on main at the next ci-local (design D6's stated residual), and the Phase F sweep found no such branch today.
 
-Tests (in `tests/test_guard_retired.py`): build an `origin` whose `main` holds the new `tools/guard.py`, `tools/retired_roots.{py,txt}`, `tools/__init__.py`, a minimal `books.yaml` and the script; then a branch cut **before** the mechanism (an old guard that always prints OK, its own old `pre-merge-guard.sh`, no list) that adds `recsys/x.md`:
-- the branch's own old wrapper passes (demonstrating the staleness problem);
-- main's script run in the branch checkout fails with `path under retired root: recsys/x.md`;
-- a clean stale branch passes through main's script;
-- after each run no extra worktree is registered (`git worktree list`) and the temp directory is gone.
+Tests (`tests/test_guard_retired.py`): an `origin` whose history has a pre-mechanism commit (old guard printing OK, old wrapper, no list) and then main's mechanism; main's `tools/__init__.py` copy prints its own `__file__`, so each test asserts main's package (under the temp directory) ran:
+- a stale branch adding `recsys/x.md` passes its own old wrapper, and fails main's script run by the workflow command;
+- a clean stale branch passes; a post-PR branch's new wrapper hands `--pr` to main's script and fails `recsys/x.md`;
+- main without the script: the workflow command exits nonzero;
+- unpushed local commit, unpublished branch, unreachable origin, no list on main: each fails closed;
+- after each run (success or failure) `git worktree list` shows only the checkout and the temp directory is empty.
 
 ### Phase E — workflow and records
 
-- `docs/development-workflow.md` Step 6 item 4 (author-authorized governance edit): the required merge guard becomes main's trusted-base script, run as above; `bash scripts/pre-merge-guard.sh --pr` stays as the quick branch-local check.
-- split-001's follow-up list: mark the D6 bullet done by split-002, and record that the author dropped ci-001/ci-002 on 2026-12-11.
+- `docs/development-workflow.md` Step 6 item 4 (author-authorized governance edit): main's guard is the required merge guard; the wrapper's hand-off, the explicit command for stale branches, `--match-head-commit`, and rerun-if-main-moves.
+- split-001's follow-up list: the D6 bullet marked done by split-002; ci-001/ci-002 recorded as dropped by the author on 2026-12-11.
 
 ### Omitted: D6 point (2)
 
-Point (2) (the prepared guard also fails a branch lacking the preparatory commit, by `git merge-base --is-ancestor`) is omitted.
+Point (2) (the prepared guard also fails a branch lacking the preparatory commit, by `git merge-base --is-ancestor`) is omitted, with the author's leave (the task brief for this plan permits it because the design calls it weak).
 The design itself calls it weak: a branch running the prepared guard almost always contains that commit.
 Here it is also superseded: the merge gate is main's guard (Phase D), whatever the branch contains.
 Point (1)'s "preparatory PR before removal" ordering is moot: the removal already happened (split-001); this PR lands the mechanism with the list already filled.
-Point (3)'s cutover sweep was split-001's to do; a check now: `git for-each-ref refs/remotes` and open PRs are swept once in Phase F and the result recorded in the report.
+Point (3)'s cutover sweep was split-001's to do; it is run now in Phase F over `git for-each-ref refs/remotes` and `gh pr list`.
+Each hit (a branch adding or modifying a path under `recsys/` or `roar/` relative to its merge base with main) is reconciled: the work is moved to py4rec/py4roar, or the author is told in the report.
 
 ### Phase F — verification
 
 - `uv run pytest tests/test_retired_roots.py tests/test_guard_retired.py tests/test_guard.py tests/test_guard_aio.py` green; `ruff check` clean.
 - One full `bash scripts/ci-local.sh --all-books` (aio overlap corpus copied into the worktree's git-ignored paths, verified with `git check-ignore`, never committed).
-- Live dry run of the real merge step on this branch: `bash <(git show origin/main:scripts/pre-merge-guard-from-main.sh)` cannot run before merge (main lacks it), so the branch's copy is run directly as `bash scripts/pre-merge-guard-from-main.sh` and must print `pre-merge-guard: OK`; plus `bash scripts/pre-merge-guard.sh --pr`.
-- Sweep: list remote branches and open PRs whose diff against `origin/main` adds paths under `recsys/` or `roar/`; record the result.
+- Live run of the branch-local path on this branch: `bash scripts/pre-merge-guard.sh --pr` (main has no trusted script yet, so this is the bootstrap fallback) must print `pre-merge-guard: OK`.
+  The trusted path cannot run here before merge (main's guard lacks `--repo`); it is exercised end to end by the temp-repository tests, and once on the real repository right after merge (recorded in the PR thread / handback).
+- Sweep (point 3): remote branches and open PRs, with each hit reconciled; result recorded in the report.
 
 ## Acceptance criteria
 
 1. `tools/retired_roots.txt` lists `recsys` and `roar`; the matcher rejects `recsys-notes.md` and `docs/plans/recsys/MOVED.md`.
 2. The standing test passes on this branch and would fail if any tracked path were under a retired root.
 3. `guard.py --pr` fails a branch adding `recsys/new-file.md`, including when the branch's own list is empty; passes a clean branch.
-4. Main's `pre-merge-guard-from-main.sh` fails a stale branch (old guard, no list) adding `recsys/x.md`, and leaves no worktree behind.
+4. Main's `pre-merge-guard-from-main.sh` fails a stale branch (old guard, no list) adding `recsys/x.md`, runs main's `tools` under a branch-free interpreter, refuses an unpushed HEAD, and leaves no worktree behind; the post-PR wrapper hands `--pr` to it.
 5. The workflow's merge step names the trusted-base script.
 6. ci-local `--all-books` green.
 
@@ -126,7 +133,10 @@ Point (3)'s cutover sweep was split-001's to do; a check now: `git for-each-ref 
 
 ## Plan Review
 
-(gate verdicts recorded here)
+### Round 1 (plan v1, `98fec778`)
+
+- [codex] **REJECT** (gpt-6.2-sol). MUST: check the pushed PR head, not local HEAD, and pin it at merge → v2 Phase D step 2 (HEAD = fetched `origin/<branch>`, `--match-head-commit`). MUST: `bash <(git show …)` fails open; require main's list in trusted mode → checked extraction (`s=$(…) && [ -n "$s" ] && bash -c "$s"`), trusted run requires the list, tests for both. MUST: `ls-tree` without `-z` quotes odd names → `-z` everywhere, tab-name test. MUST: the branch's uv project is outside the trust boundary → `uv run --isolated --no-project --with pyyaml`, tests use the production invocation. SHOULD: cleanup local to this run, no repo-wide prune → done. SHOULD: record author leave for omitting point (2) and reconcile sweep hits → done.
+- [opus] **REJECT** (Opus 5.5). MUST: merge step fails open on a failed `git show` → as above. MUST: guard checks local HEAD, not the PR head → as above. SHOULD: AGENTS.md still names `pre-merge-guard.sh --pr` → the wrapper hands `--pr` to main's script (option b). SHOULD: `uv run --project` may rewrite the branch's lock → superseded by the isolated interpreter. SHOULD: tell absence from error for main's list → `ls-tree` presence check; trusted mode requires it. SHOULD: signal traps and cleanup after failure → `INT TERM HUP` traps; failure-path tests assert cleanup. NITs: package-origin marker test (added), modify/delete conflict test (added), post-merge smoke run of the real command (Phase F).
 
 ## Content Review
 

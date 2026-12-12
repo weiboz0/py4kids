@@ -106,6 +106,8 @@ def test_pr_main_fetches_fresh_ref_and_checks_deduplicated_union(monkeypatch, ca
     monkeypatch.setattr(guard, "_git", fake_git)
     monkeypatch.setattr(guard, "_paths", fake_paths)
     monkeypatch.setattr(guard, "_git_lines", lambda _root, *args: [])
+    # The merge-tree check runs on real repositories in tests/test_guard_retired.py.
+    monkeypatch.setattr(guard, "merge_tree_failures", lambda _root, **_kw: [])
 
     assert guard.main(["--pr"]) == 1
     assert git_calls[0] == (
@@ -163,5 +165,5 @@ def test_shell_wrapper_forwards_arguments_to_python_module(tmp_path):
 
     assert result.returncode == 2
     assert result.stderr == (
-        "usage: pre-merge-guard.sh [--pr]   (unknown argument: unexpected)\n"
+        "usage: pre-merge-guard.sh [--pr [--repo PATH]]   (unknown argument: unexpected)\n"
     )

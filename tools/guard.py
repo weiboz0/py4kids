@@ -11,6 +11,8 @@ from pathlib import Path
 
 import yaml
 
+from tools import retired_roots
+
 # One-release transition map (plan 091, design 008): branches cut before the book rename still
 # carry the old root folders; normalise them so their unit/project/checkpoint ids collide-check
 # against the new roots. Remove after one release.
@@ -241,14 +243,73 @@ def guard_failures(root: Path, refs: Sequence[str]) -> list[str]:
     return failures
 
 
+def _main_retired_roots(root: Path, *, required: bool) -> list[str]:
+    """The retired-root list as `origin/main` has it.
+
+    Main without the file has none: that is only the bootstrap state before split-002 merged, so the
+    trusted-base run (`required`) refuses it.
+    """
+    listed = _git_lines(root, "ls-tree", "--name-only", "origin/main", "--", retired_roots.LIST_PATH)
+    if not listed:
+        if required:
+            raise ValueError(f"origin/main has no {retired_roots.LIST_PATH}")
+        return []
+    shown = _git(root, "show", f"origin/main:{retired_roots.LIST_PATH}")
+    if shown.returncode != 0:
+        raise RuntimeError(f"git show origin/main:{retired_roots.LIST_PATH} failed: {shown.stderr.strip()}")
+    return retired_roots.parse(shown.stdout)
+
+
+def merge_tree_failures(root: Path, *, trusted: bool = False) -> list[str]:
+    """Refuse a proposed merge with `origin/main` that puts any path under a retired root.
+
+    Design 016 D6: the list is read from `origin/main`, so a branch cannot shrink it; the branch's
+    own list is united with it, which can only make the check stricter. The tree checked is the one
+    `git merge-tree --write-tree origin/main HEAD` writes, i.e. what the merge would land.
+    """
+    failures: list[str] = []
+    try:
+        roots = sorted(set(_main_retired_roots(root, required=trusted)) | set(retired_roots.load(root)))
+    except ValueError as error:
+        return [f"retired-root list unreadable: {error}"]
+
+    merge = _git(root, "merge-tree", "--write-tree", "origin/main", "HEAD")
+    tree = merge.stdout.split("\n", 1)[0].strip()
+    if merge.returncode not in (0, 1) or not re.fullmatch(r"[0-9a-f]{40}([0-9a-f]{24})?", tree):
+        raise RuntimeError(f"git merge-tree --write-tree origin/main HEAD failed: {merge.stderr.strip()}")
+    if merge.returncode == 1:
+        failures.append("proposed merge with origin/main has conflicts")
+
+    listing = _git(root, "ls-tree", "-r", "-z", "--name-only", tree)
+    if listing.returncode != 0:
+        raise RuntimeError(f"git ls-tree {tree} failed: {listing.stderr.strip()}")
+    paths = [path for path in listing.stdout.split("\0") if path]
+    failures.extend(
+        f"path under retired root: {path}" for path in retired_roots.retired_paths(paths, roots)
+    )
+    return failures
+
+
+USAGE = "usage: pre-merge-guard.sh [--pr [--repo PATH]]"
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    repo: Path | None = None
+    if args[:1] == ["--pr"] and len(args) == 3 and args[1] == "--repo":
+        repo = Path(args[2])
+        if not repo.is_dir():
+            print(f"{USAGE}   (no such directory: {args[2]})", file=sys.stderr)
+            return 2
+        args = ["--pr"]
     if len(args) > 1 or (args and args[0] != "--pr"):
-        detail = f"   (unknown argument: {args[0]})" if args else ""
-        print(f"usage: pre-merge-guard.sh [--pr]{detail}", file=sys.stderr)
+        unknown = args[0] if args[0] != "--pr" else args[1]
+        print(f"{USAGE}   (unknown argument: {unknown})", file=sys.stderr)
         return 2
 
-    root = Path(__file__).resolve().parents[1]
+    # --repo lets main's guard, run from a temporary checkout of origin/main, gate a branch's
+    # checkout (scripts/pre-merge-guard-from-main.sh; design 016 D6 point 4).
+    root = repo.resolve() if repo is not None else Path(__file__).resolve().parents[1]
     refs = ["WORKTREE"]
     if args == ["--pr"]:
         fetch = _git(
@@ -265,6 +326,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         failures = guard_failures(root, refs)
+        if args == ["--pr"]:
+            failures.extend(merge_tree_failures(root, trusted=repo is not None))
     except RuntimeError as error:
         print(f"FAIL: {error}", file=sys.stderr)
         return 1
