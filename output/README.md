@@ -131,7 +131,7 @@ That choice does not cover the `aio` books (step 2).
 
 ## The learning website (design 012; plan 105 Phase F)
 
-Deployed to Cloudflare Pages from release `pdfs-2026-09-30` (`release_id` `9a1e6ecd…`) on 2026-10-22:
+Deployed to Cloudflare Pages from release `pdfs-2026-12-10` on 2026-12-10 (first deployed from `pdfs-2026-09-30`, `release_id` `9a1e6ecd…`, on 2026-10-22):
 
 | Pages project | Serves | Address |
 |---|---|---|
