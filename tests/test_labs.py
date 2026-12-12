@@ -104,10 +104,9 @@ def test_a_passing_lab_executes_against_the_sample(lab_root):
     assert all(cell.execution_count is None for cell in notebook.cells if cell.cell_type == "code")
 
 
-def test_a_book_without_labs_passes_and_the_real_registry_flags_roar():
+def test_a_book_without_labs_passes():
+    # roar, the only labs book, moved to weiboz0/py4roar (design 016); the capability stays, fixture-tested below.
     assert lab_findings(REPO, "python-projects") == []
-    books = {b["id"]: b for b in yaml.safe_load((REPO / "books.yaml").read_text(encoding="utf-8"))["books"]}
-    assert books["roar"]["labs"] is True
 
 
 def test_a_missing_lab_fails(lab_root):
