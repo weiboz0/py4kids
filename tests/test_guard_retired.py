@@ -413,6 +413,7 @@ def test_wrapper_falls_back_to_the_branch_guard_while_main_lacks_the_script(tmp_
         text=True,
         check=False,
     )
+    assert result.returncode == 1
     assert "running this branch's guard" in result.stderr
     assert "FAIL: path under retired root: recsys/x.md" in result.stdout.splitlines()
 

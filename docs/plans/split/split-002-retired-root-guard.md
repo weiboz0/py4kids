@@ -178,6 +178,15 @@ Tooling-only plan: conventional code review by the gate roster (`docs/content-re
 3. `[FIXED]` The main-lacks-script test asserted only a nonzero exit; the wrapper's bootstrap fallback was untested. Priority: Nice to Have. → Asserts no OK and clean-up; new test `test_wrapper_falls_back_to_the_branch_guard_while_main_lacks_the_script`.
 4. `[FIXED]` Round-3 record still described the superseded clean-checkout fix. Priority: Nice to Have. → Reworded.
 
+### Review 2 — [codex] gpt-6.1-terra (2026-12-12), on `c16eae3b`
+- **Verdict**: APPROVE — round-1 finding closed; no new findings.
+
+### Review 2 — [opus] Opus 5.5 (2026-12-12), on `c16eae3b`
+- **Verdict**: APPROVE — the drop check holds against deleting, renaming or replacing the list with a directory; a conflicted list fails closed; bootstrap correct.
+1. `[FIXED]` The fallback test did not assert the exit status. Priority: Nice to Have. → `assert result.returncode == 1`.
+
+**Content gate closed:** [codex] APPROVE, [opus] APPROVE; no `[OPEN]` items.
+
 ## Post-execution report
 
 (written before shipping)
