@@ -35,14 +35,14 @@ Plan acsl-cases-001 deferred this ("`acsl-cases-005` decides the checkpoints").
 - `is_converted` asks the list that fits the item's entry kind; `_fixture_scope` says "question N" for a checkpoint.
 - **`cases_findings` runs the fixture rules (1–6 and 8) on listed checkpoints** too (walking `checkpoint_dirs` with `entry_items(..., "checkpoint")`), not only rule 9; rule 7 (no `cases.yaml`) applies to a checkpoint as to a unit.
 - **Rule 9:** a program question of a listed checkpoint must be `check-stdin-cases`; `check-stdin-cases` on an unlisted checkpoint or a short answer FAILs; `check-fixtures` on a listed checkpoint FAILs.
-- **`write_fixture_outputs`** walks checkpoints too; the CLI accepts a checkpoint id for `fixture-outputs` and `cases-check` (`--unit checkpoint-…`, today refused for `fixture-outputs`).
+- **`write_fixture_outputs`** walks checkpoints too; the CLI accepts a checkpoint id for `fixture-outputs` and `cases-check` (`--unit checkpoint-…`, today refused for `fixture-outputs`), resolved through `checkpoint_dirs` (`unit_dirs` rejects a non-unit id); with a checkpoint selected, `cases_findings` runs that checkpoint's fixture rules **and** its rule 9 (`stdin_tag_findings` takes it; today checkpoints reach rule 9 only when no unit is selected). A pytest runs `cases-check --unit checkpoint-…` and sees the fixture rules run.
 
 **Export and answer model** (`tools/export/`).
 - `answers.case_entry` builds the fixture entry for a converted checkpoint question (its entry-kind and mode gates opened for `checkpoint`/`question`); `fixtures_check`'s refusal text names "a unit or checkpoint in fixture-cases.yaml".
 - Answer model: **check 7** (`case_exports` / `_case_findings`: re-derive every case hash independently) walks converted checkpoints; check 8 (`converted_items`, `_stdin_cases_findings`, including the leak scan of `files/<checkpoint>/fixtures/q<N>/`) and the timing tie (`_tie_timings`) include them.
 
 **Authored concepts: taught before assessed.**
-- A new check (in `cases-check` for a `test_cases` book, and a pytest): every authored `metadata.concepts` id on a **checkpoint** item must be registered in the book **and introduced by a unit that comes before the checkpoint** (the syllabus order), so a checkpoint never credits a concept it could not have taught. Python-book (cross-book) ids cannot be authored: the registry validator already rejects them, and the plan says so.
+- A new check (in `cases-check` for a `test_cases` book, and a pytest): every authored `metadata.concepts` id on a **checkpoint** item must be registered in the book **and introduced by a unit that comes before the checkpoint**, so a checkpoint never credits a concept it could not have taught. The order is `acsl/curriculum/season.yaml`'s: checkpoint N (contest N's practice) comes after contest N's last unit, so its concepts must be introduced by a unit of contests 0..N. Python-book (cross-book) ids cannot be authored: the registry validator already rejects them, and the plan says so.
 - Checkpoint 01 `q8`'s existing authored `complete-search` passes it (taught in unit 00).
 - The unit short-answer default is unchanged (units only); a checkpoint short answer without an authored list stays unattributed.
 
@@ -84,7 +84,7 @@ Plan acsl-cases-001 deferred this ("`acsl-cases-005` decides the checkpoints").
 
 ## Phases
 
-- **Phase A: Part 1 tooling and its tests**, committed and verified before content. The ACSL book is unchanged by it (no `checkpoints:` key yet), so its checks pass at this commit.
+- **Phase A: Part 1 tooling and its tests**, committed and verified before content. The ACSL book is unchanged by it (no `checkpoints:` key yet), so its checks pass at this commit. The browser tests that need converted ACSL checkpoints land **in Phase B with the retags**, not here: the split-token line-rule test on checkpoint 01 `q8` (the legacy `checks.spec.ts` ACSL `fixtures` line-exact test stays until then and is retired in the same commit), the partial `checkpoint` event test, the checkpoint inventory, and the usaco move of the 10-case timing test.
 - **Phase B: Part 2 content** (inputs, outputs, opt-in, tags, attribution table and metadata, teacher notes, timing entries).
 - **Phase C: verification (the named verification phase).**
   - ACSL `cases-check` (no `FAIL:`), `judge-check`, `teaching-check`, `site-check` (the classification counts: answer 287, stdin-cases 72, fixtures 0), the slide audit and `build-pdf`.
@@ -130,6 +130,15 @@ Students' earlier passes on the four program questions show as "passed an earlie
   9. `[FIXED]` `program_solver`'s mode gate accepts `question`.
   10. `[FIXED]` Timing → only checkpoint 04's entry changes.
   - (11: the revision reasoning confirmed.)
+
+### Round 2 (808b0cbd)
+
+- [opus] Opus 5.5: **APPROVE WITH NITS**. All ten round-1 findings verified resolved against the code. Nits folded in v3:
+  1. `[FIXED]` The taught-before order source is named: `season.yaml` (checkpoint N after contest N's last unit).
+  2. `[FIXED]` The CLI checkpoint scope resolves through `checkpoint_dirs` and runs the fixture rules and rule 9 for the selected checkpoint, with a pytest.
+
+- [codex] gpt-6.2-sol: **REJECT** (1 Must Fix); all six round-1 folds confirmed. Folded in v3:
+  1. `[FIXED]` Phase A's browser tests needed Phase B content → the checkpoint-dependent browser tests (and the legacy test's retirement) land in Phase B with the retags.
 
 ## Content Review
 
