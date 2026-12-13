@@ -36,10 +36,12 @@ const solverOf = (f: Found) => readFileSync(join(REPO, 'acsl', 'units', f.entry,
 
 /** The exercises with more than ten cases (plan acsl-cases-002: ten is a minimum; none was dropped). */
 const LARGER: Record<string, number> = {
-  'acsl/unit-07-lisp/exercises/ex4': 13,
-  'acsl/unit-09-data-structures/exercises/ex21': 12,
-  'acsl/unit-15-assembly-language/exercises/ex17': 11,
+  'unit-07-lisp ex4': 13,
+  'unit-09-data-structures ex21': 12,
+  'unit-15-assembly-language ex17': 11,
 };
+/** An item's unit and exercise number (its fixture folder), as LARGER names them. */
+const exerciseOf = (f: Found) => `${f.entry} ex${f.item.number}`;
 
 test('every unit 00-15 is converted: 68 stdin-cases items, at least ten stdin cases each', () => {
   expect(units).toEqual([
@@ -62,7 +64,7 @@ test('every unit 00-15 is converted: 68 stdin-cases items, at least ten stdin ca
   ]);
   expect(converted).toHaveLength(68);
   for (const f of converted) {
-    expect(f.item.cases!.length, f.item.key).toBe(LARGER[f.item.key] ?? 10);
+    expect(f.item.cases!.length, exerciseOf(f)).toBe(LARGER[exerciseOf(f)] ?? 10);
     f.item.cases!.forEach((c, i) => expect(c.n, `${f.item.key} case ${i + 1}`).toBe(i + 1));
     for (const c of f.item.cases!) expect(c.stdin, `${f.item.key} case ${c.n}`).toBeDefined();
   }
@@ -89,7 +91,7 @@ for (const unit of units) {
 
 test('an item with more than ten cases shows N/N and turns its jump-list glyph to passed', async ({ page }) => {
   test.setTimeout(180_000);
-  const f = converted.find((c) => c.item.key === 'acsl/unit-07-lisp/exercises/ex4')!;
+  const f = converted.find((c) => exerciseOf(c) === 'unit-07-lisp ex4')!;
   const item = await open(page, f);
   await expect(item).toHaveAttribute('data-cases', '13');
   await setCode(page, item, solverOf(f));
