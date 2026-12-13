@@ -1,14 +1,25 @@
-# Plan acsl-cases-002 — Units 04–15 to ten fixture cases, and the conversion made book-complete
+# Plan acsl-cases-002 — Ten cases become a minimum; units 04–15 converted, and the conversion made book-complete
 
-**Goal:** finish design 015's ten-case rule for *Contest Python: ACSL* program exercises.
+**Goal:** finish design 015's case rule for *Contest Python: ACSL* program exercises.
 acsl-cases-001 (#189) built the whole mechanism and converted units 00–03.
-This plan converts units 04–15, the remaining 47 program exercises, and sets `complete: true` in `acsl/curriculum/fixture-cases.yaml`.
-It is a content plan: no tool, schema, exporter or site code changes.
+This plan:
+- **Part 1 (tooling):** makes ten cases a **minimum**, not an exact count, for every case item (author direction, below);
+- **Part 2 (content):** converts units 04–15, the remaining 47 program exercises, and sets `complete: true` in `acsl/curriculum/fixture-cases.yaml`.
 
-One plan for twelve units, not the three plans 001 sketched (`acsl-cases-002…004`), because each plan needs a full `ci-local.sh --all-books` run of several hours and the content is uniform.
+One plan, not the three content plans 001 sketched (`acsl-cases-002…004`), because each plan needs a full `ci-local.sh --all-books` run of several hours and the content is uniform.
 `acsl-cases-005` (the checkpoints) and the `acsl-tryit-…` plans keep their names.
 
-**Spec:** `docs/designs/015-test-cases-and-try-its.md` (v7.3), plan acsl-cases-001 (its author decisions of 2026-12-08, global constraints and recorded extension of design 015 apply unchanged), and `tools/cases.py`'s nine fixture case rules.
+**Spec:** `docs/designs/015-test-cases-and-try-its.md` (v7.3), plan acsl-cases-001 (its author decisions of 2026-12-08, global constraints and recorded extension of design 015 apply, except as the author's 2026-12-12 direction below changes them), and `tools/cases.py`'s nine fixture case rules.
+
+## The author's direction (2026-12-12): ten cases is a minimum
+
+After plan v2 proposed trimming the three exercises with more than ten cases, the author said:
+"shouldn't drop cases for the cause of 10 cases" and "We can make 10 cases a minimum".
+
+**Recorded extension of design 015 (not an edit to it).** Design 015 D1 and the author's 2026-12-08 ACSL decision say each case item has exactly 10 cases, scored passed/10.
+From this plan on, a case item has **at least 10** cases, scored **passed/N** over its own N cases; the 80% "done" rule applies to that share.
+No existing case is removed to meet a count. Every existing item keeps its count (python-concepts and units 00–03 have exactly 10), so their content and revisions do not change.
+The v2 trims, and the author's earlier choice of which `SUB` case to drop, are withdrawn.
 
 ## Survey (measured on `main` at `a6c2b4ca`, with units 04–15 opted in on a scratch copy)
 
@@ -31,28 +42,25 @@ Rules 2–6 and 8 run only once rule 1's shape is right, so they are measured in
 | 14 wdtpd-strings | ex8 (7), ex13 (8), ex17 (9) |
 | 15 assembly-language | ex4 (8), ex10 (6), ex11 (7), ex16 (8), ex17 (**11**) |
 
-Totals: **166 new inputs** across 44 exercises, and **6 cases to remove** from the three exercises with more than ten.
+Totals: **166 new inputs** across 44 exercises. The three exercises with more than ten cases (unit-07 ex4: 13, unit-09 ex21: 12, unit-15 ex17: 11) keep all of them, under Part 1.
 All existing `.in` files are canonical under rule 8, and no exercise has duplicate inputs ([opus] round 1 checked).
 
-## Decision: trimming the three exercises with more than ten cases
+## Part 1: ten cases as a minimum (tooling)
 
-Fixture rule 1 requires exactly the ten pairs `1..10`, and the author's 2026-12-08 decision is "exactly 10 each".
-Cases are kept in this priority order, and dropped from the lowest tier first:
-1. case 1 (the statement's sample, rule 5);
-2. inputs quoted in the statement's prose;
-3. one case per input variant the statement lists (operator spellings, command kinds);
-4. each constraint edge (smallest and largest sizes and values);
-5. each discriminator for a common wrong answer the teacher-notes or the statement name;
-6. anything else needed for rule 4's line coverage.
-
-A drop that loses a tier 1–4 property goes to the author.
-The kept cases are renumbered `1..10` in their original order with `git mv`, so history follows them; the judge's verdict on the reference solver is unchanged (the kept fixtures are a subset).
-
-| Exercise | Drop | Why |
-|---|---|---|
-| unit-07 ex4 | 6 `(EXP 7 0)`, 10 `(DIV 0 -5)`, 11 `(SUB -1000 1000)` | Tiers 1–3 plus coverage need 11 cases (all ten operator spellings, the whole and the decimal `DIV` results, an `EXP` that loops), so one spelling must go. **Author decision (AskUserQuestion, 2026-12-12): drop the `SUB` case**; subtraction stays tested by the `-` spelling in the statement's own example (case 2). Case 10 duplicates case 3's whole-quotient branch; case 6's zero-exponent edge is lost (tier 4), its lines are covered by case 7. |
-| unit-09 ex21 | 3 (`KEYBOARD`, delete `O`), 7 (`BRAVE`, delete `B`) | Case 3 is a leaf deletion in the same tree as case 2. Case 7 is a root deletion with two children whose left child has no right subtree, as in case 1; case 12 keeps the deeper right-most descent. Case 9 is kept: it is the only tree with repeated letters. |
-| unit-15 ex17 | 4 (power, base 3), 9 (`DIV` sign mix, positive `N`) | Case 4 runs the same program as case 5, which keeps the negative-base product. Cases 8 and 9 both separate rounding toward zero from rounding down; case 8 keeps it. Case 11 (`N = 1`, the loop exits at once) is kept as the size edge. |
+Every place that assumes exactly ten, and its change:
+- **`tools/cases.py`:** `CASE_COUNT` becomes the minimum (`MIN_CASES = 10`). The `cases.yaml` count rule ("needs exactly 10") becomes "at least 10". Fixture rule 1 becomes "at least the 10 pairs, numbered `1..N` with no gap, each `.in` with its `.out`"; the other fixture rules already run per case.
+- **Schema** `tools/export/schema/bundle.schema.json`: an item's `cases` keeps `minItems: 10` and drops `maxItems: 10`. This is a minor step, **3.1.0 → 3.2.0** (`tools/export/__init__.py`, `site/src/lib/bundle.ts` `SCHEMA_ID`, `runner/schema` if it names the version), with the revision golden set and fixtures following 001's pattern (`golden.json` gains a 3.2.0 set; `items-3.2.0.json`). Revisions do not include the schema version, so no item revision changes across the step; a test shows it.
+- **Site:**
+  - `site/src/lib/check-model.ts`: `CASE_COUNT` → `MIN_CASES`; `isFullCaseRun(cases, total)` compares with the item's own case count. `casesOutcome` and `casesVerdictText` already take `total`.
+  - `site/src/lib/mastery-score.ts`: `SCORED_CASES` goes. A case item carries its case count (`ProjectedItem.cases`, set by `mastery.ts` from the bundle item); a Check scores only when it ran all N cases, as passes/N. An event whose case count differs from the item's is never scored (it cannot happen on the current revision, since the cases are part of the revision).
+  - `site/src/lib/entry.ts`: "Checked by running your program on N test inputs" uses the item's count.
+  - `site/src/scripts/practice.ts` and `progress.ts`: comments only ("fewer than 10" → "fewer than all its cases").
+  - `tools/export/answers.py`: the classifier reason strings "its 10 cases" → "its cases".
+- **Tests:**
+  - pytest: an 11-case `cases.yaml` entry and an 11-pair fixture exercise pass; a 9-case one fails; a gap (`1..9, 11`) fails rule 1.
+  - vitest: an 11-case item scores 11/11 = 1, 9/11 below the 80% rule, 10/11 ≥ 0.8 counts as done; a stopped 10-of-11 run is never scored; the "How this is checked" line says 11; `scores.test.ts`'s `SCORED_CASES === CASE_COUNT` pin is replaced by these.
+  - Schema: an item with 11 cases validates; one with 9 does not.
+  - Playwright: an ACSL exercise with more than 10 cases shows "k/N cases passed" with its own N.
 
 ## Global constraints
 
@@ -62,17 +70,18 @@ The kept cases are renumbered `1..10` in their original order with `git mv`, so 
   - new inputs are original test data, never ACSL contest text;
   - statements do not change, and every new input respects its statement's stated constraints and input format;
   - a solver bug exposed by a new case is an erratum, recorded here with an `ERRATA.md` entry in the unit.
-- **Existing cases stay as they are,** with two exceptions, each listed in the report: the trims above, and narrowing an existing case's input (within its statement's constraints) when a naive correct solution would exceed the browser budget, as 001 did for Double Palindromes. A narrowed case's old `.out` is deleted first, so the writer recomputes it.
+- **Existing cases stay as they are,** with one exception, listed in the report: narrowing an existing case's input (within its statement's constraints) when a naive correct solution would exceed the browser budget, as 001 did for Double Palindromes. A narrowed case's old `.out` is deleted first, so the writer recomputes it.
 - **Case 1 stays the statement's sample** (rule 5); new cases are `k+1..10`.
 - **Boundary-aware selection** for the new inputs: each constraint's edges, each branch of the statement, and inputs that separate the solution from common wrong answers.
 - **Small domains:** an exercise whose statement allows fewer than 10 distinct valid inputs goes to the author (001's clause). None is expected.
-- **No edits** to `python-concepts/`, design 015, tools, the schema or the site code.
+- **No edits** to `python-concepts/` content or to design 015; tools, schema and site code change only as Part 1 lists.
 
 ## Phases
 
+- **Phase 0: Part 1, the ten-case minimum** (tooling, with its tests above), committed and verified before any content.
 - **Phase A: inputs and opt-in, unit by unit.**
   For each unit 04–15 in turn:
-  1. Write the new `.in` files (or trim, per the Decision), from each statement, its existing fixtures and its solver. The author asked this session to do the work itself, so the active session writes the inputs (AGENTS.md lists test data under neither statements nor solutions; 001 used an Opus subagent).
+  1. Write the new `.in` files, from each statement, its existing fixtures and its solver. The author asked this session to do the work itself, so the active session writes the inputs (AGENTS.md lists test data under neither statements nor solutions; 001 used an Opus subagent).
   2. `fixture-outputs` for the unit writes the `.out` files; any refusal or solver failure is resolved, never overwritten by hand.
   3. List the unit in `fixture-cases.yaml` and retag its program exercises `check-fixtures` → `check-stdin-cases` (rule 9), together, so `cases-check` runs every fixture rule on it.
   4. `cases-check --unit <u>` has no `FAIL:`; an `unreachable.yaml` is added only where no input the statement allows reaches a solver line, each with its reason.
@@ -82,9 +91,9 @@ The kept cases are renumbered `1..10` in their original order with `git mv`, so 
 - **Phase B: timing, tests and attribution.**
   1. Refresh `tools/export/timings/acsl.json` with `export --measure`. Because this rewrites the whole cache, the report lists the checkpoints' shipped budgets before and after; they must not change beyond measurement noise.
   2. Test pins:
-     - `site/e2e/acsl-cases.spec.ts`: the header comment (line 6), the test title "units 00-03 are converted", the unit list (all 16 units) and `toHaveLength(21)` → 68;
+     - `site/e2e/acsl-cases.spec.ts`: the header comment (line 6), the test title "units 00-03 are converted", the unit list (all 16 units), `toHaveLength(21)` → 68, and the per-item `toHaveLength(10)` (line 40) → at least 10, with the three larger items' own counts (13, 12, 11) asserted;
      - `site/e2e/checks.spec.ts`'s acsl line-exact `fixtures` test: pin it explicitly to a checkpoint item (checkpoint 01 question 8, whose case 5 output has several tokens on a line), so it no longer depends on which units are converted;
-     - `tests/test_site_answers.py::test_real_sample_after_prose` builds unit-15 ex17's check from disk; it still holds after the trim and is re-run;
+     - `tests/test_site_answers.py::test_real_sample_after_prose` builds unit-15 ex17's check from disk; it is re-run;
      - `tests/test_site_stdin_cases.py`'s opt-in tests use a synthetic book and keep their staged expectations.
      - `site/e2e/solvers.spec.ts` falls back to locally measured CPU time for `stdin-cases` items (001's behaviour); 47 more solvers now take that path, which the report notes.
   3. The units 04–15 rows of `companions/acsl-cases-001-attribution.md` (authored and gated in 001) are re-checked against the current notebooks; only real errors are fixed.
@@ -98,7 +107,7 @@ The kept cases are renumbered `1..10` in their original order with `git mv`, so 
   - **Site (Playwright, `acsl-cases.spec.ts`):** every converted item's reference solver scores 10/10 in the browser, now over all 68 items.
   - `scripts/ci-local.sh --all-books` solo, once `pgrep -f ci-local.sh` is empty.
 - **Phase D: content gate, report, PR, merge, redeploy.**
-  - Both reviewers apply `docs/content-review-gate.md`'s blind-solving duty to a sample of the converted exercises (together covering every unit), and review **every** final case set against its statement: the new inputs, the retained ones, the three trims and each `unreachable.yaml` reason.
+  - Both reviewers apply `docs/content-review-gate.md`'s blind-solving duty to a sample of the converted exercises (together covering every unit), and review **every** final case set against its statement: the new inputs, the retained ones and each `unreachable.yaml` reason; and review Part 1's tooling diff.
   - After the merge, redeploy from an up-to-date `main` once `pgrep -f "build-release|deploy-pages"` is empty:
     `bash scripts/build-release.sh pdfs-2026-12-10`, `bash scripts/deploy-pages.sh site`, `pnpm -C site e2e:live`.
 
@@ -108,11 +117,13 @@ Students' earlier passes on the 47 converted items become "passed an earlier ver
 
 ## Out of scope
 
-- Checkpoints (`acsl-cases-005`), Try-its (`acsl-tryit-…`), statement rewrites, and any tooling change. If a tooling change proves necessary, this plan stops and reports rather than expanding.
+- Checkpoints (`acsl-cases-005`), Try-its (`acsl-tryit-…`) and statement rewrites.
+- Tooling beyond Part 1. If another tooling change proves necessary, this plan stops and reports rather than expanding.
+- Adding cases to python-concepts or units 00–03 items (they stay at 10).
 
 ## Plan Review
 
-### Round 1 (9e8e48d7)
+### Round 1 (9e8e48d7, v1)
 
 - [codex] gpt-6.2-sol: **REJECT** (4 Must Fix, 1 Should Fix), all folded in v2:
   1. `[FIXED]` Fixture verification ran before opt-in → Phase A now lists and retags each unit, then runs `cases-check` on it.
@@ -129,6 +140,11 @@ Students' earlier passes on the 47 converted items become "passed an earlier ver
   6. `[FIXED]` Vague budget candidates → listed in Phase C.
   7. `[FIXED]` Small-domain clause → carried over.
   8. `[FIXED]` Survey order → the table names the exercises.
+
+### v2 (4b14d763) — superseded, not reviewed
+
+Round 2 was dispatched on v2 and stopped when the author directed that no case be dropped and that ten be a minimum; v3 replaces v2's trim decision with Part 1.
+Round-1 findings about trims ([codex] 2, [opus] 1) are resolved by the author's direction: nothing is trimmed.
 
 ## Content Review
 
