@@ -12,4 +12,7 @@ converted:
   - unit-02-recursive-functions
   - unit-03-wdtpd-branching
   - unit-04-prefix-infix-postfix
+  - unit-05-bit-string-flicking
+  - unit-06-wdtpd-looping
+  - unit-07-lisp
 complete: false

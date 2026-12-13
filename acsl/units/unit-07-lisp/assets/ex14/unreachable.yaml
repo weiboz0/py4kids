@@ -1,0 +1,5 @@
+unreachable:
+  - line: return "NIL"
+    reason: >-
+      show is only called on the results of cons, which always hold at least the atom put in
+      front, so it never receives an empty list.

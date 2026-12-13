@@ -40,6 +40,8 @@ Budget: three lessons of 60–90 minutes in the Contest 2 window.
 
 **60-minute cut:** keep arithmetic, `CAR`/`CDR`/`CONS` and `SETQ`; move `EVAL`/`SET` and the composition drills to homework.
 
+**Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - Evaluating outside-in instead of from the innermost brackets.
