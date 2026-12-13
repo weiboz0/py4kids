@@ -37,7 +37,9 @@ export function stdinCasesItems(books: LoadedBook[]) {
 export function stdinCasesLeakFindings(dist: string, books: LoadedBook[]): string[] {
   const out: string[] = [];
   for (const r of stdinCasesItems(books)) {
-    const fixtures = join(dist, r.book, 'files', r.entry, 'fixtures', `ex${r.item.number}`);
+    // A unit exercise's fixtures are ex<N>/, a checkpoint question's q<N>/ (plan acsl-cases-005).
+    const stem = `${r.item.kind === 'checkpoint' ? 'q' : 'ex'}${r.item.number}`;
+    const fixtures = join(dist, r.book, 'files', r.entry, 'fixtures', stem);
     for (const file of filesUnder(fixtures)) out.push(`${r.item.key}: fixture file ${file} is served`);
     const path = join(dist, r.book, r.entry, 'practice', 'check', `${r.anchor}.json`);
     if (!existsSync(path)) {

@@ -57,18 +57,22 @@ A stdin entry is allowed only on an exercise whose concepts include `input` (D3)
 fixture-built entry (below).
 
 **Fixture cases** (plan acsl-cases-001). In a book with both the `judge` and `test_cases` flags,
-`<book>/curriculum/fixture-cases.yaml` opts units in, one by one:
+`<book>/curriculum/fixture-cases.yaml` opts units (and, plan acsl-cases-005, checkpoints) in:
 
 ```yaml
 converted: [unit-00-acsl-foundations, ...]   # the converted units, by directory name
-complete: false                              # true: every unit must be listed
+checkpoints: [checkpoint-01-..., ...]        # optional: the converted checkpoints
+complete: false                              # true: every unit must be listed, and, when the
+                                             # `checkpoints` key is present, every checkpoint
+                                             # with a program question
 ```
 
 The list, never a pair count, decides everything: a listed unit's program exercises (a judged
-`assets/ex<N>.py` item) are design 015 ten-case items whose cases are the judge's fixture pairs
-`assets/ex<N>/1..N.in|.out`, N >= 10 (`fixture_entry`: a stdin entry built from the `.in` files, run on
-the solver file itself, verbatim), exported as the `stdin-cases` check kind (schema 3.1.0).
-Unlisted units and every checkpoint keep the judge contract and the `fixtures` export. A
+`assets/ex<N>.py` item) and a listed checkpoint's program question (`assets/q<N>.py`) are design
+015 case items whose cases are the judge's fixture pairs `assets/<stem>/1..N.in|.out`, N >= 10
+(`fixture_entry`: a stdin entry built from the `.in` files, run on the solver file itself,
+verbatim), exported as the `stdin-cases` check kind (schema 3.1.0). A missing `checkpoints` key
+means none: unlisted units and checkpoints keep the judge contract and the `fixtures` export. A
 `cases.yaml` in a `judge` + `test_cases` book fails (fixture rule 7). `cases-check` applies the
 nine fixture case rules (`fixture_rule_findings`, `stdin_tag_findings`):
 
@@ -87,16 +91,20 @@ nine fixture case rules (`fixture_rule_findings`, `stdin_tag_findings`):
 7. no `cases.yaml` (fixtures are the only case store of a judge book);
 8. every `.in` is canonical text (read as bytes: empty or ending in `\n`, no `\r`); its lines
    are `case_norm.stdin_lines` of it, and `case_norm.stdin_text` gives the file back;
-9. the opt-in list is authoritative: a program exercise is tagged (or classified)
-   `check-stdin-cases` exactly when its unit is listed; `check-stdin-cases` anywhere else (an
-   unlisted unit, a short answer, a checkpoint) fails, and so does `check-fixtures` in a listed
-   unit.
+9. the opt-in list is authoritative: a program item is tagged (or classified)
+   `check-stdin-cases` exactly when its unit or checkpoint is listed; `check-stdin-cases`
+   anywhere else (an unlisted unit or checkpoint, a short answer) fails, and so does
+   `check-fixtures` in a listed entry.
+
+Taught before assessed on checkpoints (plan acsl-cases-005, `checkpoint_concept_findings`): an
+authored `metadata.concepts` id on a checkpoint item must be introduced by a unit before the
+checkpoint in the coverage map's order.
 
 D3's `input`-concept rule does not apply to a fixture-built entry: reading stdin is the contest
 format itself, not a concept being practised (the plan's recorded extension of design 015).
 
 `write_fixture_outputs` writes a missing `.out` from the solver's `case_runs` stdout and refuses
-to overwrite an existing `.out` that differs (`py4kids-tools --book <b> --unit <u>
+to overwrite an existing `.out` that differs (`py4kids-tools --book <b> --unit <u or checkpoint>
 fixture-outputs`).
 
 **Try-its** (design 015 D4; plan tryit-001 Phase A.3). `try-its:` maps each Try-it id (its
@@ -670,7 +678,7 @@ def entry_rule_findings(item, entry: CaseEntry, runs=None, root: Path | None = N
 # --- fixture cases (plan acsl-cases-001) ------------------------------------------------------------
 
 FIXTURE_CASES_FILE = "fixture-cases.yaml"
-FIXTURE_TOP_KEYS = {"converted", "complete"}
+FIXTURE_TOP_KEYS = {"converted", "complete", "checkpoints"}
 UNREACHABLE_FILE = "unreachable.yaml"
 JUDGE_FLAG = "judge"
 STDIN_CASES_KIND = "stdin-cases"
@@ -678,10 +686,17 @@ STDIN_CASES_KIND = "stdin-cases"
 
 @dataclass
 class FixtureCases:
-    """`<book>/curriculum/fixture-cases.yaml`: the converted units, and whether every unit is."""
+    """`<book>/curriculum/fixture-cases.yaml`: the converted units, whether every unit is, and the
+    converted checkpoints (plan acsl-cases-005; `None` when the file has no `checkpoints:` key)."""
 
     converted: list[str]
     complete: bool
+    checkpoints: list[str] | None = None
+
+
+def has_program_question(checkpoint_dir: Path) -> bool:
+    """Whether a checkpoint has a program question: a judge solver `assets/q<N>.py`."""
+    return any(path.stem[1:].isdigit() for path in (checkpoint_dir / "assets").glob("q*.py"))
 
 
 def fixture_cases_path(root: Path, book: str) -> Path:
@@ -739,7 +754,34 @@ def load_fixture_cases(root: Path, book: str) -> tuple[FixtureCases | None, list
         for name in names:
             if name not in seen:
                 findings.append(_fail(scope, f"complete: true but {name} is not listed"))
-    return FixtureCases(converted=list(dict.fromkeys(converted)), complete=complete), findings
+    # Plan acsl-cases-005: the converted checkpoints. A missing key keeps the file's earlier
+    # meaning (units only); with the key, `complete: true` also needs every checkpoint that has a
+    # program question.
+    checkpoints = data.get("checkpoints")
+    if checkpoints is not None:
+        from tools.notebooks import checkpoint_dirs
+
+        if not isinstance(checkpoints, list) or not all(isinstance(c, str) for c in checkpoints):
+            findings.append(_fail(scope, "`checkpoints` must be a list of checkpoint ids"))
+            checkpoints = []
+        found, missing = checkpoint_dirs(root, book)
+        dirs = {path.name: path for path in found} if not missing else {}
+        listed: set[str] = set()
+        for ident in checkpoints:
+            if ident in listed:
+                findings.append(_fail(scope, f"{ident} is listed twice"))
+            listed.add(ident)
+            if ident not in dirs:
+                findings.append(_fail(scope, f"{ident} is not a checkpoint of the book"))
+            elif not has_program_question(dirs[ident]):
+                findings.append(_fail(scope, f"{ident} has no program question to convert"))
+        if complete:
+            for name, path in dirs.items():
+                if name not in listed and has_program_question(path):
+                    findings.append(_fail(scope, f"complete: true but {name} is not listed"))
+        checkpoints = list(dict.fromkeys(checkpoints))
+    return FixtureCases(converted=list(dict.fromkeys(converted)), complete=complete,
+                        checkpoints=checkpoints), findings
 
 
 def converted_units(root: Path, book: str) -> frozenset[str]:
@@ -751,27 +793,52 @@ def converted_units(root: Path, book: str) -> frozenset[str]:
     return frozenset(parsed.converted) if parsed is not None else frozenset()
 
 
+def converted_checkpoints(root: Path, book: str) -> frozenset[str]:
+    """The checkpoints the opt-in list converts (plan acsl-cases-005; empty without the file or
+    its `checkpoints:` key). Raises like `converted_units` on an invalid file."""
+    parsed, findings = load_fixture_cases(root, book)
+    if findings:
+        raise ValueError("\n".join(findings))
+    return frozenset(parsed.checkpoints or []) if parsed is not None else frozenset()
+
+
+# A program item's judge solver: a unit exercise's `assets/ex<N>.py`, or (plan acsl-cases-005) a
+# checkpoint question's `assets/q<N>.py`.
+_PROGRAM_SOLVERS = {("unit", "exercise"): "ex", ("checkpoint", "question"): "q"}
+
+
 def program_solver(item) -> Path | None:
-    """A unit exercise's judge solver `assets/ex<N>.py` (a program exercise), or None."""
-    if item.entry_kind != "unit" or item.mode != "exercise" or item.number is None:
+    """A program item's judge solver (a unit exercise's `assets/ex<N>.py` or a checkpoint
+    question's `assets/q<N>.py`), or None."""
+    prefix = _PROGRAM_SOLVERS.get((item.entry_kind, item.mode))
+    if prefix is None or item.number is None:
         return None
-    solver = Path(item.entry_dir) / "assets" / f"ex{item.number}.py"
+    solver = Path(item.entry_dir) / "assets" / f"{prefix}{item.number}.py"
     return solver if solver.is_file() else None
 
 
+def converted_entries(root: Path, book: str, entry_kind: str) -> frozenset[str]:
+    """The converted entries of one kind: units, or checkpoints."""
+    if entry_kind == "checkpoint":
+        return converted_checkpoints(root, book)
+    return converted_units(root, book) if entry_kind == "unit" else frozenset()
+
+
 def is_converted(root: Path, book: str, item) -> bool:
-    """Whether `item` is a program exercise of a unit the opt-in list converts."""
+    """Whether `item` is a program item (a unit exercise or a checkpoint question) of an entry
+    the opt-in list converts."""
     from tools.books import book_flag
 
     if not (book_flag(root, book, JUDGE_FLAG) and book_flag(root, book, FLAG)):
         converted_units(root, book)  # an opt-in file in such a book is invalid: it raises
         return False
-    return program_solver(item) is not None and Path(item.entry_dir).name in converted_units(
-        root, book)
+    return program_solver(item) is not None and Path(item.entry_dir).name in converted_entries(
+        root, book, item.entry_kind)
 
 
 def _fixture_scope(item) -> str:
-    return f"{Path(item.entry_dir).name} exercise {item.number}"
+    what = "question" if item.entry_kind == "checkpoint" else "exercise"
+    return f"{Path(item.entry_dir).name} {what} {item.number}"
 
 
 def _load_unreachable(path: Path, scope: str) -> tuple[list[dict[str, str]], list[str]]:
@@ -986,35 +1053,34 @@ def stdin_tag_findings(root: Path, book: str, unit_dirs_: list[Path],
     from tools.export.classify import item_kind
     from tools.export.items import entry_items
 
-    converted = converted_units(root, book)
     findings: list[str] = []
     for entry_dir, kind in [*((u, "unit") for u in unit_dirs_),
                             *((c, "checkpoint") for c in checkpoints)]:
         stem = "exercises" if kind == "unit" else "checkpoint"
         if not (entry_dir / f"{stem}.ipynb").is_file():
             continue
-        listed = kind == "unit" and entry_dir.name in converted
+        listed = entry_dir.name in converted_entries(root, book, kind)
         for item in entry_items(root, book, entry_dir, kind):
             check = item_kind(root, book, item)[0]
             program = program_solver(item) is not None
             where = f"{entry_dir.name}: {item.label}"
             if program and listed and check != STDIN_CASES_KIND:
-                findings.append(_fail(where, f"fixture rule 9: a program exercise of a unit in "
+                findings.append(_fail(where, f"fixture rule 9: a program item of a {kind} in "
                                              f"{FIXTURE_CASES_FILE} is classified {check}; tag "
                                              "it check-stdin-cases"))
             elif check == STDIN_CASES_KIND and not (program and listed):
-                why = ("its unit is not in " + FIXTURE_CASES_FILE) if program and kind == "unit" \
-                    else ("a checkpoint keeps check-fixtures" if kind == "checkpoint"
-                          else "it is not a program exercise")
+                why = (f"its {kind} is not in {FIXTURE_CASES_FILE}") if program \
+                    else "it is not a program exercise or question"
                 findings.append(_fail(where, f"fixture rule 9: check-stdin-cases, but {why}"))
     return findings
 
 
-def _fixture_unit_findings(root: Path, book: str, unit_dir: Path) -> list[str]:
+def _fixture_unit_findings(root: Path, book: str, unit_dir: Path, kind: str = "unit") -> list[str]:
+    """Fixture rules 1-6 and 8 for every program item of a converted unit or checkpoint."""
     from tools.export.items import entry_items
 
     findings: list[str] = []
-    for item in entry_items(root, book, unit_dir, "unit"):
+    for item in entry_items(root, book, unit_dir, kind):
         entry, shape = fixture_entry(item)
         if entry is None:
             continue
@@ -1025,8 +1091,9 @@ def _fixture_unit_findings(root: Path, book: str, unit_dir: Path) -> list[str]:
 
 
 def write_fixture_outputs(root: Path, book: str, unit: str | None = None) -> list[str]:
-    """Write each program exercise's missing `.out` from its solver (`case_runs` stdout, run as
-    a case would be, on the canonical `.in`), in every unit (or `unit`), listed or not.
+    """Write each program item's missing `.out` from its solver (`case_runs` stdout, run as
+    a case would be, on the canonical `.in`), in every unit and checkpoint (or the one `unit` or
+    checkpoint id selects; plan acsl-cases-005), listed or not.
 
     An existing `.out` is never overwritten: one with the same bytes is left as it is; one that
     differs is reported (`FAIL:` when the judge would also see a different output, `WARN:` when
@@ -1034,14 +1101,23 @@ def write_fixture_outputs(root: Path, book: str, unit: str | None = None) -> lis
     from tools.export import answers
     from tools.export.items import entry_items
     from tools.judge import outputs_match
-    from tools.notebooks import unit_dirs
+    from tools.notebooks import checkpoint_dirs, unit_dirs
 
-    units, findings = unit_dirs(root, book, unit)
+    if unit is not None and unit.startswith("checkpoint-"):
+        found, findings = checkpoint_dirs(root, book, unit)
+        entries = [(path, "checkpoint") for path in found]
+    else:
+        units, findings = unit_dirs(root, book, unit)
+        entries = [(path, "unit") for path in units]
+        if unit is None:
+            found, missing = checkpoint_dirs(root, book)
+            entries += [(path, "checkpoint") for path in (found if not missing else [])]
     out: list[str] = list(findings)
-    for unit_dir in units:
-        if not (unit_dir / "exercises.ipynb").is_file():
+    for unit_dir, kind in entries:
+        stem = "exercises" if kind == "unit" else "checkpoint"
+        if not (unit_dir / f"{stem}.ipynb").is_file():
             continue
-        for item in entry_items(root, book, unit_dir, "unit"):
+        for item in entry_items(root, book, unit_dir, kind):
             solver = program_solver(item)
             if solver is None:
                 continue
@@ -1119,6 +1195,54 @@ def _unit_findings(root: Path, book: str, unit_dir: Path) -> list[str]:
     return findings
 
 
+def checkpoint_concept_findings(root: Path, book: str, checkpoints: list[Path]) -> list[str]:
+    """Taught before assessed (plan acsl-cases-005): every authored `metadata.concepts` id on a
+    checkpoint item must be introduced by a unit that comes before the checkpoint in the book's
+    order (`curriculum/coverage-map.yaml`'s entries; for ACSL, acsl-check holds that order to
+    `season.yaml`, each practice checkpoint closing its contest). Read only when some checkpoint
+    item carries an authored list."""
+    from tools.books import book_path
+    from tools.export.items import entry_items
+
+    authored: list[tuple[Path, str, list]] = []
+    for checkpoint_dir in checkpoints:
+        if not (checkpoint_dir / "checkpoint.ipynb").is_file():
+            continue
+        for item in entry_items(root, book, checkpoint_dir, "checkpoint"):
+            concepts = item.heading_cell.metadata.get("concepts")
+            if isinstance(concepts, list):
+                authored.append((checkpoint_dir, item.label, concepts))
+    if not authored:
+        return []
+    path = book_path(root, book) / "curriculum" / "coverage-map.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else None
+    entries = data.get("entries") if isinstance(data, dict) else None
+    if not isinstance(entries, list):
+        return [_fail(book, "taught-before: checkpoint items carry authored concepts, but "
+                            "curriculum/coverage-map.yaml has no entries list")]
+    taught: set[str] = set()
+    before: dict[str, frozenset[str]] = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("kind") == "checkpoint":
+            before[str(entry.get("id"))] = frozenset(taught)
+        elif entry.get("kind") == "unit":
+            taught.update(c for c in entry.get("introduces") or [] if isinstance(c, str))
+    findings: list[str] = []
+    for checkpoint_dir, label, concepts in authored:
+        allowed = before.get(checkpoint_dir.name)
+        if allowed is None:
+            findings.append(_fail(checkpoint_dir.name, "taught-before: not in coverage-map.yaml"))
+            continue
+        for concept in concepts:
+            if isinstance(concept, str) and concept not in allowed:
+                findings.append(_fail(f"{checkpoint_dir.name}: {label}",
+                                      f"taught-before: {concept} is not introduced by a unit "
+                                      "before this checkpoint"))
+    return findings
+
+
 def cases_findings(root: Path, book: str, unit: str | None = None) -> list[str]:
     """`cases-check`: every unit `cases.yaml` of a `test_cases` book, its completeness and the
     eight case rules. A `cases.yaml` in a book without the flag fails. In a `judge` book the
@@ -1127,9 +1251,17 @@ def cases_findings(root: Path, book: str, unit: str | None = None) -> list[str]:
     from tools.books import book_flag
     from tools.notebooks import checkpoint_dirs, unit_dirs
 
-    units, findings = unit_dirs(root, book, unit)
-    if findings:
-        return findings
+    # Plan acsl-cases-005: a checkpoint id selects that checkpoint (its fixture rules and rule 9).
+    selected_checkpoint = unit is not None and unit.startswith("checkpoint-")
+    if selected_checkpoint:
+        units, findings = [], []
+        found, findings = checkpoint_dirs(root, book, unit)
+        if findings:
+            return findings
+    else:
+        units, findings = unit_dirs(root, book, unit)
+        if findings:
+            return findings
     from tools.tryits import has_tryits
 
     flagged = book_flag(root, book, FLAG)
@@ -1159,8 +1291,15 @@ def cases_findings(root: Path, book: str, unit: str | None = None) -> list[str]:
             findings += _fixture_unit_findings(Path(root), book, unit_dir)
     if flagged and judged and not opt_in:
         checkpoints: list[Path] = []
-        if unit is None:
+        if selected_checkpoint:
+            checkpoints = found
+        elif unit is None:
             found, missing = checkpoint_dirs(root, book)
             checkpoints = found if not missing else []
+        listed = set(_parsed.checkpoints or []) if _parsed is not None else set()
+        for checkpoint_dir in checkpoints:
+            if checkpoint_dir.name in listed:
+                findings += _fixture_unit_findings(Path(root), book, checkpoint_dir, "checkpoint")
         findings += stdin_tag_findings(Path(root), book, units, checkpoints)
+        findings += checkpoint_concept_findings(Path(root), book, checkpoints)
     return findings

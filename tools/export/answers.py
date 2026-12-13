@@ -608,7 +608,8 @@ def stdin_cases_check(root: Path, book: str, item: Item,
 
     if not is_converted(root, book, item):
         raise ValueError(f"FAIL: {item.key}: check-stdin-cases needs a program exercise "
-                         "(assets/ex<N>.py) of a unit listed in fixture-cases.yaml")
+                         "(assets/ex<N>.py) of a unit, or a program question (assets/q<N>.py) "
+                         "of a checkpoint, listed in fixture-cases.yaml")
     pairs = fixture_pairs(root, book, item)
     if not pairs:
         raise ValueError(f"FAIL: {item.key}: check-stdin-cases needs fixture pairs")
@@ -624,8 +625,9 @@ def fixtures_check(root: Path, book: str, item: Item,
     from tools.cases import is_converted
 
     if is_converted(root, book, item):
-        raise ValueError(f"FAIL: {item.key}: its unit is in fixture-cases.yaml, so the program "
-                         "exercise is check-stdin-cases, not check-fixtures (fixture rule 9)")
+        raise ValueError(f"FAIL: {item.key}: its unit or checkpoint is in fixture-cases.yaml, so "
+                         "the program item is check-stdin-cases, not check-fixtures (fixture "
+                         "rule 9)")
     pairs = fixture_pairs(root, book, item)
     if not pairs:
         raise ValueError(f"FAIL: {item.key}: check-fixtures needs a solver and fixture pairs")
@@ -1558,7 +1560,12 @@ def case_entry(root: Path, book: str, item: Item):
             tryit = next((t for t in found if t.id == tryit_id), None)
         entry = getattr(tryit, "entry", None)
         return entry.entry if entry is not None and entry.check == "cases" else None
-    if item.entry_kind != "unit" or item.mode != "exercise" or not book_flag(root, book, FLAG):
+    unit_exercise = item.entry_kind == "unit" and item.mode == "exercise"
+    # Plan acsl-cases-005: a judge book's checkpoint question converts like a unit exercise.
+    checkpoint_question = item.entry_kind == "checkpoint" and item.mode == "question"
+    if not (unit_exercise or checkpoint_question) or not book_flag(root, book, FLAG):
+        return None
+    if checkpoint_question and not book_flag(root, book, JUDGE_FLAG):
         return None
     if book_flag(root, book, JUDGE_FLAG):
         if (Path(item.entry_dir) / CASES_FILE).is_file():
