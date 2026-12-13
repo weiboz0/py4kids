@@ -851,23 +851,23 @@ def tryit_kind(item: Item) -> tuple[str, str]:
     """(kind, reason) of a Try-it's `check` (plan tryit-001 A.3, the check contract).
 
     A single-check Try-it takes the check `cases.yaml` declares (`expected-output` or `self-check`,
-    through the existing classifier's machinery). A case-backed Try-it's check is its 10 cases (the
+    through the existing classifier's machinery). A case-backed Try-it's check is its cases (the
     site uses them, the revision's kind is `cases`); its `check` object is only the export-time
     guard and never ships the reference asserts: `expected-output` (case 1's output, the worked
     sample) when the solution prints a stable output, else `self-check`. A stdin Try-it never
     takes the expected-output path (`expected_output_runs` rejects `input()`): it is verified only
-    through its 10 stdin cases."""
+    through its stdin cases."""
     entry = getattr(item.tryit, "entry", None)
     if entry is None:
         raise ValueError(f"FAIL: {item.key}: a Try-it without a cases.yaml `try-its:` entry")
     if entry.check != "cases":
         return entry.check, f"declared `check: {entry.check}` in cases.yaml"
     if entry.entry.form == "stdin":
-        return "self-check", "a stdin Try-it is checked by its 10 stdin cases"
+        return "self-check", "a stdin Try-it is checked by its stdin cases"
     ok, why = expected_output_runs(item)
     if ok:
-        return "expected-output", "its 10 cases are its check; case 1's output guards the export"
-    return "self-check", f"its 10 cases are its check ({why})"
+        return "expected-output", "its cases are its check; case 1's output guards the export"
+    return "self-check", f"its cases are its check ({why})"
 
 
 def check_data(root: Path, book: str, item: Item, kind: str) -> dict:

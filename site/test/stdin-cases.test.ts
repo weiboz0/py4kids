@@ -228,7 +228,7 @@ describe('scoring a stdin-cases item', () => {
   it('scores it as a cases item (passes/10), core unless a challenge', async () => {
     const { book, program, stretch } = await scoredBook();
     const projection = masteryProjection(book);
-    expect(projection.items[program.key]).toEqual({ concepts: ['input-parse'], revision: itemRevision(program), scoring: 'cases', core: true });
+    expect(projection.items[program.key]).toEqual({ concepts: ['input-parse'], revision: itemRevision(program), scoring: 'cases', cases: 10, core: true });
     expect(projection.items[stretch.key]!.core).toBe(false);
   });
 

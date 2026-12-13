@@ -42,7 +42,7 @@ const { toc } = Astro.props;
           <ol class="toc-cards" id={`toc-band-${i}`}>
             {band.tryits.map((t) => (
               <li class="toc-tryit">
-                <a class="toc-link toc-tryit-link" href={`#${t.id}`} data-toc-tryit={t.key} data-revision={t.revision} data-scoring={t.scoring}>
+                <a class="toc-link toc-tryit-link" href={`#${t.id}`} data-toc-tryit={t.key} data-revision={t.revision} data-scoring={t.scoring} data-cases={t.cases}>
                   {t.title}<span class="toc-score" data-toc-score hidden></span>
                 </a>
               </li>
@@ -54,7 +54,7 @@ const { toc } = Astro.props;
                   <ol class="toc-tryits">
                     {card.tryits.map((t) => (
                       <li class="toc-tryit">
-                        <a class="toc-link toc-tryit-link" href={`#${t.id}`} data-toc-tryit={t.key} data-revision={t.revision} data-scoring={t.scoring}>
+                        <a class="toc-link toc-tryit-link" href={`#${t.id}`} data-toc-tryit={t.key} data-revision={t.revision} data-scoring={t.scoring} data-cases={t.cases}>
                           {t.title}<span class="toc-score" data-toc-score hidden></span>
                         </a>
                       </li>

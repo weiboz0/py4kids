@@ -21,9 +21,9 @@
  *   once per case, each in a fresh worker, with that case's Given block (or input lines, or
  *   expression) in place of the locked Given panel; a case passes when its status is ok and its
  *   observation, normalised with the item's format and framed, hashes to the case's hash. One row
- *   per case ("Case 3: score = 72 — ✓"), the verdict as passed/10 and a percentage. A student's
+ *   per case ("Case 3: score = 72 — ✓"), the verdict as passed/N (N >= 10, its own count) and a percentage. A student's
  *   code that sets a given itself gets D2's message and no event; a stopped Check records the
- *   cases it ran (fewer than 10: never scored). Run sends the Given panel's text as its prelude.
+ *   cases it ran (fewer than all of them: never scored). Run sends the Given panel's text as its prelude.
  * - plan cases-001 D.1: every Check and typed answer records the item's check revision on its
  *   event (the projection's `revision`), so progress derives bests per revision.
  */
@@ -500,8 +500,8 @@ async function onCheck(ctx: ItemContext): Promise<void> {
       end = { result: 'stopped', saved: true };
       return;
     }
-    // A multi-case Check's outcome is over all its cases: a stopped one (fewer than CASE_COUNT
-    // results, check-model.ts) is recorded with the cases it ran, and progress never scores it.
+    // A multi-case Check's outcome is over all its cases: a stopped one (fewer results than its
+    // cases, check-model.ts) is recorded with the cases it ran, and progress never scores it.
     const outcome = check.kind === 'cases' ? casesOutcome(cases, check.cases.length) : outcomeOf(cases);
     // Plan cases-001 D.1: the event records the item's check revision (from the projection it was
     // checked against), so bests are derived per revision; the multi-case and single Checks both.

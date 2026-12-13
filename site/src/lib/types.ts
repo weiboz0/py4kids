@@ -204,12 +204,12 @@ export interface Given {
 }
 
 /**
- * One of an item's 10 test cases (design 015 D3; schema 2.2.0). It carries the inputs of its
+ * One of an item's test cases, at least 10 (design 015 D3; schema 2.2.0; 3.2.0, plan acsl-cases-002). It carries the inputs of its
  * form and the hash of the reference observation, never an expected text. Exactly one form:
  * `given` (given-values), `setup?` + `expr` (expression; `setup` may be absent), or `stdin`.
  */
 export interface Case {
-  /** 1..10; case 1 is the statement's worked sample. */
+  /** 1..N (N >= 10); case 1 is the statement's worked sample. */
   n: number;
   /**
    * given-values: each declared name's value as Python literal source text (its `repr`, e.g.
@@ -266,7 +266,7 @@ export interface Item {
   runnable?: boolean;
   /** The declared givens (schema 2.2.0; only on a given-values item with cases). */
   given?: Given;
-  /** The item's 10 test cases (schema 2.2.0); when present they are the item's check. */
+  /** The item's test cases, at least 10 (schema 2.2.0; 3.2.0); when present they are the item's check. */
   cases?: Case[];
   /** A Try-it's lesson panel block (schema 3.0.0): its key plus `#panel`; only on `try-it`. */
   block?: Key;
@@ -320,7 +320,7 @@ export interface GlossaryTerm {
 export type PdfEdition = 'student-print' | 'student' | 'answer-key' | 'teacher';
 
 export interface BookFile {
-  schema_version: '3.1.0';
+  schema_version: '3.2.0';
   book: {
     id: string;
     title: string;
@@ -374,7 +374,7 @@ export interface EntryConcepts {
 }
 
 export interface EntryFile {
-  schema_version: '3.1.0';
+  schema_version: '3.2.0';
   entry: { id: EntryId; kind: EntryKind; title: string; concepts?: EntryConcepts };
   lesson: Lesson | null;
   intro: SideBlock[];

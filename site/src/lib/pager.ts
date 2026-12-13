@@ -53,7 +53,7 @@ export const positionText = (index: number, count: number) => `${index + 1} of $
 /**
  * An item's status in the jump list (plan cases-001 D.4), on its **current check revision**:
  * - passed: its best is 100%;
- * - percent: a partial best (a case item's 1..9 of 10), shown as its percentage;
+ * - percent: a partial best (a case item's 1..N-1 of its N cases), shown as its percentage;
  * - earlier: nothing scored on the current revision, but a pass (a done checklist) on an earlier
  *   one, or on a revisionless event recorded before revisions existed ("passed an earlier version");
  * - tried: any other event (a failed or stopped Check, an `also_check` checklist);
@@ -71,7 +71,7 @@ export interface ItemStatus {
 export type StatusEvent = ScoreEvent;
 
 /** An item's status from its recorded events (oldest first), its revision and how it is scored. */
-export function stepStatus(events: readonly StatusEvent[], item: { revision: string; scoring: Scoring }): ItemStatus {
+export function stepStatus(events: readonly StatusEvent[], item: { revision: string; scoring: Scoring; cases?: number }): ItemStatus {
   return statusOf(itemProgress(events, item));
 }
 

@@ -17,7 +17,7 @@
  */
 
 import { CHECK_EVENT, CHECKLIST_EVENT, PROGRESS_IMPORTED_EVENT } from '../lib/dom-events';
-import { itemProgress, type Scoring } from '../lib/mastery-score';
+import { caseCount, itemProgress, type Scoring } from '../lib/mastery-score';
 import { sharedProgress } from '../lib/progress';
 
 const WIDE = '(min-width: 1100px)';
@@ -45,7 +45,7 @@ function tryitScores(nav: HTMLElement): void {
       const key = link.dataset.tocTryit!;
       const progress = itemProgress(
         events.filter((e) => e.item_key === key).sort((a, b) => a.timestamp.localeCompare(b.timestamp)),
-        { revision: link.dataset.revision ?? '', scoring: (link.dataset.scoring ?? 'check') as Scoring },
+        { revision: link.dataset.revision ?? '', scoring: (link.dataset.scoring ?? 'check') as Scoring, cases: caseCount(link.dataset.cases) },
       );
       const score = link.querySelector<HTMLElement>('[data-toc-score]');
       if (!score) continue;

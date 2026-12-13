@@ -8,8 +8,9 @@
  *   when its Leitner box is at least 3, else 0.
  * - **Items** (exercises, checkpoint and project problems): an item attributed to k concepts weighs
  *   1/k for each. It scores its best on its **current revision** (`itemProgress`), 0..1:
- *   - a case item: the maximum, over its events with the current revision and exactly 10 case
- *     results, of passes / 10 (a stopped Check, with fewer results, is never scored);
+ *   - a case item: the maximum, over its events with the current revision and a result for each
+ *     of its N cases (N >= 10, plan acsl-cases-002), of passes / N (a stopped Check, with fewer
+ *     results, is never scored);
  *   - a single-check item: 1 when an event with the current revision passed, else 0 (a partial
  *     assert or fixtures run never counts as full);
  *   - a self-check item: 1 when its latest checklist on the current revision is done.
@@ -37,6 +38,8 @@ export interface ProjectedItem {
   /** Its current check revision (`revision.ts`). */
   revision: string;
   scoring: Scoring;
+  /** A case item's number of cases (plan acsl-cases-002); absent: `MIN_CASES`. */
+  cases?: number;
   /** A core exercise: not a stretch (Challenge) item. Only core items decide "done". */
   core: boolean;
 }
@@ -67,8 +70,18 @@ export type Evidence =
 export const NO_PRACTICE_TEXT = 'no practice yet';
 export const NOT_STARTED_TEXT = 'not started';
 
-/** A full case run's result count (check-model.ts `CASE_COUNT`; a test keeps the two equal). */
-export const SCORED_CASES = 10;
+/**
+ * The fewest cases a case item has (check-model.ts `MIN_CASES`; a test keeps the two equal). An
+ * item whose count is not given (a page or projection built before plan acsl-cases-002) is scored
+ * as having this many, as before.
+ */
+export const MIN_CASES = 10;
+
+/** A `data-cases` attribute's case count: a whole number of at least `MIN_CASES`, else undefined (the minimum). */
+export function caseCount(attribute: string | undefined): number | undefined {
+  const n = attribute === undefined ? NaN : Number(attribute);
+  return Number.isInteger(n) && n >= MIN_CASES ? n : undefined;
+}
 
 /** The share of core exercises' best a unit needs for "done" (each at least this). */
 export const DONE_THRESHOLD = 0.8;
@@ -105,17 +118,18 @@ export const NO_PROGRESS: ItemProgress = { best: 0, attempted: false, touched: f
 export const scoringOf = (checkKind: string): Scoring => (checkKind === 'cases' ? 'cases' : checkKind === 'self-check' ? 'self' : 'check');
 
 /** An item's progress on its current revision (see the module comment). */
-export function itemProgress(events: readonly ScoreEvent[], item: { revision: string; scoring: Scoring }): ItemProgress {
+export function itemProgress(events: readonly ScoreEvent[], item: { revision: string; scoring: Scoring; cases?: number }): ItemProgress {
   const self = item.scoring === 'self';
   const attempts = events.filter((e) => (self ? e.kind === 'self-check' : CHECK_KINDS.has(e.kind)));
   const current = attempts.filter((e) => e.revision !== undefined && e.revision === item.revision);
   const passed = (e: ScoreEvent) => e.result === (self ? 'done' : 'pass');
   let best = 0;
   if (item.scoring === 'cases') {
+    const total = item.cases ?? MIN_CASES;
     for (const e of current) {
       const cases = e.detail?.cases ?? [];
-      if (cases.length !== SCORED_CASES) continue; // stopped (or not a case run): never scored
-      best = Math.max(best, cases.filter((c) => c.pass).length / SCORED_CASES);
+      if (cases.length !== total) continue; // stopped (or not a full case run): never scored
+      best = Math.max(best, cases.filter((c) => c.pass).length / total);
     }
   } else if (self) {
     best = current.length > 0 && passed(current[current.length - 1]!) ? 1 : 0;

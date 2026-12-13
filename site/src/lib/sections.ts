@@ -362,6 +362,8 @@ export interface TocTryit {
   key: string;
   revision: string;
   scoring: 'cases' | 'check' | 'self';
+  /** A case item's number of cases (plan acsl-cases-002); absent for every other item. */
+  cases?: number;
 }
 
 export interface TocCard {

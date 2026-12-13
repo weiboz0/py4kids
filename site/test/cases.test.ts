@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  CASE_COUNT,
+  MIN_CASES,
   CASE_KEYS,
   CASES_CHECK_KEYS,
   caseLabel,
@@ -80,7 +80,7 @@ describe('the cases projection (D3: inputs and hashes only)', () => {
     expect(projection.budget_ms).toBe(5000);
     expect(projection.format).toEqual({ case: 'sensitive', hint: 'one line' });
     expect(projection.files).toEqual([{ path: 'medals.txt', url: '/python-concepts/files/unit-03-decisions/medals.txt' }]);
-    expect(projection.cases).toHaveLength(CASE_COUNT);
+    expect(projection.cases).toHaveLength(MIN_CASES);
     for (const c of projection.cases) for (const key of Object.keys(c)) expect(CASE_KEYS as readonly string[]).toContain(key);
     // The item's own sample hash never reaches the client.
     expect(JSON.stringify(projection)).not.toContain('b'.repeat(64));
@@ -173,7 +173,7 @@ describe('the pass rule', () => {
     let passed = 0;
     for (const c of cases) passed += Number(await casePasses(KEY, FORMAT, c, ok('Gold\n')));
     expect(passed).toBe(SCORES.filter((s) => s >= 90).length);
-    expect(casesVerdictText(passed, CASE_COUNT)).toBe('2/10 cases passed (20%).');
+    expect(casesVerdictText(passed, MIN_CASES)).toBe('2/10 cases passed (20%).');
   });
 
   it('fails a case that errored, timed out, or carries no observation, whatever its stdout', async () => {
@@ -233,11 +233,16 @@ describe('rows, the verdict and the messages', () => {
     expect(redefinesMessage(['a', 'b'])).toBe('Your code sets `a` and `b` itself; remove those lines so each case can supply them.');
   });
 
-  it('treats a stopped Check (fewer than 10 case results) as not a full run', () => {
+  it('treats a stopped Check (fewer results than its item\'s cases) as not a full run', () => {
     const all = Array.from({ length: 10 }, (_, i) => ({ n: i + 1, pass: true }));
-    expect(isFullCaseRun(all)).toBe(true);
-    expect(isFullCaseRun(all.slice(0, 4))).toBe(false);
-    expect(isFullCaseRun([])).toBe(false);
+    expect(isFullCaseRun(all, 10)).toBe(true);
+    expect(isFullCaseRun(all.slice(0, 4), 10)).toBe(false);
+    expect(isFullCaseRun([], 10)).toBe(false);
+    // Ten is a minimum (plan acsl-cases-002): an 11-case item's full run has 11 results.
+    const eleven = Array.from({ length: 11 }, (_, i) => ({ n: i + 1, pass: true }));
+    expect(isFullCaseRun(eleven, 11)).toBe(true);
+    expect(isFullCaseRun(all, 11)).toBe(false);
+    expect(casesVerdictText(10, 11)).toBe('10/11 cases passed (91%).');
     // Its outcome is never a pass, even when every case it ran passed.
     expect(casesOutcome(all.slice(0, 4), 10)).toBe('partial');
     expect(casesOutcome(all, 10)).toBe('pass');

@@ -2,6 +2,7 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadBook } from '../src/lib/bundle';
+import { caseCount } from '../src/lib/mastery-score';
 import { jumpEntries, lastHeading, practiceView } from '../src/lib/entry';
 import {
   announcement,
@@ -132,6 +133,16 @@ describe('status (plan cases-001 D.4: on the current check revision)', () => {
     expect(stepStatus([ev('exercise', 'partial', REV, run(7)), ev('exercise', 'partial', REV, run(3))], cased)).toEqual({ state: 'percent', pct: 70 });
     expect(stepStatus([ev('exercise', 'pass', REV, run(10))], cased)).toEqual({ state: 'passed', pct: 100 });
     expect(state([ev('exercise', 'fail', REV, run(0))], cased)).toBe('tried');
+  });
+
+  it('scores an item with more than ten cases over its own count, as the page data-cases gives it (plan acsl-cases-002)', () => {
+    const eleven = { ...cased, cases: caseCount('11') };
+    expect(stepStatus([ev('exercise', 'partial', REV, run(10, 11))], eleven)).toEqual({ state: 'percent', pct: 91 });
+    expect(stepStatus([ev('exercise', 'pass', REV, run(11, 11))], eleven)).toEqual({ state: 'passed', pct: 100 });
+    // A stopped Check of it (10 results, all passed) is never scored.
+    expect(stepStatus([ev('exercise', 'partial', REV, run(10, 10))], eleven).state).toBe('tried');
+    // Without data-cases (a page built before the plan), ten cases, as before.
+    expect(stepStatus([ev('exercise', 'partial', REV, run(7))], { ...cased, cases: caseCount(undefined) })).toEqual({ state: 'percent', pct: 70 });
   });
 
   it('never scores a stopped Check (fewer than 10 results)', () => {

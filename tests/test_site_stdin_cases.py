@@ -615,7 +615,7 @@ def test_bundle_validates_against_schema_2_3_0(book):
     for path in [book.bundle / "book.json", *sorted((book.bundle / "entries").glob("*.json"))]:
         kind = "book_file" if path.name == "book.json" else "entry_file"
         assert schema_findings(path.name, json.loads(path.read_text()), kind) == []
-    assert json.loads((book.bundle / "book.json").read_text())["schema_version"] == "3.1.0"
+    assert json.loads((book.bundle / "book.json").read_text())["schema_version"] == "3.2.0"
 
 
 def test_converted_item_ships_the_stdin_cases_check_and_hashed_cases(book):
@@ -1000,3 +1000,55 @@ def test_python_concepts_case_hashes_and_cases_check_are_unchanged():
             derived[item.key] = [c["hash"] for c in answers.case_export(item, entry, check).cases]
     assert derived == pinned["cases"]
     assert cases_findings(ROOT, "python-concepts") == []
+
+
+# --- Ten cases is a minimum (plan acsl-cases-002) ---------------------------------------------
+
+
+def _echo(root: Path):
+    """The echo exercise (`ex2`) of the good book's converted unit, and its fixture folder."""
+    unit = root / BOOK / "units" / UNIT
+    item = entry_items(root, BOOK, unit, "unit")[1]
+    return item, unit / "assets" / "ex2"
+
+
+def test_fixture_rule_1_takes_more_than_ten_pairs(book, tmp_path):
+    root = _copy(book, tmp_path)
+    item, folder = _echo(root)
+    (folder / "11.in").write_bytes(b"3\nxy\nzz\nw\n")
+    assert write_fixture_outputs(root, BOOK, UNIT) == [f"wrote: {UNIT}/assets/ex2/11.out"]
+    entry, shape = fixture_entry(item)
+    assert shape == [] and len(entry.cases) == 11
+    assert entry_rule_findings(item, entry, root=root) == []
+    assert not [f for f in cases_findings(root, BOOK, UNIT) if f.startswith("FAIL:")]
+
+
+@pytest.mark.parametrize("change", ["nine", "gap", "stray-out"])
+def test_fixture_rule_1_needs_ten_pairs_with_no_gap(book, tmp_path, change):
+    root = _copy(book, tmp_path)
+    item, folder = _echo(root)
+    if change == "nine":
+        (folder / "10.in").unlink()
+        (folder / "10.out").unlink()
+    elif change == "gap":  # 11 without 10: N is the highest number, so the gap fails
+        (folder / "10.in").rename(folder / "11.in")
+        (folder / "10.out").rename(folder / "11.out")
+    else:  # an .out beyond the pairs, with no .in
+        (folder / "11.out").write_bytes(b"0\n")
+    _entry, shape = fixture_entry(item)
+    assert any("fixture rule 1: needs the pairs 1..N.in|.out with no gap, N from 10 to 1000"
+               in f for f in shape), shape
+
+
+def test_schema_takes_more_than_ten_cases_and_not_fewer(book):
+    entry = json.loads((book.bundle / "entries" / f"{UNIT}.json").read_text())
+    item = next(i for i in entry["items"] if i["key"] == SUM)
+    eleven = json.loads(json.dumps(item))
+    extra = dict(eleven["cases"][-1], n=11, stdin=["40", "2"])
+    eleven["cases"].append(extra)
+    entry["items"] = [eleven if i["key"] == SUM else i for i in entry["items"]]
+    assert schema_findings(f"entries/{UNIT}.json", entry, "entry_file") == []
+    nine = json.loads(json.dumps(item))
+    nine["cases"] = nine["cases"][:9]
+    entry["items"] = [nine if i["key"] == SUM else i for i in entry["items"]]
+    assert schema_findings(f"entries/{UNIT}.json", entry, "entry_file")

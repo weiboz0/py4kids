@@ -27,6 +27,9 @@ test('fixtures, line-exact (acsl): one token per line is rejected where a line h
   const found = findItem(
     (f) =>
       f.book === 'acsl' &&
+      // A checkpoint item (checkpoint 01 question 8 has a multi-token output line): every unit is
+      // converted to stdin cases (plan acsl-cases-002), and checkpoints keep their fixtures.
+      f.entry.startsWith('checkpoint-') &&
       f.item.check.kind === 'fixtures' &&
       f.item.check.match === 'line' &&
       f.item.check.cases.length >= 3 &&
@@ -370,7 +373,7 @@ for (const [variant, cases] of [['an asserts Check', false], ['a 10-case Check',
     const text = projection.html.replace(/<[^>]+>/g, '').trim().slice(0, 40);
     expect((await page.content()).includes(text)).toBe(false);
 
-    expect(await check(item)).toMatch(cases ? /^\d\/10 cases passed/ : /^Not yet/);
+    expect(await check(item)).toMatch(cases ? new RegExp(`^\\d+/${found.item.cases!.length} cases passed`) : /^Not yet/);
     await expect(slot).toBeVisible();
     await expect(slot.locator('h3')).toHaveText('Answer');
     expect(answers).toHaveLength(1);

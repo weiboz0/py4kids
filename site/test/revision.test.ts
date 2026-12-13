@@ -22,7 +22,8 @@ const v210 = read<{ schema_version: string; items: Item[] }>('items-2.1.0.json')
 const v220 = read<{ schema_version: string; items: Item[] }>('items-2.2.0.json');
 const v300 = read<{ schema_version: string; items: Item[] }>('items-3.0.0.json');
 const v310 = read<{ schema_version: string; items: Item[] }>('items-3.1.0.json');
-const golden = read<Record<'2.1.0' | '2.2.0' | '3.0.0' | '3.1.0', Record<string, string>>>('golden.json');
+const v320 = read<{ schema_version: string; items: Item[] }>('items-3.2.0.json');
+const golden = read<Record<'2.1.0' | '2.2.0' | '3.0.0' | '3.1.0' | '3.2.0', Record<string, string>>>('golden.json');
 const MEDAL = 'python-concepts/unit-03-decisions/exercises/medal';
 
 describe('canonical JSON', () => {
@@ -177,5 +178,26 @@ describe.skipIf(!existsSync(CONTENT))('real bundles', () => {
         expect(mastery.items[route.item.key]!.revision, route.item.key).toBe(revision);
       }
     }
+  });
+});
+
+describe('revision stability across the 3.1.0 -> 3.2.0 rebuild (plan acsl-cases-002: ten cases a minimum)', () => {
+  const ELEVEN = 'acsl/unit-07-lisp/exercises/ex4';
+
+  it('matches the independently computed golden revisions, an 11-case item included', () => {
+    expect(v320.schema_version).toBe('3.2.0');
+    for (const item of v320.items) expect(itemRevision(item), item.key).toBe(golden['3.2.0'][item.key]);
+    expect(v320.items.find((i) => i.key === ELEVEN)!.cases).toHaveLength(11);
+  });
+
+  it('keeps every 3.1.0 item byte-identical: the schema step changes no revision', () => {
+    const before = new Map(v310.items.map((i) => [i.key, itemRevision(i)]));
+    for (const item of v320.items) if (before.has(item.key)) expect(itemRevision(item), item.key).toBe(before.get(item.key));
+    expect(v320.items.filter((i) => before.has(i.key))).toHaveLength(v310.items.length);
+  });
+
+  it('puts every case of an item in its check data: an eleventh case changes the revision', () => {
+    const eleven = v320.items.find((i) => i.key === ELEVEN)!;
+    expect(itemRevision(eleven)).not.toBe(itemRevision({ ...eleven, cases: eleven.cases!.slice(0, 10) }));
   });
 });
