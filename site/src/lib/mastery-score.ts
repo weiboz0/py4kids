@@ -77,6 +77,23 @@ export const NOT_STARTED_TEXT = 'not started';
  */
 export const MIN_CASES = 10;
 
+/** A Try-it contents link's attributes (`LessonToc.astro`): its revision, scoring and case count. */
+export interface TryitLinkData {
+  revision?: string;
+  scoring?: string;
+  cases?: string;
+}
+
+/**
+ * A Try-it contents link's score text from its events (oldest first) and its data attributes:
+ * "best N%" once attempted on its current revision, else null (the score stays hidden).
+ */
+export function tryitLinkScore(events: readonly ScoreEvent[], data: TryitLinkData): string | null {
+  const scoring = (data.scoring ?? 'check') as Scoring;
+  const progress = itemProgress(events, { revision: data.revision ?? '', scoring, cases: caseCount(data.cases) });
+  return progress.attempted ? `best ${Math.round(progress.best * 100)}%` : null;
+}
+
 /** A `data-cases` attribute's case count: a whole number of at least `MIN_CASES`, else undefined (the minimum). */
 export function caseCount(attribute: string | undefined): number | undefined {
   const n = attribute === undefined ? NaN : Number(attribute);

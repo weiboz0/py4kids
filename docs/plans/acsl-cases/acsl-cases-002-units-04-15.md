@@ -187,6 +187,14 @@ Round-1 findings about trims ([codex] 2, [opus] 1) are resolved by the author's 
 
 ## Content Review
 
+### Review 1 (108d9ea9)
+
+- [codex] gpt-6.1-terra: **REJECT**, in three passes (the first ran out of scope before the full case-set and tooling review, so those were re-dispatched as two narrower passes):
+  - Blind solving: unit-04 ex16 10/10, unit-05 ex13 10/10, unit-06 ex7 10/10, unit-07 ex4 13/13, unit-08 ex18 10/10, unit-09 ex7 10/10, all agreeing with the shipped outputs. The five `unreachable.yaml` reasons agree with the solvers and the statements.
+  1. `[FIXED]` Case sets: two **existing** inputs (from before this plan) broke the statements' `k <= 100`: unit-05 ex13 `2.in` (`LCIRC-102`) and ex14 `4.in` (`LCIRC-101`). They now use `LCIRC-97` and `LCIRC-96`, the same remainders for their 5-bit strings, so the expected outputs are unchanged (`fixture-outputs` wrote nothing; the blind solutions agree).
+  2. `[FIXED]` Tooling: the Try-it contents score path (`toc.ts` reading `data-cases`) had no test of its own → its per-link scoring moved into `tryitLinkScore` (`mastery-score.ts`), which `toc.ts` calls; vitest drives it with link attributes (10/11 → `best 91%`, 11/11, a stopped 10-of-11 run, no `data-cases`, another revision), and `dist.test.ts` checks that every case item's built section and Try-it contents link carry `data-cases` with its own count.
+
+
 ## Post-Execution Report
 
 **Shipped: ten cases became a minimum, and every ACSL unit is converted** (`fixture-cases.yaml` `complete: true`).

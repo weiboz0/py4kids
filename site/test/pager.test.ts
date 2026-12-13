@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadBook } from '../src/lib/bundle';
-import { caseCount } from '../src/lib/mastery-score';
+import { caseCount, tryitLinkScore } from '../src/lib/mastery-score';
 import { jumpEntries, lastHeading, practiceView } from '../src/lib/entry';
 import {
   announcement,
@@ -143,6 +143,19 @@ describe('status (plan cases-001 D.4: on the current check revision)', () => {
     expect(stepStatus([ev('exercise', 'partial', REV, run(10, 10))], eleven).state).toBe('tried');
     // Without data-cases (a page built before the plan), ten cases, as before.
     expect(stepStatus([ev('exercise', 'partial', REV, run(7))], { ...cased, cases: caseCount(undefined) })).toEqual({ state: 'percent', pct: 70 });
+  });
+
+  it('scores a Try-it contents link over its data-cases count (the lesson contents, plan acsl-cases-002)', () => {
+    const link = { revision: REV, scoring: 'cases', cases: '11' };
+    expect(tryitLinkScore([], link)).toBeNull();
+    expect(tryitLinkScore([ev('exercise', 'partial', REV, run(10, 11))], link)).toBe('best 91%');
+    expect(tryitLinkScore([ev('exercise', 'pass', REV, run(11, 11))], link)).toBe('best 100%');
+    // A stopped Check (10 of its 11 results): attempted, never scored.
+    expect(tryitLinkScore([ev('exercise', 'partial', REV, run(10, 10))], link)).toBe('best 0%');
+    // No data-cases (a page built before the plan): ten cases, as before.
+    expect(tryitLinkScore([ev('exercise', 'partial', REV, run(7))], { revision: REV, scoring: 'cases' })).toBe('best 70%');
+    // Another revision's run is history only: not attempted on the current revision.
+    expect(tryitLinkScore([ev('exercise', 'pass', OLD, run(11, 11))], link)).toBeNull();
   });
 
   it('never scores a stopped Check (fewer than 10 results)', () => {

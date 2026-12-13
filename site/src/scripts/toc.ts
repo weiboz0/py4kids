@@ -17,7 +17,7 @@
  */
 
 import { CHECK_EVENT, CHECKLIST_EVENT, PROGRESS_IMPORTED_EVENT } from '../lib/dom-events';
-import { caseCount, itemProgress, type Scoring } from '../lib/mastery-score';
+import { tryitLinkScore } from '../lib/mastery-score';
 import { sharedProgress } from '../lib/progress';
 
 const WIDE = '(min-width: 1100px)';
@@ -32,9 +32,6 @@ if (nav) {
   tryitScores(nav);
 }
 
-/** The text beside an attempted Try-it: its best score on the current revision. */
-export const tryitScoreText = (best: number): string => `best ${Math.round(best * 100)}%`;
-
 /** Fill each Try-it link's best score from the store, now and after every recorded attempt. */
 function tryitScores(nav: HTMLElement): void {
   const links = [...nav.querySelectorAll<HTMLAnchorElement>('a[data-toc-tryit]')];
@@ -43,15 +40,15 @@ function tryitScores(nav: HTMLElement): void {
     const events = await (await sharedProgress()).events();
     for (const link of links) {
       const key = link.dataset.tocTryit!;
-      const progress = itemProgress(
+      const text = tryitLinkScore(
         events.filter((e) => e.item_key === key).sort((a, b) => a.timestamp.localeCompare(b.timestamp)),
-        { revision: link.dataset.revision ?? '', scoring: (link.dataset.scoring ?? 'check') as Scoring, cases: caseCount(link.dataset.cases) },
+        link.dataset,
       );
       const score = link.querySelector<HTMLElement>('[data-toc-score]');
       if (!score) continue;
-      score.hidden = !progress.attempted;
-      score.textContent = progress.attempted ? tryitScoreText(progress.best) : '';
-      link.dataset.state = progress.attempted ? 'attempted' : 'not-started';
+      score.hidden = text === null;
+      score.textContent = text ?? '';
+      link.dataset.state = text !== null ? 'attempted' : 'not-started';
     }
     nav.dataset.tocScoresReady = '';
   };
