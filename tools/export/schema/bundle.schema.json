@@ -2026,7 +2026,7 @@
   },
   "check_stdin_cases": {
    "type": "object",
-   "description": "A converted contest program (schema 3.1.0; plan acsl-cases-001): a unit listed in the book's fixture-cases.yaml, judged on its ten fixture cases as design 015 hashed cases. The cases are the item's top-level `cases` (stdin form); no expected output, fixture file or file path ships, so the check holds only how the output is compared and the case budget.",
+   "description": "A converted contest program (schema 3.1.0; plan acsl-cases-001): a unit listed in the book's fixture-cases.yaml, judged on its fixture cases (at least ten; schema 3.2.0) as design 015 hashed cases. The cases are the item's top-level `cases` (stdin form); no expected output, fixture file or file path ships, so the check holds only how the output is compared and the case budget.",
    "properties": {
     "kind": {
      "const": "stdin-cases"

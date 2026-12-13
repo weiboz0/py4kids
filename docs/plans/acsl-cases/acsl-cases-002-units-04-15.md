@@ -193,6 +193,12 @@ Round-1 findings about trims ([codex] 2, [opus] 1) are resolved by the author's 
   - Blind solving: unit-04 ex16 10/10, unit-05 ex13 10/10, unit-06 ex7 10/10, unit-07 ex4 13/13, unit-08 ex18 10/10, unit-09 ex7 10/10, all agreeing with the shipped outputs. The five `unreachable.yaml` reasons agree with the solvers and the statements.
   1. `[FIXED]` Case sets: two **existing** inputs (from before this plan) broke the statements' `k <= 100`: unit-05 ex13 `2.in` (`LCIRC-102`) and ex14 `4.in` (`LCIRC-101`). They now use `LCIRC-97` and `LCIRC-96`, the same remainders for their 5-bit strings, so the expected outputs are unchanged (`fixture-outputs` wrote nothing; the blind solutions agree).
   2. `[FIXED]` Tooling: the Try-it contents score path (`toc.ts` reading `data-cases`) had no test of its own → its per-link scoring moved into `tryitLinkScore` (`mastery-score.ts`), which `toc.ts` calls; vitest drives it with link attributes (10/11 → `best 91%`, 11/11, a stopped 10-of-11 run, no `data-cases`, another revision), and `dist.test.ts` checks that every case item's built section and Try-it contents link carry `data-cases` with its own count.
+- [opus] Opus 5.5: **APPROVE WITH NITS** (reviewed 108d9ea9, then re-checked the d5341548 delta).
+  - Blind solving: every program exercise of units 10–15, 23 of them, all agreeing (unit-15 ex17 11/11, the rest 10/10). Every `.in` of units 04–15 validated by script against its statement (counts, ranges, well-formed expressions and netlists, graph rules, FSA pairs, the assembly `ACC` range and steps, byte hygiene): no duplicate or violation beyond [codex]'s two, whose fix is correct. All five `unreachable.yaml` reasons are correct. Heaviest naive case: unit-12 ex26 `9.in` by brute-force permutations, about 87 ms in CPython (an estimated 0.3–0.9 s in Pyodide, under the 1 s budget).
+  1. `[FIXED]` Phase C evidence missing from the report → added after the CI run (below).
+  2. `[FIXED]` "No existing case was changed" was stale after the unit-05 correction → reworded.
+  3. `[FIXED]` Stale "ten" wording in the schema's `stdin-cases` description, `types.ts` and `tools/cases.py`'s rule 3–4 docstring.
+  4. `[WONTFIX]` `isFullCaseRun` is used only by tests: `mastery-score.ts` is kept dependency-free (it imports nothing from `check-model.ts`, as its module comment requires), so it states the same rule inline; `scores.test.ts` keeps the two minimums equal.
 
 
 ## Post-Execution Report
@@ -208,7 +214,7 @@ Round-1 findings about trims ([codex] 2, [opus] 1) are resolved by the author's 
 
 ### Part 2: units 04–15 (Phase A, B)
 
-- **166 new inputs** in 44 exercises; outputs written by the reference solvers (`fixture-outputs`); the three larger exercises keep all their cases (unit-07 ex4: 13, unit-09 ex21: 12, unit-15 ex17: 11). No existing case was changed or narrowed.
+- **166 new inputs** in 44 exercises; outputs written by the reference solvers (`fixture-outputs`); the three larger exercises keep all their cases (unit-07 ex4: 13, unit-09 ex21: 12, unit-15 ex17: 11). No existing case was narrowed; two existing unit-05 inputs that broke `k <= 100` were corrected with unchanged outputs (Content Review 1).
 - 47 exercises retagged `check-stdin-cases`; units 04–15 listed; `complete: true`; book-wide `cases-check` and `judge-check` PASS.
 - **`unreachable.yaml`** (5): unit-07 ex14 (`show` never receives an empty list: it only prints results of `cons`), and unit-12 ex17, ex18, ex23, ex26 (`spot` is only asked for letters the statements make vertices).
 - **Independent check of every expected output:** a separate Opus session, given only the 47 statements, wrote blind solutions (all match their samples and the statements' prose examples). Run on all 476 cases, they agree with every `.out` under the judge's line rule: **0 disagreements**. No erratum.

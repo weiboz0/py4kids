@@ -130,7 +130,7 @@ export interface LinesFormat {
 }
 
 /**
- * A converted contest program (schema 3.1.0; plan acsl-cases-001): judged on its ten fixture
+ * A converted contest program (schema 3.1.0; plan acsl-cases-001): judged on its fixture (at least ten)
  * cases as design 015 hashed cases. The cases are the item's top-level `cases` (stdin form); no
  * expected output or fixture file ships, so the check holds only the comparison and the budget.
  */

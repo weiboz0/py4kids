@@ -76,8 +76,8 @@ nine fixture case rules (`fixture_rule_findings`, `stdin_tag_findings`):
    files and at least 10 (a stray file beyond a gap fails), the inputs distinct as line lists;
 2. `case_runs` on the solver is clean and stable on both seeded runs, and each run's stdout
    matches its `.out` under the judge's `outputs_match(line_exact=True)`;
-3. the 10 expected observations (the `lines` normal form) are not all identical;
-4. coverage: the 10 runs execute every executable line of the solver file (`co_lines`, traced
+3. the expected observations (the `lines` normal form) are not all identical;
+4. coverage: the runs execute every executable line of the solver file (`co_lines`, traced
    under the solver's own filename), less the `unreachable:` lines of
    `assets/ex<N>/unreachable.yaml` (each `{line, reason}`);
 5. `1.in` and `1.out` equal the statement's `### Sample Input` and `### Sample Output` fences
