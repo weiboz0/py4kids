@@ -15,4 +15,8 @@ converted:
   - unit-05-bit-string-flicking
   - unit-06-wdtpd-looping
   - unit-07-lisp
+  - unit-08-boolean-algebra
+  - unit-09-data-structures
+  - unit-10-wdtpd-arrays
+  - unit-11-fsas-regular-expressions
 complete: false

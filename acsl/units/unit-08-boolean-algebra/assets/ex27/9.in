@@ -1,0 +1,2 @@
+~B XOR C + ~D XNOR B * ~A * D XOR ~C + A XNOR ~B * C * ~D XOR B + ~A XNOR D * ~C * A XOR ~B + C XNOR ~D * B * ~A XOR D + ~C XNOR A * ~B * C XOR ~D + B XNOR ~A * D * ~C XOR A + ~B XNOR C * ~D * B XOR ~A + D XNOR ~C * A
+~D XNOR B * ~A * D XOR ~C + A XNOR ~B * C * ~D XOR B + ~A XNOR D * ~C * A XOR ~B + C XNOR ~D * B * ~A XOR D + ~C XNOR A * ~B * C XOR ~D + B XNOR ~A * D * ~C XOR A + ~B XNOR C * ~D * B XOR ~A + D XNOR ~C * A * ~B XOR C

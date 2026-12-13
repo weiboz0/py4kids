@@ -33,6 +33,8 @@ Budget: three lessons of 60–90 minutes in the Contest 3 window.
 
 **60-minute cut:** keep FSA tracing, precedence and the extended syntax; set the identities and the matcher as reading plus Exercises 8–9.
 
+**Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - Accepting a string because it passes through a final state; it must **end** in one.
