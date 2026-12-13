@@ -931,7 +931,7 @@ class AnswerModel:
                                "item of a unit or checkpoint in fixture-cases.yaml")
                 continue
             if check.get("kind") != "stdin-cases":
-                out.append(f"FAIL: {key}: a converted program exercise ships a "
+                out.append(f"FAIL: {key}: a converted program item ships a "
                            f"{check.get('kind')} check, not stdin-cases")
                 continue
             extra = sorted(set(check) - STDIN_CASES_CHECK_KEYS)

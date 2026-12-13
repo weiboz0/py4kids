@@ -80,7 +80,7 @@ def propose_kind(root: Path, book: str, item: Item) -> tuple[str, str]:
     if pairs:
         solver = f"solver assets/{answers.solver_stem(item)}.py with {len(pairs)} fixture pair(s)"
         if is_converted(root, book, item):
-            return "stdin-cases", f"{solver}, its unit in fixture-cases.yaml"
+            return "stdin-cases", f"{solver}, its unit or checkpoint in fixture-cases.yaml"
         return "fixtures", solver
     if SHORT_ANSWER_TAG in item.heading_cell.metadata.get("tags", []):
         return "answer", "short-answer tag"

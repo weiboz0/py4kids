@@ -83,7 +83,9 @@ def main(argv=None):
     if (
         arguments.unit
         and arguments.unit.startswith(("checkpoint-", "project-"))
-        and arguments.check in (UNIT_ONLY_CHECKS | {"fill-outputs", "lesson-outputs-check"})
+        and (arguments.check in (UNIT_ONLY_CHECKS | {"fill-outputs", "lesson-outputs-check"})
+             # fixture-outputs takes a unit or (plan acsl-cases-005) a checkpoint id, never a project's
+             or (arguments.check == "fixture-outputs" and arguments.unit.startswith("project-")))
     ):
         kind = arguments.unit.split("-", 1)[0]
         print(

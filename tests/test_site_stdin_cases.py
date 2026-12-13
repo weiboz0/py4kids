@@ -846,7 +846,7 @@ def test_a_converted_item_shipping_fixtures_fails(book, copy_bundle):
                          "cpu_ms": 100, "turtle": False, "confirmed": True}
     _edit(copy_bundle, SUM, to_fixtures)
     found = _fails(book.root, copy_bundle)
-    assert any(f"{SUM}: a converted program exercise ships a fixtures check" in f for f in found)
+    assert any(f"{SUM}: a converted program item ships a fixtures check" in f for f in found)
 
 
 # --- short-answer concepts (Global constraints; Phase A.4's rule) -------------------------------
@@ -1193,3 +1193,39 @@ def test_authored_checkpoint_concepts_are_taught_before(book, tmp_path):
     nbformat.write(notebook, path)
     found = [f for f in cases_findings(root, BOOK) if "taught-before" in f]
     assert len(found) == 1 and "late is not introduced by a unit before this checkpoint" in found[0], found
+
+
+def test_a_checkpoint_keeps_no_cases_yaml(cpbook, book, tmp_path):
+    """Fixture rule 7 on checkpoints, listed or not, scoped or book-wide (content review 1)."""
+    for source, name in ((cpbook, "listed"), (book, "unlisted")):
+        root = _copy(source, tmp_path / name)
+        stdin_book.write(root / BOOK / "checkpoints" / CP / "cases.yaml", "complete: false\n")
+        for found in (cases_findings(root, BOOK), cases_findings(root, BOOK, CP)):
+            assert any(f"{CP}: fixture rule 7" in f for f in found), (name, found)
+
+
+def test_an_explicit_null_checkpoints_key_is_invalid(book, tmp_path):
+    root = _copy(book, tmp_path)
+    stdin_book.write(root / BOOK / "curriculum" / "fixture-cases.yaml",
+                     "converted: [unit-05-stdin]\ncheckpoints: null\ncomplete: false\n")
+    _parsed, findings = load_fixture_cases(root, BOOK)
+    assert any("`checkpoints` must be a list of checkpoint ids" in f for f in findings), findings
+
+
+def test_taught_before_holds_in_a_book_without_the_judge_flag(book, tmp_path):
+    root = _copy(book, tmp_path)
+    books = root / "books.yaml"
+    books.write_text(books.read_text().replace("  judge: true\n", ""))
+    (root / BOOK / "curriculum" / "fixture-cases.yaml").unlink()
+    stdin_book.write(root / BOOK / "curriculum" / "coverage-map.yaml", yaml.safe_dump({"entries": [
+        {"id": CP, "kind": "checkpoint"},
+        {"id": UNIT, "kind": "unit", "introduces": ["late"]},
+    ]}))
+    path = root / BOOK / "checkpoints" / CP / "checkpoint.ipynb"
+    notebook = nbformat.read(path, as_version=4)
+    for cell in notebook.cells:
+        if cell.get("id") == "c1c01":
+            cell.metadata["concepts"] = ["late"]
+    nbformat.write(notebook, path)
+    found = [f for f in cases_findings(root, BOOK) if "taught-before" in f]
+    assert found and "late is not introduced by a unit before this checkpoint" in found[0], found

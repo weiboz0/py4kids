@@ -149,4 +149,18 @@ Students' earlier passes on the four program questions show as "passed an earlie
 
 ## Content Review
 
+### Review 1 (8ef38a12)
+
+- [codex] gpt-6.1-terra: **REJECT** (1 Must Fix, 2 Should Fix). Blind-solved checkpoint 01 `q8` and 02 `q9`: 10/10 each. Checkpoint 04's new inputs within the constraints; all 31 attributions correct. Folded:
+  1. `[FIXED]` A checkpoint `cases.yaml` escaped fixture rule 7 → every visited checkpoint of a judge book is checked, listed or not, scoped or book-wide; a test.
+  2. `[FIXED]` `checkpoints: null` read as absent → key presence decides; null is an invalid list; a test.
+  3. `[FIXED]` Taught-before ran only in judge books → it runs in every `test_cases` book; a non-judge test.
+- [opus] Opus 5.5: **APPROVE WITH NITS**. Blind-solved checkpoint 03 and 04 `q9`: 10/10 each; all ten checkpoint 04 inputs validated by script; all 31 attributions correct and taught before. Nits folded:
+  1. `[FIXED]` `--unit project-… fixture-outputs` is a usage error again (exit 2).
+  2. `[FIXED]` The taught-before docstring names its scope (books with `test_cases`; usaco-bronze is not checked).
+  3. `[FIXED]` "unit"/"exercise" messages → "unit or checkpoint"/"program item" (`classify.py`, `answer_model.py`, `FixtureSource`).
+  4. `[FIXED]` Checkpoint 04 Q4 keeps `boolean-algebra` beside `logic-gates`; the reason (it asks for the SOP simplification explicitly) is in the companion table.
+  5. `[FIXED]` `stdin_tag_findings` reads the opt-in lists once.
+
+
 ## Post-Execution Report

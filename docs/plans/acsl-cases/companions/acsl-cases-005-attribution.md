@@ -52,7 +52,7 @@ Concepts are not check data, so no short answer's revision changes: earlier corr
 | 1 | `acsl-graph-theory` | counts the cycles of a directed graph |
 | 2 | `acsl-graph-theory` | counts paths with the adjacency matrix |
 | 3 | `logic-gates` | solves a gate circuit |
-| 4 | `logic-gates`, `boolean-algebra` | writes a circuit's expression and simplifies it |
+| 4 | `logic-gates`, `boolean-algebra` | writes a circuit's expression and simplifies it as a sum of products; unit 13's circuit-simplification items carry `logic-gates` alone, but this question asks for the SOP simplification explicitly, which is `boolean-algebra`'s skill (content review 1) |
 | 5 | `code-tracing`, `acsl-pseudocode` | traces ACSL pseudocode substrings |
 | 6 | `code-tracing` | traces Python string code |
 | 7 | `acsl-assembly` | traces ACSL assembly |
