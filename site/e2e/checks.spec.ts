@@ -23,42 +23,10 @@ const small = (f: Found) => fixturePairs(f).reduce((n, c) => n + c.input.length 
 // ---------------------------------------------------------------------------------------------
 // Fixtures
 
-test('fixtures, line-exact (acsl): one token per line is rejected where a line holds several, as tools/judge.py rules', async ({ page }) => {
-  const found = findItem(
-    (f) =>
-      f.book === 'acsl' &&
-      // A checkpoint item (checkpoint 01 question 8 has a multi-token output line): every unit is
-      // converted to stdin cases (plan acsl-cases-002), and checkpoints keep their fixtures.
-      f.entry.startsWith('checkpoint-') &&
-      f.item.check.kind === 'fixtures' &&
-      f.item.check.match === 'line' &&
-      f.item.check.cases.length >= 3 &&
-      small(f) &&
-      fixturePairs(f).some((c) => c.output.split('\n').some((line) => line.trim().split(/\s+/).length > 1)),
-    'an acsl line-matched fixtures item with a multi-token line',
-    (f) => (f.item.check as { cases: unknown[] }).cases.length,
-  );
-  const pairs = fixturePairs(found);
-  const item = await open(page, found);
-
-  // Each expected token on its own line (`15 10 4` printed as `15\n10\n4`).
-  const split = (out: string) => `${out.split(/\s+/).filter(Boolean).join('\n')}\n`;
-  await setCode(page, item, lookupProgram(Object.fromEntries(pairs.map((c) => [c.input, split(c.output)]))));
-  await check(item);
-  const rows = await caseRows(item);
-  const ordered = [...pairs.filter((c) => c.sample), ...pairs.filter((c) => !c.sample)];
-  expect(rows).toHaveLength(ordered.length);
-  ordered.forEach((c, i) => {
-    const pass = judgeMatch(split(c.output), c.output, true);
-    expect(rows[i], `case ${c.n}`).toMatch(pass ? /: passed$/ : /: wrong output$/);
-  });
-  expect(ordered.some((c) => !judgeMatch(split(c.output), c.output, true))).toBe(true);
-
-  // The exact output passes every case.
-  await setCode(page, item, lookupProgram(Object.fromEntries(pairs.map((c) => [c.input, c.output]))));
-  expect(await check(item)).toMatch(/^Passed/);
-  for (const c of ordered) expect(judgeMatch(c.output, c.output, true)).toBe(true);
-});
+// The ACSL line-exact `fixtures` test is retired (plan acsl-cases-005): no ACSL item keeps a
+// `fixtures` check. The judge's line rule is proved on a converted checkpoint question in
+// acsl-cases.spec.ts (tokens split one per line fail exactly the multi-token cases) and by the
+// judge-equivalence corpus (tests/test_site_stdin_cases.py, its split-token mutation included).
 
 test('fixtures, token-based (usaco): the same reflowed output is accepted, as tools/judge.py rules', async ({ page }) => {
   const found = findItem(
@@ -150,8 +118,13 @@ test('Stop ends a long fixture check: the running case stops and the rest are li
   await expect(stop).toBeHidden();
 });
 
-test('a 10-case fixture check (timing)', async ({ page }) => {
-  const found = findItem((f) => f.item.check.kind === 'fixtures' && f.item.check.cases.length >= 10 && small(f), 'a 10-case item');
+// The largest `fixtures` item (usaco-bronze, since ACSL converted every item; plan acsl-cases-005).
+test('the largest fixture check (timing)', async ({ page }) => {
+  const found = findItem(
+    (f) => f.item.check.kind === 'fixtures' && f.item.check.cases.length >= 2 && small(f),
+    'a fixtures item',
+    (f) => -(f.item.check as { cases: unknown[] }).cases.length,
+  );
   const pairs = fixturePairs(found);
   const item = await open(page, found);
   await setCode(page, item, lookupProgram(Object.fromEntries(pairs.map((c) => [c.input, c.output]))));
