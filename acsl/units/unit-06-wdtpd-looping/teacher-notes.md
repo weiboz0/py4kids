@@ -34,6 +34,8 @@ Budget: three lessons of 60–90 minutes in the Contest 2 window.
 
 **60-minute cut:** keep `FOR`/`WHILE` tracing and trace tables; move the nested-loop lesson to homework reading plus Exercises 12–13.
 
+**Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - Stopping a `FOR` loop one pass early; ACSL includes the end value.

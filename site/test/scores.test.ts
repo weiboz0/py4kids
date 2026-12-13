@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadBooks, repoRoot, type LoadedBook } from '../src/lib/bundle';
-import { CASE_COUNT } from '../src/lib/check-model';
+import { MIN_CASES as CHECK_MIN_CASES } from '../src/lib/check-model';
 import type { CardState } from '../src/lib/leitner';
 import { masteryProjection, unitStrip } from '../src/lib/mastery';
 import {
@@ -18,8 +18,9 @@ import {
   conceptMastery,
   evidenceOf,
   itemProgress,
+  caseCount,
   itemsProgress,
-  SCORED_CASES,
+  MIN_CASES,
   unitEvidence,
   unitStatus,
   type MasteryProjection,
@@ -44,8 +45,31 @@ const single = { revision: REV, scoring: 'check' as const };
 const self = { revision: REV, scoring: 'self' as const };
 
 describe('item bests, per revision', () => {
-  it('keeps the case count in step with the check model', () => {
-    expect(SCORED_CASES).toBe(CASE_COUNT);
+  it('keeps the case minimum in step with the check model', () => {
+    expect(MIN_CASES).toBe(CHECK_MIN_CASES);
+  });
+
+  it('scores an item with more than ten cases over its own count (plan acsl-cases-002)', () => {
+    const eleven = { ...cased, cases: 11 };
+    expect(itemProgress([ev('partial', REV, run(10, 11))], eleven).best).toBeCloseTo(10 / 11);
+    expect(Math.round(itemProgress([ev('partial', REV, run(10, 11))], eleven).best * 100)).toBe(91);
+    expect(itemProgress([ev('pass', REV, run(11, 11))], eleven).best).toBe(1);
+    // A stopped Check of an 11-case item (10 results) is never scored, even with every one passed.
+    expect(itemProgress([ev('partial', REV, run(10, 10))], eleven)).toEqual({ best: 0, attempted: true, touched: true, earlier: false });
+  });
+
+  it('scores an item without its count as ten cases, as before (a page built before acsl-cases-002)', () => {
+    expect(itemProgress([ev('partial', REV, run(7))], cased).best).toBe(0.7);
+    expect(itemProgress([ev('partial', REV, run(10, 11))], cased).best).toBe(0);
+  });
+
+  it('reads a data-cases attribute as a count of at least ten, else the minimum', () => {
+    expect(caseCount('11')).toBe(11);
+    expect(caseCount('10')).toBe(10);
+    expect(caseCount(undefined)).toBeUndefined();
+    expect(caseCount('')).toBeUndefined();
+    expect(caseCount('9')).toBeUndefined();
+    expect(caseCount('10.5')).toBeUndefined();
   });
 
   it('scores a case item as its best passes / 10 over full runs on the current revision', () => {
@@ -179,7 +203,7 @@ function fullMarks(b: LoadedBook, entryId: string): (ScoreEvent & { item_key: st
   const entry = b.entries.find((e) => e.record.id === entryId)!;
   return entry.data.items.map((it) => {
     const revision = itemRevision(it);
-    if (it.cases !== undefined && it.cases.length > 0) return { ...ev('pass', revision, run(10)), item_key: it.key };
+    if (it.cases !== undefined && it.cases.length > 0) return { ...ev('pass', revision, run(it.cases.length, it.cases.length)), item_key: it.key };
     if (it.check.kind === 'self-check') return { ...ev('done', revision, undefined, 'self-check'), item_key: it.key };
     return { ...ev('pass', revision), item_key: it.key };
   });
@@ -200,6 +224,7 @@ describe('the projection carries items', () => {
       concepts: ['if-statement', 'elif', 'comparison'],
       revision: itemRevision(unit3Items[0]!),
       scoring: 'cases',
+      cases: 10,
       core: true,
     });
     expect(projection.items[`${U3}/exercises/judge`]!.scoring).toBe('check');
@@ -270,6 +295,17 @@ describe('unit status (the done rule)', () => {
     const card = `${code1.key}#predict`;
     expect(unitStatus(projection, 'unit-03', new Map([[card, { key: card, book: PC, box: 1, due: t, updated_at: t }]]), new Map())).toBe('in-progress');
     expect(unitStatus(projection, 'unit-03', new Map(), new Map())).toBe('not-started');
+  });
+
+  it('applies the 80% rule to an item\'s own count: 8/11 is not done, 9/11 is (plan acsl-cases-002)', () => {
+    const elevenProjection: MasteryProjection = {
+      ...projection,
+      items: { ...projection.items, [key('medal')]: { ...projection.items[key('medal')]!, cases: 11 } },
+    };
+    const of11 = (passes: number) =>
+      core(10, 10).map((e) => (e.item_key === key('medal') ? { ...e, detail: { cases: run(passes, 11) } } : e));
+    expect(unitStatus(elevenProjection, 'unit-03', new Map(), itemsProgress(elevenProjection, of11(8)))).toBe('in-progress');
+    expect(unitStatus(elevenProjection, 'unit-03', new Map(), itemsProgress(elevenProjection, of11(9)))).toBe('done');
   });
 
   it('never counts a stopped Check toward done', () => {

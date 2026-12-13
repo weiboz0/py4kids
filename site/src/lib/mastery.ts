@@ -360,6 +360,7 @@ export function projectedItem(item: Item): ProjectedItem {
     concepts: distinct(item.concepts),
     revision: itemRevision(item),
     scoring: scoringOf(cased ? 'cases' : item.check.kind),
+    ...(cased ? { cases: item.cases!.length } : {}),
     // A Try-it is practice, never core: the unit's done rule ignores it (design 015 D4).
     core: !item.stretch && item.kind !== 'challenge' && !isTryit(item),
   };

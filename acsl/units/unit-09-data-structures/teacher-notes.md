@@ -32,6 +32,8 @@ Budget: three lessons of 60–90 minutes in the Contest 3 window.
 
 **60-minute cut:** keep stacks, queues and BST building with internal path length; set heaps and traversals as reading plus Exercises 11 and 14.
 
+**Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - Treating a queue as a stack, or the reverse.

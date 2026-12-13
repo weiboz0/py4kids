@@ -1,0 +1,23 @@
+20
+INPUTS A B C D
+ga = NAND(B, D)
+gb = OR(ga, ga)
+gc = NOT(gb)
+gd = XOR(D, gc)
+ge = XNOR(gb, gd)
+gf = AND(gd, ge)
+gg = NAND(gf, gf)
+gh = OR(A, gg)
+gi = NOR(B, gh)
+gj = NOT(gd)
+gk = XNOR(D, gj)
+gl = AND(ga, gk)
+gm = NAND(gb, gl)
+gn = OR(gc, gm)
+go = NOR(gd, gn)
+gp = XOR(ge, go)
+gq = NOT(B)
+gr = AND(gg, gq)
+gs = NAND(gh, gr)
+out = OR(gi, gs)
+1 0 1 1

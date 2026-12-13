@@ -1,13 +1,14 @@
 /**
- * ACSL's converted fixtures in a real browser (plan acsl-cases-001 Phase E, "Site"): a converted
- * unit's program exercise is a `stdin-cases` item, its ten judge fixtures shipped as design 015
- * hashed cases (schema 3.1.0).
+ * ACSL's converted fixtures in a real browser (plan acsl-cases-001 Phase E, "Site"; plan
+ * acsl-cases-002): a converted unit's program exercise is a `stdin-cases` item, its judge fixtures
+ * (at least ten; schema 3.2.0) shipped as design 015 hashed cases.
  *
- * - every converted unit 00-03 item's reference solver (`acsl/units/<u>/assets/ex<N>.py`, read
- *   from the repository, never from the site) scores 10/10 through the practice page's Check, one
- *   test per unit;
- * - a wrong program shows "k/10" and the percentage, each failed case's input lines and what the
- *   program printed, and no expected output (cases 2-10 never show it);
+ * - every converted item's reference solver (`acsl/units/<u>/assets/ex<N>.py`, read from the
+ *   repository, never from the site) scores N/N (its own case count) through the practice page's
+ *   Check, one test per unit, units 00-15;
+ * - an item with more than ten cases shows "N/N" and its jump-list glyph turns to passed;
+ * - a wrong program on a ten-case item shows "k/10" and the percentage, each failed case's input
+ *   lines and what the program printed, and no expected output (cases 2-10 never show it);
  * - a usaco-bronze fixtures exercise keeps today's sample-only rows;
  * - the 80% rule on an ACSL unit, proved through the rendered unit status (progress seeded by
  *   "Import progress", with the items' real revisions);
@@ -33,20 +34,47 @@ const converted = allItems().filter((f) => f.book === 'acsl' && f.item.check.kin
 const units = [...new Set(converted.map((f) => f.entry))].sort();
 const solverOf = (f: Found) => readFileSync(join(REPO, 'acsl', 'units', f.entry, 'assets', `ex${f.item.number}.py`), 'utf-8');
 
-test('units 00-03 are converted: 21 stdin-cases items, ten stdin cases each', () => {
-  expect(units).toEqual(['unit-00-acsl-foundations', 'unit-01-computer-number-systems', 'unit-02-recursive-functions', 'unit-03-wdtpd-branching']);
-  expect(converted).toHaveLength(21);
+/** The exercises with more than ten cases (plan acsl-cases-002: ten is a minimum; none was dropped). */
+const LARGER: Record<string, number> = {
+  'unit-07-lisp ex4': 13,
+  'unit-09-data-structures ex21': 12,
+  'unit-15-assembly-language ex17': 11,
+};
+/** An item's unit and exercise number (its fixture folder), as LARGER names them. */
+const exerciseOf = (f: Found) => `${f.entry} ex${f.item.number}`;
+
+test('every unit 00-15 is converted: 68 stdin-cases items, at least ten stdin cases each', () => {
+  expect(units).toEqual([
+    'unit-00-acsl-foundations',
+    'unit-01-computer-number-systems',
+    'unit-02-recursive-functions',
+    'unit-03-wdtpd-branching',
+    'unit-04-prefix-infix-postfix',
+    'unit-05-bit-string-flicking',
+    'unit-06-wdtpd-looping',
+    'unit-07-lisp',
+    'unit-08-boolean-algebra',
+    'unit-09-data-structures',
+    'unit-10-wdtpd-arrays',
+    'unit-11-fsas-regular-expressions',
+    'unit-12-graph-theory',
+    'unit-13-digital-electronics',
+    'unit-14-wdtpd-strings',
+    'unit-15-assembly-language',
+  ]);
+  expect(converted).toHaveLength(68);
   for (const f of converted) {
-    expect(f.item.cases, f.item.key).toHaveLength(10);
+    expect(f.item.cases!.length, exerciseOf(f)).toBe(LARGER[exerciseOf(f)] ?? 10);
+    f.item.cases!.forEach((c, i) => expect(c.n, `${f.item.key} case ${i + 1}`).toBe(i + 1));
     for (const c of f.item.cases!) expect(c.stdin, `${f.item.key} case ${c.n}`).toBeDefined();
   }
 });
 
 // ---------------------------------------------------------------------------------------------
-// Every reference solver scores 10/10 in the browser (one test per unit, its items in turn).
+// Every reference solver scores N/N in the browser (one test per unit, its items in turn).
 
 for (const unit of units) {
-  test(`every converted reference solver of ${unit} scores 10/10 in the browser`, async ({ page }) => {
+  test(`every converted reference solver of ${unit} scores N/N in the browser`, async ({ page }) => {
     const mine = converted.filter((f) => f.entry === unit);
     test.setTimeout(mine.length * 120_000);
     const results: string[] = [];
@@ -57,15 +85,29 @@ for (const unit of units) {
       const verdict = await check(item, 110_000);
       results.push(`${f.item.label}: ${verdict}`);
     }
-    expect(results).toEqual(mine.map((f) => `${f.item.label}: 10/10 cases passed (100%).`));
+    expect(results).toEqual(mine.map((f) => `${f.item.label}: ${f.item.cases!.length}/${f.item.cases!.length} cases passed (100%).`));
   });
 }
+
+test('an item with more than ten cases shows N/N and turns its jump-list glyph to passed', async ({ page }) => {
+  test.setTimeout(180_000);
+  const f = converted.find((c) => exerciseOf(c) === 'unit-07-lisp ex4')!;
+  const item = await open(page, f);
+  await expect(item).toHaveAttribute('data-cases', '13');
+  await setCode(page, item, solverOf(f));
+  expect(await check(item, 110_000)).toBe('13/13 cases passed (100%).');
+  expect(await caseRows(item)).toHaveLength(13);
+  const status = page.locator(`a[data-jump="${f.anchor}"] [data-jump-status]`);
+  await expect(status).toHaveAttribute('data-state', 'passed');
+});
 
 // ---------------------------------------------------------------------------------------------
 // A wrong program: k/10, the inputs and the student's output; never the expected output.
 
-/** The first converted item whose cases 3, 6 and 9 have distinct, non-empty input. */
-const target = converted.find((f) => [3, 6, 9].every((n) => (f.item.cases![n - 1]!.stdin ?? []).length > 0)) ?? converted[0]!;
+/** The first ten-case converted item whose cases 3, 6 and 9 have distinct, non-empty input. */
+const target =
+  converted.find((f) => f.item.cases!.length === 10 && [3, 6, 9].every((n) => (f.item.cases![n - 1]!.stdin ?? []).length > 0)) ??
+  converted[0]!;
 const WRONG = [3, 6, 9];
 
 /** The reference solver, except that cases 3, 6 and 9 (by their input text) print `nope`. */
@@ -198,10 +240,10 @@ function event(item: Item, result: string, passes?: number) {
     item_key: item.key,
     kind: item.check.kind === 'self-check' ? 'self-check' : 'exercise',
     result,
-    // As the site records them: a case Check's ten results, a typed answer's one, a checklist's none.
+    // As the site records them: a case Check's result per case, a typed answer's one, a checklist's none.
     detail:
       passes !== undefined
-        ? { cases: Array.from({ length: 10 }, (_, i) => ({ n: i + 1, pass: i < passes })) }
+        ? { cases: Array.from({ length: item.cases?.length ?? 10 }, (_, i) => ({ n: i + 1, pass: i < passes })) }
         : item.check.kind === 'self-check'
           ? {}
           : { cases: [{ n: 1, pass: result === 'pass' }] },
@@ -219,7 +261,7 @@ function fullMarks(override: Map<string, ReturnType<typeof event>>) {
     .map((f) => {
       const own = override.get(f.item.key);
       if (own) return own;
-      if (f.item.cases && f.item.cases.length > 0) return event(f.item, 'pass', 10);
+      if (f.item.cases && f.item.cases.length > 0) return event(f.item, 'pass', f.item.cases.length);
       if (f.item.check.kind === 'self-check') return event(f.item, 'done');
       return event(f.item, 'pass');
     });
@@ -334,7 +376,8 @@ test('a passing Check and a correct short answer move the concept strip and the 
 test('no fixture file of a converted item is served, and its projection carries no expected field', async ({ page }) => {
   const problems: string[] = [];
   for (const f of converted) {
-    for (const n of [1, 2, 10]) {
+    // Every fixture number of the item, 11-13 included for the larger ones (plan acsl-cases-002).
+    for (let n = 1; n <= f.item.cases!.length; n++) {
       for (const part of ['in', 'out']) {
         const url = `/acsl/files/${f.entry}/fixtures/ex${f.item.number}/${n}.${part}`;
         const response = await page.request.get(url);

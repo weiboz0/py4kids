@@ -1,0 +1,11 @@
+8
+INPUTS A B
+a = AND(A, B)
+b = NAND(A, B)
+c = OR(A, B)
+d = NOR(A, B)
+e = XOR(A, B)
+f = XNOR(A, B)
+g = NOT(e)
+out = BUFFER(f)
+1 0

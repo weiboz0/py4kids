@@ -20,7 +20,7 @@ import { bookPage, glossaryView, notationView, referenceView } from './book-page
 import { slideDecks } from './slide-view';
 import { buildLessonSlides } from './slides';
 import { answerProjection, answerUrl, checkUrl, fileUrl, hasCases, isRunnable, itemAnchors, itemRoutes, runUrl, shipsAnswer } from './checks';
-import { CASE_COUNT, eventKindOf, type CheckKind, type EventKind } from './check-model';
+import { eventKindOf, type CheckKind, type EventKind } from './check-model';
 import { groupLabels, saysChallenge } from './pager';
 import { lessonBlocks, lessonParts } from './lesson-blocks';
 import { itemRevision } from './revision';
@@ -270,9 +270,10 @@ export interface TryitPanel {
   label: string;
   /** The practice section's view model (the Given panel, the editor, Run, Check, result rows). */
   item: PracticeItem;
-  /** The item's check revision and scoring, for the contents' best score (D8). */
+  /** The item's check revision, scoring and case count, for the contents' best score (D8). */
   revision: string;
   scoring: Scoring;
+  cases: number | null;
 }
 
 /** The entry's Try-its with their practice sections, in item order. */
@@ -297,6 +298,7 @@ export function tryitPanels(book: LoadedBook, entryId: string): TryitPanel[] {
       item: { ...view, anchor, title: item.label },
       revision: view.revision,
       scoring: scoringOf(view.checkKind),
+      cases: view.cases,
     });
   });
   return out;
@@ -364,7 +366,7 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
 
 /** The contents' Try-it entries by panel block key (design 015 D8). */
 function tocTryits(tryits: readonly TryitPanel[]): Map<string, TocTryit> {
-  return new Map(tryits.map((t) => [t.blockKey, { id: t.anchor, title: t.label, key: t.key, revision: t.revision, scoring: t.scoring }]));
+  return new Map(tryits.map((t) => [t.blockKey, { id: t.anchor, title: t.label, key: t.key, revision: t.revision, scoring: t.scoring, ...(t.cases !== null ? { cases: t.cases } : {}) }]));
 }
 
 /** A lesson part's heading in the reading view (aio). */
@@ -527,6 +529,8 @@ export interface PracticeItem {
   checkHref: string;
   /** The item's check revision (`revision.ts`, plan cases-001 D.1): status and checklist events read it. */
   revision: string;
+  /** A case item's number of cases (plan acsl-cases-002), for the scores read from the page; null otherwise. */
+  cases: number | null;
   /** The answer projection's URL: an odd unit exercise only, fetched after a genuine attempt. */
   answerHref: string | null;
   /** The D11 event kind its checks write. */
@@ -580,14 +584,14 @@ export function jumpEntries(items: Pick<PracticeItem, 'group' | 'groupStart'>[])
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
- * The "How this is checked" line for an item with test cases (plan cases-001): "10 cases", by
+ * The "How this is checked" line for an item with test cases (plan cases-001): "N cases", by
  * form. Reads no hidden field (only the cases' count and forms).
  */
 export function casesCheckLine(item: Item): string {
   const cases = item.cases ?? [];
   const count = plural(cases.length, 'case');
   const first = cases[0];
-  if (item.check.kind === 'stdin-cases') return checkLine(item.check);
+  if (item.check.kind === 'stdin-cases') return checkLine(item.check, cases.length);
   const names = (item.given?.names ?? []).map((n) => `\`${n}\``);
   if (first?.expr !== undefined)
     return `Checked by running your code, then trying it on ${count} and comparing what comes back with the expected results.`;
@@ -598,7 +602,7 @@ export function casesCheckLine(item: Item): string {
 }
 
 /** The "How this is checked" line for a check kind. Reads no hidden field. */
-export function checkLine(check: Check): string {
+export function checkLine(check: Check, caseCount = 0): string {
   const turtle = check.turtle ? ' The turtle drawing is checked from the moves your program makes.' : '';
   switch (check.kind) {
     case 'fixtures': {
@@ -608,7 +612,7 @@ export function checkLine(check: Check): string {
       return `Checked by running your program on ${plural(check.cases.length, 'test input')} (${samples} sample, ${hidden} hidden) and comparing its output ${how}.${turtle}`;
     }
     case 'stdin-cases':
-      return `Checked by running your program on ${plural(CASE_COUNT, 'test input')}, each with its own input, and comparing its output with the expected output line by line.${turtle}`;
+      return `Checked by running your program on ${plural(caseCount, 'test input')}, each with its own input, and comparing its output with the expected output line by line.${turtle}`;
     case 'answer':
       return `Checked by comparing your answer with the expected answer${check.answer_format.case === 'insensitive' ? ', ignoring capital letters' : ''}.${turtle}`;
     case 'expected-output':
@@ -677,6 +681,7 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     sampleRun: checkKind === 'fixtures' || check.kind === 'stdin-cases',
     checkHref: checkUrl(book, entry, anchor),
     revision: itemRevision(item),
+    cases: cased ? item.cases!.length : null,
     answerHref: shipsAnswer(item) ? answerUrl(book, entry, anchor) : null,
     eventKind: eventKindOf(item.kind),
     reportHref: reportHref(item.key, contentHash),

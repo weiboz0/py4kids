@@ -1,0 +1,4 @@
+1
+INPUTS A B C D
+out = BUFFER(D)
+0 0 0 1

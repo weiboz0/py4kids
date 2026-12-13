@@ -183,6 +183,22 @@ describe.skipIf(!built)('site/dist', () => {
     expect(stdinCasesLeakFindings(DIST, loaded)).toEqual([]);
   });
 
+  // Plan acsl-cases-002: ten cases is a minimum; the page carries each case item's own count, which
+  // the jump list (its practice section) and the lesson contents (its Try-it link) score over.
+  it.skipIf(casedRoutes.length === 0)('carries each case item\'s own case count in data-cases, on its section and its Try-it contents link', () => {
+    for (const r of casedRoutes) {
+      const n = r.item.cases!.length;
+      const dir = r.item.kind === 'try-it' ? join(r.book, r.entry, 'index.html') : join(r.book, r.entry, 'practice', 'index.html');
+      const html = read(join(DIST, dir));
+      const section = new RegExp(`<section[^>]*data-item-key="${r.item.key}"[^>]*>`).exec(html)?.[0] ?? '';
+      expect(section, `${r.item.key} section`).toContain(`data-cases="${n}"`);
+      if (r.item.kind === 'try-it') {
+        const link = new RegExp(`<a[^>]*data-toc-tryit="${r.item.key}"[^>]*>`).exec(html)?.[0] ?? '';
+        expect(link, `${r.item.key} contents link`).toContain(`data-cases="${n}"`);
+      }
+    }
+  });
+
   // A Try-it (plan tryit-001) is rendered in its lesson's reading view, never on the practice page.
   const pageOf = (r: (typeof routes)[number]): string =>
     r.item.kind === 'try-it' ? join(r.book, r.entry, 'index.html') : join(r.book, r.entry, 'practice', 'index.html');

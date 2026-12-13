@@ -559,7 +559,7 @@ export function recordSlide(store: ProgressStore, slideKey: string, contentHash:
 /**
  * One Check of an item (or a typed answer): an `exercise`, `checkpoint` or `project` event with its
  * cases' results and the item's check revision. A multi-case Check that was stopped records the
- * cases it ran (fewer than 10), and is never scored (mastery-score.ts).
+ * cases it ran (fewer than all of them), and is never scored (mastery-score.ts).
  */
 export function recordCheck(
   store: ProgressStore,

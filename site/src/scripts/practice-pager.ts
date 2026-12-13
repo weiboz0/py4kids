@@ -32,7 +32,7 @@ import {
   type ChecklistEventDetail,
   type StepEventDetail,
 } from '../lib/dom-events';
-import { scoringOf, type Scoring } from '../lib/mastery-score';
+import { caseCount, scoringOf, type Scoring } from '../lib/mastery-score';
 import { announcement, hashId, neighbours, positionText, statusText, stepForHash, stepStatus, type ItemStatus } from '../lib/pager';
 import { sharedProgress } from '../lib/progress';
 
@@ -46,6 +46,8 @@ interface Step {
   /** The item's current check revision and how it is scored (plan cases-001 D.4). */
   revision: string;
   scoring: Scoring;
+  /** A case item's number of cases (`data-cases`, plan acsl-cases-002); absent: the minimum. */
+  cases: number | undefined;
   link: HTMLAnchorElement | null;
   status: HTMLElement | null;
   checking: boolean;
@@ -99,6 +101,7 @@ function start(layout: HTMLElement, stepEls: HTMLElement[]): void {
       key: section.dataset.itemKey ?? '',
       revision: section.dataset.revision ?? '',
       scoring: scoringOf(section.dataset.checkKind ?? ''),
+      cases: caseCount(section.dataset.cases),
       link,
       status: link?.querySelector<HTMLElement>('[data-jump-status]') ?? null,
       checking: false,

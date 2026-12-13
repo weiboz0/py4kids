@@ -33,6 +33,8 @@ Budget: three lessons of 60–90 minutes, early in the Contest 2 window (Jan 4 �
 
 **60-minute cut:** keep fully bracketed conversion and stack evaluation; move direct prefix↔postfix conversion to homework.
 
+**Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - Reordering operands (`- 5 3` is 2, not −2); the operands keep their left-to-right order in every notation.

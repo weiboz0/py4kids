@@ -147,7 +147,7 @@ describe('C.1 the reading view: a Try-it panel inside its concept card', () => {
       id: 'the-if-statement',
       title: 'The if statement',
       concept: true,
-      tryits: [{ id: 'try-it-hot-day', title: 'Try it: Hot day', key: KEY, revision: view.tryits[0]!.revision, scoring: 'cases' }],
+      tryits: [{ id: 'try-it-hot-day', title: 'Try it: Hot day', key: KEY, revision: view.tryits[0]!.revision, scoring: 'cases', cases: 10 }],
     });
     // Without item data the tree alone lists no Try-it.
     expect(toc!.bands[0]!.cards[0]!.tryits).toEqual([]);

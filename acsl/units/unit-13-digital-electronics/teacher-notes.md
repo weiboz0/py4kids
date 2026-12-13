@@ -33,6 +33,8 @@ Budget: three lessons of 60–90 minutes in the Contest 4 window.
 
 **60-minute cut:** keep the gates, netlists and truth tables; set simplification and the simulator as reading plus Exercises 7 and 12.
 
+**Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - Mixing up NAND with NOR, or XOR with XNOR.

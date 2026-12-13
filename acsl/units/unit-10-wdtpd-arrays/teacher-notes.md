@@ -34,6 +34,8 @@ Budget: three lessons of 60–90 minutes in the Contest 3 window.
 
 **60-minute cut:** keep Lesson 1's notation and Lesson 2's in-place changes; set the grid lesson as reading plus Exercises 12–13.
 
+**Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - Starting at position 0 when the program's array starts at 1, or the other way round.

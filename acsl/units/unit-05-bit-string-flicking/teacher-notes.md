@@ -34,6 +34,8 @@ Budget: three lessons of 60–90 minutes in the Contest 2 window.
 
 **60-minute cut:** keep the four operators, shifts and circulates, and one-operation solve-for-x; move chained solve-for-x and the integer operators to homework.
 
+**Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - Evaluating strictly left to right and ignoring precedence (`AND` before `XOR` before `OR`).

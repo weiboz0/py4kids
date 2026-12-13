@@ -7,7 +7,7 @@ import copy
 import pytest
 import yaml
 
-from tools.cases import CASE_COUNT, CaseFile, load_cases, parse_cases, unit_cases
+from tools.cases import MIN_CASES, CaseFile, load_cases, parse_cases, unit_cases
 
 SCORES = [95, 85, 75, 65, 100, 90, 80, 70, 0, 89]
 
@@ -22,7 +22,7 @@ def _expression_entry() -> dict:
 
 
 def _stdin_entry() -> dict:
-    return {"stdin": True, "cases": [[f"Name{k}", str(k)] for k in range(CASE_COUNT)],
+    return {"stdin": True, "cases": [[f"Name{k}", str(k)] for k in range(MIN_CASES)],
             "observe": "count", "files": {"scores.txt": "3\n5\n", "data/more.txt": ""}}
 
 
@@ -34,7 +34,7 @@ def _valid() -> dict:
             12: _expression_entry(),
             30: _stdin_entry(),
             9: {"given": ["n", "label"],
-                "cases": [{"n": k, "label": f"L{k}"} for k in range(CASE_COUNT)],
+                "cases": [{"n": k, "label": f"L{k}"} for k in range(MIN_CASES)],
                 "observe": "turtle_segments()",
                 "unreachable": [{"line": "else:", "reason": "n is never negative"}]},
         },
@@ -56,7 +56,7 @@ def test_a_valid_file_parses_with_no_findings():
     assert parsed.exercises[30].form == "stdin" and parsed.exercises[30].observe == "count"
     assert parsed.exercises[30].files == {"scores.txt": "3\n5\n", "data/more.txt": ""}
     assert parsed.exercises[9].unreachable == [{"line": "else:", "reason": "n is never negative"}]
-    assert all(len(e.cases) == CASE_COUNT for e in parsed.exercises.values())
+    assert all(len(e.cases) == MIN_CASES for e in parsed.exercises.values())
     assert parsed.try_its == {}
 
 
@@ -126,8 +126,7 @@ def _given(**changes) -> dict:
 
 @pytest.mark.parametrize("entry, needle", [
     # counts and distinctness
-    (_given(cases=[{"score": s} for s in SCORES[:9]]), "has 9 cases, needs exactly 10"),
-    (_given(cases=[{"score": s} for s in SCORES + [1]]), "has 11 cases"),
+    (_given(cases=[{"score": s} for s in SCORES[:9]]), "has 9 cases, needs 10 to 1000"),
     (_given(cases=[{"score": s} for s in SCORES[:9]] + [{"score": 95}]), "case 10 repeats case 1"),
     (_given(cases="lots"), "`cases` must be a list"),
     ({"given": ["score"]}, "missing `cases`"),
@@ -221,3 +220,10 @@ def test_the_stdin_form_allows_an_empty_case_and_no_observe():
     entry = _stdin(cases=[[]] + _stdin_entry()["cases"][1:])
     del entry["observe"]
     assert _findings(_mutate(["exercises", 30], entry)) == []
+
+
+def test_more_than_ten_cases_parse_and_ten_is_the_minimum():
+    """Ten cases is a minimum, not an exact count (plan acsl-cases-002)."""
+    eleven = _given(cases=[{"score": s} for s in SCORES + [1]])
+    parsed, findings = parse_cases({"complete": True, "exercises": {1: eleven}, "try-its": {}}, "x")
+    assert findings == [] and len(parsed.exercises[1].cases) == 11

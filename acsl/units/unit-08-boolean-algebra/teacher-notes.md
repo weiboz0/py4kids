@@ -34,6 +34,8 @@ Budget: three lessons of 60â€“90 minutes, early in the Contest 3 window (Feb 1 â
 
 **60-minute cut:** keep truth tables, De Morgan and simplifying; set XOR/XNOR and the Python lesson as reading plus Exercises 14 and 18.
 
+**Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - Doing OR before AND: `A + B * C` is `A + (B * C)`.

@@ -11,4 +11,16 @@ converted:
   - unit-01-computer-number-systems
   - unit-02-recursive-functions
   - unit-03-wdtpd-branching
-complete: false
+  - unit-04-prefix-infix-postfix
+  - unit-05-bit-string-flicking
+  - unit-06-wdtpd-looping
+  - unit-07-lisp
+  - unit-08-boolean-algebra
+  - unit-09-data-structures
+  - unit-10-wdtpd-arrays
+  - unit-11-fsas-regular-expressions
+  - unit-12-graph-theory
+  - unit-13-digital-electronics
+  - unit-14-wdtpd-strings
+  - unit-15-assembly-language
+complete: true

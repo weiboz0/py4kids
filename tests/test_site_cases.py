@@ -255,7 +255,7 @@ def test_rule_1_and_unreachable_excuses(book):
     nine.cases = nine.cases[:9]
     data = {"complete": True, "exercises": {1: {"given": ["score"], "cases": nine.cases}},
             "try-its": {}}
-    assert any("needs exactly 10" in f for f in parse_cases(data, "x")[1])
+    assert any("needs 10 to 1000" in f for f in parse_cases(data, "x")[1])
     short = copy.deepcopy(entry)
     short.cases = [{"score": s} for s in (95, 85, 90, 91, 92, 93, 94, 96, 81, 82)]
     missed = entry_rule_findings(item, short)

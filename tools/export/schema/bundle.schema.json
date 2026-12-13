@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "py4kids/bundle/3.1.0",
+ "$id": "py4kids/bundle/3.2.0",
  "title": "py4kids site content bundle",
  "description": "A file of a site bundle (design 012 D3; plan 101): book.json or an entry file. Validate one kind with $defs/book_file or $defs/entry_file.",
  "oneOf": [
@@ -740,12 +740,12 @@
   },
   "case": {
    "type": "object",
-   "description": "One of an item's 10 test cases (design 015 D3; schema 2.2.0): the inputs of its form and the hash of the reference observation, never an expected text. Exactly one form: `given` (given-values), `expr` with an optional `setup` (expression), or `stdin`.",
+   "description": "One of an item's test cases, at least 10 (design 015 D3; schema 2.2.0; schema 3.2.0 lifts the exact count, plan acsl-cases-002): the inputs of its form and the hash of the reference observation, never an expected text. Exactly one form: `given` (given-values), `expr` with an optional `setup` (expression), or `stdin`.",
    "properties": {
     "n": {
      "type": "integer",
      "minimum": 1,
-     "maximum": 10
+     "maximum": 1000
     },
     "given": {
      "type": "object",
@@ -1016,8 +1016,8 @@
       "$ref": "#/$defs/case"
      },
      "minItems": 10,
-     "maxItems": 10,
-     "description": "The item's 10 test cases (design 015 D1-D3; schema 2.2.0). When present they are the item's check; `check` stays as the export-time guard."
+     "maxItems": 1000,
+     "description": "The item's test cases, at least 10 (schema 3.2.0; plan acsl-cases-002) (design 015 D1-D3; schema 2.2.0). When present they are the item's check; `check` stays as the export-time guard."
     },
     "block": {
      "$ref": "#/$defs/key",
@@ -1315,7 +1315,7 @@
        ]
       }
      },
-     "description": "A stdin-cases item (schema 3.1.0) carries its ten cases, each in the stdin form, and no givens."
+     "description": "A stdin-cases item (schema 3.1.0) carries its cases (at least ten), each in the stdin form, and no givens."
     },
     {
      "if": {
@@ -1494,7 +1494,7 @@
    "description": "book.json: the book manifest.",
    "properties": {
     "schema_version": {
-     "const": "3.1.0"
+     "const": "3.2.0"
     },
     "book": {
      "type": "object",
@@ -1751,7 +1751,7 @@
    "description": "entries/<entry-id>.json: one unit, checkpoint or project.",
    "properties": {
     "schema_version": {
-     "const": "3.1.0"
+     "const": "3.2.0"
     },
     "entry": {
      "type": "object",
@@ -2026,7 +2026,7 @@
   },
   "check_stdin_cases": {
    "type": "object",
-   "description": "A converted contest program (schema 3.1.0; plan acsl-cases-001): a unit listed in the book's fixture-cases.yaml, judged on its ten fixture cases as design 015 hashed cases. The cases are the item's top-level `cases` (stdin form); no expected output, fixture file or file path ships, so the check holds only how the output is compared and the case budget.",
+   "description": "A converted contest program (schema 3.1.0; plan acsl-cases-001): a unit listed in the book's fixture-cases.yaml, judged on its fixture cases (at least ten; schema 3.2.0) as design 015 hashed cases. The cases are the item's top-level `cases` (stdin form); no expected output, fixture file or file path ships, so the check holds only how the output is compared and the case budget.",
    "properties": {
     "kind": {
      "const": "stdin-cases"

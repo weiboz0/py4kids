@@ -556,7 +556,7 @@ def lesson_solutions_policy_findings(unit_dir: Path, tryits) -> list[str]:
 
     - **assert floor:** each case-backed Try-it's solution cell has a top-level non-vacuous assert
       (a `stdin-case` cell is exempt: it never runs in the notebook, and the case machinery checks
-      it on all 10 stdin cases); a `self-check` Try-it's has none;
+      it on all its stdin cases); a `self-check` Try-it's has none;
     - **`stdin-case`:** a solution cell may read `input()` only when tagged `stdin-case` and only
       when `cases.yaml` declares the stdin form for its Try-it; the tag means nothing elsewhere;
     - no GUI import (a turtle Try-it installs the stub and runs its asset), no

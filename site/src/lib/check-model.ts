@@ -256,11 +256,14 @@ export function answerUnlocked(item: { gated: boolean; kind: CheckKind; unlock?:
 // ---------------------------------------------------------------------------------------------
 // Test cases (plan cases-001; design 015 D2-D3)
 
-/** An item's number of cases; a Check event with fewer case results was stopped and never scores. */
-export const CASE_COUNT = 10;
+/**
+ * The fewest cases a case item has: ten is a minimum, not an exact count (plan acsl-cases-002).
+ * A Check event with fewer case results than its item's count was stopped and never scores.
+ */
+export const MIN_CASES = 10;
 
-/** A Check's case results are a full run (not stopped): exactly `CASE_COUNT` of them (Phase D scores only these). */
-export const isFullCaseRun = (cases: { n: number }[]): boolean => cases.length === CASE_COUNT;
+/** A Check's case results are a full run (not stopped): all `total` of its item's cases (only these are scored). */
+export const isFullCaseRun = (cases: { n: number }[], total: number): boolean => cases.length === total && total >= MIN_CASES;
 
 /**
  * A multi-case Check's outcome over all `total` cases: `pass` only when every case ran and passed,
@@ -384,7 +387,7 @@ export function caseRowText(c: ClientTestCase, pass: boolean, reply: CaseReply):
   return obs.observed ? `${printed}; ${c.observe ?? 'the value'} was ${obs.canonical ?? '(nothing)'}` : printed;
 }
 
-/** The verdict of a multi-case Check: "7/10 cases passed (70%)." */
+/** The verdict of a multi-case Check over its item's cases: "7/10 cases passed (70%)." */
 export function casesVerdictText(passed: number, total: number): string {
   if (total === 0) return 'Nothing was checked.';
   const percent = Math.round((100 * passed) / total);

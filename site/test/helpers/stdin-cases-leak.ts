@@ -50,7 +50,9 @@ export function stdinCasesLeakFindings(dist: string, books: LoadedBook[]): strin
     }
     if (projection.kind !== 'cases') out.push(`${r.item.key}: projection kind ${String(projection.kind)}`);
     const cases = Array.isArray(projection.cases) ? (projection.cases as Record<string, unknown>[]) : [];
-    if (cases.length !== 10) out.push(`${r.item.key}: ${cases.length} cases`);
+    // Ten is a minimum (plan acsl-cases-002): the projection carries exactly the bundle item's cases.
+    const own = r.item.cases?.length ?? 0;
+    if (cases.length !== own || cases.length < 10) out.push(`${r.item.key}: ${cases.length} cases (the item has ${own})`);
     for (const c of cases) {
       for (const key of Object.keys(c)) {
         if (!(CASE_KEYS as readonly string[]).includes(key)) out.push(`${r.item.key}: case ${String(c.n)} field ${key}`);

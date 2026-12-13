@@ -23,7 +23,8 @@ Each entry has exactly one form:
 - **expression** (neither `given` nor `stdin`): each case is `{expr}` or `{setup, expr}`;
 - **stdin** (`stdin: true`): each case is a list of input lines (strings, one line each).
 
-Every entry has exactly 10 distinct cases. `files:` (relative path to text) is allowed on every
+Every entry has at least 10 distinct cases (`MIN_CASES`; ten is a minimum, plan acsl-cases-002),
+at most `MAX_CASES` (the runner's bound). `files:` (relative path to text) is allowed on every
 form, `observe:` (an expression) on given-values and stdin entries, and `unreachable:` (each
 `{line, reason}`) on every form.
 
@@ -39,11 +40,11 @@ reads `input()` or draws with turtle becomes case-checked by its stdin or `obser
 the site then uses in place of the self-check). Each entry is run on the reference solution (`tools.export.answers.case_runs`) and must
 pass the eight rules of design 015 D3:
 
-1. exactly 10 distinct cases (the loader);
-2. the transformed solution runs clean, and the same on two runs, on all 10;
+1. at least 10 distinct cases (the loader);
+2. the transformed solution runs clean, and the same on two runs, on all of them;
 3. every declared given is read in the task region;
-4. the 10 observations are not all identical;
-5. coverage: the 10 runs together execute every executable line (`co_lines`, traced with
+4. the observations are not all identical;
+5. coverage: the runs together execute every executable line (`co_lines`, traced with
    `sys.settrace`) of the measured region (the task region of a given-values or stdin entry; the
    function and method bodies of an expression entry), less the `unreachable:` lines;
 6. the declared givens are the first assignments of the solution's leading run, in the starter's
@@ -65,17 +66,18 @@ complete: false                              # true: every unit must be listed
 
 The list, never a pair count, decides everything: a listed unit's program exercises (a judged
 `assets/ex<N>.py` item) are design 015 ten-case items whose cases are the judge's fixture pairs
-`assets/ex<N>/1..10.in|.out` (`fixture_entry`: a stdin entry built from the `.in` files, run on
+`assets/ex<N>/1..N.in|.out`, N >= 10 (`fixture_entry`: a stdin entry built from the `.in` files, run on
 the solver file itself, verbatim), exported as the `stdin-cases` check kind (schema 3.1.0).
 Unlisted units and every checkpoint keep the judge contract and the `fixtures` export. A
 `cases.yaml` in a `judge` + `test_cases` book fails (fixture rule 7). `cases-check` applies the
 nine fixture case rules (`fixture_rule_findings`, `stdin_tag_findings`):
 
-1. exactly the 10 pairs `1..10.in|.out`, the inputs distinct as line lists;
+1. the pairs `1..N.in|.out` with no gap, N the highest number among the folder's `.in`/`.out`
+   files and at least 10 (a stray file beyond a gap fails), the inputs distinct as line lists;
 2. `case_runs` on the solver is clean and stable on both seeded runs, and each run's stdout
    matches its `.out` under the judge's `outputs_match(line_exact=True)`;
-3. the 10 expected observations (the `lines` normal form) are not all identical;
-4. coverage: the 10 runs execute every executable line of the solver file (`co_lines`, traced
+3. the expected observations (the `lines` normal form) are not all identical;
+4. coverage: the runs execute every executable line of the solver file (`co_lines`, traced
    under the solver's own filename), less the `unreachable:` lines of
    `assets/ex<N>/unreachable.yaml` (each `{line, reason}`);
 5. `1.in` and `1.out` equal the statement's `### Sample Input` and `### Sample Output` fences
@@ -120,7 +122,10 @@ from typing import Any
 import yaml
 
 CASES_FILE = "cases.yaml"
-CASE_COUNT = 10
+# Ten cases is a minimum, not an exact count (plan acsl-cases-002, the author's 2026-12-12 direction);
+# MAX_CASES is the runner request schema's `case.n` bound (runner/schema/request.schema.json).
+MIN_CASES = 10
+MAX_CASES = 1000
 FORMS = ("given-values", "expression", "stdin")
 TOP_KEYS = {"complete", "exercises", "try-its", "try-its-complete"}
 # D4's single-check Try-its (the complete list): concept -> its check kind.
@@ -273,8 +278,8 @@ def _check_cases(scope: str, form: str, given: list[str], cases: object) -> list
     findings: list[str] = []
     if not isinstance(cases, list):
         return [_fail(scope, "`cases` must be a list")]
-    if len(cases) != CASE_COUNT:
-        findings.append(_fail(scope, f"has {len(cases)} cases, needs exactly {CASE_COUNT}"))
+    if not MIN_CASES <= len(cases) <= MAX_CASES:
+        findings.append(_fail(scope, f"has {len(cases)} cases, needs {MIN_CASES} to {MAX_CASES}"))
     for n, case in enumerate(cases, start=1):
         where = f"{scope} case {n}"
         if form == "given-values":
@@ -628,7 +633,7 @@ def entry_rule_findings(item, entry: CaseEntry, runs=None, root: Path | None = N
                                          f"{run.status}: {run.detail}"))
     if any(run.status != "ok" for run in runs):
         return findings
-    # Rule 4: the 10 results are not all identical.
+    # Rule 4: the results are not all identical.
     fmt = answers.case_format({})  # identity of results ignores the item's case folding
     observations = {answers.case_observation(run, fmt) for run in runs}
     if len(runs) > 1 and len(observations) == 1:
@@ -810,7 +815,8 @@ def fixture_entry(item, scope: str | None = None) -> tuple[CaseEntry | None, lis
     """The stdin entry built from a program exercise's judge fixtures (rules 1 and 8 are its
     shape findings), or `(None, [])` when the item is not a program exercise.
 
-    The cases are the `1..10.in` files' lines; the run program is the solver file, verbatim."""
+    The cases are the `1..N.in` files' lines (N >= 10, the highest number among the files); the
+    run program is the solver file, verbatim."""
     solver = program_solver(item)
     if solver is None:
         return None, []
@@ -820,14 +826,17 @@ def fixture_entry(item, scope: str | None = None) -> tuple[CaseEntry | None, lis
     findings: list[str] = []
     ins = {p.stem: p for p in folder.glob("*.in")} if folder.is_dir() else {}
     outs = {p.stem: p for p in folder.glob("*.out")} if folder.is_dir() else {}
-    wanted = [str(n) for n in range(1, CASE_COUNT + 1)]
-    if set(ins) != set(wanted) or set(outs) != set(wanted):
+    numbers = [int(name) for name in set(ins) | set(outs) if name.isdigit()]
+    top = max(numbers, default=0)
+    wanted = [str(n) for n in range(1, min(top, MAX_CASES) + 1)]
+    if (set(ins) != set(wanted) or set(outs) != set(wanted)
+            or not MIN_CASES <= top <= MAX_CASES):
         found = sorted(set(ins) | set(outs), key=lambda name: (not name.isdigit(),
                                                                int(name) if name.isdigit() else 0,
                                                                name))
-        findings.append(_fail(scope, f"fixture rule 1: needs exactly the {CASE_COUNT} pairs "
-                                     f"1..{CASE_COUNT}.in|.out in assets/{stem}/; found "
-                                     f"{', '.join(found) or 'none'}"))
+        findings.append(_fail(scope, f"fixture rule 1: needs the pairs 1..N.in|.out with no gap, "
+                                     f"N from {MIN_CASES} to {MAX_CASES}, in assets/{stem}/; "
+                                     f"found {', '.join(found) or 'none'}"))
     cases: list[list[str]] = []
     inputs: list[Path] = []
     outputs: list[Path] = []
@@ -890,7 +899,7 @@ def fixture_rule_findings(root: Path, item, entry: CaseEntry, runs=None) -> list
         compile(solver_text, fixture.filename, "exec")
     except SyntaxError as error:
         return [_fail(scope, f"the solver {fixture.filename} does not parse: {error.msg}")]
-    # Rule 6 (size): every case fits the book's fixture budget, so all 10 run in the browser.
+    # Rule 6 (size): every case fits the book's fixture budget, so every case runs in the browser.
     budget = site_config(root, item.book).fixture_budget_kb * 1024 if item.book else None
     for n, (inp, outp) in enumerate(zip(fixture.inputs, fixture.outputs, strict=True), start=1):
         if budget is not None and inp.stat().st_size + outp.stat().st_size > budget:
@@ -911,7 +920,7 @@ def fixture_rule_findings(root: Path, item, entry: CaseEntry, runs=None) -> list
                                          f"does not match {outp.name}"))
     if any(run.status != "ok" for run in runs):
         return findings
-    # Rule 3: the 10 expected observations are not all identical.
+    # Rule 3: the expected observations are not all identical.
     observations = {_case_norm.lines_text(run.stdout) for run in runs}
     if len(runs) > 1 and len(observations) == 1:
         findings.append(_fail(scope, "fixture rule 3: all the cases give the same output"))
