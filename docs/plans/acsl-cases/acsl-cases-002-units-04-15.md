@@ -178,6 +178,13 @@ Round-1 findings about trims ([codex] 2, [opus] 1) are resolved by the author's 
   1. `[FIXED]` The DOM tests conflated an item's score with the unit's done rule → the pager and contents show `91%` at 10/11; the done rule is tested on the unit at 8/11 and 9/11.
   2. `[FIXED]` The other-book dist comparison → the bundle content hash is normalised first.
 
+### Round 4 (9e6bb7c2, v5) — CONSENSUS
+
+- [codex] gpt-6.2-sol: **APPROVE**. Both round-3 findings closed; no new blockers.
+- [opus] Opus 5.5: APPROVE WITH NITS at round 3 (v4); v5 changes only its two nits and [codex]'s two round-3 findings.
+
+**Plan gate closed:** [codex] APPROVE, [opus] APPROVE WITH NITS; no open blockers.
+
 ## Content Review
 
 ## Post-Execution Report
