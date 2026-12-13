@@ -193,13 +193,17 @@ def test_sample_input_forms():
 
 
 def test_real_sample_after_prose():
-    """ACSL unit 15 Exercise 17's Sample Input fence follows prose; a pair matches it."""
+    """ACSL unit 15 Exercise 17's Sample Input fence follows prose, and its case 1 is that sample
+    (the unit is converted to stdin cases since plan acsl-cases-002, with 11 cases)."""
+    from tools.cases import fixture_entry, load_case_norm
+
     entry = ROOT / "acsl/units/unit-15-assembly-language"
     item = next(i for i in entry_content(ROOT, "acsl", entry, "unit").items if i.number == 17)
-    assert answers.sample_input(item.statement_source) is not None
-    check = answers.check_data(ROOT, "acsl", item, "fixtures")
-    assert sum(case["sample"] for case in check["cases"]) == 1
-    assert check["match"] == "line"
+    sample = answers.sample_input(item.statement_source)
+    assert sample is not None
+    cases, shape = fixture_entry(item)
+    assert shape == [] and len(cases.cases) == 11
+    assert cases.cases[0] == load_case_norm().stdin_lines(sample)
 
 
 # --- answer formats --------------------------------------------------------------------------

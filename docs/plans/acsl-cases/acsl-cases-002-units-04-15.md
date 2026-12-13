@@ -188,3 +188,72 @@ Round-1 findings about trims ([codex] 2, [opus] 1) are resolved by the author's 
 ## Content Review
 
 ## Post-Execution Report
+
+**Shipped: ten cases became a minimum, and every ACSL unit is converted** (`fixture-cases.yaml` `complete: true`).
+
+### Part 1: ten cases is a minimum (Phase 0, `e680eaf0`)
+
+- `tools/cases.py`: `MIN_CASES = 10`, `MAX_CASES = 1000` (the runner's `case.n` bound). A `cases.yaml` entry needs 10 to 1000 cases. Fixture rule 1 takes N as the highest fixture number and needs `1..N` with no gap, N from 10 to 1000; before this plan `fixture_entry` read only `1..10` and silently ignored `11.in`+.
+- Schema **3.1.0 → 3.2.0**: an item's `cases` is 10..1000 (`minItems: 10`, `maxItems: 1000`, matching the 1000 cap of both authoring paths rather than dropping the bound) and `case.n` goes up to 1000. Every version constant, literal, demo bundle and assertion follows; `CACHE_VERSION` 7. The revision golden gains a 3.2.0 set (3.1.0's items plus an 11-case item), computed by an independent Python implementation that first reproduces the 3.1.0 set exactly; no existing revision changes.
+- Site: `isFullCaseRun(cases, total)`; `itemProgress` scores passes/N over the item's own count and never scores a run with a different count. The count reaches the scorers through `mastery.json` (`ProjectedItem.cases`), the practice page (`data-cases`) and the Try-it contents links; a missing count scores as 10, as before. The `stdin-cases` "How this is checked" line names the item's count.
+- Tests: pytest (an 11-case `cases.yaml` entry parses; 9 cases fail; fixture rule 1 with 11 pairs passes, with 9, a gap or a stray `.out` fails; the schema takes 11 cases and refuses 9); vitest 623 (an 11-case item scores 10/11 = 91% and 11/11 = 1, a stopped 10-of-11 run scores nothing, 8/11 leaves the unit in progress and 9/11 makes it done, `data-cases` parsing and the fallback, the 3.2.0 revision golden); Playwright (`acsl-cases.spec.ts`: 68 items with their own counts, N/N for every reference solver, the 13-case item's verdict, rows, `data-cases` and jump-list glyph, every fixture URL including 11–13 is 404; `checks.spec.ts` pins the line-exact fixtures test to a checkpoint and derives the answer-gating verdict from N).
+
+### Part 2: units 04–15 (Phase A, B)
+
+- **166 new inputs** in 44 exercises; outputs written by the reference solvers (`fixture-outputs`); the three larger exercises keep all their cases (unit-07 ex4: 13, unit-09 ex21: 12, unit-15 ex17: 11). No existing case was changed or narrowed.
+- 47 exercises retagged `check-stdin-cases`; units 04–15 listed; `complete: true`; book-wide `cases-check` and `judge-check` PASS.
+- **`unreachable.yaml`** (5): unit-07 ex14 (`show` never receives an empty list: it only prints results of `cons`), and unit-12 ex17, ex18, ex23, ex26 (`spot` is only asked for letters the statements make vertices).
+- **Independent check of every expected output:** a separate Opus session, given only the 47 statements, wrote blind solutions (all match their samples and the statements' prose examples). Run on all 476 cases, they agree with every `.out` under the judge's line rule: **0 disagreements**. No erratum.
+- Timing cache re-measured: every ACSL item, checkpoints included, keeps `cpu_ms` 100 (budget 1 s per case); the slowest reference solver measures 91 ms per case. The checkpoints' budgets are unchanged (1000 ms before and after).
+- Teacher notes: each converted unit says its program exercises now have at least ten test cases and earlier passes show as "passed an earlier version".
+
+| Exercise | Cases | New inputs cover |
+|---|---|---|
+| u04 ex16 | 7→10 | the value floor −1000000; a 39-token, 20-deep stack; a negative base to the power 5, divided |
+| u04 ex17 | 7→10 | a negative base to the 5th (−100000); a 39-token right-nested chain; an exponent of 0 inside a sum |
+| u04 ex21 | 9→10 | ten letters (the maximum), some unused, giving a non-whole result |
+| u04 ex23 | 5→10 | a number division; a left-nested chain; 59 tokens (the size edge) with all five operators; every operator once; multi-digit numbers |
+| u05 ex13 | 4→10 | a 1-bit board; every command kind with `RCIRC` by the length; a shift by length−1 on 30 bits; 20 commands; a shift by exactly the length; `LCIRC-100` on 7 bits |
+| u05 ex14 | 6→10 | three `NOT`s on one bit; ten operators with shifts by the length and more; `RSHIFT-29` on 30 bits; circulates that cancel |
+| u05 ex19 | 8→10 | ten `NOT`s on 12 bits (one answer); a `NOT` under a shift (two answers) |
+| u05 ex21 | 6→10 | ten 1-bit strings over all three binary operators; `NOT` of a shift by more than the length; `RCIRC-31` on 30 bits; left-to-right `XOR` with `AND` first |
+| u06 ex7 | 5→10 | 7, 1000 (the upper edge), 4 (a power of two), 3, 999 |
+| u06 ex11 | 5→10 | n > m with m = 1; n = 1 with m = 1000; 2 9; 50 999; n = m |
+| u06 ex17 | 6→10 | the smallest n with m = 1; 10 6; 199 997 (prime m); 150 12 |
+| u07 ex4 | 13 | none: it keeps all 13 (author, 2026-12-12) |
+| u07 ex13 | 4→10 | 20 atoms (the size edge) mixing words and numbers; repeated atoms; a number first; 11 numbers; 20 letters; two atoms |
+| u07 ex14 | 3→10 | X equal to L's only atom; 20 atoms; a word X; repeated numbers; mixed atoms; a one-atom list; a 12-number list |
+| u07 ex20 | 7→10 | `CADDR` on 20 numbers; `CDDR` leaving one atom; `CADR` on the shortest list |
+| u08 ex18 | 7→10 | the XOR column; 15 of 16 four-variable rows; one middle row of three variables |
+| u08 ex19 | 8→10 | eight terms (the size edge) with repeats and a contradiction; a two-literal term |
+| u08 ex25 | 8→10 | 40 literals (the size edge) over every operator; `XNOR` against `*` and `+` precedence |
+| u08 ex27 | 8→10 | first difference at the last quadruple; two 40-literal expressions; `XNOR` vs `~A XOR B` (equivalent) |
+| u09 ex7 | 7→10 | 100 commands (the size edge) on a queue; a single `POP` on an empty stack; words and numbers on a queue |
+| u09 ex8 | 6→10 | 30 letters (the size edge, a chain then repeats); a balanced tree; two letters; a zigzag |
+| u09 ex16 | 5→10 | two letters; a balanced tree; 30 letters; all-equal letters; three letters |
+| u09 ex17 | 6→10 | 50 numbers (the size edge) on a max-heap; descending through 0 on a min-heap; −1000 and 1000; all equal |
+| u09 ex21 | 12 | none: it keeps all 12 |
+| u10 ex8 | 6→10 | 100 values (the size edge); alternating ±1000; a tie for the leader; two values |
+| u10 ex14 | 6→10 | a 20 × 20 grid (the size edge); one middle value; 2 × 5 (no middle); 3 × 2 with negatives |
+| u10 ex17 | 6→10 | 30 0; 30 30; 10 3; 20 19 |
+| u11 ex4 | 5→10 | ten states with digits in their names, 30-symbol strings and an unused symbol; three final states including the initial; a single transition; digit symbols; 20 states × 5 symbols = 100 transitions with 20 strings |
+| u11 ex12 | 6→10 | a 20-character pattern of `?`s; backtracking over `a*a*a*b` up to 20 letters; `z+y*`; an exact two-letter pattern |
+| u11 ex17 | 5→10 | a 29-character pattern with every item kind; `.` alone; `[^a]*`; letter and digit classes with `+`; `x.*y` |
+| u12 ex17 | 6→10 | 10 vertices and 27 edges; a directed two-cycle; a directed edge from the last letter; an undirected graph with an isolated vertex |
+| u12 ex18 | 5→10 | 10 vertices, 25 edges; a one-edge graph; a vertex back to itself through two edges; a triangle with a two-cycle; 10 vertices back to a vertex |
+| u12 ex23 | 7→10 | a cheap long path beating a direct 99; all weights 99 on a cycle; no path between two components |
+| u12 ex26 | 5→10 | a two-cycle; one 8-cycle; no cycle; a dense 8-vertex graph with 22 edges; three two-cycles in a path |
+| u13 ex10 | 4→10 | 100 lines (the size edge) over all eight gates; `BUFFER 1`; two `NOT`s; the full `NAND`, `XNOR` tables; mixed |
+| u13 ex11 | 6→10 | 20 gates (the size edge) on four inputs; an output using only the last input; every gate type once; one input |
+| u13 ex12 | 6→10 | 20 gates; only D used; `XNOR` of two inputs; an always-true four-input circuit |
+| u13 ex18 | 6→10 | 20 gates wanting 1; a one-input circuit wanting 0; all 16 tuples; none of 16 |
+| u13 ex22 | 6→10 | a difference only at (1,1,1,1); two identical 20-gate netlists; a difference at the first tuple; one input |
+| u14 ex8 | 7→10 | 50 letters (the size edge); 49 vowels and one consonant; vowels at both ends |
+| u14 ex13 | 8→10 | 50 letters with the longest run last; a three-way tie (the first wins) |
+| u14 ex17 | 9→10 | 80 characters (the size edge) of single letters and spaces, a palindrome |
+| u15 ex4 | 8→10 | 100 −100; −7 3 (a negative `A`) |
+| u15 ex10 | 8→10 | −999999 (the lower edge); −10 (the loop stops after a zero digit) |
+| u15 ex11 | 6→10 | 20 instructions (the size edge) through ±; −999999 (the lower edge); runs of spaces and `MULT =0`; exact negative divisions |
+| u15 ex16 | 7→10 | 871 (the longest chain under 1000); 3; 512 (only halving) |
+| u15 ex17 | 11 | none: it keeps all 11 |
+
