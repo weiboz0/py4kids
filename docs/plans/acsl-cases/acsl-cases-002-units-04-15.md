@@ -201,6 +201,13 @@ Round-1 findings about trims ([codex] 2, [opus] 1) are resolved by the author's 
   4. `[WONTFIX]` `isFullCaseRun` is used only by tests: `mastery-score.ts` is kept dependency-free (it imports nothing from `check-model.ts`, as its module comment requires), so it states the same rule inline; `scores.test.ts` keeps the two minimums equal.
 
 
+### Review 2 (ad72b341) — CONSENSUS
+
+- [codex] gpt-6.1-terra: **APPROVE**. Both review-1 findings closed (the replaced counts keep their remainders mod 5; `toc.ts` calls the tested `tryitLinkScore`); no new blocking problem in the delta.
+- [opus] Opus 5.5: APPROVE WITH NITS at review 1; its nits are folded (ad72b341).
+
+**Content gate closed:** [codex] APPROVE, [opus] APPROVE WITH NITS; no `[OPEN]` items.
+
 ## Post-Execution Report
 
 **Shipped: ten cases became a minimum, and every ACSL unit is converted** (`fixture-cases.yaml` `complete: true`).
