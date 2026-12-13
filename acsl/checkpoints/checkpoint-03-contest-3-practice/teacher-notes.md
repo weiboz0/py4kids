@@ -22,6 +22,8 @@ ACSL's Junior, Intermediate and Senior short-answer tests are each 6 questions i
 - **Programming: one session (about 60 minutes)** for Q9, on the Junior, Intermediate and Senior paths only.
 - Review the next lesson, starting from the questions most students missed.
 
+**Website:** The program question now has at least ten test cases on the website, scored as a percentage; earlier website passes on it show as 'passed an earlier version'. Each short-answer question now counts toward the concepts it tests in the mastery map.
+
 ## Common mistakes
 
 - Q1: keeping the term `A * ~B`, which the other two terms already cover, or writing the terms out of the book's canonical order.
