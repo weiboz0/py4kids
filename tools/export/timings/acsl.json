@@ -178,14 +178,14 @@
   "acsl/unit-05-bit-string-flicking/exercises/e-026": {
    "cases": 10,
    "cpu_ms": 100,
-   "fingerprint": "sha256:1d4a5bc949c8f204f82acbf0f1eb54f40daa39cc1267c786042c87c21673e113",
-   "measured_ms": 16
+   "fingerprint": "sha256:58438505c1a226380a9d21ca416dc0aa8824bf5f97d83e60b0c52d60c2ff711c",
+   "measured_ms": 15
   },
   "acsl/unit-05-bit-string-flicking/exercises/e-028": {
    "cases": 10,
    "cpu_ms": 100,
-   "fingerprint": "sha256:e2da8e430d250a5d6d9370dc295afc2617e7a6cd63bf7699ce2b7222f2b5c6d2",
-   "measured_ms": 15
+   "fingerprint": "sha256:25603443342726008987aceaf95abff4b755e90875cc00932ef2edec18850042",
+   "measured_ms": 16
   },
   "acsl/unit-05-bit-string-flicking/exercises/e-038": {
    "cases": 10,
