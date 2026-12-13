@@ -228,6 +228,20 @@ Round-1 findings about trims ([codex] 2, [opus] 1) are resolved by the author's 
 - Timing cache re-measured: every ACSL item, checkpoints included, keeps `cpu_ms` 100 (budget 1 s per case); the slowest reference solver measures 91 ms per case. The checkpoints' budgets are unchanged (1000 ms before and after).
 - Teacher notes: each converted unit says its program exercises now have at least ten test cases and earlier passes show as "passed an earlier version".
 
+### Verification (Phase C)
+
+- **`scripts/ci-local.sh --all-books`** on `2e6c13fa` (5 h 7 min, the machine shared and loaded): steps 1–5 green (registry and lint; 3023 unit tests passed, 2 skipped; the routed aio suite; notebook execution; curriculum checks including the fail-closed aio overlap scan; PDFs and editions). Step 6 failed on three Playwright tests:
+  - two were this plan's own e2e bug (the larger exercises were looked up by `…/exercises/ex4`, but item keys are ids), fixed in `338a94f3`;
+  - one was `runner.spec.ts`'s SharedArrayBuffer hang test, which fell back to the restart path under a load average of about 18. The branch does not touch the runner; the same test passed 2 of 3 times when re-run alone, and passed in the re-run below.
+
+  The only change after `2e6c13fa` is the e2e spec file, so steps 1–5 stand. **Steps 6 and 7 were re-run verbatim** (`scripts/ci-local.sh`'s own commands) on `338a94f3`: vitest 691, runner 33, Playwright 282 passed (9 skipped), the offline site 25, its hooks 10, the browser solver shards 5, `pre-merge-guard`: OK — **green**. A first unrelated run on `2e6c13fa`'s predecessor failed in step 2 on two stale timing fingerprints (the corrected unit-05 inputs), fixed in `2e6c13fa`.
+- **Revisions** (merge base `a6c2b4ca` vs the head's bundles, revisions computed by the independent Python implementation): of ACSL's 359 items, exactly the **47 converted items** of units 04–15 change revision; the other 312 (units 00–03, the checkpoints, every short answer) keep theirs.
+- **Other books:** python-projects, python-concepts and usaco-bronze bundles are byte-identical once the schema version and `release.content_hash` are normalised. aio-ml and aio-dl differ only in three lesson outputs that print wall-clock timings (`0.0605 seconds`, `speedup ~44x`, `'seconds': 5.29`), which differ between any two exports; nothing else differs. ACSL's bundle shrinks from 717 to 97 files: converted items ship no fixture files.
+- **Browser budget:** every one of the 47 independent blind solutions (written from the statements alone, plain brute force where the limits allow) was run through the practice page's Check on the built site, under the shipped per-case budget (`cpu_ms` 100, 1 s per case): **47/47 scored N/N** (12/12, 13/13 and 11/11 on the larger items). A Check took 19.6–27.6 s for its 10–13 cases, about 2 s per case, uniformly: each case runs in a fresh worker, so this is the worker's start, not the solutions' work. The slowest reference solver measures 91 ms per case in CPython.
+- **Attribution (Phase B.3):** the units 04–15 rows of `companions/acsl-cases-001-attribution.md` hold: `tests/test_acsl_short_answer_concepts.py` passes on the converted notebooks; no row changed.
+- `site/e2e/solvers.spec.ts` measures CPU time locally for `stdin-cases` items (001's behaviour); 47 more solvers take that path, and its shards passed.
+- ACSL `cases-check`, `judge-check`, `teaching-check` (14 `WARN:`, as reviewed in 001), `site-check` (359/359 classified: answer 287, fixtures 4, stdin-cases 68) and `build-pdf` pass.
+
 | Exercise | Cases | New inputs cover |
 |---|---|---|
 | u04 ex16 | 7→10 | the value floor −1000000; a 39-token, 20-deep stack; a negative base to the power 5, divided |
