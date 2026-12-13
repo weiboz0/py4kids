@@ -30,6 +30,8 @@ Budget: three lessons of 60–90 minutes in the Contest 4 window.
 
 **60-minute cut:** keep Lesson 1 in full (it holds the trap) and Lesson 2's loops; set Lesson 3 as reading plus Exercises 10–11.
 
+**Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - Reading `S[n:]` as Python does ("from position n to the end") instead of ACSL's "the last n characters".

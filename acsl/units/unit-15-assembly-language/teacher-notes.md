@@ -34,6 +34,8 @@ Budget: three lessons of 60–90 minutes in the Contest 4 window.
 
 **60-minute cut:** keep the opcodes, `DIV` and one loop; set the interpreter as reading and Exercise 17 as a take-home project.
 
+**Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - Treating the first word of `LOAD B` as a label.

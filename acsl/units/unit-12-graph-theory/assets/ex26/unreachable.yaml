@@ -1,0 +1,5 @@
+unreachable:
+  - line: return -1
+    reason: >-
+      spot is only asked for the letters of the edges, and the statement makes
+      every one of them a vertex on the vertex line, so the search always finds it.

@@ -38,6 +38,8 @@ Budget: three lessons of 60â€“90 minutes, early in the Contest 4 window (Mar 1 â
 
 **60-minute cut:** keep paths, cycles, traversability and the adjacency matrix with `M^2`; set trees, forests and the Python lesson as reading plus Exercises 12 and 15.
 
+**Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
+
 ## Common mistakes
 
 - **Counting cycles by the wrong rule.** ACSL's two sources disagree:

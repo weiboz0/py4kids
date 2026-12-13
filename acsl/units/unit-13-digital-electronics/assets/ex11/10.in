@@ -1,0 +1,5 @@
+2
+INPUTS A
+p = NOT(A)
+out = NAND(p, A)
+0

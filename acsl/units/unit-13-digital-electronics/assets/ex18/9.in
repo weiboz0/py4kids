@@ -1,0 +1,5 @@
+2
+INPUTS A B C D
+p = NOT(A)
+out = OR(p, A)
+1

@@ -19,4 +19,8 @@ converted:
   - unit-09-data-structures
   - unit-10-wdtpd-arrays
   - unit-11-fsas-regular-expressions
-complete: false
+  - unit-12-graph-theory
+  - unit-13-digital-electronics
+  - unit-14-wdtpd-strings
+  - unit-15-assembly-language
+complete: true
