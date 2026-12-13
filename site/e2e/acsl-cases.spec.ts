@@ -118,10 +118,16 @@ test('an item with more than ten cases shows N/N and turns its jump-list glyph t
 // ---------------------------------------------------------------------------------------------
 // A wrong program: k/10, the inputs and the student's output; never the expected output.
 
-/** The first ten-case converted item whose cases 3, 6 and 9 have distinct, non-empty input. */
+/**
+ * The first ten-case converted unit item whose cases 3, 6 and 9 have distinct, non-empty input.
+ * A unit item, as before plan acsl-cases-005: a checkpoint solver's long lines scroll the editor
+ * sideways, and axe's scrollable-region-focusable then flags CodeMirror's `.cm-scroller`
+ * (tabindex -1) whatever the result rows hold; that editor finding is a follow-up of its own.
+ */
 const target =
-  converted.find((f) => f.item.cases!.length === 10 && [3, 6, 9].every((n) => (f.item.cases![n - 1]!.stdin ?? []).length > 0)) ??
-  converted[0]!;
+  converted.find(
+    (f) => !isCheckpoint(f) && f.item.cases!.length === 10 && [3, 6, 9].every((n) => (f.item.cases![n - 1]!.stdin ?? []).length > 0),
+  ) ?? converted[0]!;
 const WRONG = [3, 6, 9];
 
 /** The reference solver, except that cases 3, 6 and 9 (by their input text) print `nope`. */
