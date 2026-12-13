@@ -50,7 +50,7 @@ All existing `.in` files are canonical under rule 8, and no exercise has duplica
 Every place that assumes exactly ten, and its change:
 - **`tools/cases.py`:** `CASE_COUNT` becomes the minimum (`MIN_CASES = 10`). The `cases.yaml` count rule ("needs exactly 10") becomes "at least 10". Fixture rule 1 becomes: N is the highest number among the folder's `.in`/`.out` files; the pairs must be exactly `1..N` with no gap, each `.in` with its `.out`, and N ≥ 10. A stray file beyond a gap fails rule 1 instead of being ignored (today `fixture_entry` builds `wanted` as `1..10` and silently skips `11.in`+). The other fixture rules already run per case.
 - **Schema** `tools/export/schema/bundle.schema.json`: an item's `cases` keeps `minItems: 10` and drops `maxItems: 10`; the `case` def's `n` maximum rises from 10 to 1000, the runner request schema's existing bound (`runner/schema/request.schema.json`), and both authoring paths (`cases.yaml` and fixtures) enforce the same 1000 cap; the descriptions "One of an item's 10 test cases" and "The item's 10 test cases" say "at least 10". This is a minor step, **3.1.0 → 3.2.0**, migrated everywhere the version is named:
-  `tools/export/__init__.py` `SCHEMA_VERSION`; the schema's own version constants; `site/src/lib/bundle.ts` `SCHEMA_ID`; the `BookFile` and `EntryFile` literals in `site/src/lib/types.ts`; the aio adapter `tools/aio/site_export.py`; the demo and aio-demo test bundles and `site/test/helpers/fake-book.ts`; the current-version assertions (`site/test/tryit-schema.test.ts`, `tests/test_site_schema.py`, `tests/test_site_timing.py`, `tests/test_tryit_export.py`, `tests/test_site_stdin_cases.py`); and the revision golden set following 001's pattern (`golden.json` gains a 3.2.0 set; `items-3.2.0.json`). The runner request envelope stays at its version.
+  `tools/export/__init__.py` `SCHEMA_VERSION`; the schema's own version constants; `site/src/lib/bundle.ts` `SCHEMA_ID`; the `BookFile` and `EntryFile` literals in `site/src/lib/types.ts`; the aio adapter `tools/aio/site_export.py`; the demo and aio-demo test bundles and `site/test/helpers/fake-book.ts`; the current-version assertions (`site/test/tryit-schema.test.ts`, `tests/test_site_schema.py`, `tests/test_site_timing.py`, `tests/test_tryit_export.py`, `tests/test_site_stdin_cases.py`); and the revision golden set following 001's pattern (`golden.json` gains a 3.2.0 set; `items-3.2.0.json`). The runner request envelope stays at its version. The site-check findings cache `CACHE_VERSION` (`tools/export/check.py`) goes 6 → 7 by the repository's convention of one step per schema step, with its pin in `tests/test_site_bundle.py`; `tests/site_consumer.py` and `tests/test_site_bundle.py` are checked for current-version assertions.
   Count-related test assertions follow the new rule: the `CASE_COUNT` imports and `isFullCaseRun` signature (`site/test/cases.test.ts`), and the old "needs exactly 10" error assertions (`tests/test_cases_format.py`, `tests/test_site_cases.py`). Revisions do not include the schema version, so no item revision changes across the step; a test shows it.
 - **Site:**
   - `site/src/lib/check-model.ts`: `CASE_COUNT` → `MIN_CASES`; `isFullCaseRun(cases, total)` compares with the item's own case count. `casesOutcome` and `casesVerdictText` already take `total`.
@@ -62,11 +62,11 @@ Every place that assumes exactly ten, and its change:
   - **Comments and docstrings** that state the exact count, swept to "at least 10" / "all its cases": `tools/cases.py` (module docstring and `fixture_entry`), `tools/notebooks.py`, `tools/export/answers.py` (docstrings and the reason strings "its 10 cases"), `site/src/lib/types.ts` (`Case.n`, the `cases` field), `site/src/lib/pager.ts`, `site/src/lib/progress.ts`, `site/src/lib/mastery-score.ts` (module doc), `site/src/lib/check-model.ts` (the verdict example), `site/src/scripts/practice.ts`.
 - **Tests:**
   - pytest: an 11-case `cases.yaml` entry and an 11-pair fixture exercise pass; a 9-case one fails; a gap (`1..9, 11`) fails rule 1.
-  - vitest: an 11-case item scores 11/11 = 1, 9/11 below the 80% rule, 10/11 ≥ 0.8 counts as done; a stopped 10-of-11 run is never scored; the "How this is checked" line says 11; `scores.test.ts`'s `SCORED_CASES === CASE_COUNT` pin is replaced by these.
+  - vitest: an 11-case item scores passes/11 (11/11 = 1); the unit's done rule (every core item ≥ 0.8, `mastery-score.ts`) is tested separately: a unit whose only core item is at 8/11 (0.73) is not done, at 9/11 (0.82) it is; a stopped 10-of-11 run is never scored; the "How this is checked" line says 11; `scores.test.ts`'s `SCORED_CASES === CASE_COUNT` pin is replaced by these.
   - Schema: an item with 11 cases (`n` up to 11) validates; one with 9 does not.
-  - vitest: the pager status and the Try-it contents glyph for an 11-case item through the `data-cases` path: 10/11 shows 91% and counts as done (≥ 0.8), 11/11 is full, a stopped 10-of-11 run earns no score; a missing `data-cases` scores as 10, and existing python-concepts Try-its keep their scores.
+  - vitest: the pager status and the Try-it contents glyph for an 11-case item through the `data-cases` path: 10/11 shows `91%` in the pager and `best 91%` in the Try-it contents, 11/11 is full, a stopped 10-of-11 run earns no score; a missing `data-cases` scores as 10, and existing python-concepts Try-its keep their scores.
   - Playwright: an ACSL exercise with more than 10 cases shows "k/N cases passed" with its own N, and its jump-list glyph shows done after N/N.
-- **Other books' site output:** bundles of every other book, including `aio-ml` and `aio-dl` (whose adapter emits the same version), stay byte-identical once normalised; `mastery.json` and practice HTML gain only the new case-count field/attribute, and the report shows the dist diff for one other book is exactly that.
+- **Other books' site output:** bundles of every other book, including `aio-ml` and `aio-dl` (whose adapter emits the same version), stay byte-identical once normalised; `mastery.json` and practice HTML gain only the new case-count field/attribute, and the report shows the dist diff for one other book is exactly that, after normalising the bundle content hash (the schema bump changes `release.content_hash`, which practice pages embed in their report links).
 
 ## Global constraints
 
@@ -168,6 +168,15 @@ Round-1 findings about trims ([codex] 2, [opus] 1) are resolved by the author's 
   6. `[FIXED]` The comment and docstring sweep, listed file by file.
   7. `[FIXED]` Fixture rule 1 derives N from the highest file number; a stray file beyond a gap fails.
   - (8–10: the revision reasoning confirmed; the other-books dist diff is documented as exactly the new field.)
+
+### Round 3 (3866a008, v4)
+
+- [opus] Opus 5.5: **APPROVE WITH NITS**. All seven round-2 findings verified resolved against the code. Nits folded in v5:
+  1. `[FIXED]` `CACHE_VERSION` 6 → 7 with its pin.
+  2. `[FIXED]` Check `tests/site_consumer.py` and `tests/test_site_bundle.py` for current-version assertions.
+- [codex] gpt-6.2-sol: **REJECT** (2 Must Fix); all four round-2 findings closed. Folded in v5:
+  1. `[FIXED]` The DOM tests conflated an item's score with the unit's done rule → the pager and contents show `91%` at 10/11; the done rule is tested on the unit at 8/11 and 9/11.
+  2. `[FIXED]` The other-book dist comparison → the bundle content hash is normalised first.
 
 ## Content Review
 
