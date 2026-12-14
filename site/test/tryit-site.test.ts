@@ -238,3 +238,33 @@ describe('C.4 slides: a Try-it is a fresh statement slide', () => {
     expect(JSON.stringify(slide)).not.toContain('textarea');
   });
 });
+
+describe('an answer Try-it (plan acsl-tryit-001): a typed box, no starter, scored 0 or 1', () => {
+  const AKEY = `${BOOK}/${UNIT}/lesson/u01t2`;
+  const answerPanel: Block = { ...panel, key: `${AKEY}#panel`, md: '#### Try it: Base five\n\nWrite 5 in base two.', code: '' };
+  const answer: Item = {
+    ...item(AKEY, ['if-statement']),
+    kind: 'try-it',
+    label: 'Try it: Base five',
+    title: 'Base five',
+    statement_md: 'Write 5 in base two.',
+    starter: '',
+    check: { kind: 'answer', answer_format: { case: 'sensitive', hint: 'a number' }, hash: HASH, turtle: false, confirmed: true } as unknown as Item['check'],
+    block: `${AKEY}#panel`,
+  };
+  const blocks = [...lesson().slice(0, 3), answerPanel, ...lesson().slice(3)];
+  const b = book([exercise, tryit, answer], blocks);
+
+  it('projects a typed answer box with no starter block and no editor', () => {
+    const t = readingView(b, UNIT).tryits.find((x) => x.key === AKEY)!;
+    expect(t.scoring).toBe('check');
+    expect(t.item).toMatchObject({ checkKind: 'answer', typed: true, editor: false, starter: null, starterCode: '', formatHint: 'a number', cases: null, answerHref: null });
+  });
+
+  it('counts toward its concept, is never core and stays off the practice page', () => {
+    expect(projectedItem(answer).core).toBe(false);
+    expect(masteryProjection(b).items[AKEY]).toMatchObject({ core: false, scoring: 'check', concepts: ['if-statement'] });
+    expect(unitStrip(b, UNIT)[0]!.items).toEqual([exercise.key, KEY, AKEY]);
+    expect(practiceView(b, UNIT).items.map((i) => i.key)).toEqual([exercise.key]);
+  });
+});

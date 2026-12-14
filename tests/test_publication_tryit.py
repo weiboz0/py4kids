@@ -365,3 +365,70 @@ def test_theme_styles_the_try_it_box_and_its_solution():
     # Distinct from the old "Try it yourself" panel: its own frame and a thick left rule.
     box = re.search(r'\\newtcolorbox\{pubtryitbox\}\{[^\n]*\n[^\n]*', tex)[0]
     assert 'borderline west' in box and 'green' not in box
+
+
+# --- an `answer` Try-it (plan acsl-tryit-001 Part 1.4) -----------------------------------------
+
+ANSWER_LINE = '**Your answer:** _(write your answer here)_'
+ANSWER_REASONING = 'Five is four plus one. ANSWER_REASONING_SENTINEL'
+ANSWER_VERIFY = 'value = 4 + 1  # VERIFY_SENTINEL\nassert str(bin(value)[2:]) == "101"\n'
+
+
+def add_answer_tryit(root) -> None:
+    """After the three Try-its, a short-answer Try-it: the question, the short-answer line as its
+    starter; its solution heading holds the reasoning and the answer, then its verify cell."""
+    unit = _unit(root)
+    lesson = nbformat.read(unit / 'lesson.ipynb', as_version=4)
+    recap = lesson.cells.pop()
+    lesson.cells += [
+        md('#### Try it: Base five\n\nWrite the number 5 in base two.', id='tryit_base',
+           metadata={'tags': ['try-it'], 'answer_format': {'case': 'sensitive', 'hint': 'a number'}}),
+        md(ANSWER_LINE, id='start_base'),
+        recap,
+    ]
+    nbformat.write(lesson, unit / 'lesson.ipynb')
+    solutions = nbformat.read(unit / 'lesson-solutions.ipynb', as_version=4)
+    solutions.cells += [
+        md(f'#### Try it: Base five\n\n{ANSWER_REASONING}\n\n**Answer:** `101`',
+           metadata={'tryit': 'tryit_base'}),
+        code(ANSWER_VERIFY, metadata={'tags': ['verify']}),
+    ]
+    nbformat.write(solutions, unit / 'lesson-solutions.ipynb')
+
+
+@pytest.mark.parametrize('edition', ['student', 'student-print', 'teacher'])
+def test_an_answer_try_it_prints_its_line_as_prose_and_its_reasoning_only_for_teachers(tryit_book,
+                                                                                       edition):
+    add_answer_tryit(tryit_book)
+    body, inventory, _, _ = render_chapter(_unit(tryit_book), 'unit', edition,
+                                           publish_audit.publication_config(tryit_book, 'contest'))
+    boxes = _boxes(body.split('## Exercises', 1)[0])
+    assert len(boxes) == 4
+    box = boxes[3]
+    assert '**Try it: Base five**' in box and 'Write the number 5 in base two.' in box
+    # The short-answer line prints as prose, never as a code block.
+    assert ANSWER_LINE in box and '```' not in box
+    # The verify cell never prints; the reasoning and the answer only in the Teacher's Edition.
+    assert 'VERIFY_SENTINEL' not in body and 'assert str(bin' not in body
+    if edition == 'teacher':
+        assert box.count('::: {.tryitsolution}') == 1
+        assert 'ANSWER_REASONING_SENTINEL' in box and '**Answer:** `101`' in box
+        assert '#### Try it' not in box
+    else:
+        assert 'ANSWER_REASONING_SENTINEL' not in body and '`101`' not in body
+    records = [(r['id'], r['kind']) for r in inventory if 'base' in r['id']]
+    expected = [('tryit:tryit_base', 'try-it'), ('start_base', 'try-it starter')]
+    if edition == 'teacher':
+        expected.append(('tryit-solution:tryit_base', 'try-it solution'))
+    assert records == expected
+    assert publish_audit.tryit_findings('unit-01-fixture', body, inventory, _unit(tryit_book),
+                                        edition) == []
+
+
+def test_publish_audit_passes_with_an_answer_try_it(contest, tmp_path):  # noqa: F811
+    add_tryits(contest)
+    before = _audit_failures(contest)
+    add_answer_tryit(contest)
+    # The audit's `try-it starter` inventory kind accepts the short-answer line; the leak guard and
+    # the solution boxes account for it.
+    assert _audit_failures(contest) == before
