@@ -523,8 +523,7 @@ def test_a_verify_cells_concepts_are_not_credited(book):
 def test_an_answer_try_its_solution_group_is_its_heading_and_verify_cell(book):
     item = _tryit(book.root, ANSWER_ID)
     assert answers.answer_line(item) == "101"
-    assert answers.tryit_kind(item, book.root, BOOK) == ("answer", "declared `check: answer` in "
-                                                                   "cases.yaml")
+    assert answers.tryit_kind(item, book.root, BOOK) == ("answer", "declared `check: answer` in cases.yaml")
 
 
 # --- completeness ---------------------------------------------------------------------------------
@@ -547,5 +546,5 @@ def test_try_its_complete_fails_with_one_try_it_missing(book, tmp_path):
     _edit_nb(root, "lesson-solutions.ipynb", drop_solution)
     _edit_cases(root, lambda d: d["try-its"].pop(ECHO_ID))
     found = cases_findings(root, BOOK, UNIT)
-    assert found == [f"FAIL: {UNIT}: the book flag try_its_complete is set but introduced concept "
-                     "variable has no Try-it"], found
+    assert found == [(f"FAIL: {UNIT}: the book flag try_its_complete is set but introduced concept "
+                      "variable has no Try-it")], found
