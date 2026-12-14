@@ -229,9 +229,39 @@ def write_timings(root: Path, cpu_ms: int = 100) -> None:
     write(cache_path(root, BOOK), json.dumps(data, sort_keys=True, indent=1) + "\n")
 
 
-def write_opt_in(root: Path, converted: list[str], complete: bool = False) -> None:
+def write_opt_in(root: Path, converted: list[str], complete: bool = False,
+                 checkpoints: list[str] | None = None) -> None:
+    data: dict = {"converted": converted, "complete": complete}
+    if checkpoints is not None:
+        data["checkpoints"] = checkpoints  # plan acsl-cases-005
     write(Path(root) / BOOK / "curriculum" / "fixture-cases.yaml",
-          yaml.safe_dump({"converted": converted, "complete": complete}, sort_keys=False))
+          yaml.safe_dump(data, sort_keys=False))
+
+
+# Plan acsl-cases-005: checkpoint 01's program question grown to ten pairs (1.in is its sample).
+Q3_MORE_INPUTS = ["0\n", "1\n", "7\n", "10\n", "-4\n", "100\n", "33\n", "999\n"]
+
+
+def convert_checkpoint(root: Path) -> None:
+    """List checkpoint-01-demo, grow its q3 to ten pairs and tag it check-stdin-cases."""
+    from tools.cases import write_fixture_outputs
+
+    root = Path(root)
+    entry = root / BOOK / "checkpoints" / "checkpoint-01-demo"
+    for n, text in enumerate(Q3_MORE_INPUTS, start=3):
+        write(entry / "assets" / "q3" / f"{n}.in", text)
+    write_fixture_outputs(root, BOOK, "checkpoint-01-demo")
+    path = entry / "checkpoint.ipynb"
+    import nbformat
+
+    notebook = nbformat.read(path, as_version=4)
+    for cell in notebook.cells:
+        if cell.get("id") == "c1c04":
+            cell.metadata["tags"] = [t for t in cell.metadata.get("tags", [])
+                                     if not t.startswith("check-")] + ["check-stdin-cases"]
+    nbformat.write(notebook, path)
+    write_opt_in(root, ["unit-05-stdin"], checkpoints=["checkpoint-01-demo"])
+    write_timings(root)
 
 
 def build_stdin_cases_root(root: Path, bad: bool = False) -> Path:

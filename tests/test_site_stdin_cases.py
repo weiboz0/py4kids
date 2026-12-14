@@ -506,14 +506,15 @@ def test_rule_9_the_list_is_authoritative(book, tmp_path):
     _tag(root, root / BOOK / "checkpoints" / "checkpoint-01-demo" / "checkpoint.ipynb", "c1c04",
          ["check-stdin-cases"])
     found = [f for f in cases_findings(root, BOOK) if "fixture rule 9" in f]
-    assert any(f"{UNIT}: Exercise 1: fixture rule 9: a program exercise of a unit in "
+    assert any(f"{UNIT}: Exercise 1: fixture rule 9: a program item of a unit in "
                "fixture-cases.yaml is classified fixtures" in f for f in found), found
     assert any("unit-01-demo: Exercise 1: fixture rule 9: check-stdin-cases, but its unit is "
                "not in fixture-cases.yaml" in f for f in found), found
     assert any(f"{UNIT}: Exercise 3: fixture rule 9: check-stdin-cases, but it is not a program "
-               "exercise" in f for f in found), found
-    assert any("checkpoint-01-demo: Question 3: fixture rule 9: check-stdin-cases, but a "
-               "checkpoint keeps check-fixtures" in f for f in found), found
+               "exercise or question" in f for f in found), found
+    # An unlisted checkpoint's program question (plan acsl-cases-005: listing converts it).
+    assert any("checkpoint-01-demo: Question 3: fixture rule 9: check-stdin-cases, but its "
+               "checkpoint is not in fixture-cases.yaml" in f for f in found), found
     assert len(found) == 4
     # The export refuses both directions too.
     item = entry_items(root, BOOK, units / UNIT, "unit")[0]
@@ -834,8 +835,8 @@ def test_a_stdin_cases_check_outside_the_list_fails(book, tmp_path):
     root = _copy(book, tmp_path)
     stdin_book.write_opt_in(root, [])
     found = _fails(root, book.bundle)
-    assert any(f"{SUM}: ships a stdin-cases check, but it is not a program exercise of a unit "
-               "in fixture-cases.yaml" in f for f in found), found
+    assert any(f"{SUM}: ships a stdin-cases check, but it is not a program item of a unit or "
+               "checkpoint in fixture-cases.yaml" in f for f in found), found
 
 
 def test_a_converted_item_shipping_fixtures_fails(book, copy_bundle):
@@ -845,7 +846,7 @@ def test_a_converted_item_shipping_fixtures_fails(book, copy_bundle):
                          "cpu_ms": 100, "turtle": False, "confirmed": True}
     _edit(copy_bundle, SUM, to_fixtures)
     found = _fails(book.root, copy_bundle)
-    assert any(f"{SUM}: a converted program exercise ships a fixtures check" in f for f in found)
+    assert any(f"{SUM}: a converted program item ships a fixtures check" in f for f in found)
 
 
 # --- short-answer concepts (Global constraints; Phase A.4's rule) -------------------------------
@@ -906,6 +907,10 @@ def _mutations(text: str) -> list[str]:
         index = next(i for i, ch in enumerate(text) if not ch.isspace())
         out.append(text[:index] + ("X" if text[index] != "X" else "Y") + text[index + 1:])
         out.append(" " + text)
+    # Plan acsl-cases-005: every multi-token line split into one token per line (the judge's
+    # line rule fails it; the retired ACSL fixtures browser test proved this on a real item).
+    if any(len(line.split()) > 1 for line in lines):
+        out.append("\n".join(token for line in lines for token in (line.split() or [""])))
     return out
 
 
@@ -1052,3 +1057,175 @@ def test_schema_takes_more_than_ten_cases_and_not_fewer(book):
     nine["cases"] = nine["cases"][:9]
     entry["items"] = [nine if i["key"] == SUM else i for i in entry["items"]]
     assert schema_findings(f"entries/{UNIT}.json", entry, "entry_file")
+
+
+# --- checkpoint program questions (plan acsl-cases-005) -----------------------------------------
+
+CP = "checkpoint-01-demo"
+Q3 = f"{BOOK}/{CP}/checkpoint/c1c04"
+
+
+@pytest.fixture(scope="module")
+def cpbook(tmp_path_factory):
+    """The stdin book with checkpoint-01-demo's program question converted (ten pairs)."""
+    answers.clear_caches()
+    base = tmp_path_factory.mktemp("cpstdin")
+    root = stdin_book.build_stdin_cases_root(base / "root")
+    stdin_book.convert_checkpoint(root)
+    answers.clear_caches()
+    export_book(root, BOOK, base / "bundle")
+    return Book(root, base / "bundle")
+
+
+def _cp_item(root: Path):
+    entry = root / BOOK / "checkpoints" / CP
+    return next(i for i in entry_items(root, BOOK, entry, "checkpoint") if i.number == 3)
+
+
+@pytest.mark.parametrize(("checkpoints", "complete", "message"), [
+    (["checkpoint-99-none"], False, "checkpoint-99-none is not a checkpoint of the book"),
+    ([CP, CP], False, f"{CP} is listed twice"),
+    ("all", False, "`checkpoints` must be a list of checkpoint ids"),
+    ([], True, f"complete: true but {CP} is not listed"),
+])
+def test_checkpoint_opt_in_validity(book, tmp_path, checkpoints, complete, message):
+    root = _copy(book, tmp_path)
+    units = [u.name for u in (root / BOOK / "units").iterdir() if u.is_dir()]
+    stdin_book.write_opt_in(root, units if complete else [UNIT], complete, checkpoints)
+    _parsed, findings = load_fixture_cases(root, BOOK)
+    assert any(message in f for f in findings), findings
+
+
+def test_a_missing_checkpoints_key_keeps_the_units_only_meaning(book, tmp_path):
+    root = _copy(book, tmp_path)
+    units = [u.name for u in (root / BOOK / "units").iterdir() if u.is_dir()]
+    stdin_book.write_opt_in(root, units, True)  # complete: true, no checkpoints key
+    parsed, findings = load_fixture_cases(root, BOOK)
+    assert findings == [] and parsed.checkpoints is None
+
+
+def test_a_listed_checkpoint_needs_a_program_question(book, tmp_path):
+    root = _copy(book, tmp_path)
+    (root / BOOK / "checkpoints" / CP / "assets" / "q3.py").unlink()
+    stdin_book.write_opt_in(root, [UNIT], checkpoints=[CP])
+    _parsed, findings = load_fixture_cases(root, BOOK)
+    assert any(f"{CP} has no program question to convert" in f for f in findings), findings
+
+
+def test_a_converted_checkpoint_question_exports_stdin_cases(cpbook):
+    question = cpbook.exported(Q3, CP)
+    assert question["check"]["kind"] == "stdin-cases"
+    assert len(question["cases"]) == 10
+    files = {p.relative_to(cpbook.bundle).as_posix() for p in cpbook.bundle.rglob("*") if p.is_file()}
+    assert not any(path.startswith(f"files/{CP}/fixtures/") for path in files)
+    assert not [f for f in cases_findings(cpbook.root, BOOK) if f.startswith("FAIL:")]
+    assert not [f for f in cases_findings(cpbook.root, BOOK, CP) if f.startswith("FAIL:")]
+    assert _fails(cpbook.root, cpbook.bundle) == []
+
+
+@pytest.mark.parametrize("change", ["sample", "nine"])
+def test_cases_check_runs_the_fixture_rules_on_a_checkpoint(cpbook, tmp_path, change):
+    root = _copy(cpbook, tmp_path)
+    folder = root / BOOK / "checkpoints" / CP / "assets" / "q3"
+    if change == "sample":  # case 1 no longer the statement's sample (rule 5)
+        (folder / "1.in").write_text("4\n")
+        (folder / "1.out").write_text("12\n")
+        needle = "rule 5"
+    else:  # nine pairs (rule 1)
+        (folder / "10.in").unlink()
+        (folder / "10.out").unlink()
+        needle = "fixture rule 1"
+    for found in (cases_findings(root, BOOK, CP), cases_findings(root, BOOK)):
+        assert any(f"{CP} question 3" in f and needle in f for f in found), found
+
+
+def test_fixture_outputs_writes_a_checkpoint_questions_out(cpbook, tmp_path):
+    root = _copy(cpbook, tmp_path)
+    (root / BOOK / "checkpoints" / CP / "assets" / "q3" / "10.out").unlink()
+    assert write_fixture_outputs(root, BOOK, CP) == [f"wrote: {CP}/assets/q3/10.out"]
+    assert (root / BOOK / "checkpoints" / CP / "assets" / "q3" / "10.out").read_text() == "2997\n"
+
+
+def test_rule_9_on_a_checkpoint(cpbook, book, tmp_path):
+    # Listed, but still tagged check-fixtures.
+    root = _copy(cpbook, tmp_path / "a")
+    _tag(root, root / BOOK / "checkpoints" / CP / "checkpoint.ipynb", "c1c04", ["check-fixtures"])
+    found = [f for f in cases_findings(root, BOOK, CP) if "fixture rule 9" in f]
+    assert any("a program item of a checkpoint in fixture-cases.yaml is classified fixtures" in f
+               for f in found), found
+    # Unlisted, but tagged check-stdin-cases.
+    root = _copy(book, tmp_path / "b")
+    _tag(root, root / BOOK / "checkpoints" / CP / "checkpoint.ipynb", "c1c04", ["check-stdin-cases"])
+    found = [f for f in cases_findings(root, BOOK) if "fixture rule 9" in f]
+    assert any("its checkpoint is not in fixture-cases.yaml" in f for f in found), found
+
+
+def test_the_answer_model_rederives_a_checkpoint_questions_cases(cpbook, tmp_path):
+    bundle = tmp_path / "bundle"
+    shutil.copytree(cpbook.bundle, bundle)
+    _edit(bundle, Q3, lambda item: item["cases"][4].update(hash="sha256:" + "0" * 64), CP)
+    found = _fails(cpbook.root, bundle)
+    assert any(Q3 in f and "case 5" in f for f in found), found
+
+
+def test_a_shipped_checkpoint_fixture_fails_check_8(cpbook, tmp_path):
+    bundle = tmp_path / "bundle"
+    shutil.copytree(cpbook.bundle, bundle)
+    _edit(bundle, Q3, lambda item: item.setdefault("files", []).append(f"files/{CP}/fixtures/q3/1.in"), CP)
+    found = _fails(cpbook.root, bundle)
+    assert any(f"{Q3}: fixture file files/{CP}/fixtures/q3/1.in of a converted item ships" in f
+               for f in found), found
+
+
+def test_authored_checkpoint_concepts_are_taught_before(book, tmp_path):
+    root = _copy(book, tmp_path)
+    write = stdin_book.write
+    write(root / BOOK / "curriculum" / "coverage-map.yaml", yaml.safe_dump({"entries": [
+        {"id": "unit-01-demo", "kind": "unit", "introduces": ["early"]},
+        {"id": CP, "kind": "checkpoint"},
+        {"id": UNIT, "kind": "unit", "introduces": ["late"]},
+    ]}))
+    path = root / BOOK / "checkpoints" / CP / "checkpoint.ipynb"
+    notebook = nbformat.read(path, as_version=4)
+    for cell in notebook.cells:
+        if cell.get("id") == "c1c01":
+            cell.metadata["concepts"] = ["early", "late"]
+    nbformat.write(notebook, path)
+    found = [f for f in cases_findings(root, BOOK) if "taught-before" in f]
+    assert len(found) == 1 and "late is not introduced by a unit before this checkpoint" in found[0], found
+
+
+def test_a_checkpoint_keeps_no_cases_yaml(cpbook, book, tmp_path):
+    """Fixture rule 7 on checkpoints, listed or not, scoped or book-wide (content review 1)."""
+    for source, name in ((cpbook, "listed"), (book, "unlisted")):
+        root = _copy(source, tmp_path / name)
+        stdin_book.write(root / BOOK / "checkpoints" / CP / "cases.yaml", "complete: false\n")
+        for found in (cases_findings(root, BOOK), cases_findings(root, BOOK, CP)):
+            assert any(f"{CP}: fixture rule 7" in f for f in found), (name, found)
+
+
+def test_an_explicit_null_checkpoints_key_is_invalid(book, tmp_path):
+    root = _copy(book, tmp_path)
+    stdin_book.write(root / BOOK / "curriculum" / "fixture-cases.yaml",
+                     "converted: [unit-05-stdin]\ncheckpoints: null\ncomplete: false\n")
+    _parsed, findings = load_fixture_cases(root, BOOK)
+    assert any("`checkpoints` must be a list of checkpoint ids" in f for f in findings), findings
+
+
+def test_taught_before_holds_in_a_book_without_the_judge_flag(book, tmp_path):
+    root = _copy(book, tmp_path)
+    books = root / "books.yaml"
+    books.write_text(books.read_text().replace("  judge: true\n", ""))
+    (root / BOOK / "curriculum" / "fixture-cases.yaml").unlink()
+    stdin_book.write(root / BOOK / "curriculum" / "coverage-map.yaml", yaml.safe_dump({"entries": [
+        {"id": CP, "kind": "checkpoint"},
+        {"id": UNIT, "kind": "unit", "introduces": ["late"]},
+    ]}))
+    path = root / BOOK / "checkpoints" / CP / "checkpoint.ipynb"
+    notebook = nbformat.read(path, as_version=4)
+    for cell in notebook.cells:
+        if cell.get("id") == "c1c01":
+            cell.metadata["concepts"] = ["late"]
+    nbformat.write(notebook, path)
+    found = [f for f in cases_findings(root, BOOK) if "taught-before" in f]
+    assert found and "late is not introduced by a unit before this checkpoint" in found[0], found

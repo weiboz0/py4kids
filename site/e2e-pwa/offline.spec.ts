@@ -99,13 +99,19 @@ async function checkOffline(page: Page, kind: string, found: Found): Promise<str
       return verdict;
     }
     case 'stdin-cases': {
-      // A converted contest program (plan acsl-cases-001): its reference solver, read from the
-      // repository, scores 10/10 offline, each case in a fresh worker.
-      const solver = readFileSync(join(REPO, found.book, 'units', found.entry, 'assets', `ex${found.item.number}.py`), 'utf-8');
+      // A converted contest program (plans acsl-cases-001/005): its reference solver, read from the
+      // repository (exN.py for an exercise, qN.py for a checkpoint question), scores N/N offline,
+      // each case in a fresh worker.
+      const checkpoint = found.entry.startsWith('checkpoint-');
+      const n = found.item.cases!.length;
+      const solver = readFileSync(
+        join(REPO, found.book, checkpoint ? 'checkpoints' : 'units', found.entry, 'assets', `${checkpoint ? 'q' : 'ex'}${found.item.number}.py`),
+        'utf-8',
+      );
       await setCode(page, item, solver);
       const verdict = await check(item);
-      expect(verdict, `${found.item.key}: the reference solver offline`).toBe('10/10 cases passed (100%).');
-      await expect(item.locator('[data-result] .case-list > li')).toHaveCount(10);
+      expect(verdict, `${found.item.key}: the reference solver offline`).toBe(`${n}/${n} cases passed (100%).`);
+      await expect(item.locator('[data-result] .case-list > li')).toHaveCount(n);
       return verdict;
     }
     case 'asserts': {

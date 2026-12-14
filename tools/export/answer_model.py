@@ -836,12 +836,16 @@ class AnswerModel:
             return out
         converted = self.converted_units
         for entry_id, entry_dir in self.entry_dirs.items():
-            if not entry_id.startswith("unit-") or not (
+            if entry_id.startswith("checkpoint-") and entry_dir.name in self.converted_checkpoints:
+                # Plan acsl-cases-005: a converted checkpoint's program question, re-derived too.
+                units = entry_items(self.root, self.book, entry_dir, "checkpoint")
+            elif not entry_id.startswith("unit-") or not (
                     (entry_dir / "cases.yaml").is_file() or entry_dir.name in converted):
                 continue
-            # A Try-it mismatch raises (a check-7 FAIL); the export already refused it.
-            units = [*entry_items(self.root, self.book, entry_dir, "unit"),
-                     *tryit_items(self.root, self.book, entry_dir)]
+            else:
+                # A Try-it mismatch raises (a check-7 FAIL); the export already refused it.
+                units = [*entry_items(self.root, self.book, entry_dir, "unit"),
+                         *tryit_items(self.root, self.book, entry_dir)]
             for item in units:
                 try:
                     entry = answers.case_entry(self.root, self.book, item)
@@ -879,9 +883,19 @@ class AnswerModel:
             return frozenset()
 
     @cached_property
+    def converted_checkpoints(self) -> frozenset[str]:
+        """The opt-in list's checkpoints (plan acsl-cases-005), read like `converted_units`."""
+        from tools.cases import converted_checkpoints
+
+        try:
+            return converted_checkpoints(self.root, self.book)
+        except ValueError:
+            return frozenset()
+
+    @cached_property
     def converted_items(self) -> dict[str, object]:
-        """item key -> the repo item, for every program exercise (`assets/ex<N>.py`) of a unit the
-        opt-in list converts."""
+        """item key -> the repo item, for every program item of a converted entry: a unit's
+        exercise (`assets/ex<N>.py`) or a checkpoint's question (`assets/q<N>.py`)."""
         from tools.cases import program_solver
 
         from .items import entry_items
@@ -889,9 +903,14 @@ class AnswerModel:
         out: dict[str, object] = {}
         for entry_id, entry_dir in self.entry_dirs.items():
             if entry_id.startswith("unit-") and entry_dir.name in self.converted_units:
-                for item in entry_items(self.root, self.book, entry_dir, "unit"):
-                    if program_solver(item) is not None:
-                        out[item.key] = item
+                kind = "unit"
+            elif entry_id.startswith("checkpoint-") and entry_dir.name in self.converted_checkpoints:
+                kind = "checkpoint"
+            else:
+                continue
+            for item in entry_items(self.root, self.book, entry_dir, kind):
+                if program_solver(item) is not None:
+                    out[item.key] = item
         return out
 
     def _stdin_cases_findings(self, bundle: Bundle) -> list[str]:
@@ -909,10 +928,10 @@ class AnswerModel:
             if repo is None:
                 if check.get("kind") == "stdin-cases":
                     out.append(f"FAIL: {key}: ships a stdin-cases check, but it is not a program "
-                               "exercise of a unit in fixture-cases.yaml")
+                               "item of a unit or checkpoint in fixture-cases.yaml")
                 continue
             if check.get("kind") != "stdin-cases":
-                out.append(f"FAIL: {key}: a converted program exercise ships a "
+                out.append(f"FAIL: {key}: a converted program item ships a "
                            f"{check.get('kind')} check, not stdin-cases")
                 continue
             extra = sorted(set(check) - STDIN_CASES_CHECK_KEYS)

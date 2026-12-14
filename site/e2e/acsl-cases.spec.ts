@@ -3,9 +3,10 @@
  * acsl-cases-002): a converted unit's program exercise is a `stdin-cases` item, its judge fixtures
  * (at least ten; schema 3.2.0) shipped as design 015 hashed cases.
  *
- * - every converted item's reference solver (`acsl/units/<u>/assets/ex<N>.py`, read from the
+ * - every converted item's reference solver (a unit's `acsl/units/<u>/assets/ex<N>.py` or, plan
+ *   acsl-cases-005, a checkpoint's `acsl/checkpoints/<c>/assets/q<N>.py`, read from the
  *   repository, never from the site) scores N/N (its own case count) through the practice page's
- *   Check, one test per unit, units 00-15;
+ *   Check, one test per entry, units 00-15 and checkpoints 01-04;
  * - an item with more than ten cases shows "N/N" and its jump-list glyph turns to passed;
  * - a wrong program on a ten-case item shows "k/10" and the percentage, each failed case's input
  *   lines and what the program printed, and no expected output (cases 2-10 never show it);
@@ -25,14 +26,19 @@ import { CASE_KEYS, CASES_CHECK_KEYS, inputLabel } from '../src/lib/check-model'
 import { validateExport } from '../src/lib/progress-io';
 import { itemRevision } from '../src/lib/revision';
 import type { Item } from '../src/lib/types';
-import { allItems, cpython, fixturePairs, REPO, type Found } from './helpers/content';
+import { allItems, cpython, fixturePairs, lookupProgram, REPO, type Found } from './helpers/content';
 import { caseRows, check, open, setCode } from './helpers/practice';
 
 test.describe.configure({ mode: 'parallel' });
 
 const converted = allItems().filter((f) => f.book === 'acsl' && f.item.check.kind === 'stdin-cases');
-const units = [...new Set(converted.map((f) => f.entry))].sort();
-const solverOf = (f: Found) => readFileSync(join(REPO, 'acsl', 'units', f.entry, 'assets', `ex${f.item.number}.py`), 'utf-8');
+const entries = [...new Set(converted.map((f) => f.entry))].sort();
+const isCheckpoint = (f: Found) => f.entry.startsWith('checkpoint-');
+/** A program item's fixture stem: a unit exercise's `ex<N>`, a checkpoint question's `q<N>` (plan acsl-cases-005). */
+const stemOf = (f: Found) => `${isCheckpoint(f) ? 'q' : 'ex'}${f.item.number}`;
+/** A program item's reference solver in the repository. */
+const solverPath = (f: Found) => join(REPO, 'acsl', isCheckpoint(f) ? 'checkpoints' : 'units', f.entry, 'assets', `${stemOf(f)}.py`);
+const solverOf = (f: Found) => readFileSync(solverPath(f), 'utf-8');
 
 /** The exercises with more than ten cases (plan acsl-cases-002: ten is a minimum; none was dropped). */
 const LARGER: Record<string, number> = {
@@ -40,10 +46,18 @@ const LARGER: Record<string, number> = {
   'unit-09-data-structures ex21': 12,
   'unit-15-assembly-language ex17': 11,
 };
-/** An item's unit and exercise number (its fixture folder), as LARGER names them. */
-const exerciseOf = (f: Found) => `${f.entry} ex${f.item.number}`;
+/** An item's entry and fixture folder, as LARGER names them. */
+const exerciseOf = (f: Found) => `${f.entry} ${stemOf(f)}`;
 
-test('every unit 00-15 is converted: 68 stdin-cases items, at least ten stdin cases each', () => {
+test('every unit 00-15 and checkpoint 01-04 is converted: 68 + 4 stdin-cases items, at least ten stdin cases each', () => {
+  const units = entries.filter((e) => e.startsWith('unit-'));
+  expect(entries.filter((e) => e.startsWith('checkpoint-'))).toEqual([
+    'checkpoint-01-contest-1-practice',
+    'checkpoint-02-contest-2-practice',
+    'checkpoint-03-contest-3-practice',
+    'checkpoint-04-contest-4-practice',
+  ]);
+  expect(converted.filter(isCheckpoint)).toHaveLength(4);
   expect(units).toEqual([
     'unit-00-acsl-foundations',
     'unit-01-computer-number-systems',
@@ -62,7 +76,7 @@ test('every unit 00-15 is converted: 68 stdin-cases items, at least ten stdin ca
     'unit-14-wdtpd-strings',
     'unit-15-assembly-language',
   ]);
-  expect(converted).toHaveLength(68);
+  expect(converted.filter((f) => !isCheckpoint(f))).toHaveLength(68);
   for (const f of converted) {
     expect(f.item.cases!.length, exerciseOf(f)).toBe(LARGER[exerciseOf(f)] ?? 10);
     f.item.cases!.forEach((c, i) => expect(c.n, `${f.item.key} case ${i + 1}`).toBe(i + 1));
@@ -73,7 +87,7 @@ test('every unit 00-15 is converted: 68 stdin-cases items, at least ten stdin ca
 // ---------------------------------------------------------------------------------------------
 // Every reference solver scores N/N in the browser (one test per unit, its items in turn).
 
-for (const unit of units) {
+for (const unit of entries) {
   test(`every converted reference solver of ${unit} scores N/N in the browser`, async ({ page }) => {
     const mine = converted.filter((f) => f.entry === unit);
     test.setTimeout(mine.length * 120_000);
@@ -104,10 +118,16 @@ test('an item with more than ten cases shows N/N and turns its jump-list glyph t
 // ---------------------------------------------------------------------------------------------
 // A wrong program: k/10, the inputs and the student's output; never the expected output.
 
-/** The first ten-case converted item whose cases 3, 6 and 9 have distinct, non-empty input. */
+/**
+ * The first ten-case converted unit item whose cases 3, 6 and 9 have distinct, non-empty input.
+ * A unit item, as before plan acsl-cases-005: a checkpoint solver's long lines scroll the editor
+ * sideways, and axe's scrollable-region-focusable then flags CodeMirror's `.cm-scroller`
+ * (tabindex -1) whatever the result rows hold; that editor finding is a follow-up of its own.
+ */
 const target =
-  converted.find((f) => f.item.cases!.length === 10 && [3, 6, 9].every((n) => (f.item.cases![n - 1]!.stdin ?? []).length > 0)) ??
-  converted[0]!;
+  converted.find(
+    (f) => !isCheckpoint(f) && f.item.cases!.length === 10 && [3, 6, 9].every((n) => (f.item.cases![n - 1]!.stdin ?? []).length > 0),
+  ) ?? converted[0]!;
 const WRONG = [3, 6, 9];
 
 /** The reference solver, except that cases 3, 6 and 9 (by their input text) print `nope`. */
@@ -128,7 +148,7 @@ function partlyWrong(f: Found): string {
 function expectedOutputs(f: Found): string[] {
   const script = [
     'import io, json, subprocess, sys',
-    `solver = ${JSON.stringify(join(REPO, 'acsl', 'units', f.entry, 'assets', `ex${f.item.number}.py`))}`,
+    `solver = ${JSON.stringify(solverPath(f))}`,
     `cases = json.loads(${JSON.stringify(JSON.stringify(f.item.cases!.map((c) => `${c.stdin!.join('\n')}\n`)))})`,
     'print(json.dumps([subprocess.run([sys.executable, solver], input=c, capture_output=True, text=True).stdout for c in cases]))',
   ].join('\n');
@@ -167,6 +187,44 @@ test(`a wrong program on ${target.item.key} shows k/10, the failed inputs and it
   }
   await expect(item.locator('.how-checked')).toContainText('line by line');
   await expect(item.locator('[data-run-item]')).toHaveText('Run on the sample');
+});
+
+// ---------------------------------------------------------------------------------------------
+// Checkpoint program questions (plan acsl-cases-005).
+
+const checkpointQ = (entry: string) => converted.find((f) => f.entry === entry)!;
+
+test('a partial Check of a checkpoint question is recorded as k/N and shows its percentage in the jump list', async ({ page }) => {
+  test.setTimeout(180_000);
+  const f = checkpointQ('checkpoint-01-contest-1-practice');
+  const n = f.item.cases!.length;
+  const item = await open(page, f);
+  await expect(item).toHaveAttribute('data-cases', String(n));
+  await setCode(page, item, partlyWrong(f));
+  expect(await check(item, 110_000)).toBe(`${n - WRONG.length}/${n} cases passed (${Math.round((100 * (n - WRONG.length)) / n)}%).`);
+  const status = page.locator(`a[data-jump="${f.anchor}"] [data-jump-status]`);
+  await expect(status).toHaveAttribute('data-state', 'percent');
+});
+
+test('the line rule on a checkpoint question: tokens split one per line fail exactly the cases with a multi-token line', async ({ page }) => {
+  test.setTimeout(240_000);
+  // Checkpoint 02's question prints postfix and prefix lines: a single-operand case has only
+  // one-token lines, every other case has longer ones (the retired ACSL fixtures test's proof).
+  const f = checkpointQ('checkpoint-02-contest-2-practice');
+  const inputs = f.item.cases!.map((c) => `${c.stdin!.join('\n')}\n`);
+  const expected = expectedOutputs(f);
+  const split = (out: string) => `${out.split(/\s+/).filter(Boolean).join('\n')}\n`;
+  const multi = expected.map((out) => out.split('\n').some((line) => line.trim().split(/\s+/).length > 1));
+  expect(multi.some(Boolean) && multi.some((m) => !m)).toBe(true);
+  const item = await open(page, f);
+  await setCode(page, item, lookupProgram(Object.fromEntries(inputs.map((text, i) => [text, split(expected[i]!)]))));
+  await check(item, 200_000);
+  const rows = await caseRows(item);
+  expect(rows).toHaveLength(inputs.length);
+  rows.forEach((row, i) => expect(row.endsWith('— ✓'), `case ${i + 1}: ${row}`).toBe(!multi[i]));
+  // The exact output passes every case.
+  await setCode(page, item, lookupProgram(Object.fromEntries(inputs.map((text, i) => [text, expected[i]!]))));
+  expect(await check(item, 200_000)).toBe(`${inputs.length}/${inputs.length} cases passed (100%).`);
 });
 
 test('Run on the sample runs a converted item on case 1 and says so', async ({ page }) => {
@@ -379,7 +437,7 @@ test('no fixture file of a converted item is served, and its projection carries 
     // Every fixture number of the item, 11-13 included for the larger ones (plan acsl-cases-002).
     for (let n = 1; n <= f.item.cases!.length; n++) {
       for (const part of ['in', 'out']) {
-        const url = `/acsl/files/${f.entry}/fixtures/ex${f.item.number}/${n}.${part}`;
+        const url = `/acsl/files/${f.entry}/fixtures/${stemOf(f)}/${n}.${part}`;
         const response = await page.request.get(url);
         if (response.status() !== 404) problems.push(`${url}: ${response.status()}`);
       }

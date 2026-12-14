@@ -83,8 +83,9 @@ def main(argv=None):
     if (
         arguments.unit
         and arguments.unit.startswith(("checkpoint-", "project-"))
-        and arguments.check in (UNIT_ONLY_CHECKS | {"fill-outputs", "lesson-outputs-check",
-                                                  "fixture-outputs"})
+        and (arguments.check in (UNIT_ONLY_CHECKS | {"fill-outputs", "lesson-outputs-check"})
+             # fixture-outputs takes a unit or (plan acsl-cases-005) a checkpoint id, never a project's
+             or (arguments.check == "fixture-outputs" and arguments.unit.startswith("project-")))
     ):
         kind = arguments.unit.split("-", 1)[0]
         print(
@@ -116,8 +117,8 @@ def main(argv=None):
             return 1
         return 0
     if arguments.check == "fixture-outputs":
-        # Plan acsl-cases-001: write each program exercise's missing fixture `.out` from its
-        # solver; an existing `.out` that differs is refused (FAIL) or, when it differs only in
+        # Plan acsl-cases-001: write each program item's missing fixture `.out` from its
+        # solver (a unit or, plan acsl-cases-005, a checkpoint id selects one entry); an existing `.out` that differs is refused (FAIL) or, when it differs only in
         # what the judge ignores, left (WARN). Fails only on a FAIL: line.
         from tools.cases import write_fixture_outputs
 

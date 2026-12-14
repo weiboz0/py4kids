@@ -20,10 +20,10 @@
    "measured_ms": 65
   },
   "acsl/checkpoint-04-contest-4-practice/checkpoint/2196753b": {
-   "cases": 8,
+   "cases": 10,
    "cpu_ms": 100,
-   "fingerprint": "sha256:94676093744441253b6e41d4e1a6be19bdcf81a2d1277ab483463d4bb2478c8b",
-   "measured_ms": 32
+   "fingerprint": "sha256:cd8de791d9b65e2e579c9e087bbdb09c47671259f1a7e940247ad3268e94fbaf",
+   "measured_ms": 36
   },
   "acsl/unit-00-acsl-foundations/exercises/11f3abc1": {
    "cases": 10,

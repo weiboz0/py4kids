@@ -21,6 +21,8 @@ Run this practice the same way:
 - **Programming: one session (about 60 minutes)** for Q8. Students may test with their own inputs before handing in.
 - Go over the answers in the next lesson. Spend the most time on the questions the class missed most, and trace them together on the board.
 
+**Website:** The program question now has at least ten test cases on the website, scored as a percentage; earlier website passes on it show as 'passed an earlier version'. Each short-answer question now counts toward the concepts it tests in the mastery map.
+
 ## Common mistakes
 
 - Q1: regrouping hex → binary → octal from the left instead of from the right, or dropping a leading zero inside a group.

@@ -2,10 +2,13 @@
 # The per-unit opt-in: each listed unit's program exercises (assets/ex<N>.py) are ten-case items,
 # their judge fixtures assets/ex<N>/1..10.in|.out the cases, exported as the `stdin-cases` check
 # (schema 3.1.0) and held to the nine fixture case rules by cases-check. The list, never a pair
-# count, decides; unlisted units and every checkpoint keep the judge contract and the `fixtures`
+# count, decides; unlisted units and checkpoints keep the judge contract and the `fixtures`
 # export. Valid only in a book with both the `judge` and `test_cases` flags.
-#   converted: unit directory names, e.g. [unit-00-acsl-foundations, ...]
-#   complete:  true (the last conversion plan) requires every unit to be listed.
+#   converted:   unit directory names, e.g. [unit-00-acsl-foundations, ...]
+#   checkpoints: checkpoint directory names whose program question (assets/q<N>.py) converts
+#                (plan acsl-cases-005); a missing key means none.
+#   complete:    true requires every unit listed and, with the checkpoints key, every checkpoint
+#                that has a program question.
 converted:
   - unit-00-acsl-foundations
   - unit-01-computer-number-systems
@@ -23,4 +26,9 @@ converted:
   - unit-13-digital-electronics
   - unit-14-wdtpd-strings
   - unit-15-assembly-language
+checkpoints:
+  - checkpoint-01-contest-1-practice
+  - checkpoint-02-contest-2-practice
+  - checkpoint-03-contest-3-practice
+  - checkpoint-04-contest-4-practice
 complete: true
