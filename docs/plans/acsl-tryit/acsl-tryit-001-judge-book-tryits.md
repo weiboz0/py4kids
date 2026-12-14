@@ -37,50 +37,108 @@ ACSL has no Try-it today, no unit `cases.yaml` (fixture rule 7 forbids one in a 
 
 ## Part 1: the mechanism in a judge book (tooling)
 
-1. **The case store (fixture rule 7, refined).** Today a `judge` + `test_cases` book fails on any `cases.yaml`.
-   Refined: a judge book's **unit** `cases.yaml` may hold only `try-its:` (and `try-its-complete`); an `exercises:` or `complete:` key still fails rule 7 (program exercises' cases stay their fixtures), and a checkpoint `cases.yaml` still fails.
-   The `books.yaml` flag comment, `tools/cases.py`'s docstring and the `fixture-cases.yaml` header say so.
-2. **Program Try-its: the stdin form for any concept in a judge book.** Design 015 D4's exact-stdin rule (`tools/teaching.py`: the concept is `input` iff the Try-it uses the stdin form, and no other Try-it reads stdin) is relaxed in a `judge` book, where reading stdin is the contest format, not a concept: there a Try-it of any concept may use the stdin form (the same recorded extension acsl-cases-001 made for fixture-built exercises).
-   Every other D3 rule holds through `entry_rule_findings` (≥10 distinct cases, clean and stable runs, line coverage, not all identical, case 1 the worked sample), as do the starter rules and ordered closure.
-   In a non-judge book the rule is unchanged (a test).
+1. **One book-aware loader for a judge book's unit `cases.yaml`.** Today `parse_cases` requires `complete:` and `exercises:`, knows no book, and `unit_tryits` drops its findings. Rule 7 is also enforced a second time in `answers.case_entry`, which `items.py` and `answer_model.case_exports` call.
+   - `load_cases`, `unit_cases` and `parse_cases` take the book's judge flag, and every caller passes it: `tryits.unit_tryits`, `cases._unit_findings` / `cases_findings`, `answers.case_entry` and the answer model.
+   - In a `judge` book a **unit** `cases.yaml` may hold only `try-its:` (and `try-its-complete`). `complete:` and `exercises:` must be **absent**, judged by key presence. Either one fails rule 7 there, and so does any checkpoint `cases.yaml`.
+   - `answers.case_entry` raises only for those keys. A judge unit's fixture-backed exercises keep exporting beside its Try-its.
+   - `unit_tryits` propagates the loader's findings instead of dropping them.
+   - `books.yaml`'s flag comment, `tools/cases.py`'s docstring and the `fixture-cases.yaml` header say so.
+2. **Program Try-its: the stdin form for any concept in a judge book, at both gates.** The `input` rule lives in two places, and both are relaxed for a Try-it item of a `judge` book (ACSL's registry has no `input` concept):
+   - `teaching.py`'s exact-stdin rule: there a Try-it of any concept may use the stdin form;
+   - `cases.entry_rule_findings`: a non-fixture stdin entry no longer needs `input` among its concepts.
+
+   This is the same recorded extension acsl-cases-001 made for fixture-built exercises.
+   - The other half of the rule holds: a Try-it that does not use the stdin form never reads stdin.
+   - The python-concepts notebook form holds too: the starter that reads stdin is tagged `no-exec`, and the solution cell is tagged `stdin-case`.
+   - Every other D3 rule holds: at least 10 distinct cases, clean and stable runs, line coverage, not all identical, and case 1 is the worked sample.
+   - A judge book's stdin Try-it is scored under ACSL's line-exact `LINES_FORMAT`, like its program exercises.
+   - **The published sample is checked:** the stdin wrapper skips today's case-1 export guard, so a new guard requires the statement's sample input to equal case 1's stdin and its shown output to equal the reference run. Hidden cases' outputs stay out of the page.
+   - Outside a judge book both rules are unchanged (tests).
 3. **Short-answer Try-its: a new single check `answer`, in a judge book only.**
-   - `cases.yaml`: a `try-its:` entry may declare `check: answer` for any concept **only in a `judge` book**; D4's single-check list (`SINGLE_CHECK_TRYITS`) stays as it is for other books, and `answer` there fails.
-   - **Lesson form:** the `try-it` cell (`#### Try it: <title>`, the question) is followed by the book's short-answer line, a markdown cell `**Your answer:** _(write your answer here)_` (as in `exercises.ipynb`), in place of a code starter. The enumerator accepts a markdown starter only for an `answer` Try-it, and a code starter only for the others.
-   - **Solution form:** in `lesson-solutions.ipynb`, the `#### Try it: <title>` heading cell (metadata `tryit: <id>`) holds the worked reasoning and exactly one `**Answer:** `…`` line, followed by exactly one code cell tagged `verify` that asserts the answer (the book's short-answer solution form; the source policy already exempts `verify` cells).
-   - **Export:** the Try-it item exports `check.kind: answer` with `hash` and `answer_format` derived exactly as for an ACSL short-answer exercise (`answers.canonical_text` → `answer_line` over the heading and solution cells), never shipping the answer text. The answer-model's leak scans cover the Try-it's answer like an exercise's.
-   - **Verification:** the `verify` cell runs and passes in the notebook execution; the judge's short-answer check (`tools/judge.py`, "has no executed 'verify' cell") covers Try-it solutions.
-4. **Rules kept.** Placement (after the concept's marker, before the next marker or band end), ordered closure on the task source (a program Try-it's starter and solution; an `answer` Try-it's verify cell is verification and not task source), the no-solution-in-starter rule (an `answer` starter holds no `**Answer:**`), the one-to-one match, and teacher-edition rendering.
-5. **Completeness.** ACSL gets `try_its_complete: true` in `books.yaml` once all 19 exist (Phase B, last commit), so cases-check requires every introduced concept's Try-it in every unit.
-6. **Site.** The Try-it panel renders its item through `PracticeItem`, which already renders an `answer` item as the practice page's typed box (`Correct.` / not). An `answer` Try-it scores 0 or 1, counts toward its concept, is never core and stays off the practice page and its counts (D4). Verified by vitest (the projection of an `answer` Try-it) and Playwright (below); no site code change is expected, and any found is made in Phase A.
-7. **Editions.** Try-its are boxed in the student edition; the Teacher Edition shows an `answer` Try-it's worked reasoning and answer line (the heading cell), not its `verify` cell. The edition tests cover one of each.
-8. **Tests (pytest, each rule both ways):**
-   - a judge-book unit `cases.yaml` with only `try-its:` passes; with `exercises:` or `complete:` fails rule 7; a checkpoint `cases.yaml` fails;
-   - a stdin-form Try-it of a non-`input` concept passes in a judge book and fails in a non-judge book;
-   - `check: answer` passes in a judge book and fails in a non-judge book; an `answer` Try-it without a markdown answer-line starter, with a code starter, with zero or two `**Answer:**` lines, or without a `verify` cell fails;
-   - a program Try-it with a markdown starter fails;
-   - an `answer` Try-it exports `answer` with its hash and format and leaks no answer text (bundle scan);
-   - `try_its_complete` on the synthetic judge book fails with one Try-it missing and passes when complete.
+   - **`cases.yaml`:** a `try-its:` entry may declare `check: answer` for any concept, but only in a `judge` book. D4's single-check list stays as it is for other books, where `answer` fails.
+   - **Lesson form:** the `try-it` cell (`#### Try it: <title>`, the question) is followed by the book's short-answer line, the markdown cell `**Your answer:** _(write your answer here)_` (exactly that text, as in `exercises.ipynb`), not by a code starter.
+     - `lesson_tryits` accepts a markdown starter only when it is that line, and the entry must be `check: answer`.
+     - A code starter pairs only with the other checks.
+     - `starter_findings` branches: an `answer` starter is not parsed or run, and it must not hold `**Answer:**`.
+   - **Answer format:** authored as `answer_format` metadata on the `try-it` cell (where `answers.answer_format` reads it), matched to the unit's own exercises: case-insensitive hex, aliases, exact whitespace and so on.
+   - **Solution form:** in `lesson-solutions.ipynb`, the `#### Try it: <title>` heading cell (metadata `tryit: <id>`) holds the worked reasoning and exactly one `**Answer:** `…`` line. It is followed by exactly one code cell tagged `verify`.
+   - **The verify cell is bound to the answer:** the judge's short-answer rule (`judge.py`: a non-vacuous top-level assert comparing a computation with the answer literal) is shared and applied to every `answer` Try-it. A verify cell that is missing, vacuous, asserts a different literal, or carries an execution-skipping tag (`no-exec`, `error-demo`) fails.
+   - **The verify cell is not task source:** `TryIt.task_sources()` leaves it out, so neither ordered closure nor the exported concepts (`tryit_items`) see it. `concept_scan`'s separate pass, which today exempts `verify` only in `solutions.ipynb`, exempts it in `lesson-solutions.ipynb` too.
+   - **Export:**
+     - The item exports `check.kind: answer` with `hash` and `answer_format` derived as for an ACSL short-answer exercise. `answer_line` reads the matched solution heading, since `TryIt.item` puts the heading cell in the solution group for `answer`.
+     - The answer text is never shipped, and the leak scans cover it.
+     - The panel's `code` and the item's `starter` are `""` (`lesson.tryit_panel`), so the typed control is the only prompt.
+4. **Editions** (`tools/publish.py`, `tools/publish_audit.py`).
+   - Student edition: `tryit_box` renders an `answer` Try-it's starter as prose, not as a code block, and the edition omits the solution heading and verify cell.
+   - Teacher Edition: `tryit_solutions` renders an `answer` Try-it's heading body (the reasoning and the answer line), never the `verify` cell.
+   - The audit inventory's `try-it starter` kind accepts the answer line.
+   - Edition tests cover one Try-it of each kind.
+5. **Site.**
+   - Scoring needs no change: `scoringOf('answer')` is `check`, so the Try-it scores 0 or 1, counts toward its concept, is never core and stays off the practice page.
+   - Rendering: with an empty `starter`, `entry.ts` shows no "Starter (read-only)" block.
+   - Any site change the tests show is needed is made in Phase A.
+   - Tests: vitest (the projection of an `answer` Try-it; no starter block) and Playwright (Phase C).
+6. **Completeness:** ACSL gets `try_its_complete: true` in `books.yaml` once all 19 exist (Phase B's last commit).
+7. **Tests (pytest, each rule both ways):**
+   - **The case store:** a judge unit `cases.yaml` with only `try-its:` loads with no findings. With `exercises:` or `complete:` it fails rule 7, and a checkpoint `cases.yaml` fails. That unit's fixture-backed program exercise and its short-answer exercise still export beside both Try-it kinds.
+   - **Stdin:** a stdin Try-it of a non-`input` concept passes cases-check, teaching-check and the notebook policy in a judge book, and fails in a non-judge book. A wrong published sample fails.
+   - **The `answer` check:** `check: answer` fails in a non-judge book. An `answer` Try-it with a code starter, a different markdown starter, zero or two `**Answer:**` lines, no verify cell, a vacuous verify cell, a mismatched literal or a `no-exec` verify cell fails. A program Try-it with a markdown starter fails.
+   - **Export and editions:** an `answer` Try-it exports `answer` with its authored format, an empty `starter`, and no answer text anywhere in the bundle. A verify cell's concepts are not credited. Both editions render as above.
+   - **Completeness:** `try_its_complete` fails on the synthetic judge book with one Try-it missing.
+
    The synthetic judge test book (`tests/fixtures/site/stdin_cases_book.py`) gains one program and one `answer` Try-it.
 
 ## Part 2: content (19 Try-its)
 
-- **Authoring:** statements, starters, case sets and answers in one Opus session; solutions (program solvers, worked reasoning, `verify` cells) in a separate fresh Opus session that does not read the first session's outlines (AGENTS.md); teacher notes inline (each unit's teacher notes name its Try-its and where they sit).
-- **Program Try-its (5):** small, original tasks on the concept just taught, sized for a few minutes in class, in the stdin form, with **at least 10** distinct, boundary-aware cases; case 1 is the statement's worked sample; expected outputs come from the solution, never typed.
-- **Short-answer Try-its (14):** original questions in the style of the unit's own short answers and the band they follow, one exact answer each, verified by its `verify` cell; never a copy of an exercise or a past contest question.
-- **Placement:** each in its concept's band, after the teaching and before the band ends; the band's existing cells are not changed.
-- **Independent check:** a third session writes blind solutions (program) and blind answers (short answer) from the statements alone; every disagreement is triaged and an error is fixed in the content (before merge, not an erratum).
+- **Markers move to the teaching section (a content change).** teaching-check ends a lesson-heading marker's window at its first `###` (design 015 D4: a Try-it there "sits in the opening"). Fifteen ACSL markers sit on `## Lesson N` headings, before the teaching, so each moves to the `###` section that teaches the concept, and the Try-it goes at that section's end:
+
+  | Unit | Concept | Marker moves to | Try-it before |
+  |---|---|---|---|
+  | 00 | `input-parse` | `### Several lines` | `### Reading a fixed count` |
+  | 00 | `str-split`, `tuple`, `complete-search` | (already on `###`) | the next `###` |
+  | 01 | `base-conversion` | `### Any base to base 10: expanded notation` | `### Base 10 to base 2` |
+  | 02 | `recursion` | `### The call-table method` | `### Solving the opening problem` |
+  | 03 | `acsl-pseudocode` | `### Real division and the remainder` | `### Powers` |
+  | 03 | `code-tracing` | `### Only the first true branch runs` | `### Separate IFs all get tested` |
+  | 03 | `grid-2d` | (already on `###`) | `### Strings` |
+  | 04 | `postfix-eval` | (already on `###`) | `### Evaluating prefix` |
+  | 05 | `bitwise-ops` | `### AND, OR and XOR` | `### Strings of different lengths` |
+  | 07 | `lisp-eval` | `### The arithmetic functions` | `### Division and exact answers` |
+  | 08 | `boolean-algebra` | `### Truth tables` | `### Ordered pairs …` |
+  | 09 | `acsl-data-structures` | `### Tracing a stack` | `### Tracing a queue` |
+  | 09 | `tree-traversal` | (already on `###`) | `### Traversals in Python` |
+  | 11 | `fsa-regex` | `### Running an FSA by hand` | `### An FSA in Python` |
+  | 12 | `acsl-graph-theory` | `### Degree` | `### Paths and simple paths` |
+  | 13 | `logic-gates` | `### The output for given inputs` | `### Truth tables, tuples and counts` |
+  | 15 | `acsl-assembly` | `### Tracing a program` | `### Assembly in Python` |
+
+  - A marker only anchors the concept in the reading view; no item's revision depends on it.
+  - teaching-check's "first found before its marker" warnings are compared before and after (today 14 `WARN:`), and any new one is justified or the placement is changed.
+  - `input-parse` now follows `str-split`, so its Try-it (read a name line and a numbers line) may split: closure allows the earlier marker.
+- **Authoring** (AGENTS.md): statements, starters, case sets and answers come from one Opus session. Solutions (program solutions, worked reasoning, verify cells) come from a separate fresh Opus session that does not read the first session's outlines. The teacher notes are written inline: each unit's notes name its Try-its and where they sit.
+- **Program Try-its (5):**
+  - small, original tasks on the concept just taught, sized for a few minutes in class;
+  - in the stdin form, using only what is taught up to that point;
+  - **at least 10** distinct, boundary-aware cases, with case 1 the statement's worked sample;
+  - expected outputs come from the solution, never typed.
+- **Short-answer Try-its (14):**
+  - original questions in the style of the unit's own short answers on the section just taught;
+  - one exact answer each, with an authored answer format, verified by its verify cell;
+  - never a copy of an exercise or a past contest question.
+- **Independent check:** a third session writes blind solutions to the program Try-its and blind answers to the short-answer ones, from the statements alone. Every disagreement is triaged, and an error is fixed in the content before merge.
 
 ## Phases
 
 - **Phase A: Part 1 tooling and its tests**, committed and verified before content. ACSL is unchanged by it (no Try-its, no flag), so its checks pass at this commit.
-- **Phase B: Part 2 content**, committed unit by unit (lesson, `lesson-solutions.ipynb`, `cases.yaml`, teacher notes), then `try_its_complete: true` and the browser tests that need ACSL Try-its.
+- **Phase B: Part 2 content**, the marker moves first, then committed unit by unit (lesson, `lesson-solutions.ipynb`, `cases.yaml`, teacher notes), then `try_its_complete: true` and the browser tests that need ACSL Try-its.
 - **Phase C: verification (the named verification phase).**
   - ACSL `cases-check`, `teaching-check`, `judge-check`, `site-check`, the notebook checks (execution, hygiene, source policy), the slide audit, `build-pdf` and the editions (Try-its boxed; Teacher Edition shows solutions).
   - The blind solutions and answers agree with every case output and answer.
   - Revisions (merge base vs head, acsl-cases-002's independent Python implementation): **no existing item's revision changes**; the 19 Try-its are new items.
   - Other books' bundles byte-identical once normalised (aio's wall-clock timing lines excepted).
-  - The mastery projection: each Try-it under its concept, never core, off the practice page.
-  - Playwright: every program Try-it's solution scores N/N in its reading-view panel and a starter-only run does not; every `answer` Try-it accepts its answer and rejects a wrong one; the concept strip and the map move after a pass; no answer text or case output in the page before a Check; axe on one ACSL lesson with Try-its.
+  - The mastery projection: each Try-it under its concept, never core, off the practice page; the moved markers' reading-view anchors are on their new sections.
+  - teaching-check `WARN:` lines before and after the marker moves (no unexplained new one).
+  - Playwright: every program Try-it's solution scores N/N in its reading-view panel and a starter-only run does not; every `answer` Try-it shows a typed box and no starter block, accepts its answer and rejects a wrong one; a program Try-it's page shows its public sample and no hidden case output before a Check; the concept strip and the map move after a pass; no answer text or case output in the page before a Check; axe on one ACSL lesson with Try-its.
   - The negative tests of Part 1.
   - `scripts/ci-local.sh --all-books` solo.
 - **Phase D: content gate, report, PR, `scripts/pre-merge-guard.sh --pr` (main's trusted guard), squash-merge, redeploy** (`build-release.sh pdfs-2026-12-10 --after-ci`, then `deploy-pages.sh runner` **and** `site`, then `e2e:live`).
@@ -95,6 +153,25 @@ Nothing existing changes revision, so no student progress is affected; the lesso
 - New exercises or checkpoint questions; statement rewrites; usaco-bronze Try-its (a separate decision: the book has no teaching markers).
 
 ## Plan Review
+
+### Round 1 (4aa9d326)
+
+- [codex] gpt-6.2-sol: **REJECT** (5 Must Fix, 1 Should Fix). Folded in v2:
+  1. `[FIXED]` The try-its-only `cases.yaml` fails `parse_cases`, and export rejects any judge `cases.yaml` → one book-aware loader, key-presence rule 7, `case_entry` refined, findings propagated (Part 1.1).
+  2. `[FIXED]` `entry_rule_findings` also enforces `input` → relaxed at both gates; `no-exec` starter, `stdin-case` solution (Part 1.2).
+  3. `[FIXED]` Lesson-heading markers leave no placement window → markers move to their teaching `###` sections, unit by unit (Part 2 table).
+  4. `[FIXED]` The verify cell is not bound to the answer → the judge's matching-assert rule is shared; skip tags fail; heading fed to `answer_line`; verify excluded from attribution and concept_scan (Part 1.3).
+  5. `[FIXED]` The markdown starter is treated as code in the editions, export and site → empty `starter`/`code`, editions render prose, audit inventory (Part 1.3–1.5).
+  6. `[FIXED]` The stdin sample is unverified → a sample guard and a Playwright check (Part 1.2, Phase C).
+- [opus] Opus 5.5: **REJECT** (4 Must Fix, 3 Should Fix, 1 Nit), overlapping. Folded in v2:
+  1. `[FIXED]` Placement (as codex 3); remedy (b), the markers move, stated as content.
+  2. `[FIXED]` The loader (as codex 1).
+  3. `[FIXED]` `answers.case_entry` enforces rule 7 too (Part 1.1, plus an export test).
+  4. `[FIXED]` `entry_rule_findings`' `input` rule (as codex 2).
+  5. `[FIXED]` The markdown starter downstream (as codex 5), with `starter_findings` and `tryit_solutions` named.
+  6. `[FIXED]` The verify cell earns concept credit → excluded in `task_sources()`.
+  7. `[FIXED]` The answer format is authored on the `try-it` cell's metadata, with a test.
+  8. `[FIXED]` A mismatched or vacuous verify cell is tested; judge-book stdin Try-its use `LINES_FORMAT`.
 
 ## Content Review
 
