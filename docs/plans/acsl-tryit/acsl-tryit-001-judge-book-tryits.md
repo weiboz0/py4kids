@@ -57,10 +57,12 @@ ACSL has no Try-it today, no unit `cases.yaml` (fixture rule 7 forbids one in a 
      - **One source helper** (`stdin_case_source(root, book, item)`) returns, for a converted fixture item, its solver file and fixture pairs, as today. For a judge-book program Try-it it returns the solution program (the `stdin-case` cell's text) and its `cases.yaml` stdin inputs, with expected outputs from the reference run.
        - `answers.stdin_cases_check`, check 8's `_stdin_cases_findings` membership test (which today FAILs any `stdin-cases` item outside `converted_items`), check 7's re-derivation and `_tie_timings`' item set all go through it.
        - A judge-book Try-it is therefore never "unconverted", and its `cpu_ms` is tied like an exercise's.
+       - Check 8 keeps its shared shape, format and case checks for both sources. Its fixture-path leak scan (`files/<entry>/fixtures/<stem>/`, through `program_solver`) runs only for fixture-backed items. A test exports a mixed bundle, with a converted exercise and a program Try-it in one unit, and passes check 8.
      - **Timing:**
-       - A Try-it's fingerprint is sha256 over the solution program text plus each case's canonical stdin (`stdin_text`, in case order). The cache entry and the timing audit both use it.
+       - A Try-it's fingerprint is sha256 over a length-framed record, with the same framing as the fixture fingerprint: the solution program text, then each case's number and canonical stdin (`stdin_text`), in case order. So `[["a"], ["b", "c"]]` and `[["a", "b"], ["c"]]` differ. The cache entry and the timing audit both use it, and a test pins the two-split example.
        - `export --measure` measures the solution on those inputs as it measures a fixture solver: max CPython ms, rounded up to 100.
-       - Phase B runs `py4kids-tools --book acsl export --measure` after the program Try-its land and commits the five new entries of `tools/export/timings/acsl.json`. A plain export with a missing entry FAILs, as today.
+       - **`export --measure-missing`** (new, Phase A): it measures only the keys with no entry or a stale fingerprint and keeps every other entry byte for byte. Today's `--measure` re-measures every item and rewrites each `measured_ms`. A pytest shows that an unchanged entry survives a measure-missing run byte for byte.
+       - Phase B runs `py4kids-tools --book acsl export --measure-missing` after the program Try-its land and commits the five new entries of `tools/export/timings/acsl.json`. A plain export with a missing entry FAILs, as today.
        - Phase C checks that no existing entry of that cache, and no other book's cache, changes.
      - One helper (`case_format_for(root, book, item)`) gives `LINES_FORMAT` for a judge-book stdin Try-it. Case uniqueness (rule 2), the sample guard, hash derivation, the starter no-solution comparison and check 7's re-derivation all use it, so no path falls back to the default format.
      - The browser scores it as any `stdin-cases` item, line-exact.
@@ -78,7 +80,7 @@ ACSL has no Try-it today, no unit `cases.yaml` (fixture rule 7 forbids one in a 
      - `starter_findings` branches: an `answer` starter is not parsed or run, and it must not hold `**Answer:**`.
    - **Answer format:** authored as `answer_format` metadata on the `try-it` cell (where `answers.answer_format` reads it), matched to the unit's own exercises for notation: case-insensitive hex, exact whitespace and so on.
      - **No disclosure:** a Try-it's format takes **no aliases**, since an alias's key or value would ship an accepted answer.
-     - Its hint, if any, must not contain the canonical answer: the export compares the normalised answer token by token against each run of normalised hint tokens, so answer `A` with the hint "a letter" passes.
+     - Its hint, if any, must not contain the canonical answer: the export compares the normalised answer token by token against each run of normalised hint tokens, so a hint that only describes the notation passes, for example answer `A` (case-insensitive format) with the hint "one letter". A hint holding the answer as a standalone token fails, for example answer `A` with the hint "like A or B".
      - A negative export test covers an alias and a revealing hint.
    - **Solution form:** in `lesson-solutions.ipynb`, the `#### Try it: <title>` heading cell (metadata `tryit: <id>`) holds the worked reasoning and exactly one `**Answer:** `…`` line. It is followed by exactly one code cell tagged `verify`.
    - **The verify cell is bound to the answer:** the judge's short-answer rule (`judge.py`: a non-vacuous top-level assert comparing a computation with the answer literal) is shared and applied to every `answer` Try-it. A verify cell that is missing, vacuous, asserts a different literal, or carries an execution-skipping tag (`no-exec`, `error-demo`) fails.
@@ -151,7 +153,7 @@ ACSL has no Try-it today, no unit `cases.yaml` (fixture rule 7 forbids one in a 
 ## Phases
 
 - **Phase A: Part 1 tooling and its tests**, committed and verified before content. ACSL is unchanged by it (no Try-its, no flag), so its checks pass at this commit.
-- **Phase B: Part 2 content**, the marker moves first, then committed unit by unit (lesson, `lesson-solutions.ipynb`, `cases.yaml`, teacher notes), then `export --measure` for the five program Try-its (committing only their new `acsl.json` timing entries), then `try_its_complete: true` and the browser tests that need ACSL Try-its.
+- **Phase B: Part 2 content**, the marker moves first, then committed unit by unit (lesson, `lesson-solutions.ipynb`, `cases.yaml`, teacher notes), then `export --measure-missing` for the five program Try-its (committing only their new `acsl.json` timing entries), then `try_its_complete: true` and the browser tests that need ACSL Try-its.
 - **Phase C: verification (the named verification phase).**
   - ACSL `cases-check`, `teaching-check`, `judge-check`, `site-check`, the notebook checks (execution, hygiene, source policy), the slide audit, `build-pdf` and the editions (Try-its boxed; Teacher Edition shows solutions).
   - The blind solutions and answers agree with every case output and answer.
@@ -216,6 +218,16 @@ Nothing existing changes revision, so no student progress is affected; the lesso
   1. `[FIXED]` Timing generation and audit → as opus 1.
   2. `[FIXED]` Sample headings and the exact stdin → `#####` sample headings; the sample input is compared with `stdin_text(case 1)` exactly, and stdout under the judge's line rule.
   3. `[FIXED]` The whitespace test → ` 7` ≠ `7` and `7 ` = `7`.
+
+### Round 4 (3a41f681)
+
+- [opus] Opus 5.5: **APPROVE WITH NITS**. It confirmed the v4 folds (the `#####` samples already parse, the `LINES_FORMAT` tests, the source helper, the hint check). Folded in v5:
+  1. `[FIXED]` `--measure` re-measures and rewrites every entry → a new `export --measure-missing` that keeps other entries byte for byte; a pytest; Phase B uses it.
+- [codex] gpt-6.2-sol: **REJECT** (1 Must Fix, 3 Should Fix). Round-3 findings 2 and 3 closed. Folded in v5:
+  1. `[FIXED]` Check 8's fixture-only tail → shared checks for both sources, and the fixture-path scan only for fixture-backed items; a mixed-bundle test.
+  2. `[FIXED]` Fingerprint case boundaries → length-framed per case, as the fixture fingerprint; a test pins the two-split example.
+  3. `[FIXED]` `--measure` rewrites the cache → `--measure-missing` (as opus 1).
+  4. `[FIXED]` The hint example under a case-insensitive format → "one letter" passes, and "like A or B" fails.
 
 ## Content Review
 
