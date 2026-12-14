@@ -42,6 +42,7 @@ ACSL has no Try-it today, no unit `cases.yaml` (fixture rule 7 forbids one in a 
    - In a `judge` book a **unit** `cases.yaml` may hold only `try-its:` (and `try-its-complete`). `complete:` and `exercises:` must be **absent**, judged by key presence. Either one fails rule 7 there, and so does any checkpoint `cases.yaml`.
    - `answers.case_entry` raises only for those keys. A judge unit's fixture-backed exercises keep exporting beside its Try-its.
    - `unit_tryits` propagates the loader's findings instead of dropping them.
+   - **Export always validates a judge unit's `cases.yaml`:** whenever the file exists, the export loads it and raises on any finding, even with `try-its: []` and no Try-it notebook material (where `has_tryits()` is false and `unit_tryits` is never reached). A test puts such a malformed file beside a fixture-backed exercise.
    - `books.yaml`'s flag comment, `tools/cases.py`'s docstring and the `fixture-cases.yaml` header say so.
 2. **Program Try-its: the stdin form for any concept in a judge book, at both gates.** The `input` rule lives in two places, and both are relaxed for a Try-it item of a `judge` book (ACSL's registry has no `input` concept):
    - `teaching.py`'s exact-stdin rule: there a Try-it of any concept may use the stdin form;
@@ -51,18 +52,28 @@ ACSL has no Try-it today, no unit `cases.yaml` (fixture rule 7 forbids one in a 
    - The other half of the rule holds: a Try-it that does not use the stdin form never reads stdin.
    - The python-concepts notebook form holds too: the starter that reads stdin is tagged `no-exec`, and the solution cell is tagged `stdin-case`.
    - Every other D3 rule holds: at least 10 distinct cases, clean and stable runs, line coverage, not all identical, and case 1 is the worked sample.
-   - A judge book's stdin Try-it is scored under ACSL's line-exact `LINES_FORMAT`, like its program exercises.
-   - **The published sample is checked:** the stdin wrapper skips today's case-1 export guard, so a new guard requires the statement's sample input to equal case 1's stdin and its shown output to equal the reference run. Hidden cases' outputs stay out of the page.
+   - **The check representation: `stdin-cases`, as ACSL's program exercises use.**
+     - A judge book's program Try-it exports `check.kind: stdin-cases` (`match: line`, `answer_format: LINES_FORMAT`, `cpu_ms` from the timing cache), not the `self-check` wrapper python-concepts' `input` Try-its use. `self-check` cannot carry a format, and the browser would collapse whitespace.
+     - The `stdin-cases` builder, the timing cache and the answer model's checks 7 and 8 accept a `cases.yaml`-sourced stdin entry beside a fixture-sourced one. The source is one helper's answer, and the item's key and solver are its Try-it's.
+     - One helper (`case_format_for(root, book, item)`) gives `LINES_FORMAT` for a judge-book stdin Try-it. Case uniqueness (rule 2), the sample guard, hash derivation, the starter no-solution comparison and check 7's re-derivation all use it, so no path falls back to the default format.
+     - The browser scores it as any `stdin-cases` item, line-exact.
+     - Tests: a pytest where a trailing-space difference fails a case, and a Playwright test where `7` is rejected when the expected output is ` 7`.
+   - **The published sample is checked:** the stdin wrapper skips today's case-1 export guard (`items.py` returns early for kinds other than `expected-output`). A new guard reads the statement's sample with `answers.sample_input` / `answers.sample_output`, the same layout as the unit's program exercises, and compares it in the line form with fixture rule 5. Case 1's stdin must equal the sample input, and the reference run must equal the sample output. Hidden cases' outputs stay out of the page.
    - Outside a judge book both rules are unchanged (tests).
 3. **Short-answer Try-its: a new single check `answer`, in a judge book only.**
    - **`cases.yaml`:** a `try-its:` entry may declare `check: answer` for any concept, but only in a `judge` book. D4's single-check list stays as it is for other books, where `answer` fails.
    - **Lesson form:** the `try-it` cell (`#### Try it: <title>`, the question) is followed by the book's short-answer line, the markdown cell `**Your answer:** _(write your answer here)_` (exactly that text, as in `exercises.ipynb`), not by a code starter.
-     - `lesson_tryits` accepts a markdown starter only when it is that line, and the entry must be `check: answer`.
+     - `lesson_tryits` accepts a markdown starter only when it is that line (compared after `.strip()`), and the entry must be `check: answer`. The "more than one starter" rule applies only to code starters, so a lesson code cell after an answer line is not mis-flagged.
      - A code starter pairs only with the other checks.
      - `starter_findings` branches: an `answer` starter is not parsed or run, and it must not hold `**Answer:**`.
-   - **Answer format:** authored as `answer_format` metadata on the `try-it` cell (where `answers.answer_format` reads it), matched to the unit's own exercises: case-insensitive hex, aliases, exact whitespace and so on.
+   - **Answer format:** authored as `answer_format` metadata on the `try-it` cell (where `answers.answer_format` reads it), matched to the unit's own exercises for notation: case-insensitive hex, exact whitespace and so on.
+     - **No disclosure:** a Try-it's format takes **no aliases**, since an alias's key or value would ship an accepted answer.
+     - Its hint, if any, must not contain the canonical answer or any normalised form of it; the export checks this.
+     - A negative export test covers an alias and a revealing hint.
    - **Solution form:** in `lesson-solutions.ipynb`, the `#### Try it: <title>` heading cell (metadata `tryit: <id>`) holds the worked reasoning and exactly one `**Answer:** `…`` line. It is followed by exactly one code cell tagged `verify`.
    - **The verify cell is bound to the answer:** the judge's short-answer rule (`judge.py`: a non-vacuous top-level assert comparing a computation with the answer literal) is shared and applied to every `answer` Try-it. A verify cell that is missing, vacuous, asserts a different literal, or carries an execution-skipping tag (`no-exec`, `error-demo`) fails.
+     - A computation that is only a copy of the answer also fails: the compared side may not be a literal, nor a name whose only binding in the cell is a literal (`result = "7"; assert str(result) == "7"`).
+     - The content gate confirms that each verify cell computes the answer from the question's inputs.
    - **The verify cell is not task source:** `TryIt.task_sources()` leaves it out, so neither ordered closure nor the exported concepts (`tryit_items`) see it. `concept_scan`'s separate pass, which today exempts `verify` only in `solutions.ipynb`, exempts it in `lesson-solutions.ipynb` too.
    - **Export:**
      - The item exports `check.kind: answer` with `hash` and `answer_format` derived as for an ACSL short-answer exercise. `answer_line` reads the matched solution heading, since `TryIt.item` puts the heading cell in the solution group for `answer`.
@@ -81,8 +92,8 @@ ACSL has no Try-it today, no unit `cases.yaml` (fixture rule 7 forbids one in a 
 6. **Completeness:** ACSL gets `try_its_complete: true` in `books.yaml` once all 19 exist (Phase B's last commit).
 7. **Tests (pytest, each rule both ways):**
    - **The case store:** a judge unit `cases.yaml` with only `try-its:` loads with no findings. With `exercises:` or `complete:` it fails rule 7, and a checkpoint `cases.yaml` fails. That unit's fixture-backed program exercise and its short-answer exercise still export beside both Try-it kinds.
-   - **Stdin:** a stdin Try-it of a non-`input` concept passes cases-check, teaching-check and the notebook policy in a judge book, and fails in a non-judge book. A wrong published sample fails.
-   - **The `answer` check:** `check: answer` fails in a non-judge book. An `answer` Try-it with a code starter, a different markdown starter, zero or two `**Answer:**` lines, no verify cell, a vacuous verify cell, a mismatched literal or a `no-exec` verify cell fails. A program Try-it with a markdown starter fails.
+   - **Stdin:** a stdin Try-it of a non-`input` concept passes cases-check, teaching-check and the notebook policy in a judge book, and fails in a non-judge book. It exports `stdin-cases` with `LINES_FORMAT`; a trailing-space difference fails a case. A wrong published sample fails.
+   - **The `answer` check:** `check: answer` fails in a non-judge book. An `answer` Try-it with a code starter, a different markdown starter, zero or two `**Answer:**` lines, no verify cell, a vacuous verify cell, a mismatched literal, a copied literal or a `no-exec` verify cell fails. An authored alias or a revealing hint fails. A program Try-it with a markdown starter fails.
    - **Export and editions:** an `answer` Try-it exports `answer` with its authored format, an empty `starter`, and no answer text anywhere in the bundle. A verify cell's concepts are not credited. Both editions render as above.
    - **Completeness:** `try_its_complete` fails on the synthetic judge book with one Try-it missing.
 
@@ -96,7 +107,7 @@ ACSL has no Try-it today, no unit `cases.yaml` (fixture rule 7 forbids one in a 
   |---|---|---|---|
   | 00 | `input-parse` | `### Several lines` | `### Reading a fixed count` |
   | 00 | `str-split`, `tuple`, `complete-search` | (already on `###`) | the next `###` |
-  | 01 | `base-conversion` | `### Any base to base 10: expanded notation` | `### Base 10 to base 2` |
+  | 01 | `base-conversion` | `### Any base to base 10: expanded notation` | `### Base 10 to base 2: take away powers of 2` |
   | 02 | `recursion` | `### The call-table method` | `### Solving the opening problem` |
   | 03 | `acsl-pseudocode` | `### Real division and the remainder` | `### Powers` |
   | 03 | `code-tracing` | `### Only the first true branch runs` | `### Separate IFs all get tested` |
@@ -104,7 +115,7 @@ ACSL has no Try-it today, no unit `cases.yaml` (fixture rule 7 forbids one in a 
   | 04 | `postfix-eval` | (already on `###`) | `### Evaluating prefix` |
   | 05 | `bitwise-ops` | `### AND, OR and XOR` | `### Strings of different lengths` |
   | 07 | `lisp-eval` | `### The arithmetic functions` | `### Division and exact answers` |
-  | 08 | `boolean-algebra` | `### Truth tables` | `### Ordered pairs …` |
+  | 08 | `boolean-algebra` | `### Truth tables` | `### Ordered pairs that make an expression TRUE or FALSE` |
   | 09 | `acsl-data-structures` | `### Tracing a stack` | `### Tracing a queue` |
   | 09 | `tree-traversal` | (already on `###`) | `### Traversals in Python` |
   | 11 | `fsa-regex` | `### Running an FSA by hand` | `### An FSA in Python` |
@@ -138,7 +149,7 @@ ACSL has no Try-it today, no unit `cases.yaml` (fixture rule 7 forbids one in a 
   - Other books' bundles byte-identical once normalised (aio's wall-clock timing lines excepted).
   - The mastery projection: each Try-it under its concept, never core, off the practice page; the moved markers' reading-view anchors are on their new sections.
   - teaching-check `WARN:` lines before and after the marker moves (no unexplained new one).
-  - Playwright: every program Try-it's solution scores N/N in its reading-view panel and a starter-only run does not; every `answer` Try-it shows a typed box and no starter block, accepts its answer and rejects a wrong one; a program Try-it's page shows its public sample and no hidden case output before a Check; the concept strip and the map move after a pass; no answer text or case output in the page before a Check; axe on one ACSL lesson with Try-its.
+  - Playwright: every program Try-it's solution scores N/N in its reading-view panel and a starter-only run does not; each program Try-it rejects an output differing only in spaces; every `answer` Try-it shows a typed box and no starter block, accepts its answer and rejects a wrong one; a program Try-it's page shows its public sample and no hidden case output before a Check; the concept strip and the map move after a pass; no answer text or case output in the page before a Check; axe on one ACSL lesson with Try-its.
   - The negative tests of Part 1.
   - `scripts/ci-local.sh --all-books` solo.
 - **Phase D: content gate, report, PR, `scripts/pre-merge-guard.sh --pr` (main's trusted guard), squash-merge, redeploy** (`build-release.sh pdfs-2026-12-10 --after-ci`, then `deploy-pages.sh runner` **and** `site`, then `e2e:live`).
@@ -172,6 +183,19 @@ Nothing existing changes revision, so no student progress is affected; the lesso
   6. `[FIXED]` The verify cell earns concept credit → excluded in `task_sources()`.
   7. `[FIXED]` The answer format is authored on the `try-it` cell's metadata, with a test.
   8. `[FIXED]` A mismatched or vacuous verify cell is tested; judge-book stdin Try-its use `LINES_FORMAT`.
+
+### Round 2 (2b277ad1)
+
+- [opus] Opus 5.5: **APPROVE WITH NITS**. Round-1 findings 1–7 closed, and 8 partly. It checked the marker table against all 13 lessons. Folded in v3:
+  1. `[FIXED]` `LINES_FORMAT` was not wired (the export, the starter comparison and check 7 would use the default) → one helper used everywhere; the `stdin-cases` representation.
+  2. `[FIXED]` The sample guard reuses `answers.sample_input`/`sample_output` and the line comparison of rule 5.
+  3. `[FIXED]` The answer line is compared after `.strip()`, and the more-than-one-starter rule applies to code starters only.
+- [codex] gpt-6.2-sol: **REJECT** (3 Must Fix, 1 Should Fix, 1 Nit). Round-1 findings 2, 3, 5 and 6 closed. Folded in v3:
+  1. `[FIXED]` Line-exact scoring through export, audit and the browser → judge-book program Try-its export `stdin-cases` (`match: line`, `LINES_FORMAT`, `cpu_ms`); the builder, timing cache and checks 7–8 accept a `cases.yaml` source; one format helper; a pytest and a Playwright test with ` 7` vs `7`.
+  2. `[FIXED]` A malformed judge `cases.yaml` with no Try-it material → export always loads and validates it; a test.
+  3. `[FIXED]` A format that reveals the answer → Try-it formats take no aliases, and hints must not contain the answer; a negative test.
+  4. `[FIXED]` An answer copied into a variable → the compared side may not be a literal or a literal-only name; content-gate duty.
+  5. `[FIXED]` Exact successor headings for units 01 and 08.
 
 ## Content Review
 
