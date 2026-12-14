@@ -162,4 +162,17 @@ No content, revision, progress or export change; students see a new "Try other v
 
 ## Content Review
 
+The code review of this tooling-only plan, against design 017 and this plan.
+
+### Round 1 (5f5b0fd3)
+
+- [codex] gpt-6.1-terra: **REJECT** (1 Should Fix). The variant actions are separate from scoring and answer unlocking; full Check keeps its path. Folded in `a544a666`:
+  1. `[FIXED]` A revision change only hid the old entry, so A → B → A brought A's passes back → reading under another revision discards the entry (design 017 D4); a vitest A → B → A with no pass on B.
+- [opus] Opus 5.5: **APPROVE WITH NITS** (1 Should Fix, 4 Nice to Have). Every Part 1 step present; the invariant holds; `checkCases` and `onCheck` match the base; no leak; the tests assert Part 2. Folded in `a544a666`:
+  1. `[FIXED]` Stop timed by fixed sleeps → a shared `stopOnceDispatched` helper (warm-up, wait for the runner to receive the run), at all three Stop sites.
+  2. `[FIXED]` A comment that `checkCases`' `cancelled` branch is unreachable today and kept for `runOneCase`'s contract.
+  3. `[FIXED]` Focus returns to the pressed button after busy.
+  4. `[FIXED]` "Your own output" on a variant check kept, commented as deliberate parity with full Check.
+  5. `[FIXED]` The feedback line is hidden while the case count is under 2.
+
 ## Post-Execution Report
