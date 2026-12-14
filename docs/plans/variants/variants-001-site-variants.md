@@ -185,3 +185,34 @@ The code review of this tooling-only plan, against design 017 and this plan.
 **Content gate closed:** [codex] APPROVE, [opus] APPROVE WITH NITS; no `[OPEN]` items.
 
 ## Post-Execution Report
+
+Shipped on `feature/design-017-question-variants` from `e2ad64a9`.
+
+### What shipped
+
+- **Phase A** (`a3c8e403`): the mechanism (design 017 D1–D6). `caseForm` and `variants` in the view model (`lib/entry.ts`); `observedText` extracted (`lib/check-model.ts`, `caseRowText` byte-identical); the pure helpers and the on-device store in `lib/variants.ts`; the controls, panels and live region in `PracticeItem.astro`; selection, the per-case dispatch `runOneCase`, variant Run and "Check these values" in `scripts/practice.ts`; styles in `checks.css`.
+- **Phase B** (`144d2632`): `site/test/variants.test.ts` (vitest) and `site/e2e/variants.spec.ts` (21 Playwright tests): controls and exclusions, each form's Run and check, the wrap and Back, scoring from a variant, practice-only invariance, Stop, the feedback line, files, the D5 sentinel leak test, axe light and dark.
+- **Folds:** `5f5b0fd3` (a turtle variant Run shows its drawing, not the segment list); `a544a666` (content gate round 1).
+
+### Verification (Phase C)
+
+- `scripts/ci-local.sh --all-books`, solo, at `a544a666` (the later commits only record reviews): **ALL GREEN**. pytest 3100 passed (2 skipped) and 1873 passed; vitest 722 passed (37 files) and 33 passed; Playwright `site` 338 passed, `site-sw` 25 passed (9 skipped), offline PWA 10 passed, solver parity 314 solvers / 1682 cases, 0 mismatches; pre-merge guard OK.
+- Against the deployed merge-base build (`e2ad64a9`, release `pdfs-2026-12-10`):
+  - all 1833 `practice/check/*.json` and `mastery.json` files in `site/dist` are byte-identical (same file list);
+  - every `site/content` bundle is identical except the release stamps (`pdfs`, `release.tag`, and the `content_hash` over them; this build is unreleased) and the known python-projects unit-02 probe flip (`prelude` / `needs_prelude`, unseeded random cells, recorded in acsl-tryit-001's report); aio-ml and aio-dl are equal once the stamps are removed.
+- Dist assertion: `data-variant-next` is on 25 python-concepts and 18 ACSL pages, and on 0 pages of usaco-bronze, python-projects, aio-ml and aio-dl, and on no checkpoint or project page.
+- Browser look (Playwright screenshots, 390 px wide, light and dark): given values (*Medal Ladder*), an expression (*Fix the Call Before Define*), stdin (ACSL *Letter at a Position*) and a turtle Try-it (*Step Up*), each on case 1 and after Run and "Check these values" on case 2. Panels, controls, the feedback line and the case row render in both themes, with no horizontal scroll. (The turtle Try-it's "The site cannot check this one" self-check box is pre-existing reading-view markup, present in the release build.)
+
+### Deviations from the plan
+
+1. `runOneCase(ctx, c, files, job)` takes a fourth argument, `CaseJob` (the runner client, the code and the time budget), read once per action by the caller, so Check and the variant actions share one dispatch without re-reading the editor per case.
+2. `restartText` is duplicated in `lib/variants.ts` (pure, tested) rather than imported from `scripts/run-support.ts`, which pulls in DOM code.
+3. Back moves focus to "Try other values" (its own button hides on case 1); every other control keeps focus on the pressed button.
+4. A turtle item's variant Run shows only its drawing: the `turtle_segments()` observation is not repeated as a Value block (`5f5b0fd3`).
+5. Progress invariance (records, `itemProgress`, unit state, exports) is asserted in Playwright, as design 017 §3 allows, not in vitest.
+6. The Stop tests warm the runner up for a fixed 10 s first: a Stop during worker boot is not delivered (`runner/src/main.ts`, pre-existing and out of scope; content gate round 2 `[WONTFIX]`).
+
+### Follow-ups
+
+- The runner drops a Stop that arrives during worker boot (pre-existing).
+- python-projects unit-02's unseeded random cells flip the export probe (pre-existing, from acsl-tryit-001).
