@@ -11,11 +11,11 @@
 
 ## Survey (on `main` at `e2ad64a9`; paths under `site/src`)
 
-- `lib/entry.ts`: the practice view model (643–686): `checkKind` (`stdin-cases` normalised to `cases`, 648–649), `eventKind`, `givenBlock` (the starter's authored text, 677), `sampleRun` (ACSL only, 681).
+- `lib/entry.ts`: the practice view model (643–686): `checkKind` (`stdin-cases` normalised to `cases`, 646), `eventKind`, `givenBlock` (the starter's authored text, 677), `sampleRun` (ACSL only, 681).
 - `lib/check-model.ts`: `eventKindOf` (`try-it` → `exercise`, 197–206), `givenBlock` (279), `caseRequest` (297–308, the `case` payload only), `caseLabel` (328), `casePasses` (350–361), `caseRowText` (375–391, the inline `… was …` text at 388–389).
 - `components/PracticeItem.astro`: `data-check-kind`, `data-event-kind` (33–44), the Given panel (67–72), the Run label (85–88).
-- `scripts/practice.ts`: `checkStarted`/`checkEnded` (136–142), `setBusy` (195–206: shows Stop, resets `ctx.stopped`), `checkCases` (351–431: fetches item files, supplies the budget and a fresh session per case, handles `redefines` at 403–407), `onCheck` (475–521), `runPrelude`/`onRun` (538–571, `addAttempt` kind `run`), `onStop` (624–629, interrupts only `ctx.current`), the scratch key (16, 754), init (769).
-- `lib/run-support.ts:137–151` `runOutput`: stderr, truncation, interruption, `restartNote`.
+- `scripts/practice.ts`: `checkStarted`/`checkEnded` (136–142), `setBusy` (195–206: shows Stop, resets `ctx.stopped`), `checkCases` (351–431: fetches item files once before its loop at 352, supplies the budget and a fresh session per case, handles `redefines` from 388), `onCheck` (475–521), `runPrelude`/`onRun` (538–571, `addAttempt` kind `run`), `onStop` (624–629, interrupts only `ctx.current`), `revisionOf` (130–133), the scratch key (16, 748–750), init (769). The ACSL "Ran on the sample input." note is written into the result region by Run (566–570). The page's book is `data-book` on `<body>` (`lib/page-context.ts:65`).
+- `scripts/run-support.ts:137–151` `runOutput`: stderr, truncation, interruption, `restartNote` (DOM-building; `lib/` must not import it).
 - `pages/[book]/[entry]/index.astro:66–89`: the reading view renders Try-its with `PracticeItem` and loads `practice.ts`.
 - `runner/py/harness.py:245–318` `_run_case`: returns `student_stdout`, `stdout` (the student's output and the call's together, 290), `observation` (`stdout`, `canonical`), `segments`, `redefines` (an early return with no observation, 262–265). The runner opens a directory per session id (131–139), so each request needs a fresh session.
 - Tests: vitest in `site/test/` (node environment, no `localStorage`), including the poisoned-bundle `leak.test.ts`; Playwright in `site/e2e/`.
@@ -27,13 +27,14 @@
 3. **`lib/variants.ts`** (new, pure):
    - `nextCase(n, N)` → `n + 1`, or 1 after N; `valuesLabel(n, N)` ("Values: case 4 of 10" / "Values: the worked example (case 1)"); `runLabel(n, original)` (the original for case 1, else "Run on case n").
    - `panelText(case, form)`: `given` → `givenBlock(case.given)`; `stdin` → the case's lines joined exactly; `expr` → `setup` lines, then `expr`.
-   - `runReplyView(reply, c, form)`: for `expr`, `student_stdout` under "Your code printed" and, under the case heading, `observation.stdout` and `expr → observation.canonical`; otherwise `reply.stdout` under the case heading; plus `observedText` for an `observe:` item; the drawing segments; and, as `runOutput` does, stderr (Error / Stopped), the truncation note and `restartNote`. A `redefines` reply yields only `redefinesMessage`.
-   - The store, each function taking a `Storage`-like argument defaulting to `globalThis.localStorage`: `variantPasses(store, book, key, revision)`, `recordVariantPass(store, book, key, revision, n)`, `variantSummary(passed, N)` ("passed k of N − 1 variants"); key `py4kids-variants:<book>`; every access in `try/catch`; a revision change discards the item's entry.
+   - `runReplyView(reply, c, form)` returns **plain data** (labelled text blocks, notes and segments) that `practice.ts` renders: for `expr`, `student_stdout` under "Your code printed" and, under the case heading, `observation.stdout` and `expr → observation.canonical`, or, when there is no observation (an error in the call), whatever call output `reply.stdout` holds beyond `student_stdout`; otherwise `reply.stdout` under the case heading; plus `observedText` for an `observe:` item; the drawing segments; and, as `runOutput` does, stderr (Error / Stopped), the truncation note and `restartNote`. A `redefines` reply yields only `redefinesMessage`.
+   - The store, each function taking an optional `Storage`-like argument; when omitted, `globalThis.localStorage` is resolved **inside** the `try` (so a throwing getter is covered): `variantPasses(book, key, revision, store?)`, `recordVariantPass(book, key, revision, n, store?)` (distinct case numbers, sorted), `variantSummary(passed, N)` ("passed k of N − 1 variants"); key `py4kids-variants:<book>`; every access in `try/catch`; a revision change discards the item's entry.
 4. **`components/PracticeItem.astro`**, only when `variants`: the buttons `data-variant-next` ("Try other values"), `data-variant-back` and `data-variant-check` (both `hidden`); the values label; the feedback line; and, by `caseForm`, a `hidden` locked Input panel (`stdin`) or Called-with panel (`expr`). Case 1's markup, labels and note are otherwise unchanged. The stdin Input panel stays hidden on case 1, because the statement already shows the sample input and `acsl-cases.spec.ts`'s case-1 assertions must hold.
 5. **`scripts/practice.ts`**:
-   - **One selection renderer**, `selectCase(ctx, n)`, used by "Try other values", "Back to the example", the wrap from N to 1 and full Check. For `n = 1` it restores exactly the server-rendered Given block, Run label and note, hides the Input / Called-with panels and both variant actions. For `n ≥ 2` it writes `panelText`, the label and the Run label, and shows the variant actions. Every switch clears the result region. The values label sits in a polite live region, so a screen reader announces the switch.
+   - **One selection renderer**, `selectCase(ctx, n)`, used by "Try other values", "Back to the example", the wrap from N to 1 and full Check. For `n = 1` it restores exactly the server-rendered Given block and Run label (the ACSL sample note returns with the next case-1 Run, which writes it as today), hides the Input / Called-with panels and both variant actions. For `n ≥ 2` it writes `panelText`, the label and the Run label, and shows the variant actions. Every switch clears the result region. The values label sits in a polite live region, so a screen reader announces the switch.
    - "Try other values" loads the projection if needed, with the item busy while fetching.
-   - **One per-case dispatch**, `runOneCase(ctx, c)`, extracted from `checkCases` and used by Check, variant Run and "Check these values": it fetches the item's files, builds `caseRequest`, supplies the budget and a **fresh session id**, rechecks cancellation immediately before dispatch (so Stop during preparation starts no run), and returns the reply. Check's own behaviour and output are unchanged.
+   - **Feedback line:** keyed by the page's `data-book`, the item key and the projection's revision (`revisionOf`, as `recordCheck` uses); refreshed after the projection loads and after a stored pass.
+   - **One per-case dispatch**, `runOneCase(ctx, c, files)`, extracted from `checkCases` and used by Check, variant Run and "Check these values". Each action prepares the item's files **once** (Check before its loop, as today) and passes them in. It builds `caseRequest`, supplies the budget and a **fresh session id**, rechecks cancellation immediately before dispatch, and returns the reply, or `stopped` when cancelled before any reply exists (the caller then shows "Case n: stopped" and stores nothing). Check's own behaviour, fetch count and output are unchanged.
    - **Variant Run** (`n ≥ 2`) renders `runReplyView`, headed "Case n:". Run on case 1 is today's code, untouched.
    - **"Check these values"**: a `redefines` reply shows `redefinesMessage` and stores nothing, before `casePasses`. Otherwise it judges with `casePasses` and shows `caseRowText`. It stores a pass only when the check completed, passed and was not stopped: cancellation is rechecked after the reply and immediately before storing, and a check stopped after the reply shows "Case n: stopped".
    - **Invariant:** the variant path never calls `checkStarted`, `checkEnded`, `addAttempt` or `recordCheck`.
@@ -47,20 +48,26 @@
   - the order, including the wrap; the labels; the denominator N − 1;
   - `panelText` against `givenBlock`, the exact stdin lines and `setup`+`expr`; `caseForm` and `variants` on real items (a python-concepts exercise and Try-it, an ACSL exercise: true; an ACSL checkpoint question, a typed `answer` Try-it, a usaco-bronze `fixtures` exercise, a project item: false);
   - `runReplyView` on an expression reply with `student_stdout`, an `observe:` reply, a turtle reply, a `redefines` reply, an error, a timeout and a truncated reply;
-  - the store with an in-memory and a throwing `Storage`: only a pass adds; a revision change resets; a throw leaves the result unchanged;
-  - `observedText`: `caseRowText`'s output byte-identical (`cases.test.ts` passes unchanged);
+  - the store with an in-memory `Storage`, a throwing `Storage` and a throwing `localStorage` getter: only a pass adds; distinct numbers; a revision change resets; a throw leaves the result unchanged;
+  - `observedText`: `caseRowText`'s output byte-identical (`cases.test.ts` passes unchanged), plus a new exact assertion for an `observe:` row's `… was …` text;
   - no module among `progress.ts`, `progress-io.ts`, `mastery-score.ts`, `pager.ts` and `scripts/toc.ts` imports `variants.ts`.
 - **Playwright** (`site/e2e/variants.spec.ts`), on a python-concepts given-values exercise, *Fix the Call Before Define* (expression, keeps its sample print), *Repair the Last Number* (`observe: i`), a turtle Try-it, an ACSL stdin exercise, and a reading-view Try-it panel:
-  - **controls:** present on those; absent on an ACSL checkpoint question, a typed Try-it and a usaco-bronze `fixtures` exercise; hidden variant actions on case 1; a full cycle through N back to case 1 restores the authored Given block, the Run label and the note, and the next Run behaves exactly as case 1's does today;
+  - **controls:** present on those; absent on an ACSL checkpoint question, a typed Try-it and a usaco-bronze `fixtures` exercise; hidden variant actions on case 1; each selection shows the case's full panel text and leaves the editor's contents unchanged; "Back to the example" clicked directly from a variant clears the result and restores the authored Given block and Run label, and the next case-1 Run writes the original note (ACSL) and behaves exactly as today; a full cycle through N back to case 1 does the same;
   - **behaviour:** on a variant, Run of the pasted reference program shows the case's output (and `expr →` value, `i was …`, the drawing); "Check these values" passes it and fails the starter; wrong turtle geometry with identical stdout fails; the expression exercise's retained sample print appears under "Your code printed"; a hard-coded given shows the redefinition message on Run and on the check and stores nothing;
   - **scoring:** a program passing only the selected case scores 1/N on full Check; full Check from case 4 returns to case 1, scores k/N, and the next Run uses case 1's input. Positive control: a passing full Check moves the best score, the pager, the strip and the map;
-  - **practice only:** from an untouched baseline, variant work (pass, fail, redefinition, Stop, timeout) leaves the raw progress events and attempts, the unit state ("done"/"in progress"), the pager glyph and live region, the strip, the map and the TOC score unchanged, and fixed-time exports byte-identical with and without code. No `py4kids:check-start` or `py4kids:check` event fires. An export/import round-trip carries no variant history;
-  - **Stop:** during a delayed hash comparison (row "stopped", store unchanged) and during a delayed file fetch (no run);
+  - **practice only** (in Playwright rather than vitest as design 017 §3 has it, because the wiring is in DOM-bound `practice.ts`): from an untouched baseline, variant work (pass, fail, redefinition, Stop, timeout) leaves the raw progress events and attempts, `itemProgress` best and `touched`, the unit state ("done"/"in progress"), the pager glyph and live region, the strip, the map and the TOC score unchanged, and fixed-time exports byte-identical with and without code. No `py4kids:check-start` or `py4kids:check` event fires. An export/import round-trip carries no variant history;
+  - **Stop:** during a delayed hash comparison (row "stopped", store unchanged) and during a delayed file fetch (no run, "Case n: stopped");
+  - **feedback line:** a pass on case 4 shows "passed 1 of N − 1 variants" and survives a reload; a test-routed projection with a new revision resets it;
   - **busy and results:** buttons disabled during a delayed projection fetch and during a run; switching after a result clears it;
   - **files:** a test-routed projection gives a case a preloaded file that both variant actions read; a Run that writes an unmounted marker file is followed by a Run and a check that do not see it;
-  - **leak (design 017 D5):** on a python-concepts given-values exercise with no gated answer, one fresh page runs the reference program on case `n` and captures that case's output text, which must not appear in the statement; a second fresh page switches to case `n`, Runs and checks the starter, and must not contain that text anywhere, nor make any answer request. On an odd exercise with a real `data-answer-href`, variant work makes no answer request;
+  - **leak (design 017 D5)**, on a python-concepts given-values exercise with no gated answer:
+    1. the test routes the item's projection, replacing case `n`'s hash with `caseHash(key, n, <a unique sentinel output>)` (the site's own `lib/normalise.ts:151`), so the sentinel is that case's expected output; the sentinel is absent from the whole page before any action (the baseline);
+    2. switching to case `n`, then a Run and a failing check of the starter: the sentinel appears in no DOM text or attribute and no fetched response body;
+    3. a program printing the sentinel then passes "Check these values", and the item shows exactly the row "Case n: — ✓" and, on Run, exactly its own output, nothing else;
+    4. production projections: Phase C's byte comparison with the merge base's build;
+    5. on an odd exercise with a real `data-answer-href`, variant work makes no answer request and its answer slot stays hidden;
   - **axe**, light and dark, with a variant shown.
-- The poisoned-bundle `leak.test.ts` covers the new markup unchanged: it scans every built page and projection for planted case hashes and reference text.
+- The poisoned-bundle `leak.test.ts` passes unchanged over the new markup (it scans every built page and projection for planted hashes and hidden text; it does not test runtime behaviour, which the Playwright leak test does).
 - The existing suites pass unchanged, including `acsl-cases.spec.ts`'s "Run on the sample" and case-1 stdin assertions and the usaco-bronze fixtures label.
 
 ## Phases
@@ -107,6 +114,22 @@ No content, revision, progress or export change; students see a new "Try other v
   9. `[FIXED]` The stdin Input panel stays hidden on case 1, with the reason.
   10. `[FIXED]` Survey line references corrected.
   11. `[FIXED]` The values label is in a polite live region.
+
+### Round 2 (d38b108f)
+
+- [codex] gpt-6.2-sol: **REJECT** (1 Must Fix, 3 Should Fix, 1 Nit). Round-1 folds otherwise closed. Folded in v3:
+  1. `[FIXED]` The D5 leak test seeds a unique expected output by routing the projection with the site's own `caseHash`, scans DOM and fetched bodies before and after the starter's Run and check, asserts the exact permitted text on a sentinel pass, keeps the production byte comparison, and checks the odd item's answer slot stays hidden.
+  2. `[FIXED]` Files are prepared once per action and passed to `runOneCase` (Check's fetch count unchanged); cancellation before any reply returns `stopped`; an expression error shows the call output it has.
+  3. `[FIXED]` Back is tested directly from a variant; selection keeps the editor and shows full panels; the ACSL note returns with the next case-1 Run.
+  4. `[FIXED]` The feedback line's wiring (book, key, `revisionOf`, refresh points), distinct case numbers, the getter inside `try`, reload and revision-reset tests, `itemProgress` best and `touched` compared.
+  5. `[FIXED]` Survey corrected; an exact `observe:` row assertion.
+- [opus] Opus 5.5: **APPROVE WITH NITS** (1 Should Fix, 5 Nit). Round-1 folds closed. Folded in v3:
+  1. `[FIXED]` The leak test's baseline is the whole page and its text a unique sentinel (as codex 1).
+  2. `[FIXED]` Files prepared once per action (as codex 2).
+  3. `[FIXED]` Survey paths and lines.
+  4. `[FIXED]` The progress-invariance move to Playwright is stated; D5 parts 2 and 3 are explicit.
+  5. `[FIXED]` `runReplyView` returns plain data; `lib/` does not import `scripts/run-support.ts`.
+  6. `[FIXED]` The store's revision is `revisionOf`; Stop during preparation shows "Case n: stopped".
 
 ## Content Review
 
