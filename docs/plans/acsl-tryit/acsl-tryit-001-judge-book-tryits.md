@@ -238,4 +238,15 @@ Nothing existing changes revision, so no student progress is affected; the lesso
 
 ## Content Review
 
+### Round 1 (07fb3d5a) — CONSENSUS
+
+Both reviewers solved every Try-it blind, from the lesson text up to its position, before reading `lesson-solutions.ipynb`.
+
+- [codex] gpt-6.1-terra: **APPROVE**. Its 14 short answers equal the authored answers. It wrote its own 5 programs; run afterwards against every case, they match the reference solutions on all 60 cases (0 mismatches). No finding.
+- [opus] Opus 5.5: **APPROVE WITH NITS**. Its 14 short answers equal the authored answers, and its 5 programs match the references on all 60 cases. 30 of 32 mutants are killed; the 2 survivors are correct within the stated constraints. Every verify cell computes its answer; the 13 moved markers sit on their teaching sections; no hint discloses its answer; the Try-its are original. Folded in `b0fec956`:
+  1. `[FIXED]` (Nice to Have) u00t02's Input said "separated by spaces", but case 11 has a run of spaces → "separated by one or more spaces".
+  2. `[FIXED]` (Nice to Have) u15t01's title "The Old Value" pointed at a trap the program does not have → retitled *Toward Zero* (its real trap is `DIV` rounding toward zero), and the solution row no longer says "`M` is still the old 9".
+
+**Content gate closed:** [codex] APPROVE, [opus] APPROVE WITH NITS; both nits fixed; no `[OPEN]` items.
+
 ## Post-Execution Report

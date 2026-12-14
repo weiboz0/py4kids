@@ -120,7 +120,7 @@ def test_registry_feature_flags_are_booleans():
         "labs": [],  # roar, the only labs book, moved to weiboz0/py4roar (design 016)
         "teaching_markers": ["python-concepts", "acsl"],
         "test_cases": ["python-concepts", "acsl"],
-        "try_its_complete": ["python-concepts"],
+        "try_its_complete": ["python-concepts", "acsl"],
     }
 
 
