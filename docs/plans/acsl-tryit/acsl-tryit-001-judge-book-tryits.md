@@ -250,3 +250,45 @@ Both reviewers solved every Try-it blind, from the lesson text up to its positio
 **Content gate closed:** [codex] APPROVE, [opus] APPROVE WITH NITS; both nits fixed; no `[OPEN]` items.
 
 ## Post-Execution Report
+
+**Shipped: every concept the ACSL book introduces has a Try-it at the end of the section that teaches it.**
+There are 19: 5 program Try-its (stdin, 12 cases each) and 14 short-answer Try-its, per the author's 2026-12-08 rule.
+ACSL now carries `try_its_complete: true`, and no existing item changes revision.
+
+### Part 1: the mechanism (Phase A, `b0bb579b`, tests `4d815169`)
+
+- A judge book's `cases.yaml` may hold only `try-its:`. The loader always validates it (even with no Try-it cells), and rule 7 now forbids exercise cases there, not the file.
+- A stdin program Try-it exports as `stdin-cases` with `LINES_FORMAT`, its cases from `cases.yaml` and its solver from the `stdin-case` cell of `lesson-solutions.ipynb`. A shared source helper serves check 8, the timing fingerprint (length-framed per case, as the fixture fingerprint) and the audit; the fixture-path scan runs only for fixture-backed items.
+- The `##### Sample Input` / `##### Sample Output` of a program Try-it must equal case 1: the input exactly, the output under the judge's line rule.
+- A short-answer Try-it (`check: answer`) has the markdown starter `**Your answer:** _(write your answer here)_` and an authored `answer_format` on its cell: no aliases, and no hint token-run that holds the answer. Its solution is a `lesson-solutions.ipynb` heading with a worked answer and one `**Answer:**` line, then a `verify` cell `assert str(<computed>) == "<answer>"`; strict mode rejects a copied literal.
+- `export --measure-missing` measures only items without a timing entry and keeps every other entry byte for byte.
+- The site's Try-it panel shows an answer Try-it's typed box with no starter block or editor.
+- Tests: `tests/test_judge_tryits.py` (56), the synthetic book's stdin and answer Try-its, `test_publication_tryit.py`, and vitest `tryit-site.test.ts`.
+
+### Part 2: content (Phase B, `4bb63926`, `2615335e`; content gate folds `b0fec956`)
+
+- The 19 Try-its sit before the planned successor headings. The 13 teaches markers moved to the sections that teach their concepts, as the Part 2 table says.
+- Each converted unit's teacher notes name its Try-its and their sections.
+- `try_its_complete: true` for acsl, and five new `cpu_ms` 100 timing entries in `tools/export/timings/acsl.json` (30 lines added; no existing line changed).
+- **Deviation:** Phase B was committed in two commits (all content, then the flag and timings), not unit by unit. The integration script applied the units together and every check ran on the whole.
+
+### Verification (Phase C)
+
+- **`scripts/ci-local.sh --all-books`** on `56ba8e19`: **ALL GREEN**.
+  - Registry and lint; 3100 unit tests passed, 2 skipped; the routed aio suite (1873 passed); notebook execution; the curriculum checks, including the fail-closed aio overlap scan and the register (437/437); PDFs and editions.
+  - Site: vitest 693, runner 33, Playwright 317, the offline site 25 (9 skipped), its hooks 10, the browser solver parity shards 5 (1682 cases, 0 mismatches); `pre-merge-guard` OK.
+  - Two earlier runs failed and were fixed before this one: ruff ISC004 in the new tests (`07fb3d5a`), then two stale tests (`56ba8e19`): `test_books` did not expect acsl's `try_its_complete`, and the heading-split join did not skip the Try-its that now close three split sections (u08t01, u09t01, u09t02).
+- **Revisions** (merge base `05953a04` vs head, acsl-cases-002's independent Python implementation): all **359 existing ACSL items keep their revision**; the 19 Try-its are the only new items (5 `stdin-cases`, 14 `answer`); nothing is removed.
+- **Other books:** python-concepts and usaco-bronze are byte-identical. python-projects differs only in two unit-02 lesson blocks' `probe` (`standalone` vs `prelude`), a pre-existing nondeterminism (follow-ups). aio-ml and aio-dl differ only in four lesson outputs that print wall-clock timings (`0.0605 seconds`, `speedup ~44x`, `10.03 ms`, the `'seconds'` field) and so in `release.content_hash`.
+- **The mastery projection** (`site/dist/acsl/mastery.json`): each Try-it lists its own concept (plus, for four program Try-its, the tools their programs use, such as `str-split`, as python-concepts' Try-its do), is `core: false`, scores `cases` (12) or `check`, and appears on no practice page. All 19 introduced concepts' "Where it is taught" links point at the marker's new section.
+- **teaching-check `WARN:`** lines: 14 before, 13 after. The one removed is unit 03's acsl-pseudocode detection-outside-its-section warning; none is new.
+- **Three-way agreement:** the author's key, the separate Opus solutions session and a blind check agree on all 14 answers and all 60 program case outputs. In the content gate both reviewers solved all 19 blind and agreed; codex's programs, run afterwards, match on all 60 cases; opus's 32 mutants were killed except 2 that are correct within the constraints.
+- **Playwright `acsl-tryits.spec.ts`** (30 tests): each program Try-it's solution scores 12/12 in its panel and the starter does not; an extra leading space scores 0/12; the public sample shows and no hidden output is in the page or the check projection before a Check; each answer Try-it has a typed box and no starter, accepts its answer and rejects a wrong one; the strip and the map move after a pass; axe on unit 03 (light and dark) is clean. The existing ACSL inventories (68 + 4), the N/N loop and the offline spec pass unchanged, because `allItems()` leaves Try-its out unless asked.
+- **Editions:** the student editions box all 19 Try-its with no answers; the Teacher's Edition shows each worked solution and its `Answer:` line.
+- The Part 1 negative tests are in the pytest suite above.
+
+### Follow-ups (not in this plan)
+
+- **Export nondeterminism (pre-existing):** the standalone probe runs python-projects unit 02's unseeded `random` cells (`f262cac4`, a die roll; `790cafe0`, a 1–10 secret) alone, and they match their stored output by chance (1 in 6, 1 in 10). So their `probe` flips between exports, and with it the bundle's content hash. A fix (treat a cell that imports unseeded `random` as never standalone, or run the probe twice) belongs in a site plan.
+- u15t01 *Toward Zero* and unit 15's Exercise 2 *Rounding Toward Zero* share a theme on purpose (the Try-it previews it); retitle if the author finds them too alike.
+- Question variants (the author's 2026-12-08 request): its own design, next.
