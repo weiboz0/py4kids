@@ -10,7 +10,7 @@
  *   `answer` Try-it, a usaco-bronze `fixtures` exercise and a project item);
  * - `runReplyView` on every kind of reply a variant Run can get;
  * - the on-device store (an in-memory Storage, a throwing Storage, a throwing `localStorage`
- *   getter): only a pass adds, distinct numbers, a revision change resets, a throw changes nothing;
+ *   getter): only a pass adds, distinct numbers, a revision change discards the entry (A -> B -> A starts empty), a throw changes nothing;
  * - `observedText` and an `observe:` row's exact text (`caseRowText` itself is pinned unchanged
  *   by cases.test.ts);
  * - practice only (D4): no scoring module imports `variants.ts`.
@@ -327,8 +327,24 @@ describe('the feedback line\'s store (D4)', () => {
     recordVariantPass('python-concepts', KEY, REV, 5, s);
     expect(variantPasses('python-concepts', KEY, REV2, s)).toEqual([]);
     expect(recordVariantPass('python-concepts', KEY, REV2, 3, s)).toEqual([3]);
-    expect(variantPasses('python-concepts', KEY, REV, s)).toEqual([]);
     expect(JSON.parse(s.data.get(`${VARIANTS_PREFIX}python-concepts`)!)).toEqual({ [KEY]: { revision: REV2, passed: [3] } });
+    // Reading under the old revision again discards REV2's entry in turn.
+    expect(variantPasses('python-concepts', KEY, REV, s)).toEqual([]);
+    expect(JSON.parse(s.data.get(`${VARIANTS_PREFIX}python-concepts`)!)).toEqual({});
+  });
+
+  it('A -> B -> A with no pass on B: reading under B discards A\'s entry, so A starts empty', () => {
+    const s = memory();
+    recordVariantPass('python-concepts', KEY, REV, 4, s);
+    recordVariantPass('python-concepts', 'other/item', REV, 2, s);
+    expect(variantPasses('python-concepts', KEY, REV2, s)).toEqual([]);
+    // Only this item's stale entry is gone; another item's stays.
+    expect(JSON.parse(s.data.get(`${VARIANTS_PREFIX}python-concepts`)!)).toEqual({ 'other/item': { revision: REV, passed: [2] } });
+    expect(variantPasses('python-concepts', KEY, REV, s)).toEqual([]);
+    // A write failing while discarding still reads as none.
+    recordVariantPass('python-concepts', KEY, REV, 4, s);
+    const full: VariantStorage = { getItem: s.getItem, setItem: () => { throw new Error('quota'); } };
+    expect(variantPasses('python-concepts', KEY, REV2, full)).toEqual([]);
   });
 
   it('without a revision: nothing is read or written, and the line is hidden (null)', () => {

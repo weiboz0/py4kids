@@ -186,13 +186,29 @@ function passedOf(entry: unknown, revision: string): number[] {
 }
 
 /**
+ * Discards (D4) an item's entry stored at another revision, so a later return to that revision
+ * starts empty rather than resurrecting its old passes. The caller handles a storage failure.
+ */
+function discardStale(storage: VariantStorage, book: string, map: Record<string, unknown>, key: string, revision: string): void {
+  const entry = map[key];
+  if (entry === undefined) return;
+  if (typeof entry === 'object' && entry !== null && (entry as Partial<StoredItem>).revision === revision) return;
+  const rest = { ...map };
+  delete rest[key];
+  storage.setItem(VARIANTS_PREFIX + book, JSON.stringify(rest));
+}
+
+/**
  * The cases whose "Check these values" passed for an item at its revision. Null (no access at
  * all) without a revision: the line is then hidden. Any storage failure reads as none.
  */
 export function variantPasses(book: string, key: string, revision: string | undefined, store?: VariantStorage): number[] | null {
   if (revision === undefined) return null;
   try {
-    return passedOf(readBook(storageOf(store), book)[key], revision);
+    const storage = storageOf(store);
+    const map = readBook(storage, book);
+    discardStale(storage, book, map, key, revision);
+    return passedOf(map[key], revision);
   } catch {
     return [];
   }

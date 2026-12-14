@@ -213,6 +213,23 @@ async function runsSeen(page: Page): Promise<{ n: number | null; session: string
   return frame.evaluate(() => (window as unknown as { __variantRuns?: { n: number | null; session: string }[] }).__variantRuns ?? []);
 }
 
+/**
+ * Presses `start`, then Stop once that run is in a booted worker. Each case run takes the runner's
+ * prewarmed spare worker, and the next spare boots after it; a Stop that reaches the runner while a
+ * worker is still booting is not delivered to Python (the runner's own behaviour, unchanged here).
+ * So, after the caller's warm-up run has booted Python, give the next spare time to boot, press,
+ * wait until the runner has the `run` request, then stop well inside the 5 s budget.
+ * Needs `watchRuns` before the page loaded.
+ */
+async function stopOnceDispatched(page: Page, item: Locator, start: Locator): Promise<void> {
+  await page.waitForTimeout(10_000);
+  const before = (await runsSeen(page)).length;
+  await start.click();
+  await expect.poll(async () => (await runsSeen(page)).length, { timeout: 60_000 }).toBe(before + 1);
+  await page.waitForTimeout(1000);
+  await item.locator('[data-stop]').click();
+}
+
 /** Holds matching requests until `release()` (each request once, while `hold` is on). */
 async function gate(page: Page, pattern: string, rewrite?: (route: Route) => Promise<void>): Promise<{ held: () => number; release: () => void; off: () => void }> {
   let release!: () => void;
@@ -578,6 +595,7 @@ const watched = (page: Page) => page.evaluate(() => (window as unknown as { __wa
 
 test('practice only: variant work moves no progress, score, status, map, TOC or export, and fires no check event', async ({ page }) => {
   test.setTimeout(900_000);
+  await watchRuns(page.context());
   await page.goto('/');
   const before = await snapshot(page);
   expect(before.events).toEqual([]);
@@ -593,10 +611,7 @@ test('practice only: variant work moves no progress, score, status, map, TOC or 
   await variantRun(page, item, `score = 1\n${LADDER}`);
   expect(await variantCheck(page, item, `score = 1\n${LADDER}`)).toBe(redefinesMessage(['score']));
   await setCode(page, item, 'import time\ntime.sleep(20)\n');
-  await checkBtn(item).click();
-  await expect(item.locator('[data-stop]')).toBeVisible();
-  await page.waitForTimeout(1500);
-  await item.locator('[data-stop]').click();
+  await stopOnceDispatched(page, item, checkBtn(item));
   await expect(runBtn(item)).toBeEnabled({ timeout: 60_000 });
   expect((await caseRows(item))[0]).toBe('Case 4: stopped');
   expect(await variantCheck(page, item, 'while True:\n    pass\n')).toBe(`Case 4: score = ${caseOf(MEDAL, 4).given!.score} — ✗ — your code ran out of time`);
@@ -696,17 +711,8 @@ test.describe('Stop', () => {
     const item = await open(page, MEDAL);
     await goTo(item, MEDAL, 4);
     await variantRun(page, item, 'print("warm")\n');
-    // Each case run takes the runner's prewarmed spare worker, and the next spare boots after it.
-    // A Stop that reaches the runner while a worker is still booting is not delivered to Python
-    // (the runner's own behaviour, unchanged here), so give the next spare time to boot, then stop
-    // well inside the 5 s budget.
-    await page.waitForTimeout(10_000);
-    const before = (await runsSeen(page)).length;
     await setCode(page, item, SWALLOW);
-    await runBtn(item).click();
-    await expect.poll(async () => (await runsSeen(page)).length).toBe(before + 1);
-    await page.waitForTimeout(1000);
-    await item.locator('[data-stop]').click();
+    await stopOnceDispatched(page, item, runBtn(item));
     await expect(runBtn(item)).toBeEnabled({ timeout: 60_000 });
     const parts = await resultParts(item);
     expect(parts[0]).toBe('Case 4: stopped');
@@ -799,13 +805,10 @@ test.describe('Stop', () => {
     await expect(result(item).locator('.check-status')).toHaveText(status);
     expect((await runsSeen(page)).filter((r) => r.n !== null)).toEqual([]);
 
-    // Interrupted while running case 1.
+    // Interrupted while running case 1 (a Run first boots Python).
+    await variantRun(page, item, 'print("warm")\n');
     await setCode(page, item, `import time\ntime.sleep(30)\n${LADDER}`);
-    const before = (await runsSeen(page)).length;
-    await item.locator('[data-check-item]').click();
-    await expect.poll(async () => (await runsSeen(page)).length, { timeout: 60_000 }).toBe(before + 1);
-    await page.waitForTimeout(500);
-    await item.locator('[data-stop]').click();
+    await stopOnceDispatched(page, item, item.locator('[data-check-item]'));
     await expect(item.locator('[data-check-item]')).toBeEnabled({ timeout: 60_000 });
     expect(await caseRows(item)).toEqual(['Case 1: stopped', ...notRun(2)]);
     await expect(result(item).locator('.check-status')).toHaveText(status);

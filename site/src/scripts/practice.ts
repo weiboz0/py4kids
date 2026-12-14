@@ -462,6 +462,8 @@ async function checkCases(ctx: ItemContext, check: CasesCheck, client: RunnerCli
     li.className = 'case case-running';
     li.textContent = `Case ${c.n}: running…`;
     const run = await runOneCase(ctx, c, files, { client, code, budget_ms: check.budget_ms });
+    // Unreachable today (ctx.stopped is checked synchronously just above, and nothing awaits in
+    // between); kept because runOneCase's contract can return it.
     if (run.kind === 'cancelled') {
       li.className = 'case case-stopped';
       li.textContent = `Case ${c.n}: not run (stopped)`;
@@ -689,11 +691,14 @@ function caseOf(check: CasesCheck, n: number): ClientTestCase {
   return c;
 }
 
-/** The feedback line, "passed 3 of 9 variants", from this device's store; hidden without a revision. */
+/**
+ * The feedback line, "passed 3 of 9 variants", from this device's store; hidden without a
+ * revision, and while fewer than 2 cases are known (no variants to count, e.g. `data-cases` missing).
+ */
 function showFeedback(ctx: ItemContext): void {
   const v = ctx.variants;
   if (!v) return;
-  const passed = v.book === undefined ? null : variantPasses(v.book, ctx.key, v.revision);
+  const passed = v.book === undefined || v.total < 2 ? null : variantPasses(v.book, ctx.key, v.revision);
   v.feedback.hidden = passed === null;
   v.feedback.textContent = passed === null ? '' : variantSummary(passed, v.total);
 }
@@ -735,7 +740,17 @@ async function onNextValues(ctx: ItemContext): Promise<void> {
     status(ctx, 'Something went wrong while loading the other values. Try again, or reload the page.');
   } finally {
     setBusy(ctx, false);
+    refocus(ctx.variants.next);
   }
+}
+
+/**
+ * After a variant action: focus goes back to the pressed button when it fell to the body (the
+ * button was disabled while busy) and the button is still shown; otherwise focus is left alone.
+ */
+function refocus(button: HTMLButtonElement): void {
+  const active = document.activeElement;
+  if ((active === null || active === document.body) && !button.hidden && button.getClientRects().length > 0) button.focus();
 }
 
 /** "Back to the example": case 1 again (its button hides, so focus goes to "Try other values"). */
@@ -797,6 +812,7 @@ async function onVariantRun(ctx: ItemContext, n: number): Promise<void> {
     }
   } finally {
     setBusy(ctx, false);
+    refocus(v.run);
   }
 }
 
@@ -840,6 +856,7 @@ async function onVariantCheck(ctx: ItemContext): Promise<void> {
     if (note) li.append(el('span', 'run-note', ` ${note}`));
     list.append(li);
     const parts: HTMLElement[] = [list];
+    // "Your own output" (not Run's "Your code printed"): this deliberately mirrors full Check's row rendering.
     if (result.student_stdout !== undefined && result.student_stdout !== '') parts.push(textBlock('Your own output', result.student_stdout, 'io-output'));
     const svg = drawing(result.segments, `Your drawing for ${ctx.label}, case ${n}`);
     if (svg) parts.push(svg);
@@ -856,6 +873,7 @@ async function onVariantCheck(ctx: ItemContext): Promise<void> {
     }
   } finally {
     setBusy(ctx, false);
+    refocus(v.check);
   }
 }
 
