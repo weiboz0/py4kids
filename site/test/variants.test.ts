@@ -241,13 +241,13 @@ describe('runReplyView: what a variant Run shows, never judged (D3)', () => {
     expect(view.notes).toEqual([]);
   });
 
-  it('a turtle case: its drawing, and no "printed nothing" note', () => {
+  it('a turtle case: its drawing only, with no segment list and no "printed nothing" note', () => {
     const c: ClientTestCase = { n: 3, given: { run: '100', rise: '20' }, observe: 'turtle_segments()', hash: 'h' };
     const segments = [{ x1: 0, y1: 0, x2: 100, y2: 0, color: 'black', width: 1 }];
     const view = runReplyView(reply({ segments, observation: { stdout: '', observed: true, canonical: '[...]' } }), c, 'given');
     expect(view.segments).toEqual(segments);
     expect(view.notes).toEqual([]);
-    expect(view.blocks.map((b) => b.label)).toEqual(['Value']);
+    expect(view.blocks).toEqual([]);
   });
 
   it('a redefines reply: only D2\'s message', () => {

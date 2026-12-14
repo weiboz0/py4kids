@@ -137,7 +137,8 @@ export function runReplyView(reply: VariantReply, c: ClientTestCase, form: CaseF
     }
   } else {
     output('Output', reply.stdout);
-    if (obs?.observed) view.blocks.push({ label: 'Value', text: observedText(c, obs), tone: 'value' });
+    // A turtle item shows its drawing (below), not the list of segments as text.
+    if (obs?.observed && c.observe !== 'turtle_segments()') view.blocks.push({ label: 'Value', text: observedText(c, obs), tone: 'value' });
   }
   if (reply.stderr !== '') view.blocks.push({ label: reply.status === 'timeout' ? 'Stopped' : 'Error', text: reply.stderr, tone: 'error' });
   if (view.own.length === 0 && view.blocks.length === 0 && reply.status === 'ok' && reply.segments.length === 0) view.notes.push(PRINTED_NOTHING);
