@@ -13,6 +13,17 @@ plan tryit-001 Phase A).
   installs the stub and calls `run_path` on it, as `solutions.ipynb` does.
 - `cases.yaml` `try-its:`: one entry per Try-it id (`tools.cases.TryItEntry`).
 
+**A short-answer Try-it** (`check: answer`, a `judge` book only; plan acsl-tryit-001): the `try-it`
+cell (the question, with its `answer_format` metadata) is followed by the book's short-answer line,
+the markdown cell `**Your answer:** _(write your answer here)_` (`ANSWER_STARTER`), not by a code
+starter; a markdown starter is that line and nothing else, and pairs only with `check: answer`
+(and a code starter only with the other checks). In `lesson-solutions.ipynb` its `#### Try it:`
+heading cell holds the worked reasoning and exactly one `**Answer:** `…`` line, and its one code
+cell is tagged `verify`: it asserts `str(<computed>) == "<answer>"` at top level, as the judge's
+short-answer rule (`tools.judge.answer_verify_findings`, strict). The verify cell is not task
+source (`TryIt.task_sources`). A judge book's stdin Try-it may be of any concept and exports as
+`stdin-cases` (`tools.export.answers.stdin_case_source`).
+
 `unit_tryits` is the **only** source of Try-its for the checks (and, from Phase B, the exporter and
 the answer model). It returns every Try-it of a unit (each statement of the lesson, with whatever
 solution, asset and entry match it) and the findings of the one-to-one match: a missing, duplicate
@@ -49,6 +60,10 @@ ASSET_PREFIX = "solutions_tryit_"
 ASSET_NAME = re.compile(r"solutions_tryit_(.+)\.py")
 RUN_ASSET = re.compile(r"\brun_path\s*\(\s*[\"']assets/solutions_tryit_([^\"']+)\.py[\"']")
 EXEMPT_TAGS = ("no-exec", "error-demo")
+# An `answer` Try-it's starter: the book's short-answer line, as `exercises.ipynb` has it.
+ANSWER_STARTER = "**Your answer:** _(write your answer here)_"
+VERIFY_TAG = "verify"
+ANSWER_CHECK = "answer"  # tools.cases.ANSWER_TRYIT_CHECK
 
 
 def _first_line(source: str) -> str:
@@ -57,6 +72,13 @@ def _first_line(source: str) -> str:
 
 def is_tryit_cell(cell) -> bool:
     return TRYIT_TAG in tags(cell)
+
+
+def is_answer_starter(cell) -> bool:
+    """The short-answer line (`ANSWER_STARTER`, compared after `.strip()`): an `answer` Try-it's
+    only starter (plan acsl-tryit-001)."""
+    return (cell is not None and cell.cell_type == "markdown" and not is_tryit_cell(cell)
+            and cell.source.strip() == ANSWER_STARTER)
 
 
 @dataclass
@@ -114,7 +136,11 @@ class TryIt:
 
     @property
     def starter_source(self) -> str:
-        return self.starter.source if self.starter is not None else ""
+        """The starter's code: `""` without one, and for an `answer` Try-it's short-answer line
+        (the typed control is its only prompt)."""
+        if self.starter is None or self.starter.cell_type != "code":
+            return ""
+        return self.starter.source
 
     def solution_program(self) -> str | None:
         """The solution's task program: the asset's text for a turtle Try-it, else the solution
@@ -125,20 +151,24 @@ class TryIt:
 
     def task_sources(self) -> list[tuple[str, str]]:
         """The Try-it's actual task source, `(where, text)`: the starter, then the solution (the
-        asset in place of a turtle Try-it's stub-installing cell, which is harness, not task)."""
+        asset in place of a turtle Try-it's stub-installing cell, which is harness, not task). An
+        `answer` Try-it has none: its short-answer line is prose, and its `verify` cell checks the
+        answer, it is not the task (plan acsl-tryit-001)."""
         out = []
-        if self.starter is not None:
+        if self.starter is not None and self.starter.cell_type == "code":
             out.append((f"starter {self.starter.get('id')}", self.starter.source))
         if self.asset is not None and self.asset.is_file():
             out.append((f"assets/{self.asset.name}", self.asset.read_text(encoding="utf-8")))
-        elif self.solution is not None:
+        elif self.solution is not None and VERIFY_TAG not in tags(self.solution):
             out.append((f"{LESSON_SOLUTIONS} cell {self.solution.get('id')}", self.solution.source))
         return out
 
     def item(self, book: str, *, starter_as_solution: bool = False):
         """The Try-it as an `Item` (`mode="try-it"`, `kind="try-it"`, `notebook="lesson"`, key
         `…/lesson/<id>`), so the case machinery (`tools.export.answers`) runs it like an exercise.
-        `starter_as_solution` puts the starter in the solution's place (the no-solution rule)."""
+        `starter_as_solution` puts the starter in the solution's place (the no-solution rule). An
+        `answer` Try-it's solution group is its heading cell (whose `**Answer:**` line
+        `answers.answer_line` reads) and its verify cell."""
         from tools.export.ids import item_key
         from tools.export.items import Item
 
@@ -146,6 +176,8 @@ class TryIt:
             cells = [self.starter] if self.starter is not None else []
         else:
             cells = [self.solution] if self.solution is not None else []
+            if self.check == ANSWER_CHECK and self.solution_heading is not None:
+                cells = [self.solution_heading, *cells]
         body = self.statement.source.split("\n", 1)
         return Item(
             key=item_key(book, self.unit_dir.name, "lesson", self.id), kind="try-it", number=None,
@@ -210,6 +242,11 @@ def lesson_tryits(cells, scope: str = "lesson.ipynb") -> tuple[list[LessonTryIt]
                                          "<title>`"))
         title = match[1] if match else first
         following = cells[index + 1] if index + 1 < len(cells) else None
+        if is_answer_starter(following):
+            # An `answer` Try-it's short-answer line (plan acsl-tryit-001): a code cell after it
+            # is the lesson's own, not a second starter.
+            out.append(LessonTryIt(cell_id, title, index, cell, index + 1, following))
+            continue
         if following is None or following.cell_type != "code" or is_tryit_cell(following):
             findings.append(_fail(scope, f"Try-it {cell_id}: is not followed by its starter code "
                                          "cell"))
@@ -354,12 +391,14 @@ def unit_tryits(root: Path, book: str, unit_dir: Path) -> tuple[list[TryIt], lis
     """Every Try-it of the unit, matched one-to-one across its `try-it` lesson cells, their
     starters, `lesson-solutions.ipynb` and `cases.yaml` `try-its:`; and the match's findings (the
     notebook findings of `notebook_tryits` plus missing and orphan entries). A malformed
-    `cases.yaml` is reported by cases-check's loader, not here."""
-    from tools.cases import unit_cases
+    `cases.yaml`'s findings (the loader's, for the book: `judge` decides fixture rule 7 and
+    `check: answer`) are among them (plan acsl-tryit-001). A starter must suit its entry's check:
+    the short-answer line for `answer`, a code cell for every other."""
+    from tools.cases import ANSWER_TRYIT_CHECK, is_judge_book, unit_cases
 
-    del root, book  # the match is per unit; the arguments keep one signature for every consumer
     tryits, findings = notebook_tryits(unit_dir)
-    parsed, _problems = unit_cases(unit_dir)
+    parsed, problems = unit_cases(unit_dir, is_judge_book(root, book))
+    findings += problems
     entries = parsed.try_its if parsed is not None else {}
     scope = Path(unit_dir).name
     ids = {t.id for t in tryits}
@@ -368,6 +407,15 @@ def unit_tryits(root: Path, book: str, unit_dir: Path) -> tuple[list[TryIt], lis
         if tryit.entry is None:
             findings.append(_fail(scope, f"Try-it {tryit.id} has no `try-its:` entry in "
                                          "cases.yaml"))
+        elif tryit.starter is not None:
+            answer = tryit.entry.check == ANSWER_TRYIT_CHECK
+            if answer and tryit.starter.cell_type == "code":
+                findings.append(_fail(scope, f"Try-it {tryit.id}: an answer Try-it is followed by "
+                                             f"the short-answer line {ANSWER_STARTER!r}, not a "
+                                             "code starter"))
+            elif not answer and tryit.starter.cell_type != "code":
+                findings.append(_fail(scope, f"Try-it {tryit.id}: a {tryit.entry.check} Try-it "
+                                             "needs a code starter, not the short-answer line"))
     for orphan in entries:
         if orphan not in ids:
             findings.append(_fail(scope, f"cases.yaml `try-its:` entry {orphan} has no "
@@ -398,16 +446,26 @@ def _statement_lines(statement: str) -> set[str]:
     return lines
 
 
-def starter_findings(book: str, tryit: TryIt, runs=None) -> list[str]:
+def starter_findings(book: str, tryit: TryIt, runs=None, root: Path | None = None) -> list[str]:
     """The starter rules (A.4): it parses (unless `error-demo`), runs clean on its own (unless
     `no-exec` or `error-demo`) and holds no solution, per check form. `runs` are the reference
-    solution's case runs when the caller has them."""
+    solution's case runs when the caller has them; `root` gives a judge book's stdin Try-it its
+    line-exact comparison (`answers.case_format_for`). An `answer` Try-it's starter, the
+    short-answer line, is neither parsed nor run, and holds no `**Answer:**` (plan
+    acsl-tryit-001)."""
     from tools.export import answers
+    from tools.judge import ANSWER_MARK
 
     scope = f"{tryit.unit_dir.name} Try-it {tryit.id}"
     starter = tryit.starter
     if starter is None or tryit.entry is None:
         return []
+    if starter.cell_type != "code":
+        if ANSWER_MARK.search(starter.source):
+            return [_fail(scope, "the short-answer line holds an `**Answer:**`")]
+        return []  # a markdown starter of another check: `unit_tryits` reports it
+    if tryit.check == ANSWER_CHECK:
+        return []  # a code starter of an answer Try-it: `unit_tryits` reports it
     findings: list[str] = []
     starter_tags = tags(starter)  # its outputs and execution_count: hygiene-check
     if "error-demo" not in starter_tags:
@@ -431,7 +489,8 @@ def starter_findings(book: str, tryit: TryIt, runs=None) -> list[str]:
             return [*findings, _fail(scope, f"the starter's cases cannot run: {error}")]
         if any(run.status != "ok" for run in reference):
             return findings  # rule 2 reports the reference
-        fmt = answers.case_format({})
+        fmt = (answers.case_format_for(root, book, tryit.item(book), tryit.entry.entry)
+               if root is not None else answers.case_format({}))
         if all(mine.status == "ok"
                and answers.case_observation(mine, fmt) == answers.case_observation(ref, fmt)
                for mine, ref in zip(twin, reference, strict=True)):
@@ -466,19 +525,23 @@ def tryit_findings(root: Path, book: str, unit_dir: Path, tryits: list[TryIt],
         scope = f"{unit_dir.name} Try-it {tryit.id}"
         item = tryit.item(book)
         runs = None
-        if tryit.check == "cases":
+        if tryit.check == ANSWER_CHECK:
+            findings += answer_tryit_findings(tryit, item)
+        elif tryit.check == "cases":
             try:
                 runs = answers.case_runs(item, tryit.entry.entry)
             except ValueError as error:
                 findings.append(str(error))
                 continue
-            findings += entry_rule_findings(item, tryit.entry.entry, runs)
+            findings += entry_rule_findings(item, tryit.entry.entry, runs, root=Path(root))
+            if answers.judge_stdin_tryit(root, book, item):
+                findings += answers.stdin_sample_findings(item, tryit.entry.entry, runs)
         elif tryit.check == "expected-output":
             qualifies, reason = answers.expected_output_runs(item)
             if not qualifies:
                 findings.append(_fail(scope, f"an expected-output Try-it's solution must print a "
                                              f"stable output: {reason}"))
-        findings += starter_findings(book, tryit, runs)
+        findings += starter_findings(book, tryit, runs, Path(root))
     from tools.books import book_flag
     from tools.cases import TRYITS_COMPLETE_FLAG
 
@@ -495,4 +558,30 @@ def tryit_findings(root: Path, book: str, unit_dir: Path, tryits: list[TryIt],
                 if concept not in covered:
                     findings.append(_fail(unit_dir.name, f"{rule} but introduced concept "
                                                          f"{concept} has no Try-it"))
+    return findings
+
+
+def answer_tryit_findings(tryit: TryIt, item) -> list[str]:
+    """An `answer` Try-it's rules (plan acsl-tryit-001): its solution heading holds exactly one
+    `**Answer:**` line, its one solution cell is a `verify` cell (not `no-exec` or `error-demo`)
+    asserting `str(<computed>) == "<answer>"` at top level, never on a literal or a literal-only
+    name (`tools.judge.answer_verify_findings`, strict); and its authored `answer_format` takes no
+    aliases and a hint that does not give the answer (`answers.tryit_answer_format_findings`).
+    `item` is the Try-it's `Item` (`TryIt.item`)."""
+    from tools.export import answers
+    from tools.judge import ANSWER_LINE, answer_verify_findings
+
+    scope = f"{tryit.unit_dir.name}/{LESSON_SOLUTIONS}"
+    where = f"Try-it {tryit.id}"
+    if tryit.solution_heading is None or tryit.solution is None:
+        return []  # the enumerator reports the missing solution
+    findings: list[str] = []
+    if VERIFY_TAG not in tags(tryit.solution):
+        findings.append(_fail(scope, f"{where}: an answer Try-it's one solution cell is tagged "
+                                     f"`{VERIFY_TAG}`"))
+    heading = tryit.solution_heading.source
+    findings += answer_verify_findings(scope, where, heading, [tryit.solution], strict=True)
+    answers_found = ANSWER_LINE.findall(heading)
+    if len(answers_found) == 1:
+        findings += answers.tryit_answer_format_findings(item, answers_found[0])
     return findings

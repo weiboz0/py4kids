@@ -553,10 +553,12 @@ def code_sources(nb_path: Path):
 
 
 def _is_verify_cell(path: Path, tags: object, judge_book: bool) -> bool:
-    """A judge book's short-answer ``verify`` cell: verification-only, never scanned (design 009 D4)."""
+    """A judge book's short-answer ``verify`` cell: verification-only, never scanned (design 009 D4).
+    An ``answer`` Try-it's verify cell in ``lesson-solutions.ipynb`` is exempt the same way (plan
+    acsl-tryit-001)."""
     return (
         judge_book
-        and path.name == "solutions.ipynb"
+        and path.name in ("solutions.ipynb", "lesson-solutions.ipynb")
         and isinstance(tags, list)
         and "verify" in tags
     )

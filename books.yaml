@@ -28,13 +28,17 @@ books_version: 2
 #                Not allowed on an `aio` book. In a book without `judge`, a unit's cases.yaml
 #                holds them: the reference solution must pass the eight case rules and
 #                completeness. In a `judge` book, the judge fixtures are the only case store
-#                (a cases.yaml fails): a unit listed in curriculum/fixture-cases.yaml has
-#                exactly ten `.in`/`.out` pairs per program exercise, exported as hashed
+#                of the exercises: a unit listed in curriculum/fixture-cases.yaml has at least
+#                ten `.in`/`.out` pairs per program exercise, exported as hashed
 #                `stdin-cases` items, and unlisted units and checkpoints keep today's judge
-#                contract and `fixtures` export (plan acsl-cases-001). Short answers stay
-#                single-check; a unit short answer with no detected concepts is attributed to
-#                its unit's `introduces:` (else its book-owned `practices:`) unless its heading
-#                cell's `concepts:` metadata overrides it.
+#                contract and `fixtures` export (plan acsl-cases-001). A unit's cases.yaml there
+#                holds only `try-its:` (its Try-its; `complete:` or `exercises:` fails, and so
+#                does a checkpoint's cases.yaml): a stdin Try-it of any concept exports as
+#                `stdin-cases`, and `check: answer` is a short-answer Try-it (plan
+#                acsl-tryit-001). Short answers stay single-check; a unit short answer with
+#                no detected concepts is attributed to its unit's `introduces:` (else its
+#                book-owned `practices:`) unless its heading cell's `concepts:` metadata
+#                overrides it.
 #   try_its_complete: book-wide Try-it completeness (plan tryit-004): every unit's every
 #                `introduces:` id has its Try-it, including a unit with no cases.yaml, whatever
 #                a unit's `try-its-complete` key says; enforced by cases-check. Requires

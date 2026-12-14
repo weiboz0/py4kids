@@ -242,17 +242,18 @@ def _note_lists(report: dict, key: str, notes: list[str]) -> None:
 
 
 def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
-                measure: bool = False) -> ExportResult:
+                measure: bool = False, measure_missing: bool = False) -> ExportResult:
     """Export `book` as a bundle under `out_dir` (replacing its `book.json`, `entries/`, `files/`).
 
     `check.cpu_ms` comes from the committed timing cache (`tools/export/timings/<book>.json`); with
-    `measure`, every fixtures solver is re-measured and the cache rewritten (`timing.py`)."""
+    `measure`, every fixtures solver is re-measured and the cache rewritten; with
+    `measure_missing`, only the items with no entry or a stale one are (`timing.py`)."""
     root, out_dir = Path(root), Path(out_dir)
     if not book_flag(root, book, "site"):
         raise ValueError(f"{book} is not a site book (books.yaml site: true)")
     if content_model(root, book) == "aio":
         return _export_aio(root, book, out_dir, release)
-    timings = TimingCache(root, book, measure=measure)
+    timings = TimingCache(root, book, measure=measure, measure_missing=measure_missing)
     base = book_path(root, book)
     registry = book_registry(root, book)
     entry_list = entries(base, "student")
@@ -301,6 +302,14 @@ def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
 
     for entry_id, entry_dir in entry_list:
         kind = _entry_kind(entry_id)
+        if kind == "unit":
+            # A judge book's unit cases.yaml is validated whenever it exists, with or without
+            # Try-it material (plan acsl-tryit-001): only `try-its:`, well formed.
+            from tools.cases import judge_unit_cases_findings
+
+            problems = judge_unit_cases_findings(root, book, entry_dir)
+            if problems:
+                raise ExportError(problems)
         tracked = set(tracked_files(entry_dir))
         lesson = None
         if kind == "unit" and (entry_dir / "lesson.ipynb").is_file():

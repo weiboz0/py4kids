@@ -257,17 +257,49 @@ def _section_cells(notebook, heading: str, number: int) -> list | None:
     return None
 
 
-def verify_literals(source: str) -> list[str]:
+def _literal_only_names(tree: ast.Module) -> set[str]:
+    """The names whose every binding in the cell is a plain literal (``result = "7"``): a copy of
+    the answer, not a computation of it (plan acsl-tryit-001). Any other binding (a computed
+    assignment, an augmented one, a loop, ``with`` or walrus target, an import, a ``def`` or
+    ``class``, a function argument) makes the name computed."""
+    literal: set[str] = set()
+    plain: set[int] = set()  # the `ast.Name` targets of `name = <literal>`
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Constant):
+            for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
+                if isinstance(target, ast.Name):
+                    literal.add(target.id)
+                    plain.add(id(target))
+    computed: set[str] = set()
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del))
+                and id(node) not in plain):
+            computed.add(node.id)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            computed |= {(alias.asname or alias.name).split(".")[0] for alias in node.names}
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            computed.add(node.name)
+        elif isinstance(node, ast.arg):
+            computed.add(node.arg)
+    return literal - computed
+
+
+def verify_literals(source: str, *, strict: bool = False) -> list[str]:
     """Literals of every non-vacuous TOP-LEVEL ``assert str(<computed>) == "<text>"`` in a cell.
 
     Only statements of the module body count: an assert nested in ``if``/``for``/``while``/
     ``try``/``with``/``def``/``class`` may never run (``if False:``, an uncalled ``def``) or be
     swallowed (``try: ... except``), so it proves nothing about the answer.
+
+    `strict` (an ``answer`` Try-it's verify cell, plan acsl-tryit-001): the compared side may not
+    be a name whose only bindings in the cell are literals either (``result = "7"`` then
+    ``assert str(result) == "7"`` copies the answer, it does not compute it).
     """
     try:
         tree = ast.parse(source)
     except SyntaxError:
         return []
+    copies = _literal_only_names(tree) if strict else set()
     literals = []
     for node in tree.body:
         if not isinstance(node, ast.Assert) or is_tautology(node.test):
@@ -289,6 +321,7 @@ def verify_literals(source: str) -> list[str]:
             and len(left.args) == 1
             and not left.keywords
             and not isinstance(left.args[0], ast.Constant)  # str("7") == "7" proves nothing
+            and not (isinstance(left.args[0], ast.Name) and left.args[0].id in copies)
         ):
             literals.append(test.comparators[0].value)
     return literals
@@ -316,40 +349,49 @@ def short_answer_findings(entry_dir: Path, kind: str) -> list[str]:
         markdown = "\n".join(
             _strip_markdown_fences(cell.source) for cell in section if cell.cell_type == "markdown"
         )
-        marks = ANSWER_MARK.findall(markdown)
-        answers = ANSWER_LINE.findall(markdown)
-        if len(marks) != 1 or len(answers) != 1:
-            findings.append(
-                _fail(
-                    scope,
-                    f"{item}: short-answer solution needs exactly one '**Answer:** `<text>`' "
-                    f"line (found {len(answers)} well-formed of {len(marks)})",
-                )
-            )
-            continue
-        answer = answers[0]
-        verify_cells = [
-            cell
-            for cell in section
-            if cell.cell_type == "code"
-            and VERIFY_TAG in tags(cell)
-            and "no-exec" not in tags(cell)
-        ]
-        if not verify_cells:
-            findings.append(
-                _fail(scope, f"{item}: short-answer solution has no executed 'verify' cell")
-            )
-            continue
-        literals = [value for cell in verify_cells for value in verify_literals(cell.source)]
-        if answer not in literals:
-            findings.append(
-                _fail(
-                    scope,
-                    f"{item}: no non-vacuous verify assert str(...) == {answer!r} "
-                    f"matching the **Answer:** line (verify literals: {literals})",
-                )
-            )
+        findings.extend(answer_verify_findings(scope, item, markdown, section))
     return findings
+
+
+def answer_verify_findings(scope: str, item: str, markdown: str, cells, *,
+                           strict: bool = False) -> list[str]:
+    """The short-answer rule (design 009 D4) on one solution: `markdown` holds exactly one
+    ``**Answer:** `<text>` `` line, and an executed ``verify`` cell among `cells` asserts
+    ``str(<computed>) == "<text>"`` at top level, non-vacuously. Shared with an ``answer``
+    Try-it (plan acsl-tryit-001), whose rule is `strict`: an ``error-demo`` verify cell does not
+    count either, and a literal-only name is no computation (`verify_literals`)."""
+    marks = ANSWER_MARK.findall(markdown)
+    answers = ANSWER_LINE.findall(markdown)
+    if len(marks) != 1 or len(answers) != 1:
+        return [
+            _fail(
+                scope,
+                f"{item}: short-answer solution needs exactly one '**Answer:** `<text>`' "
+                f"line (found {len(answers)} well-formed of {len(marks)})",
+            )
+        ]
+    answer = answers[0]
+    skipped = ("no-exec", "error-demo") if strict else ("no-exec",)
+    verify_cells = [
+        cell
+        for cell in cells
+        if cell.cell_type == "code"
+        and VERIFY_TAG in tags(cell)
+        and not any(tag in tags(cell) for tag in skipped)
+    ]
+    if not verify_cells:
+        return [_fail(scope, f"{item}: short-answer solution has no executed 'verify' cell")]
+    literals = [value for cell in verify_cells
+                for value in verify_literals(cell.source, strict=strict)]
+    if answer not in literals:
+        return [
+            _fail(
+                scope,
+                f"{item}: no non-vacuous verify assert str(...) == {answer!r} "
+                f"matching the **Answer:** line (verify literals: {literals})",
+            )
+        ]
+    return []
 
 
 def judge_findings(root: Path, book: str, unit: str | None = None) -> list[str]:

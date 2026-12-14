@@ -457,7 +457,9 @@ def tryit_starter_ids(cells, entry: Path) -> set[str]:
 def tryit_solutions(entry: Path, edition: str) -> dict[str, str]:
     """Each Try-it's rendered solution (Teacher's Edition only): the `lesson-solutions.ipynb` cell
     through `render_solution_code`, or, for a turtle Try-it whose cell runs
-    `assets/solutions_tryit_<id>.py`, that asset's source (the cell itself is only the stub harness)."""
+    `assets/solutions_tryit_<id>.py`, that asset's source (the cell itself is only the stub harness).
+    An `answer` Try-it's solution (its one cell tagged `verify`; plan acsl-tryit-001) is its heading
+    cell's body, the worked reasoning and the `**Answer:**` line, never the verify cell."""
     if edition != 'teacher':
         raise ValueError(f'{edition} source boundary: {entry / LESSON_SOLUTIONS}')
     path = entry / LESSON_SOLUTIONS
@@ -469,7 +471,10 @@ def tryit_solutions(entry: Path, edition: str) -> dict[str, str]:
     out = {}
     for group in groups:
         cell = group.code[0]
-        if RUN_ASSET.search(cell.source):
+        if VERIFY_TAG in cell.metadata.get('tags', []):
+            body = group.heading.source.split('\n', 1)
+            out[group.id] = markdown_blocks(body[1].strip() if len(body) > 1 else '', keep_fences=True)
+        elif RUN_ASSET.search(cell.source):
             asset = asset_path(entry, group.id)
             source = strip_turtle_directives(read_source(asset, edition))
             out[group.id] = (f'**assets/{asset.name}**\n\n'
@@ -480,13 +485,16 @@ def tryit_solutions(entry: Path, edition: str) -> dict[str, str]:
 
 
 def tryit_box(tryit, solution: str | None) -> str:
-    """One Try-it's panel: its title, its statement and its starter (and, when given, its solution)."""
+    """One Try-it's panel: its title, its statement and its starter (and, when given, its solution).
+    An `answer` Try-it's starter, the short-answer line, prints as prose (plan acsl-tryit-001)."""
     body = tryit.statement.source.split('\n', 1)
     statement = body[1].strip() if len(body) > 1 else ''
     parts = [f'**Try it: {tryit.title}**']
     if statement:
         parts.append(statement)
-    if tryit.starter.source.strip():
+    if tryit.starter.cell_type != 'code':
+        parts.append(tryit.starter.source.strip())
+    elif tryit.starter.source.strip():
         parts.append(code_block(tryit.starter.source))
     if solution is not None:
         parts.append(panel('tryitsolution', solution))

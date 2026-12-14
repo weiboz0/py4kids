@@ -589,6 +589,12 @@ def export_item(root: Path, book: str, item: Item, timings=None) -> ItemExport:
                              f"program exercise is check-stdin-cases, not check-{kind}")
         cases = answers.case_export(item, entry, check)
         _case_one_guard(item, entry, check, cases)
+        if answers.judge_stdin_tryit(root, book, item, entry):
+            # The stdin wrapper has no case-1 guard above: its published sample is checked here
+            # instead (plan acsl-tryit-001).
+            problems = answers.stdin_sample_findings(item, entry, cases.runs)
+            if problems:
+                raise ValueError("\n".join(problems))
         if cases.given is not None:
             data["given"] = cases.given
         data["cases"] = cases.cases
