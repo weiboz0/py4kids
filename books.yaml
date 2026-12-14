@@ -117,6 +117,7 @@ books:
   site: true
   teaching_markers: true
   test_cases: true
+  try_its_complete: true
 - id: aio-ml
   number: 4
   root: aio-ml
