@@ -45,7 +45,10 @@
    <stem>/...`, `.in` or `.out`) is in the bundle. The structural checks raise no false alarm on
    a short number a statement or an input shows. Its `cpu_ms` is held by the timing tie, with
    the solver stem taken from the repository item (`assets/ex<N>.py`), never from a fixture URL.
-   Its cases are re-derived from the fixtures by check 7, in the `lines` format.
+   Its cases are re-derived from the fixtures by check 7, in the `lines` format. A judge book's
+   stdin Try-it (plan acsl-tryit-001) is a `stdin-cases` item too (`answers.stdin_case_source`):
+   the same shape, format and case checks hold for it, and only the fixture-path scan is for
+   fixture-backed items alone; its `cpu_ms` is tied to its entry under the Try-it fingerprint.
 6. **Leak, prose.** Every hidden solution Markdown paragraph (`fenced_paragraphs`) of at least 40
    characters (whitespace-normalised), or holding its item's canonical text, is counted like check 2
    over every bundle string and copied file against the same baseline.
@@ -857,10 +860,13 @@ class AnswerModel:
                 kind = item_kind(self.root, self.book, item)[0]
                 try:
                     check = {}
-                    if entry.fixture is not None:
+                    if entry.fixture is not None or answers.judge_stdin_tryit(
+                            self.root, self.book, item, entry):
                         # Read independently of the shipped check: the `lines` format (check 8
-                        # holds the shipped one to it).
-                        check = {"answer_format": dict(answers.LINES_FORMAT)}
+                        # holds the shipped one to it), for a fixture item or a judge book's
+                        # stdin Try-it alike (`answers.case_format_for`).
+                        check = {"answer_format": answers.case_format_for(self.root, self.book,
+                                                                          item, entry)}
                     elif kind in HASHED_KINDS:
                         fmt, _ = answers.answer_format(item, answers.canonical_text(item, kind))
                         check = {"answer_format": fmt}
@@ -913,6 +919,28 @@ class AnswerModel:
                     out[item.key] = item
         return out
 
+    @cached_property
+    def stdin_case_items(self) -> dict[str, object]:
+        """item key -> the repo item, for every `stdin-cases` source (`answers.stdin_case_source`):
+        each converted program item (`converted_items`) and each judge book's stdin Try-it (plan
+        acsl-tryit-001; a unit whose Try-its do not match is skipped, the export refused it)."""
+        from .items import tryit_items
+
+        out: dict[str, object] = dict(self.converted_items)
+        if not book_flag(self.root, self.book, "judge"):
+            return out
+        for entry_id, entry_dir in self.entry_dirs.items():
+            if not entry_id.startswith("unit-"):
+                continue
+            try:
+                found = tryit_items(self.root, self.book, entry_dir)
+            except ValueError:
+                continue
+            for item in found:
+                if answers.judge_stdin_tryit(self.root, self.book, item):
+                    out[item.key] = item
+        return out
+
     def _stdin_cases_findings(self, bundle: Bundle) -> list[str]:
         from tools.cases import converted_units, program_solver
 
@@ -921,18 +949,21 @@ class AnswerModel:
             converted_units(self.root, self.book)
         except ValueError as error:
             out += [line for line in str(error).splitlines() if line.strip()]
-        converted = self.converted_items
+        sources = self.stdin_case_items
         for record, _index, item in _items(bundle):
             key, check = item["key"], item["check"]
-            repo = converted.get(key)
+            repo = sources.get(key)
             if repo is None:
                 if check.get("kind") == "stdin-cases":
                     out.append(f"FAIL: {key}: ships a stdin-cases check, but it is not a program "
-                               "item of a unit or checkpoint in fixture-cases.yaml")
+                               "item of a unit or checkpoint in fixture-cases.yaml, nor a judge "
+                               "book's stdin Try-it")
                 continue
+            what = ("a judge book's stdin Try-it" if program_solver(repo) is None
+                    else "a converted program item")
             if check.get("kind") != "stdin-cases":
-                out.append(f"FAIL: {key}: a converted program item ships a "
-                           f"{check.get('kind')} check, not stdin-cases")
+                out.append(f"FAIL: {key}: {what} ships a {check.get('kind')} check, not "
+                           "stdin-cases")
                 continue
             extra = sorted(set(check) - STDIN_CASES_CHECK_KEYS)
             if extra:
@@ -946,6 +977,8 @@ class AnswerModel:
                            f"{answers.LINES_FORMAT}")
             if not isinstance(item.get("cases"), list):
                 out.append(f"FAIL: {key}: a stdin-cases item ships no cases")
+            if program_solver(repo) is None:
+                continue  # a Try-it has no fixture files: the fixture-path scan is not for it
             stem = program_solver(repo).stem
             prefix = f"files/{record['id']}/fixtures/{stem}/"
             shipped = sorted(path for path in bundle.files if path.startswith(prefix))
@@ -1284,20 +1317,27 @@ class AnswerModel:
         out = []
         for record, _index, item in _items(bundle):
             check = item["check"]
+            fingerprint = None
             if check.get("kind") == "stdin-cases":
-                # No fixture URL ships: the stem is the repository item's solver.
-                repo = self.converted_items.get(item["key"])
+                # No fixture URL ships: the stem is the repository item's solver, or (a judge
+                # book's stdin Try-it, plan acsl-tryit-001) the fingerprint is its source's.
+                repo = self.stdin_case_items.get(item["key"])
                 if repo is None:
                     continue  # check 8 reports it
-                stem = program_solver(repo).stem
+                if program_solver(repo) is None:
+                    source = answers.stdin_case_source(self.root, self.book, repo)
+                    stem, fingerprint = None, source.fingerprint() if source else None
+                else:
+                    stem = program_solver(repo).stem
             elif check.get("kind") == "fixtures":
                 stem = FIXTURE.match(check["cases"][0]["in_file"].split("/", 2)[2])[1]
             else:
                 continue
             entry_dir = self.entry_dirs.get(record["id"])
             found = cache.entry(item["key"])
-            fingerprint = (answers.item_fingerprint(entry_dir, stem)
-                           if entry_dir is not None else None)
+            if stem is not None:
+                fingerprint = (answers.item_fingerprint(entry_dir, stem)
+                               if entry_dir is not None else None)
             if found is None or check.get("cpu_ms") != found.get("cpu_ms"):
                 out.append(f"FAIL: {item['key']}: check.cpu_ms is not its entry in "
                            f"{CACHE_DIR}/{self.book}.json")

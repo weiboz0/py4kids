@@ -1,0 +1,4 @@
+try-its:
+  u08t01:   # Four Rows (boolean-algebra, short answer)
+    concept: boolean-algebra
+    check: answer

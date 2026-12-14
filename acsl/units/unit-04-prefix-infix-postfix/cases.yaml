@@ -1,0 +1,4 @@
+try-its:
+  u04t01:   # Grandpa Types Again (postfix-eval, short answer)
+    concept: postfix-eval
+    check: answer

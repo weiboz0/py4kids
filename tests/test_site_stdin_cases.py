@@ -488,8 +488,9 @@ def test_rule_7_cases_yaml_fails_in_a_judge_book(book, tmp_path):
     (root / BOOK / "units" / UNIT / "cases.yaml").write_text(
         "complete: false\nexercises: {}\ntry-its: {}\n")
     found = cases_findings(root, BOOK)
-    assert f"FAIL: {UNIT}: fixture rule 7: a judge book's cases are its fixtures; remove cases.yaml" \
-        in found
+    # Plan acsl-tryit-001: the loader's rule, by key presence (a unit file may hold `try-its:`).
+    assert any(f"{UNIT}/cases.yaml: fixture rule 7: a judge book's unit cases.yaml holds only "
+               "`try-its:`" in f and "remove `complete:`, `exercises:`" in f for f in found), found
     item = entry_items(root, BOOK, root / BOOK / "units" / UNIT, "unit")[0]
     with pytest.raises(ValueError, match="fixture rule 7"):
         answers.case_entry(root, BOOK, item)
@@ -660,7 +661,8 @@ def test_timings_are_measured_and_kept_for_converted_items(book, tmp_path):
     export_book(root, BOOK, tmp_path / "bundle", measure=True)
     data = json.loads(cache_path(root, BOOK).read_text())
     assert {SUM, ECHO, f"{BOOK}/unit-01-demo/exercises/u1e01",
-            f"{BOOK}/checkpoint-01-demo/checkpoint/c1c04"} == set(data["items"])
+            f"{BOOK}/checkpoint-01-demo/checkpoint/c1c04",
+            f"{BOOK}/{UNIT}/lesson/{stdin_book.ECHO_TRYIT}"} == set(data["items"])
     assert data["items"][SUM]["cases"] == 10
 
 
@@ -853,7 +855,7 @@ def test_a_converted_item_shipping_fixtures_fails(book, copy_bundle):
 
 
 def test_short_answer_defaults_to_the_unit_introduces(book):
-    assert book.exported(SHORT)["concepts"] == ["print"]
+    assert book.exported(SHORT)["concepts"] == ["print", "variable"]
 
 
 def test_short_answer_without_introduces_takes_the_book_owned_practices(book, tmp_path):

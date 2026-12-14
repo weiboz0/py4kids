@@ -1,0 +1,4 @@
+try-its:
+  u12t01:   # Odd Ones Out (acsl-graph-theory, short answer)
+    concept: acsl-graph-theory
+    check: answer

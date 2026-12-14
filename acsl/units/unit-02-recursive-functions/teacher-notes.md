@@ -32,6 +32,9 @@ Budget: three lessons of 60–90 minutes, still inside the Contest 1 run-up.
 
 **Website:** Program exercises now have ten test cases on the website; earlier website passes show as 'passed an earlier version'.
 
+**Try-its:** *Down by Fours* (recursion, one short answer) at the end of “The call-table method”.
+Each takes about 5 minutes in class; on the website it is checked in place and counts toward its concept, never toward the unit's exercises.
+
 ## Common mistakes
 
 - Stopping at the base case and giving its value as the answer, instead of substituting back up.

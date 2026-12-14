@@ -35,6 +35,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--measure", action="store_true",
                         help="export: re-measure every fixtures solver and rewrite "
                              "tools/export/timings/<book>.json (check.cpu_ms)")
+    parser.add_argument("--measure-missing", action="store_true",
+                        help="export: measure only the items with no timing entry or a stale "
+                             "one, keeping every other entry of tools/export/timings/<book>.json")
     parser.add_argument("--apply", action="store_true",
                         help="classify: write each proposed check-* tag to its heading cell")
     return parser
@@ -166,7 +169,8 @@ def _site_command(arguments) -> int:
         out = arguments.out or root / "site" / "content" / book
         try:
             result = export_book(root, book, out, release=arguments.release,
-                                 measure=arguments.measure)
+                                 measure=arguments.measure,
+                                 measure_missing=arguments.measure_missing)
         except ExportError as error:
             print("\n".join(error.findings))
             return 1
@@ -176,10 +180,11 @@ def _site_command(arguments) -> int:
         if arguments.update_ledger:
             write_ledger(root, book, result.keys)
         print(f"export: {book}: {len(result.keys)} keys, {result.content_hash} -> {out}")
-        if arguments.measure:
+        if arguments.measure or arguments.measure_missing:
             from tools.export.timing import cache_path
 
-            print(f"export: {book}: timings measured -> {cache_path(root, book)}")
+            what = "timings measured" if arguments.measure else "missing timings measured"
+            print(f"export: {book}: {what} -> {cache_path(root, book)}")
         return 0
     if arguments.check == "classify":
         from tools.export.classify import apply_proposals, classification_rows

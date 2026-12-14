@@ -72,8 +72,9 @@ The list, never a pair count, decides everything: a listed unit's program exerci
 015 case items whose cases are the judge's fixture pairs `assets/<stem>/1..N.in|.out`, N >= 10
 (`fixture_entry`: a stdin entry built from the `.in` files, run on the solver file itself,
 verbatim), exported as the `stdin-cases` check kind (schema 3.1.0). A missing `checkpoints` key
-means none: unlisted units and checkpoints keep the judge contract and the `fixtures` export. A
-`cases.yaml` in a `judge` + `test_cases` book fails (fixture rule 7). `cases-check` applies the
+means none: unlisted units and checkpoints keep the judge contract and the `fixtures` export. In
+a `judge` + `test_cases` book a unit `cases.yaml` holds only Try-its, and a checkpoint has none
+(fixture rule 7). `cases-check` applies the
 nine fixture case rules (`fixture_rule_findings`, `stdin_tag_findings`):
 
 1. the pairs `1..N.in|.out` with no gap, N the highest number among the folder's `.in`/`.out`
@@ -88,7 +89,9 @@ nine fixture case rules (`fixture_rule_findings`, `stdin_tag_findings`):
    (the first fence of each section), in the `lines` normal form;
 6. no case's `.in` + `.out` is over the book's `fixture_budget_kb`, and the solver's measured
    time per case fits its case budget (`timing.case_budget_ms`);
-7. no `cases.yaml` (fixtures are the only case store of a judge book);
+7. a unit's `cases.yaml` holds only `try-its:` (and `try-its-complete`): `complete:` and
+   `exercises:` are absent, judged by key presence (fixtures are the only case store of a judge
+   book's exercises; plan acsl-tryit-001), and a checkpoint has no `cases.yaml`;
 8. every `.in` is canonical text (read as bytes: empty or ending in `\n`, no `\r`); its lines
    are `case_norm.stdin_lines` of it, and `case_norm.stdin_text` gives the file back;
 9. the opt-in list is authoritative: a program item is tagged (or classified)
@@ -101,7 +104,10 @@ authored `metadata.concepts` id on a checkpoint item must be introduced by a uni
 checkpoint in the coverage map's order.
 
 D3's `input`-concept rule does not apply to a fixture-built entry: reading stdin is the contest
-format itself, not a concept being practised (the plan's recorded extension of design 015).
+format itself, not a concept being practised (the plan's recorded extension of design 015). The same
+extension covers a judge book's stdin Try-it (plan acsl-tryit-001): a Try-it of any concept may take
+the stdin form there (the `stdin-case` solution and `no-exec` starter of the python-concepts form
+still hold), and it exports as `stdin-cases`, line-exact.
 
 `write_fixture_outputs` writes a missing `.out` from the solver's `case_runs` stdout and refuses
 to overwrite an existing `.out` that differs (`py4kids-tools --book <b> --unit <u or checkpoint>
@@ -111,8 +117,9 @@ fixture-outputs`).
 `try-it` lesson cell's id) to `concept:` (one concept id) plus either a case form (any of the
 three forms above, with the same keys) or, for D4's single-check concepts only, `check:` with no
 cases: `expected-output` for `print` and `string-literal`, `self-check` for `run-program`,
-`comment` and `naming` (the schema's names). `try-its-complete: true` asks that every introduced
-concept of the unit has its Try-it (the staged completeness rule). In a book with the registry
+`comment` and `naming` (the schema's names). In a `judge` book (plan acsl-tryit-001) any concept may
+also declare `check: answer`, a short-answer Try-it (`tools.tryits`); `answer` fails elsewhere.
+`try-its-complete: true` asks that every introduced concept of the unit has its Try-it (the staged completeness rule). In a book with the registry
 flag `try_its_complete` (plan tryit-004 Phase 0) the rule holds for every unit, `false` and a
 unit with no `cases.yaml` included. The Try-it rules of cases-check
 (the one-to-one match, D3's rules, the starter rules) are in `tools.tryits`.
@@ -142,6 +149,8 @@ SINGLE_CHECK_TRYITS = {
     "run-program": "self-check", "comment": "self-check", "naming": "self-check",
 }
 TRYIT_CHECKS = ("expected-output", "self-check")
+# A judge book's short-answer Try-it (plan acsl-tryit-001): any concept, a judge book only.
+ANSWER_TRYIT_CHECK = "answer"
 TRYIT_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # an nbformat cell id
 ENTRY_KEYS = {
     "given-values": {"given", "cases", "observe", "files", "unreachable"},
@@ -208,6 +217,7 @@ class TryItEntry:
 
 @dataclass
 class CaseFile:
+    # A judge book's unit file has neither `complete:` nor `exercises:` (None and {} here).
     complete: bool | None
     exercises: dict[int, CaseEntry]
     try_its: dict[str, TryItEntry]
@@ -383,8 +393,25 @@ def _check_entry(scope: str, raw: object) -> tuple[CaseEntry | None, list[str]]:
     return entry, findings
 
 
-def parse_cases(data: object, scope: str) -> tuple[CaseFile | None, list[str]]:
-    """The parsed `cases.yaml` content `data` (already YAML-loaded), and its shape findings."""
+JUDGE_UNIT_KEYS = ("complete", "exercises")  # absent from a judge book's unit cases.yaml
+
+
+def judge_rule_7(scope: str, keys) -> list[str]:
+    """Fixture rule 7 on a judge book's unit `cases.yaml` (plan acsl-tryit-001): it holds only
+    `try-its:` (and `try-its-complete`), judged by key presence."""
+    present = [key for key in JUDGE_UNIT_KEYS if key in keys]
+    if not present:
+        return []
+    return [_fail(scope, f"fixture rule 7: a judge book's unit cases.yaml holds only `try-its:` "
+                         f"(its exercises' cases are their fixtures); remove "
+                         f"{', '.join(f'`{key}:`' for key in present)}")]
+
+
+def parse_cases(data: object, scope: str, judge: bool = False) -> tuple[CaseFile | None, list[str]]:
+    """The parsed `cases.yaml` content `data` (already YAML-loaded), and its shape findings.
+
+    `judge` (the book's `judge` flag): the file holds only `try-its:` and `try-its-complete`
+    (fixture rule 7, by key presence), and a Try-it may declare `check: answer`."""
     if not isinstance(data, dict):
         return None, [_fail(scope, "cases.yaml must be a mapping")]
     findings: list[str] = []
@@ -392,14 +419,18 @@ def parse_cases(data: object, scope: str) -> tuple[CaseFile | None, list[str]]:
     if extra:
         findings.append(_fail(scope, f"unknown top-level keys {sorted(map(str, extra))}"))
     complete = data.get("complete")
-    if not isinstance(complete, bool):
-        findings.append(_fail(scope, "`complete` must be true or false"))
-        complete = None
     exercises: dict[int, CaseEntry] = {}
     raw_exercises = data.get("exercises")
-    if not isinstance(raw_exercises, dict):
-        findings.append(_fail(scope, "`exercises` must map exercise numbers to entries"))
-        raw_exercises = {}
+    if judge:
+        findings += judge_rule_7(scope, data)
+        complete, raw_exercises = None, {}
+    else:
+        if not isinstance(complete, bool):
+            findings.append(_fail(scope, "`complete` must be true or false"))
+            complete = None
+        if not isinstance(raw_exercises, dict):
+            findings.append(_fail(scope, "`exercises` must map exercise numbers to entries"))
+            raw_exercises = {}
     for number, raw in raw_exercises.items():
         if isinstance(number, bool) or not isinstance(number, int) or number < 1:
             findings.append(_fail(scope, f"exercise key {number!r} is not an exercise number"))
@@ -419,7 +450,7 @@ def parse_cases(data: object, scope: str) -> tuple[CaseFile | None, list[str]]:
         if not isinstance(tryit_id, str) or not TRYIT_ID.fullmatch(tryit_id):
             findings.append(_fail(scope, f"Try-it key {tryit_id!r} is not a cell id"))
             continue
-        entry, entry_findings = _check_tryit(f"{scope} try-it {tryit_id}", tryit_id, raw)
+        entry, entry_findings = _check_tryit(f"{scope} try-it {tryit_id}", tryit_id, raw, judge)
         findings += entry_findings
         if entry is not None:
             try_its[tryit_id] = entry
@@ -431,8 +462,10 @@ def parse_cases(data: object, scope: str) -> tuple[CaseFile | None, list[str]]:
                     try_its_complete=try_its_complete), findings
 
 
-def _check_tryit(scope: str, tryit_id: str, raw: object) -> tuple[TryItEntry | None, list[str]]:
-    """One `try-its:` entry: `concept:` plus a case form, or `check:` for a single-check concept."""
+def _check_tryit(scope: str, tryit_id: str, raw: object, judge: bool = False
+                 ) -> tuple[TryItEntry | None, list[str]]:
+    """One `try-its:` entry: `concept:` plus a case form, or `check:` for a single-check concept
+    (or, in a `judge` book, `check: answer` for any concept)."""
     if not isinstance(raw, dict):
         return None, [_fail(scope, "a Try-it entry must be a mapping")]
     concept = raw.get("concept")
@@ -445,6 +478,11 @@ def _check_tryit(scope: str, tryit_id: str, raw: object) -> tuple[TryItEntry | N
         if extra:
             findings.append(_fail(scope, f"a single-check Try-it takes no other keys: "
                                          f"{sorted(map(str, extra))}"))
+        if check == ANSWER_TRYIT_CHECK:
+            if not judge:
+                return None, [*findings, _fail(scope, f"`check: {ANSWER_TRYIT_CHECK}` (a "
+                                                      "short-answer Try-it) needs a `judge` book")]
+            return TryItEntry(tryit_id, scope, concept, check), findings
         if check not in TRYIT_CHECKS:
             return None, [*findings, _fail(scope, f"`check` is one of {', '.join(TRYIT_CHECKS)}, "
                                                   f"not {check!r}")]
@@ -463,8 +501,9 @@ def _check_tryit(scope: str, tryit_id: str, raw: object) -> tuple[TryItEntry | N
     return TryItEntry(tryit_id, scope, concept, "cases", entry), findings
 
 
-def load_cases(path: Path) -> tuple[CaseFile | None, list[str]]:
-    """Load and shape-check one unit's `cases.yaml`: (the parsed file, its findings).
+def load_cases(path: Path, judge: bool = False) -> tuple[CaseFile | None, list[str]]:
+    """Load and shape-check one unit's `cases.yaml`: (the parsed file, its findings). `judge` is
+    the book's `judge` flag (`parse_cases`).
 
     A missing file is `(None, [])`: the unit has no cases yet and behaves as before.
     """
@@ -476,12 +515,28 @@ def load_cases(path: Path) -> tuple[CaseFile | None, list[str]]:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as error:
         return None, [_fail(scope, f"not valid YAML: {error}")]
-    return parse_cases(data, scope)
+    return parse_cases(data, scope, judge)
 
 
-def unit_cases(unit_dir: Path) -> tuple[CaseFile | None, list[str]]:
-    """`load_cases` on the unit's `cases.yaml`."""
-    return load_cases(Path(unit_dir) / CASES_FILE)
+def unit_cases(unit_dir: Path, judge: bool = False) -> tuple[CaseFile | None, list[str]]:
+    """`load_cases` on the unit's `cases.yaml`; `judge` is the book's `judge` flag."""
+    return load_cases(Path(unit_dir) / CASES_FILE, judge)
+
+
+def is_judge_book(root: Path, book: str) -> bool:
+    """The book's `judge` flag: the `judge` argument of `parse_cases`, `load_cases` and
+    `unit_cases`."""
+    from tools.books import book_flag
+
+    return book_flag(root, book, JUDGE_FLAG)
+
+
+def judge_unit_cases_findings(root: Path, book: str, unit_dir: Path) -> list[str]:
+    """A judge book's unit `cases.yaml`, loaded and validated whenever it exists (the export runs
+    it on every unit, with or without Try-it material; plan acsl-tryit-001)."""
+    if not is_judge_book(root, book):
+        return []
+    return unit_cases(unit_dir, judge=True)[1]
 
 
 # --- cases-check (plan cases-001 Phase B.3) --------------------------------------------------------
@@ -559,11 +614,14 @@ def entry_rule_findings(item, entry: CaseEntry, runs=None, root: Path | None = N
     """Rules 2-8 for one exercise's entry (rule 1 is the loader's), on the reference solution.
     A fixture-built entry (`entry.fixture`) takes the fixture case rules 2-6 instead
     (`fixture_rule_findings`, which needs `root`), and D3's `input`-concept rule is skipped for
-    it, and only for it."""
+    it and for a judge book's stdin Try-it (`answers.judge_stdin_tryit`, which needs `root`;
+    plan acsl-tryit-001), and only for them."""
     from tools.export import answers
 
     scope = entry.key
-    if entry.form == "stdin" and entry.fixture is None and "input" not in item.concepts:
+    judge_tryit = root is not None and answers.judge_stdin_tryit(root, item.book, item, entry)
+    if (entry.form == "stdin" and entry.fixture is None and not judge_tryit
+            and "input" not in item.concepts):
         input_rule = [_fail(scope, "a stdin entry needs an exercise whose concepts include "
                                    "`input`")]
     else:
@@ -641,8 +699,10 @@ def entry_rule_findings(item, entry: CaseEntry, runs=None, root: Path | None = N
                                          f"{run.status}: {run.detail}"))
     if any(run.status != "ok" for run in runs):
         return findings
-    # Rule 4: the results are not all identical.
-    fmt = answers.case_format({})  # identity of results ignores the item's case folding
+    # Rule 4: the results are not all identical (identity ignores the item's case folding; a
+    # judge book's stdin Try-it is compared line-exact, `answers.case_format_for`).
+    fmt = (answers.case_format_for(root, item.book, item, entry) if root is not None
+           else answers.case_format({}))
     observations = {answers.case_observation(run, fmt) for run in runs}
     if len(runs) > 1 and len(observations) == 1:
         findings.append(_fail(scope, "rule 4: all the cases give the same result"))
@@ -1171,11 +1231,13 @@ def _unit_findings(root: Path, book: str, unit_dir: Path) -> list[str]:
     from tools.export.items import entry_items
     from tools.tryits import tryit_findings, unit_tryits
 
-    parsed, findings = unit_cases(unit_dir)
+    parsed, findings = unit_cases(unit_dir, is_judge_book(root, book))
     tryits, match = unit_tryits(root, book, unit_dir)
-    findings += match
+    findings += [finding for finding in match if finding not in findings]  # the loader's, once
     findings += tryit_findings(root, book, unit_dir, tryits, parsed)
-    if parsed is None:
+    if parsed is None or (not parsed.exercises and not parsed.complete):
+        # Nothing of the exercises to check (always so in a judge book, whose file holds only
+        # Try-its: its exercises are the fixture rules', plan acsl-tryit-001).
         return findings
     items = {item.number: item for item in entry_items(root, book, unit_dir, "unit")
              if item.mode == "exercise"}
@@ -1195,7 +1257,7 @@ def _unit_findings(root: Path, book: str, unit_dir: Path) -> list[str]:
     for number in sorted(parsed.exercises):
         if number in items and kinds[number] != "predict":
             findings += entry_rule_findings(items[number], parsed.exercises[number], root=root)
-    return findings
+    return findings  # a judge book's file has no `exercises:` (fixture rule 7, the loader's)
 
 
 def checkpoint_concept_findings(root: Path, book: str, checkpoints: list[Path]) -> list[str]:
@@ -1251,7 +1313,7 @@ def cases_findings(root: Path, book: str, unit: str | None = None) -> list[str]:
     """`cases-check`: every unit `cases.yaml` of a `test_cases` book, its completeness and the
     eight case rules. A `cases.yaml` in a book without the flag fails. In a `judge` book the
     opt-in list (`fixture-cases.yaml`) and the nine fixture case rules apply instead, and a
-    `cases.yaml` fails (fixture rule 7)."""
+    unit `cases.yaml` holds only `try-its:` (fixture rule 7, the loader's; plan acsl-tryit-001)."""
     from tools.books import book_flag
     from tools.notebooks import checkpoint_dirs, unit_dirs
 
@@ -1279,10 +1341,9 @@ def cases_findings(root: Path, book: str, unit: str | None = None) -> list[str]:
     complete = flagged and book_flag(root, book, TRYITS_COMPLETE_FLAG)
     for unit_dir in units:
         has_cases = (unit_dir / CASES_FILE).is_file()
-        if flagged and judged and has_cases:
-            findings.append(_fail(unit_dir.name, "fixture rule 7: a judge book's cases are "
-                                                 "its fixtures; remove cases.yaml"))
-        elif complete:
+        # A judge book's unit cases.yaml (only `try-its:`) runs the unit's checks like any other:
+        # its loader applies fixture rule 7 (plan acsl-tryit-001).
+        if complete:
             findings += _unit_findings(Path(root), book, unit_dir)
         elif has_cases or has_tryits(unit_dir):
             if not flagged:

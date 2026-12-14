@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -69,8 +70,10 @@ SPLITS = [
 
 
 def _cells(unit: str) -> list[dict]:
+    # A Try-it and its starter (plan acsl-tryit-001) close a section, so some now sit between the
+    # cells of a split; they are new cells, not part of any original one, and the join skips them.
     data = json.loads((UNITS / unit / "lesson.ipynb").read_text(encoding="utf-8"))
-    return data["cells"]
+    return [cell for cell in data["cells"] if not re.fullmatch(r"u\d\dt\d\ds?", cell["id"])]
 
 
 def _new_ids(cell_id: str, count: int) -> list[str]:

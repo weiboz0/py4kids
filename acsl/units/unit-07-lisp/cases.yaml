@@ -1,0 +1,4 @@
+try-its:
+  u07t01:   # Inside Out (lisp-eval, short answer)
+    concept: lisp-eval
+    check: answer

@@ -3,7 +3,9 @@
 # their judge fixtures assets/ex<N>/1..10.in|.out the cases, exported as the `stdin-cases` check
 # (schema 3.1.0) and held to the nine fixture case rules by cases-check. The list, never a pair
 # count, decides; unlisted units and checkpoints keep the judge contract and the `fixtures`
-# export. Valid only in a book with both the `judge` and `test_cases` flags.
+# export. Valid only in a book with both the `judge` and `test_cases` flags. The fixtures are the
+# only case store of the exercises: a unit's cases.yaml may hold only `try-its:` (and
+# `try-its-complete`), its in-class Try-its (plan acsl-tryit-001), and a checkpoint has none.
 #   converted:   unit directory names, e.g. [unit-00-acsl-foundations, ...]
 #   checkpoints: checkpoint directory names whose program question (assets/q<N>.py) converts
 #                (plan acsl-cases-005); a missing key means none.

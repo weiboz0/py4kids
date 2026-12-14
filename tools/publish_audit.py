@@ -1270,10 +1270,12 @@ def _audit_edition(root: Path, book_id: str, book: Path, edition: str, edition_p
                       if kind == 'unit' else set())
         item_kinds = starter_kinds(entry, kind, edition)
         tryit_starters = lesson_tryit_ids(entry)[1] if kind == 'unit' else set()
+        # An `answer` Try-it's starter is the short-answer line, a markdown cell (plan
+        # acsl-tryit-001): it is recorded as a `try-it starter` too.
         expected_codes = [(c.id, TRYIT_STARTER_KIND if c.id in tryit_starters
                            else _expected_lesson_kind(c) if c.id in lesson_ids
                            else item_kinds.get(c.id, ('starter', ''))[0])
-                          for c in cells if c.cell_type == 'code']
+                          for c in cells if c.cell_type == 'code' or c.id in tryit_starters]
         actual_codes = [(x['id'], x['kind']) for x in chapter['inventory']
                         if not x['id'].startswith(('asset:', 'data:', TRYIT_RECORD, TRYIT_SOLUTION_RECORD))]
         if actual_codes != expected_codes or len({cell_id for cell_id, _ in actual_codes}) != len(actual_codes):

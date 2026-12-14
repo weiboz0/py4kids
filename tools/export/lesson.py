@@ -179,10 +179,13 @@ def _copy_teaches(cells, blocks: list[dict], keys: dict[str, str]) -> list[str]:
 
 def tryit_panel(key: str, statement, starter, tags: list[str], concepts: list[str]) -> dict:
     """A Try-it's `tryit-panel` block (schema 3.0.0): its statement cell's Markdown and its
-    starter's code, under the statement cell's key plus `#panel`."""
+    starter's code, under the statement cell's key plus `#panel`. An `answer` Try-it's starter is
+    the short-answer line, not code: its `code` is `""`, so the typed control is the only prompt
+    (plan acsl-tryit-001)."""
     block = _block(panel_key(key), "tryit-panel", tags)
     block["md"] = strip_turtle_directives(statement.source).strip()
-    block["code"] = strip_turtle_directives(starter.source) if starter is not None else ""
+    block["code"] = (strip_turtle_directives(starter.source)
+                     if starter is not None and starter.cell_type == "code" else "")
     block["concepts"] = list(concepts)
     return block
 

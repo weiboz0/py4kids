@@ -1,0 +1,7 @@
+try-its:
+  u09t01:   # Top of the Pile (acsl-data-structures, short answer)
+    concept: acsl-data-structures
+    check: answer
+  u09t02:   # Castle Order (tree-traversal, short answer)
+    concept: tree-traversal
+    check: answer

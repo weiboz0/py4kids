@@ -471,6 +471,35 @@ def answer_format(item: Item, canonical: str) -> tuple[dict, list[str]]:
     return derive_answer_format(canonical), notes
 
 
+def tryit_answer_format_findings(item: Item, canonical: str) -> list[str]:
+    """An `answer` Try-it's format (plan acsl-tryit-001): authored as `answer_format` metadata on
+    its `try-it` cell, with **no aliases** (an alias's key or value would ship an accepted answer),
+    and a hint that does not hold the answer: the answer, normalised under the format, may not
+    appear as a run of the hint's normalised tokens (`WORD`), so a hint that only describes the
+    notation passes (answer `A`, case-insensitive, hint "one letter") and one that names it fails
+    ("like A or B")."""
+    authored = item.heading_cell.metadata.get("answer_format")
+    if authored is None:
+        return [f"FAIL: {item.key}: an answer Try-it authors its answer_format on its try-it cell"]
+    try:
+        fmt, _notes = answer_format(item, canonical)
+    except ValueError as error:
+        return [str(error)]
+    findings = []
+    if "aliases" in fmt:
+        findings.append(f"FAIL: {item.key}: an answer Try-it's answer_format takes no aliases "
+                        "(an alias would ship an accepted answer)")
+
+    def tokens(text: str) -> list[str]:
+        return WORD.findall(normalise(text, case=fmt["case"],
+                                      whitespace=fmt.get("whitespace", "collapse")))
+
+    answer = tokens(canonical)
+    if answer and _contains_tokens(tokens(fmt["hint"]), answer):
+        findings.append(f"FAIL: {item.key}: its answer_format hint gives the answer")
+    return findings
+
+
 def format_hash(key: str, canonical: str, fmt: dict) -> str:
     """`answer_hash` of `canonical` under an `answer_format` (its case, whitespace and aliases)."""
     return answer_hash(key, canonical, case=fmt.get("case", ""),
@@ -536,15 +565,32 @@ def sample_output(statement: str) -> str | None:
     return _sample_fence(statement, SAMPLE_OUTPUT)
 
 
-def solver_fingerprint(solver: Path, pairs: list[tuple[int, Path, Path]]) -> str:
-    """sha256 over the solver's bytes and every fixture pair's (the timing cache's staleness key)."""
+def _framed_digest(records) -> str:
+    """sha256 over `(name, bytes)` records, each length-framed (`name \0 len \0 bytes`), so no two
+    record lists that split the same bytes differently collide."""
     digest = hashlib.sha256()
-    for name, data in [("solver", Path(solver).read_bytes()),
-                       *((f"{n}.{part}", path.read_bytes()) for n, inp, outp in pairs
-                         for part, path in (("in", inp), ("out", outp)))]:
+    for name, data in records:
         digest.update(name.encode("utf-8") + b"\0" + str(len(data)).encode("ascii") + b"\0")
         digest.update(data)
     return "sha256:" + digest.hexdigest()
+
+
+def solver_fingerprint(solver: Path, pairs: list[tuple[int, Path, Path]]) -> str:
+    """sha256 over the solver's bytes and every fixture pair's (the timing cache's staleness key)."""
+    return _framed_digest([("solver", Path(solver).read_bytes()),
+                           *((f"{n}.{part}", path.read_bytes()) for n, inp, outp in pairs
+                             for part, path in (("in", inp), ("out", outp)))])
+
+
+def tryit_fingerprint(program: str, cases) -> str:
+    """A judge book's stdin Try-it's timing key (plan acsl-tryit-001): sha256 over the solution
+    program's text, then each case's number and canonical stdin (`case_norm.stdin_text`), in case
+    order, framed as `solver_fingerprint` frames its records (so `[["a"], ["b", "c"]]` and
+    `[["a", "b"], ["c"]]` differ)."""
+    norm = _case_norm()
+    return _framed_digest([("solution", program.encode("utf-8")),
+                           *((f"{n}.in", norm.stdin_text(case).encode("utf-8"))
+                             for n, case in enumerate(cases, start=1))])
 
 
 def item_fingerprint(entry_dir: Path, stem: str) -> str | None:
@@ -565,19 +611,27 @@ MEASURE_REPEATS = 3
 def _case_cpu_ms(script: Path, inp: Path, outp: Path, line_exact: bool, label: str) -> float:
     """One case's child CPU time (user + system, ms), run exactly as `tools/judge.py`'s
     `_run_case` runs it; the output must be judged correct."""
+    return _text_case_cpu_ms(script, inp.read_text(encoding="utf-8"),
+                             outp.read_text(encoding="utf-8"), line_exact, label, inp.name)
+
+
+def _text_case_cpu_ms(script: Path, stdin: str, expected: str, line_exact: bool, label: str,
+                      name: str, require_output: bool = True) -> float:
+    """`_case_cpu_ms` on a case given as text (`name` names it in a failure). A judge solver must
+    print something; a Try-it's case (`require_output=False`) may print only blank lines, as its
+    reference run does."""
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
     try:
         result = subprocess.run([sys.executable, str(script)],
-                                input=inp.read_text(encoding="utf-8"), text=True,
+                                input=stdin, text=True,
                                 capture_output=True, timeout=JUDGE_TIMEOUT_S, cwd=REPO_ROOT,
                                 check=False)
     except subprocess.TimeoutExpired as error:
-        raise ValueError(f"FAIL: {label}: solver exceeded {JUDGE_TIMEOUT_S}s on {inp.name}") from error
+        raise ValueError(f"FAIL: {label}: solver exceeded {JUDGE_TIMEOUT_S}s on {name}") from error
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
-    if (result.returncode != 0 or not result.stdout.strip()
-            or not outputs_match(result.stdout, outp.read_text(encoding="utf-8"),
-                                 line_exact=line_exact)):
-        raise ValueError(f"FAIL: {label}: solver fails its fixture {inp.name}; cannot measure")
+    if (result.returncode != 0 or (require_output and not result.stdout.strip())
+            or not outputs_match(result.stdout, expected, line_exact=line_exact)):
+        raise ValueError(f"FAIL: {label}: solver fails its fixture {name}; cannot measure")
     return 1000 * ((after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime))
 
 
@@ -598,26 +652,132 @@ STDIN_CASES_HINT = "Print exactly the lines the statement asks for."
 LINES_FORMAT = {"case": "sensitive", "whitespace": "lines", "hint": STDIN_CASES_HINT}
 
 
+def judge_stdin_tryit(root: Path, book: str | None, item: Item, entry=None) -> bool:
+    """Whether `item` is a judge book's stdin Try-it (plan acsl-tryit-001): a Try-it whose case
+    entry (`entry`, else its `cases.yaml` one) has the stdin form, in a `judge` book."""
+    if item.mode != "try-it" or not book:
+        return False
+    if entry is None:
+        declared = getattr(getattr(item, "tryit", None), "entry", None)
+        entry = declared.entry if declared is not None and declared.check == "cases" else None
+    return (entry is not None and entry.form == "stdin" and entry.fixture is None
+            and book_flag(root, book, "judge"))
+
+
+def case_format_for(root: Path, book: str | None, item: Item, entry=None) -> dict:
+    """The format an item's case observations are compared and hashed with, from the repo item:
+    `LINES_FORMAT` (line-exact, as the judge) for a `stdin-cases` item, a converted fixture item or
+    a judge book's stdin Try-it (plan acsl-tryit-001), else the default `case_format({})`. Case
+    uniqueness, the sample guard, the hashes, the starter's no-solution comparison and check 7's
+    re-derivation all take it, so no path falls back to the default for such an item."""
+    fixture = getattr(entry, "fixture", None) is not None
+    if fixture or judge_stdin_tryit(root, book, item, entry):
+        return dict(LINES_FORMAT)
+    return case_format({})
+
+
+@dataclass(frozen=True)
+class StdinCaseSource:
+    """Where a `stdin-cases` item's cases come from (plan acsl-tryit-001): a converted fixture
+    item's solver file and fixture pairs (`solver`, `pairs`), or a judge book's stdin Try-it's
+    solution program (its `stdin-case` cell's text) and its `cases.yaml` stdin inputs (`item`,
+    `entry`), whose expected outputs come from the reference run."""
+
+    program: str
+    solver: Path | None = None
+    pairs: tuple = ()
+    item: object | None = None
+    entry: object | None = None
+
+    @property
+    def fixture(self) -> bool:
+        return self.solver is not None
+
+    def fingerprint(self) -> str:
+        if self.solver is not None:
+            return solver_fingerprint(self.solver, list(self.pairs))
+        return tryit_fingerprint(self.program, self.entry.cases)
+
+    def measure(self, label: str, repeats: int = MEASURE_REPEATS) -> tuple[float, int]:
+        """(the maximum CPython CPU ms across the cases, the number of cases), measured as a
+        fixture solver is (`measure_solver`): each case judged line-exact against its expected
+        output, the minimum of `repeats` runs."""
+        if self.solver is not None:
+            return measure_solver(self.solver, list(self.pairs), True, label, repeats)
+        runs = case_runs(self.item, self.entry)
+        bad = [run for run in runs if run.status != "ok"]
+        if bad:
+            raise ValueError(f"FAIL: {label}: case {bad[0].n}: the reference solution gives "
+                             f"{bad[0].status}: {bad[0].detail}; cannot measure")
+        norm = _case_norm()
+        with tempfile.TemporaryDirectory(prefix="py4kids-measure-") as tmp:
+            script = Path(tmp) / "solution.py"
+            script.write_text(self.program, encoding="utf-8")
+            worst = 0.0
+            for run, case in zip(runs, self.entry.cases, strict=True):
+                stdin = norm.stdin_text(case)
+                worst = max(worst, min(_text_case_cpu_ms(script, stdin, run.stdout, True, label,
+                                                         f"case {run.n}", require_output=False)
+                                       for _ in range(repeats)))
+        return worst, len(runs)
+
+
+def stdin_case_source(root: Path, book: str, item: Item) -> StdinCaseSource | None:
+    """The source of a `stdin-cases` item (plan acsl-tryit-001), or None: a converted fixture
+    item's solver and fixture pairs (`tools.cases.is_converted`), as before; a judge book's stdin
+    Try-it's solution program and `cases.yaml` stdin inputs. The `stdin-cases` check
+    (`stdin_cases_check`), check 8's membership, check 7's re-derivation and the timing tie all go
+    through it, so a judge-book Try-it is never "unconverted"."""
+    from tools.cases import is_converted
+
+    if is_converted(root, book, item):
+        solver = Path(item.entry_dir) / "assets" / f"{solver_stem(item)}.py"
+        return StdinCaseSource(program=solver.read_text(encoding="utf-8"), solver=solver,
+                               pairs=tuple(fixture_pairs(root, book, item)))
+    if judge_stdin_tryit(root, book, item):
+        entry = item.tryit.entry.entry
+        return StdinCaseSource(program=case_solution(item, entry), item=item, entry=entry)
+    return None
+
+
 def stdin_cases_check(root: Path, book: str, item: Item,
                       timings: TimingCache | None = None) -> tuple[dict, list[str]]:
     """The `stdin-cases` check body: `match: line`, the solver's `cpu_ms` (the committed timing
-    cache, keyed by the solver's and its fixtures' fingerprint, as a fixtures item's) and the
-    `lines` answer format. Its `cases` are the item's top-level `cases` (`case_export`); no
-    fixture file is copied for it."""
-    from tools.cases import is_converted
-
-    if not is_converted(root, book, item):
+    cache, keyed by the source's fingerprint: a fixture solver's and its pairs', as a fixtures
+    item's, or a stdin Try-it's program and inputs) and the `lines` answer format. Its `cases` are
+    the item's top-level `cases` (`case_export`); no fixture file is copied for it."""
+    source = stdin_case_source(root, book, item)
+    if source is None:
         raise ValueError(f"FAIL: {item.key}: check-stdin-cases needs a program exercise "
                          "(assets/ex<N>.py) of a unit, or a program question (assets/q<N>.py) "
-                         "of a checkpoint, listed in fixture-cases.yaml")
-    pairs = fixture_pairs(root, book, item)
-    if not pairs:
+                         "of a checkpoint, listed in fixture-cases.yaml, or a judge book's "
+                         "stdin Try-it")
+    if source.fixture and not source.pairs:
         raise ValueError(f"FAIL: {item.key}: check-stdin-cases needs fixture pairs")
-    solver = Path(item.entry_dir) / "assets" / f"{solver_stem(item)}.py"
     timings = timings if timings is not None else TimingCache(root, book)
-    cpu_ms = timings.cpu_ms(item.key, solver_fingerprint(solver, pairs),
-                            lambda: measure_solver(solver, pairs, True, item.key))
+    cpu_ms = timings.cpu_ms(item.key, source.fingerprint(), lambda: source.measure(item.key))
     return {"match": "line", "cpu_ms": cpu_ms, "answer_format": dict(LINES_FORMAT)}, []
+
+
+def stdin_sample_findings(item: Item, entry, runs) -> list[str]:
+    """The published sample of a judge book's stdin Try-it (plan acsl-tryit-001): its statement's
+    `##### Sample Input` fence is case 1's stdin (`case_norm.stdin_text`) exactly, after newline
+    canonicalisation only, so the page shows what the panel's sample Run feeds; and its
+    `##### Sample Output` fence is case 1's reference output under the judge's line rule."""
+    norm = _case_norm()
+    sample_in = sample_input(item.statement_source)
+    sample_out = sample_output(item.statement_source)
+    if sample_in is None or sample_out is None:
+        return [(f"FAIL: {item.key}: a stdin Try-it's statement gives its worked sample under "
+                 "`##### Sample Input` and `##### Sample Output` fences")]
+    findings = []
+    shown = sample_in.replace("\r\n", "\n").replace("\r", "\n")
+    if not entry.cases or shown != norm.stdin_text(entry.cases[0]):
+        findings.append(f"FAIL: {item.key}: the Sample Input is not case 1's stdin exactly")
+    if runs and runs[0].status == "ok" and not outputs_match(runs[0].stdout, sample_out,
+                                                             line_exact=True):
+        findings.append(f"FAIL: {item.key}: the Sample Output is not case 1's output")
+    return findings
 
 
 def fixtures_check(root: Path, book: str, item: Item,
@@ -823,6 +983,12 @@ def _check(root: Path, book: str, item: Item, kind: str,
     elif kind == "stdin-cases":
         body, notes = stdin_cases_check(root, book, item, timings)
     elif kind in ("answer", "predict", "expected-output"):
+        if kind == "answer" and item.mode == "try-it":
+            from tools.tryits import answer_tryit_findings
+
+            problems = answer_tryit_findings(item.tryit, item)
+            if problems:
+                raise ValueError("\n".join(problems))
         canonical = canonical_text(item, kind)
         fmt, notes = answer_format(item, canonical)
         body = {"hash": format_hash(item.key, canonical, fmt), "answer_format": fmt}
@@ -849,7 +1015,8 @@ def _check(root: Path, book: str, item: Item, kind: str,
     return check, notes
 
 
-def tryit_kind(item: Item) -> tuple[str, str]:
+def tryit_kind(item: Item, root: Path | None = None, book: str | None = None
+               ) -> tuple[str, str]:
     """(kind, reason) of a Try-it's `check` (plan tryit-001 A.3, the check contract).
 
     A single-check Try-it takes the check `cases.yaml` declares (`expected-output` or `self-check`,
@@ -858,12 +1025,15 @@ def tryit_kind(item: Item) -> tuple[str, str]:
     guard and never ships the reference asserts: `expected-output` (case 1's output, the worked
     sample) when the solution prints a stable output, else `self-check`. A stdin Try-it never
     takes the expected-output path (`expected_output_runs` rejects `input()`): it is verified only
-    through its stdin cases."""
+    through its stdin cases. A judge book's stdin Try-it is `stdin-cases` (line-exact, plan
+    acsl-tryit-001; it needs `root`), and an `answer` Try-it takes its declared `answer`."""
     entry = getattr(item.tryit, "entry", None)
     if entry is None:
         raise ValueError(f"FAIL: {item.key}: a Try-it without a cases.yaml `try-its:` entry")
     if entry.check != "cases":
         return entry.check, f"declared `check: {entry.check}` in cases.yaml"
+    if root is not None and judge_stdin_tryit(root, book or item.book, item):
+        return "stdin-cases", "a judge book's stdin Try-it is checked line by line on its cases"
     if entry.entry.form == "stdin":
         return "self-check", "a stdin Try-it is checked by its stdin cases"
     ok, why = expected_output_runs(item)
@@ -1543,8 +1713,18 @@ def case_entry(root: Path, book: str, item: Item):
 
     In a `judge` + `test_cases` book (plan acsl-cases-001) a program exercise of a unit in
     `fixture-cases.yaml` has the entry built from its fixtures (`tools.cases.fixture_entry`; its
-    rule 1 and 8 findings raise), and a `cases.yaml` raises (fixture rule 7)."""
-    from tools.cases import CASES_FILE, FLAG, JUDGE_FLAG, fixture_entry, is_converted, unit_cases
+    rule 1 and 8 findings raise), and a unit `cases.yaml` raises on any finding of its loader:
+    `complete:` or `exercises:` (fixture rule 7) or a malformed `try-its:` (plan acsl-tryit-001);
+    a `cases.yaml` beside a checkpoint question raises (fixture rule 7)."""
+    from tools.cases import (
+        CASES_FILE,
+        FLAG,
+        JUDGE_FLAG,
+        fixture_entry,
+        is_converted,
+        judge_unit_cases_findings,
+        unit_cases,
+    )
 
     if item.mode == "try-it":
         if item.entry_kind != "unit" or not book_flag(root, book, FLAG):
@@ -1568,9 +1748,13 @@ def case_entry(root: Path, book: str, item: Item):
     if checkpoint_question and not book_flag(root, book, JUDGE_FLAG):
         return None
     if book_flag(root, book, JUDGE_FLAG):
-        if (Path(item.entry_dir) / CASES_FILE).is_file():
+        if checkpoint_question and (Path(item.entry_dir) / CASES_FILE).is_file():
             raise ValueError(f"FAIL: {item.entry_dir.name}: fixture rule 7: a judge book's cases "
                              "are its fixtures; remove cases.yaml")
+        if unit_exercise:
+            findings = judge_unit_cases_findings(root, book, item.entry_dir)
+            if findings:
+                raise ValueError("\n".join(findings))
         if not is_converted(root, book, item):
             return None
         entry, findings = fixture_entry(item)

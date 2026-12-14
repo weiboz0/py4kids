@@ -85,6 +85,30 @@
    "fingerprint": "sha256:a36f0ec565c1ea15011464bb59d9a01233b55b121972948b9fc70b77b62eeefc",
    "measured_ms": 36
   },
+  "acsl/unit-00-acsl-foundations/lesson/u00t01": {
+   "cases": 12,
+   "cpu_ms": 100,
+   "fingerprint": "sha256:f0211cf5377c82b80d385ab23fc86190f18856a5a312ecb6bd61b022633ee42b",
+   "measured_ms": 15
+  },
+  "acsl/unit-00-acsl-foundations/lesson/u00t02": {
+   "cases": 12,
+   "cpu_ms": 100,
+   "fingerprint": "sha256:3f71a9b209bf613fbda8f64bf9346d161f6461f600e524443535d9386d5be060",
+   "measured_ms": 15
+  },
+  "acsl/unit-00-acsl-foundations/lesson/u00t03": {
+   "cases": 12,
+   "cpu_ms": 100,
+   "fingerprint": "sha256:7edde0c985720a289edfd506506e02f91427b48d9c82dde4ec140b22fc112e60",
+   "measured_ms": 15
+  },
+  "acsl/unit-00-acsl-foundations/lesson/u00t04": {
+   "cases": 12,
+   "cpu_ms": 100,
+   "fingerprint": "sha256:31ae10ecad208065f738e2211b101fb2471c55f17fc2f49f7810ae031453ed71",
+   "measured_ms": 67
+  },
   "acsl/unit-01-computer-number-systems/exercises/e-068": {
    "cases": 10,
    "cpu_ms": 100,
@@ -149,6 +173,12 @@
    "cases": 10,
    "cpu_ms": 100,
    "fingerprint": "sha256:c1d96cdb434e420581e150c54abc0ee48fe4bb47a0d4063362b35fa9ac619852",
+   "measured_ms": 15
+  },
+  "acsl/unit-03-wdtpd-branching/lesson/u03t03": {
+   "cases": 12,
+   "cpu_ms": 100,
+   "fingerprint": "sha256:7c3e5600c7dc5157dff2131313f538c2174debdd7a158d99e38bd5b0536d3376",
    "measured_ms": 15
   },
   "acsl/unit-04-prefix-infix-postfix/exercises/e-032": {

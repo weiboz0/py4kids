@@ -35,6 +35,9 @@ Budget: three lessons of 60–90 minutes in the Contest 3 window.
 
 **Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
 
+**Try-its:** *Which Strings Get In?* (fsa-regex, one short answer) at the end of “Running an FSA by hand”.
+Each takes about 5 minutes in class; on the website it is checked in place and counts toward its concept, never toward the unit's exercises.
+
 ## Common mistakes
 
 - Accepting a string because it passes through a final state; it must **end** in one.

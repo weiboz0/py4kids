@@ -1,6 +1,6 @@
 """The fixture timing cache: `check.cpu_ms` of every `fixtures` item (plan 104 Phase C, "Budgets"),
-and of every `stdin-cases` item (a converted fixtures item, plan acsl-cases-001: its entry is kept
-and refreshed the same way).
+and of every `stdin-cases` item (a converted fixtures item, plan acsl-cases-001, or a judge book's
+stdin Try-it, plan acsl-tryit-001: its entry is kept and refreshed the same way).
 
 The site gives each fixture case a budget of max(1 s, 10 x `cpu_ms`), capped at 10 s. `cpu_ms` is the
 reference solver's **maximum** CPython CPU time across the item's cases, rounded up to the next
@@ -13,11 +13,15 @@ deterministic and fast and the bundle's `content_hash` never depends on machine 
      "items": {"<item key>": {"cpu_ms": 100, "measured_ms": 23, "cases": 5,
                               "fingerprint": "sha256:..."}}}
 
-`fingerprint` is sha256 over the solver's bytes and every fixture pair's bytes (`answers.py`
-computes it, as it does every read of solution material). A plain export reads the cache and FAILs
-on a missing or stale entry (never a silent default); only `py4kids-tools --book <b> export
---measure` re-measures (with `tools/judge.py`'s runner, `answers.measure_solver`) and rewrites the
-cache, keeping exactly the entries the export used.
+`fingerprint` is sha256 over the solver's bytes and every fixture pair's bytes, or for a stdin
+Try-it over its solution program and each case's canonical stdin, length-framed alike
+(`answers.py` computes it, as it does every read of solution material). A plain export reads the
+cache and FAILs on a missing or stale entry (never a silent default); only `py4kids-tools --book <b>
+export --measure` re-measures (with `tools/judge.py`'s runner, `answers.measure_solver`) and
+rewrites the cache, keeping exactly the entries the export used. `export --measure-missing` (plan
+acsl-tryit-001) measures only the items with no entry or a stale one, and keeps every other entry
+byte for byte: the file is rewritten only when something was measured, with the measured entries
+added to (or replacing) the ones it held.
 """
 
 from __future__ import annotations
@@ -59,13 +63,18 @@ def _measure_hint(book: str) -> str:
 
 class TimingCache:
     """One book's timing cache. With `measure`, `cpu_ms` re-measures every item and `save` rewrites
-    the file with exactly the items seen; otherwise `cpu_ms` reads the committed entry."""
+    the file with exactly the items seen; with `measure_missing`, `cpu_ms` measures only an item
+    whose entry is missing or stale, and `save` writes the file only when it measured one, keeping
+    every other entry; otherwise `cpu_ms` reads the committed entry."""
 
-    def __init__(self, root: Path, book: str, measure: bool = False):
+    def __init__(self, root: Path, book: str, measure: bool = False,
+                 measure_missing: bool = False):
         self.root, self.book, self.measure = Path(root), book, measure
+        self.measure_missing = measure_missing and not measure
         self.path = cache_path(root, book)
         self.items: dict[str, dict] = {}
         self.seen: dict[str, dict] = {}
+        self.measured: dict[str, dict] = {}
         if self.path.is_file():
             data = json.loads(self.path.read_text(encoding="utf-8"))
             if not isinstance(data, dict) or data.get("version") != CACHE_VERSION:
@@ -88,13 +97,20 @@ class TimingCache:
                              f"solver or its fixtures changed); {_measure_hint(self.book)}")
         return found["cpu_ms"]
 
+    def _current(self, key: str, fingerprint: str) -> bool:
+        found = self.entry(key)
+        return (found is not None and isinstance(found.get("cpu_ms"), int)
+                and found.get("fingerprint") == fingerprint)
+
     def cpu_ms(self, key: str, fingerprint: str, measure) -> int:
-        """`key`'s `cpu_ms`. In measure mode `measure()` gives (the max case time in ms, the
-        number of cases) and the entry is replaced."""
-        if self.measure:
+        """`key`'s `cpu_ms`. In measure mode (and, in measure-missing mode, for a missing or stale
+        entry) `measure()` gives (the max case time in ms, the number of cases) and the entry is
+        replaced."""
+        if self.measure or (self.measure_missing and not self._current(key, fingerprint)):
             measured, cases = measure()
             self.seen[key] = {"cpu_ms": round_ms(measured), "measured_ms": round(float(measured)),
                               "cases": int(cases), "fingerprint": fingerprint}
+            self.measured[key] = self.seen[key]
             return self.seen[key]["cpu_ms"]
         value = self.check(key, fingerprint)
         self.seen[key] = self.items[key]
@@ -105,7 +121,19 @@ class TimingCache:
                 "items": {key: self.seen[key] for key in sorted(self.seen)}}
 
     def save(self) -> None:
-        """Rewrite the cache (measure mode only) with exactly the items this export used."""
+        """Rewrite the cache: in measure mode with exactly the items this export used; in
+        measure-missing mode, only when an entry was measured, with every entry it held kept as
+        it was and the measured ones added or replaced."""
+        if self.measure_missing:
+            if not self.measured:
+                return
+            data = {"version": CACHE_VERSION, "book": self.book,
+                    "items": {key: ({**self.items, **self.measured})[key]
+                              for key in sorted({*self.items, *self.measured})}}
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(json.dumps(data, sort_keys=True, indent=1) + "\n",
+                                 encoding="utf-8")
+            return
         if not self.measure:
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)

@@ -12,9 +12,16 @@ flag, a `curriculum/fixture-cases.yaml` opt-in list and these entries:
   keeps the judge contract and the `fixtures` export.
 - with `bad=True`, `unit-06-bad` (listed too): one program exercise per fixture case rule, each
   written to break that rule only (`BAD`).
+- `unit-05-stdin` also holds two in-class Try-its (plan acsl-tryit-001), its `cases.yaml` holding
+  only `try-its:`: `u6t2` *Base five*, an `answer` Try-it of `print` (the short-answer line as
+  its starter; its `lesson-solutions.ipynb` heading holds the reasoning and the answer `101`, its
+  verify cell computes it with a `for` loop), and `u6t1` *Echo twice*, a stdin program Try-it of
+  `variable` (not `input`, which the registry lacks), ten cases, `stdin-cases` on export. The
+  unit introduces `print` and `variable`, each marked on its lesson section, and the book has the
+  `teaching_markers` flag.
 
 `unit-01-demo` stays unlisted, so it keeps the `fixtures` export. The timing cache holds every
-fixtures and stdin-cases item (fingerprint-bound, `cpu_ms` 100).
+fixtures and stdin-cases item (fingerprint-bound, `cpu_ms` 100), the program Try-it included.
 """
 
 from __future__ import annotations
@@ -96,10 +103,65 @@ def write_program(entry: Path, number: int, solver: str, inputs: list[str], outp
         (folder / f"{n}.out").write_bytes(out.encode("utf-8"))
 
 
+# --- unit-05-stdin's Try-its (plan acsl-tryit-001) ---------------------------------------------
+
+ECHO_TRYIT = "u6t1"
+ANSWER_TRYIT = "u6t2"
+ANSWER_LINE = "**Your answer:** _(write your answer here)_"
+# It reads with `sys.stdin` (the demo registry has `input`, which this unit neither introduces nor
+# requires: closure would refuse `input()`; ACSL's registry has no `input` at all).
+ECHO_TRYIT_SOLUTION = ('import sys\n\nline = sys.stdin.readline().rstrip("\\n")\nprint(line)\n'
+                       'print(line)\n')
+ECHO_TRYIT_STARTER = 'import sys\n\nline = sys.stdin.readline().rstrip("\\n")\n# Print it twice.\n'
+ECHO_TRYIT_CASES = [["hi"], ["7"], [""], ["  lead"], ["a b c"], ["x"], ["123"], ["UPPER"],
+                    ["tab\there"], ["end."]]
+ANSWER_FORMAT = {"case": "sensitive", "hint": "a number"}
+ANSWER_VERIFY = ('bits = []\nfor power in (4, 2, 1):\n    bits.append("1" if 5 & power else "0")\n'
+                 'assert str("".join(bits)) == "101"\n')
+ANSWER_REASONING = "Five is four plus one, so the fours and ones digits are 1."
+
+
+def tryit_statement(title: str, task: str, sample_in: str, sample_out: str) -> str:
+    """A program Try-it's statement: its `#####` worked sample (`##### Sample Input/Output`)."""
+    return (f"#### Try it: {title}\n\n{task}\n\n##### Sample Input\n\n```text\n{sample_in}```\n\n"
+            f"##### Sample Output\n\n```text\n{sample_out}```")
+
+
+def unit_05_lesson(entry: Path) -> None:
+    """The unit's lesson (two marked sections, a Try-it in each), `lesson-solutions.ipynb` and
+    its `cases.yaml` (only `try-its:`)."""
+    write_nb(entry / "lesson.ipynb", [
+        md("u6l00", "# Unit 5 — Stdin\n\nThe judge reads your program's input. Print it back."),
+        md("u6l01", "### You will learn\n\n- Print a line.\n- Keep what you read in a name."),
+        md("u6l02", "## Lesson 1: Reading and printing"),
+        md("u6l03", "### Printing\n\n`print` shows one line.", teaches=["print"]),
+        md(ANSWER_TRYIT, "#### Try it: Base five\n\nWrite the number 5 in base two.",
+           tags=["try-it"], answer_format=dict(ANSWER_FORMAT)),
+        md("u6l04", ANSWER_LINE),
+        md("u6l05", "### Names\n\nA name keeps a value you read.", teaches=["variable"]),
+        md(ECHO_TRYIT, tryit_statement("Echo twice", "Read one line and print it twice.",
+                                       "hi\n", "hi\nhi\n"), tags=["try-it"]),
+        code("u6l06", ECHO_TRYIT_STARTER, tags=["no-exec"]),
+        md("u6l07", "### Recap\n\n- `print` shows a line; a name keeps it."),
+    ])
+    write_nb(entry / "lesson-solutions.ipynb", [
+        md("u6m00", "# Unit 5 Lesson Solutions"),
+        md("u6m01", f"#### Try it: Base five\n\n{ANSWER_REASONING}\n\n**Answer:** `101`",
+           tryit=ANSWER_TRYIT),
+        code("u6m02", ANSWER_VERIFY, tags=["verify"]),
+        md("u6m03", "#### Try it: Echo twice", tryit=ECHO_TRYIT),
+        code("u6m04", ECHO_TRYIT_SOLUTION, tags=["stdin-case"]),
+    ])
+    write(entry / "cases.yaml", yaml.safe_dump({"try-its": {
+        ANSWER_TRYIT: {"concept": "print", "check": "answer"},
+        ECHO_TRYIT: {"concept": "variable", "stdin": True, "cases": ECHO_TRYIT_CASES},
+    }}, sort_keys=False))
+
+
 def unit_05_stdin(base: Path) -> None:
     entry = base / "units" / "unit-05-stdin"
     write(entry / "manifest.yaml", "id: unit-05-stdin\nkind: unit\nconcepts:\n"
-          "  introduces: [print]\n  requires: [variable]\n  practices: [for-loop]\n")
+          "  introduces: [print, variable]\n  requires: []\n  practices: [for-loop]\n")
     write_nb(entry / "exercises.ipynb", [
         md("u6e00", "# Stdin Exercises"),
         md("u6e01", statement(1, "Sum Lines", SUM_INPUTS[0], sum_output(SUM_INPUTS[0]), SUM_TASK),
@@ -120,6 +182,7 @@ def unit_05_stdin(base: Path) -> None:
     ])
     write_program(entry, 1, SUM_SOLVER, SUM_INPUTS, sum_output)
     write_program(entry, 2, ECHO_SOLVER, ECHO_INPUTS, echo_output)
+    unit_05_lesson(entry)
 
 
 def checkpoint_question_3(base: Path) -> None:
@@ -208,8 +271,9 @@ def unit_06_bad(base: Path) -> None:
 
 
 def write_timings(root: Path, cpu_ms: int = 100) -> None:
-    """The committed timing cache for every fixtures and stdin-cases item of the fixture book."""
-    from tools.export.answers import solver_fingerprint
+    """The committed timing cache for every fixtures and stdin-cases item of the fixture book: the
+    program Try-it's entry under its Try-it fingerprint (plan acsl-tryit-001)."""
+    from tools.export.answers import solver_fingerprint, tryit_fingerprint
     from tools.export.timing import CACHE_VERSION, cache_path
 
     items = {}
@@ -225,6 +289,10 @@ def write_timings(root: Path, cpu_ms: int = 100) -> None:
         items[f"{BOOK}/{entry.name}/{kind}/{cell}"] = {
             "cpu_ms": cpu_ms, "measured_ms": 20, "cases": len(pairs),
             "fingerprint": solver_fingerprint(assets / f"{stem}.py", pairs)}
+    if (Path(root) / BOOK / "units" / "unit-05-stdin" / "lesson-solutions.ipynb").is_file():
+        items[f"{BOOK}/unit-05-stdin/lesson/{ECHO_TRYIT}"] = {
+            "cpu_ms": cpu_ms, "measured_ms": 20, "cases": len(ECHO_TRYIT_CASES),
+            "fingerprint": tryit_fingerprint(ECHO_TRYIT_SOLUTION.rstrip(), ECHO_TRYIT_CASES)}
     data = {"version": CACHE_VERSION, "book": BOOK, "items": items}
     write(cache_path(root, BOOK), json.dumps(data, sort_keys=True, indent=1) + "\n")
 
@@ -269,7 +337,8 @@ def build_stdin_cases_root(root: Path, bad: bool = False) -> Path:
     `unit-06-bad`, listed too, when `bad`; no export can pass it)."""
     root = demo_book.build_site_root(root)
     books = root / "books.yaml"
-    books.write_text(books.read_text(encoding="utf-8") + "  test_cases: true\n", encoding="utf-8")
+    books.write_text(books.read_text(encoding="utf-8") + "  test_cases: true\n"
+                     "  teaching_markers: true\n", encoding="utf-8")
     base = root / BOOK
     unit_05_stdin(base)
     checkpoint_question_3(base)

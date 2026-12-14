@@ -33,7 +33,11 @@ teaching credit, so the cross-check skips them. The CLI fails only on `FAIL:` li
   the automated check. Unit 1's Lesson-1 exception: a `run-program`, `print` or `comment` Try-it in
   the first unit's `## Lesson 1` band may also use `print` and `string-literal`;
 - **exact stdin:** the declared concept is `input` if and only if the Try-it has the stdin form,
-  and a Try-it of any other concept never reads `input()` (or `sys.stdin`) in its task source.
+  and a Try-it of any other concept never reads `input()` (or `sys.stdin`) in its task source. In a
+  `judge` book (plan acsl-tryit-001) a Try-it of any concept may have the stdin form (reading stdin
+  is the contest format there, as for its fixture-built exercises); one without it still never
+  reads stdin, and an `input` Try-it still needs it. An `answer` Try-it has no task source
+  (`TryIt.task_sources`: its short-answer line is prose, its `verify` cell is not the task).
 
 The rules apply to books carrying the `teaching_markers` registry flag. On any other book the
 check only fails a stray `teaches:` marker (markers need the flag), like acsl-check's no-op.
@@ -198,7 +202,7 @@ def _only_init_methods(text: str) -> bool:
 
 
 def _tryit_findings(unit_dir: Path, cells, marked: dict[str, list[int]], tryits, registry,
-                    known: set[str], first_unit: bool) -> list[str]:
+                    known: set[str], first_unit: bool, judge: bool = False) -> list[str]:
     """Placement, ordered closure and exact stdin for the unit's Try-its (plan tryit-001 A.4)."""
     from tools.export.concepts import cell_concepts
 
@@ -253,12 +257,13 @@ def _tryit_findings(unit_dir: Path, cells, marked: dict[str, list[int]], tryits,
                     findings.append(_fail(scope, f"{where}: its {source_where} uses "
                                                  f"{', '.join(early)}, not yet taught at this "
                                                  "point of the lesson"))
-        # Exact stdin.
-        if (concept == "input") != (tryit.form == "stdin"):
+        # Exact stdin (in a judge book, any concept may take the stdin form).
+        stdin = tryit.form == "stdin"
+        if (concept == "input" and not stdin) or (stdin and concept != "input" and not judge):
             findings.append(_fail(scope, f"{where}: a Try-it uses the stdin form if and only if "
                                          f"its concept is input (concept {concept}, form "
                                          f"{tryit.form or tryit.check})"))
-        if concept != "input":
+        if concept != "input" and not (judge and stdin):
             for source_where, text in sources:
                 if _reads_input(text):
                     findings.append(_fail(scope, f"{where}: its {source_where} reads input(), "
@@ -276,7 +281,8 @@ def _registry(root: Path, book: str):
 
 
 def _unit_findings(unit_dir: Path, registry, root: Path | None = None, book: str | None = None,
-                   known: set[str] | None = None, first_unit: bool = False) -> list[str]:
+                   known: set[str] | None = None, first_unit: bool = False,
+                   judge: bool = False) -> list[str]:
     scope = unit_dir.name
     findings: list[str] = []
     introduces, problem = _introduces(unit_dir)
@@ -349,7 +355,7 @@ def _unit_findings(unit_dir: Path, registry, root: Path | None = None, book: str
     if root is not None and book is not None:
         tryits, _match = unit_tryits(root, book, unit_dir)  # cases-check reports the match
         findings += _tryit_findings(unit_dir, cells, marked, tryits, registry, known or set(),
-                                    first_unit)
+                                    first_unit, judge)
     lesson_found, _form = lesson_tryits(cells)
     tryit_cells = ({t.index for t in lesson_found}
                    | {t.starter_index for t in lesson_found if t.starter_index is not None})
@@ -398,7 +404,9 @@ def teaching_findings(root: Path, book: str, unit: str | None = None) -> list[st
         return findings
     registry = _registry(root, book)
     known, first_unit = _earlier_units(root, book)
+    judge = book_flag(root, book, "judge")
     for unit_dir in units:
         findings += _unit_findings(unit_dir, registry, root, book,
-                                   known.get(unit_dir.name, set()), unit_dir.name == first_unit)
+                                   known.get(unit_dir.name, set()), unit_dir.name == first_unit,
+                                   judge)
     return findings
