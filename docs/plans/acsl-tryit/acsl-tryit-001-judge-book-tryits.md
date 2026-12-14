@@ -90,7 +90,7 @@ ACSL has no Try-it today, no unit `cases.yaml` (fixture rule 7 forbids one in a 
 
 ## Part 2: content (19 Try-its)
 
-- **Markers move to the teaching section (a content change).** teaching-check ends a lesson-heading marker's window at its first `###` (design 015 D4: a Try-it there "sits in the opening"). Fifteen ACSL markers sit on `## Lesson N` headings, before the teaching, so each moves to the `###` section that teaches the concept, and the Try-it goes at that section's end:
+- **Markers move to the teaching section (a content change).** teaching-check ends a lesson-heading marker's window at its first `###` (design 015 D4: a Try-it there "sits in the opening"). Thirteen ACSL markers sit on `## Lesson N` headings, before the teaching, so each moves to the `###` section that teaches the concept, and the Try-it goes at that section's end:
 
   | Unit | Concept | Marker moves to | Try-it before |
   |---|---|---|---|
