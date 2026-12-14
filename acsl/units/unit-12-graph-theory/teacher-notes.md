@@ -40,6 +40,9 @@ Budget: three lessons of 60–90 minutes, early in the Contest 4 window (Mar 1 �
 
 **Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
 
+**Try-its:** *Odd Ones Out* (acsl-graph-theory, one short answer) at the end of “Degree”.
+Each takes about 5 minutes in class; on the website it is checked in place and counts toward its concept, never toward the unit's exercises.
+
 ## Common mistakes
 
 - **Counting cycles by the wrong rule.** ACSL's two sources disagree:

@@ -35,6 +35,9 @@ Budget: three lessons of 60–90 minutes in the Contest 4 window.
 
 **Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
 
+**Try-its:** *Down the Netlist* (logic-gates, one short answer) at the end of “The output for given inputs”.
+Each takes about 5 minutes in class; on the website it is checked in place and counts toward its concept, never toward the unit's exercises.
+
 ## Common mistakes
 
 - Mixing up NAND with NOR, or XOR with XNOR.

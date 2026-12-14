@@ -1,0 +1,65 @@
+try-its:
+  u00t01:   # Count the Words (str-split, stdin form)
+    concept: str-split
+    stdin: true
+    cases:
+      - ["red   green blue  violet"]
+      - ["hello"]
+      - ["   solo"]
+      - ["a b"]
+      - ["a b c d e f g h i j k l m n o p q r s t"]
+      - [" one two three four five six"]
+      - ["abcdefghijklmno pqrstuvwxyzabcd"]
+      - ["echo echo echo"]
+      - ["     spaced     out     words     here"]
+      - ["x  y  z  y  x"]
+      - ["  first second"]
+      - ["the quick brown fox jumps over the lazy dog and then the dog wakes up and runs after the fox"]
+  u00t02:   # Lap Times (input-parse, stdin form)
+    concept: input-parse
+    stdin: true
+    cases:
+      - ["Maya", "64 59 61"]
+      - ["Bo", "1 1 1"]
+      - ["Zed", "999 999 999"]
+      - ["Li", "5 6 7"]
+      - ["Ann", "9 8 3"]
+      - ["Kwame", "100 50 100"]
+      - ["Maximilianofrederick", "321 123 213"]
+      - ["Q", "1 999 500"]
+      - ["Pat", "42 42 7"]
+      - ["Jo", "12 12 13"]
+      - ["Sam", "70   80 90"]
+      - ["Ivy", "998 999 997"]
+  u00t03:   # Left to Right (tuple, stdin form)
+    concept: tuple
+    stdin: true
+    cases:
+      - ["5 -2", "-3 4"]
+      - ["1 1", "2 2"]
+      - ["0 0", "0 0"]
+      - ["3 7", "3 -7"]
+      - ["3 -7", "3 7"]
+      - ["-100 -100", "100 100"]
+      - ["100 100", "-100 -100"]
+      - ["100 -100", "-100 100"]
+      - ["-5 9", "-6 9"]
+      - ["42 -1", "42 -1"]
+      - ["7 0", "-7 0"]
+      - ["-100 100", "-100 -100"]
+  u00t04:   # Pizzas and Drinks (complete-search, stdin form)
+    concept: complete-search
+    stdin: true
+    cases:
+      - ["4 3 24"]
+      - ["4 6 7"]
+      - ["1 1 1"]
+      - ["1 1 500"]
+      - ["50 50 50"]
+      - ["2 3 1"]
+      - ["7 11 500"]
+      - ["13 17 30"]
+      - ["1 50 100"]
+      - ["50 1 499"]
+      - ["6 9 45"]
+      - ["50 49 1"]

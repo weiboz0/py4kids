@@ -37,6 +37,9 @@ Budget: three lessons of 60–90 minutes, before the Contest 1 window opens (Oct
 
 **Website:** Program exercises now have ten test cases on the website; earlier website passes show as 'passed an earlier version'.
 
+**Try-its:** *A Hex Card* (base-conversion, one short answer) at the end of “Any base to base 10: expanded notation”.
+Each takes about 5 minutes in class; on the website it is checked in place and counts toward its concept, never toward the unit's exercises.
+
 ## Common mistakes
 
 - Confusing digit value with place value: the 3 in 37₈ is worth 24, not 3.

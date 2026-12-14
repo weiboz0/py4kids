@@ -36,6 +36,9 @@ Budget: three lessons of 60–90 minutes in the Contest 2 window.
 
 **Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
 
+**Try-its:** *Mix, Then Mask* (bitwise-ops, one short answer) at the end of “AND, OR and XOR”.
+Each takes about 5 minutes in class; on the website it is checked in place and counts toward its concept, never toward the unit's exercises.
+
 ## Common mistakes
 
 - Evaluating strictly left to right and ignoring precedence (`AND` before `XOR` before `OR`).

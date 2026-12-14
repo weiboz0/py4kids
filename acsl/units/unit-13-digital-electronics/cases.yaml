@@ -1,0 +1,4 @@
+try-its:
+  u13t01:   # Down the Netlist (logic-gates, short answer)
+    concept: logic-gates
+    check: answer

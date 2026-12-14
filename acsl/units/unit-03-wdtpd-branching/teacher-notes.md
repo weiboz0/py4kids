@@ -38,6 +38,9 @@ Budget: three lessons of 60–90 minutes, the last unit before the Contest 1 pra
 
 **Website:** Program exercises now have ten test cases on the website; earlier website passes show as 'passed an earlier version'.
 
+**Try-its:** *Three Kinds of Division* (acsl-pseudocode, one short answer) at the end of “Real division and the remainder”; *Stop at the First True* (code-tracing, one short answer) at the end of “Only the first true branch runs”; *The Highest Box* (grid-2d, a program checked on its test cases) at the end of “2D arrays: grids”.
+Each takes about 5 minutes in class; on the website it is checked in place and counts toward its concept, never toward the unit's exercises.
+
 ## Common mistakes
 
 - Using Python's `int()` for ACSL `int` on a negative number (truncates instead of flooring).

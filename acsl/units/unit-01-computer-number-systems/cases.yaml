@@ -1,0 +1,4 @@
+try-its:
+  u01t01:   # A Hex Card (base-conversion, short answer)
+    concept: base-conversion
+    check: answer

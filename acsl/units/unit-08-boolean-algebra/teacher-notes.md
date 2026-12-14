@@ -36,6 +36,9 @@ Budget: three lessons of 60–90 minutes, early in the Contest 3 window (Feb 1 �
 
 **Website:** Program exercises now have at least ten test cases on the website; earlier website passes show as 'passed an earlier version'.
 
+**Try-its:** *Four Rows* (boolean-algebra, one short answer) at the end of “Truth tables”.
+Each takes about 5 minutes in class; on the website it is checked in place and counts toward its concept, never toward the unit's exercises.
+
 ## Common mistakes
 
 - Doing OR before AND: `A + B * C` is `A + (B * C)`.

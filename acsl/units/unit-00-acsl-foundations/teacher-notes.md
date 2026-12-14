@@ -42,6 +42,9 @@ Budget: three lessons of 60–90 minutes.
 
 **Website:** Program exercises now have ten test cases on the website; earlier website passes show as 'passed an earlier version'.
 
+**Try-its:** *Count the Words* (str-split, a program checked on its test cases) at the end of “Splitting a line”; *Lap Times* (input-parse, a program checked on its test cases) at the end of “Several lines”; *Left to Right* (tuple, a program checked on its test cases) at the end of “Tuples”; *Pizzas and Drinks* (complete-search, a program checked on its test cases) at the end of “Complete search: try every candidate”.
+Each takes about 5 minutes in class; on the website it is checked in place and counts toward its concept, never toward the unit's exercises.
+
 ## Common mistakes
 
 - Adding strings instead of numbers: `input()` returns text, so `"40" + "2"` is `402`. Convert every number token with `int()` before doing arithmetic.
