@@ -163,4 +163,65 @@ Students' earlier passes on the four program questions show as "passed an earlie
   5. `[FIXED]` `stdin_tag_findings` reads the opt-in lists once.
 
 
+### Review 2 (79354226) — CONSENSUS
+
+- [codex] gpt-6.1-terra: **APPROVE**. All three review-1 findings closed; no new blocking problem.
+- [opus] Opus 5.5: APPROVE WITH NITS at review 1; its nits are folded (79354226).
+
+**Content gate closed:** [codex] APPROVE, [opus] APPROVE WITH NITS; no `[OPEN]` items.
+
 ## Post-Execution Report
+
+**Shipped: every ACSL checkpoint's program question is a design 015 case item, and every checkpoint short answer counts toward the concepts it tests.** With acsl-cases-002 this leaves no ACSL item on `fixtures` (site-check: answer 287, stdin-cases 72).
+
+### Part 1: the mechanism (Phase A, `fac69d1b`; Content Review 1 folds, `79354226`)
+
+- `fixture-cases.yaml` takes an optional `checkpoints:` list. The key's presence decides: absent means `[]`, null or a non-list is invalid. Each listed id must be a checkpoint of the book, listed once, with a program question (`assets/q<N>.py`). `complete: true` with the key requires every checkpoint that has a program question.
+- `tools/cases.py`:
+  - `program_solver` covers a checkpoint question (`q<N>.py`), and `converted_entries` and `is_converted` ask the list that fits the entry kind;
+  - `cases_findings` runs fixture rules 1–6 and 8 on listed checkpoints and rule 7 (no `cases.yaml` in a judge book) on every checkpoint;
+  - rule 9 is applied both ways to checkpoints;
+  - `write_fixture_outputs` and the CLI's `fixture-outputs` / `cases-check --unit` accept a checkpoint id, and a project id is still a usage error.
+- **Taught before assessed:** in every `test_cases` book, an authored `metadata.concepts` id on a checkpoint item must be registered and introduced by a unit before the checkpoint (coverage-map order).
+- Export and the answer model: a converted checkpoint question exports `stdin-cases` with its cases and ships no fixture file. Check 7 re-derives its case hashes, and check 8 and the leak scan cover `fixtures/q<N>/`.
+- Tests:
+  - pytest: about 15 new checkpoint tests, `tests/test_site_stdin_cases.py` 126 passed. They include the split-token mutation in the judge-equivalence corpus.
+  - vitest: the leak helper takes the item's solver stem.
+  - Playwright `acsl-cases.spec.ts`:
+    - inventory of 68 unit items and 4 checkpoint items;
+    - N/N for every reference solver, checkpoints included;
+    - leak URLs under `fixtures/q<N>/`;
+    - a partial checkpoint Check (k/N, the jump-list glyph);
+    - the line rule on checkpoint 02 (the same tokens split one per line fail exactly the multi-token cases).
+
+    In `checks.spec.ts`, the ACSL `fixtures` line-exact test is retired, and the timing test takes the largest remaining `fixtures` item.
+
+### Part 2: content (Phase B, `b9c5cdad`)
+
+- Checkpoint 04 `q9` gains two original inputs (cases 9 and 10: a five-vertex graph with a 30-letter walk and a revisit, and the smallest two-vertex graph with one query). The reference solver wrote their outputs. Checkpoints 01–03 already had ten pairs.
+- The four program questions are listed under `checkpoints:` and retagged `check-stdin-cases`, and `cases-check` passes book-wide. No `unreachable.yaml` was needed.
+- The 31 short answers carry authored `metadata.concepts`, each matching its row of `companions/acsl-cases-005-attribution.md`. Every id is taught before its checkpoint.
+- Each checkpoint's teacher notes get a **Website:** line.
+- Only checkpoint 04's timing entry changed (`cpu_ms` 100, as before).
+
+### Verification (Phase C)
+
+- **`scripts/ci-local.sh --all-books`** on `79354226`:
+  - Steps 1–5 were green: registry and lint; 3040 unit tests passed, 2 skipped; the routed aio suite (1873 passed); notebook execution; the curriculum checks including the fail-closed aio overlap scan; PDFs and editions.
+  - Step 6 failed on one test, `e2e-pwa/offline.spec.ts`. It read the first `stdin-cases` item's solver as `units/<entry>/assets/ex<N>.py` with 10 cases, and that item is now checkpoint 01 `q8`. The spec now takes `checkpoints/<entry>/assets/q<N>.py` for a checkpoint and the item's own case count.
+  - The only later change is that spec file, so steps 1–5 stand. **Steps 6 and 7 were re-run verbatim** (`scripts/ci-local.sh`'s own commands) on the fixed tree: vitest 691, runner 33, Playwright 287 passed, the offline site 25 (9 skipped), its hooks 10, the browser solver shards 5, and `pre-merge-guard` OK. The re-run is **green**.
+- **Revisions** (merge base `f965d3cf` vs the head's bundles, computed by acsl-cases-002's independent Python implementation): of ACSL's 359 items, exactly the **4 checkpoint program questions** change revision. The other 355 keep theirs, the 31 newly attributed short answers included, because concepts are not check data.
+- **Other books:** the python-projects, python-concepts and usaco-bronze bundles are byte-identical once `release.content_hash` is normalised. aio-ml and aio-dl differ only in four lesson outputs that print wall-clock timings (`0.0084 seconds`, `speedup ~31x`, `6.67 ms`, the `'seconds'` column), which differ between any two exports. ACSL's bundle drops from 97 to 21 files, because the 76 checkpoint fixture files no longer ship.
+- **The mastery projection** (`site/dist/acsl/mastery.json`): each of the 31 short answers lists exactly its companion-table concepts (0 mismatches). Each program question carries `cases: 10` and scores passes/N.
+- **Independent check:**
+  - A separate Opus session wrote blind solutions to the four program questions from their statements alone. They agree with all 40 expected outputs, the 2 new ones included.
+  - In the content gate, the two reviewers blind-solved the four questions again, two each, all 10/10.
+- **Browser budget:** the four blind solutions were run through the practice page's Check on the built site under the shipped budget (`cpu_ms` 100, 1 s per case), and **4/4 scored 10/10**. A Check took 17.4–18.6 s, the per-case worker start as in 002.
+- ACSL `cases-check`, `judge-check`, `teaching-check`, `site-check` (359/359 classified: answer 287, stdin-cases 72) and `build-pdf` pass.
+- The Part 1 negative tests are among the pytest suite above: a broken checkpoint fixture, a tampered case hash, a shipped checkpoint fixture, a concept taught after its checkpoint, a checkpoint `cases.yaml` and `checkpoints: null`.
+
+### Follow-ups (not in this plan)
+
+- **Editor accessibility:** axe flags `scrollable-region-focusable` on CodeMirror's `.cm-scroller` when a solution has lines too long for the editor (seen on a checkpoint's practice page with a solver pasted). This is pre-existing editor behaviour, not content. The axe test stays on a unit item, and the fix belongs in a site plan.
+- ACSL Try-its: plan acsl-tryit-001, next.
+
