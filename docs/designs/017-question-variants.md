@@ -1,6 +1,7 @@
 # Design 017 — Question variants: re-try an exercise on another of its test cases
 
-**Status:** DRAFT v3 (2026-12-14), for the 2-way design gate.
+**Status:** DRAFT v4 (2026-12-14), for the 2-way design gate.
+- v4 folds design-gate round 3 ([codex] gpt-6.2-sol REJECT: 1 Must Fix, 3 Should Fix, 1 Nit; [opus] APPROVE WITH NITS: 3 Nit).
 - v3 folds design-gate round 2 ([codex] gpt-6.2-sol REJECT: 1 Must Fix, 3 Should Fix, 1 Nit; [opus] APPROVE WITH NITS: 2 Should Fix, 5 Nit).
 - v2 folds design-gate round 1 ([codex] gpt-6.2-sol REJECT: 3 Must Fix, 3 Should Fix; [opus] REJECT: 2 Must Fix, 4 Should Fix, 4 Nit).
 
@@ -45,21 +46,26 @@ Reusing cases ships nothing new to the browser: the inputs and the salted hashes
   - The panels cover givens, stdin and calls. Case `n`'s `files:` (item-level and case-level, as Check sends them) are mounted for its runs, not displayed.
   - Case 1 keeps today's Run label and "Ran on the sample input." note exactly. Only a variant changes it, to **"Run on case 4"**.
   - While a fetch, run or check is in progress, the variant buttons are disabled with Run and Check (`setBusy` covers `data-variant-next`, `data-variant-back` and `data-variant-check`).
-  - Switching values clears the result region (output, drawing, verdict), so a shown result always belongs to the case named above it; each variant result is headed "Case 4:".
+  - Switching values clears the result region (output, drawing, verdict), so a shown result always belongs to the case named above it. A variant Run's output is headed "Case 4:"; a variant check shows the existing row text, which already begins "Case 4:".
+  - On case 1, "Check these values" and "Back to the example" are `hidden` (full Check covers case 1).
+  - **Full Check with a variant selected** first returns to the example (case 1's panel, label and note), then runs every case exactly as today; its rows replace the result region. So the next Run uses case 1.
   - The editor's contents are never touched (design 015 D2).
 - **D3 — Run and "Check these values".** For a variant (case `n ≥ 2`), both send the **same fresh `kind: 'case'` request** that Check builds for case `n` (`caseRequest`), so no runner, envelope or schema change is needed.
-  - **Run** shows the reply, never judged: the student's stdout; for an expression item `expr → <the student's own value>` (`observation.canonical`); for a turtle item (`observe: turtle_segments()`) the drawing of case `n`; and the redefinition message if the student's code sets a given itself (`redefinesMessage`), the misconception a variant exposes.
+  - **Run** shows the reply, never judged: the student's stdout; for an expression item `expr → <the student's own value>` (`observation.canonical`); for an item with another `observe:` (such as `i` in *Repair the Last Number*) the same `i was …` text a failed Check row shows; for a turtle item (`observe: turtle_segments()`) the drawing of case `n`; and the redefinition message if the student's code writes a given before reading it (`redefinesMessage`), the misconception a variant exposes.
   - **Check these values** (`data-variant-check`) sends the same request and compares the observation hash with case `n`'s, with the same budget, normalisation and redefinition detector as Check. It shows the existing row text for that case: ✓, or ✗ with what the code printed, returned or drew.
   - Case 1 keeps today's Run (the `kind: 'output'` prelude path) and has no separate "Check these values": full Check covers it.
   - The expected output of a case `n ≥ 2` is never shown, before or after a pass (design 015 D3).
   - **Check** is unchanged: it runs every case and is the only thing that scores.
 - **D4 — Practice only: no progress event, no attempt record, no check events.**
   - A variant Run or check writes **no progress event and no attempt record**, and fires **neither** `py4kids:check-start` nor `py4kids:check`, so the pager's glyph and live region, the TOC and the strip never react to it. So the best score, `touched` ("tried"), the pager, the unit "done" rule, the TOC Try-it score, the concept strip, the mastery map, the answer unlock of an odd exercise and the progress export are unaffected by construction. No schema or importer changes.
-  - The only memory of variants is the on-device feedback line "passed 3 of 9 variants" for the current revision, kept in `localStorage` under one key per book (`py4kids-variants:<book>` → `{item_key: {revision, passed: [n, …]}}`, beside the existing `py4kids-scratch:<item key>`). A case number is added only after a completed "Check these values" that passes; a failure, a redefinition, Stop or a timeout stores nothing. Every read and write is in `try/catch`; when storage is unavailable or cleared the line simply restarts at 0. It is never exported, imported or read by any scoring code. A revision change discards that item's entry.
+  - The only memory of variants is the on-device feedback line "passed 3 of 9 variants" for the current revision, kept in `localStorage` under one key per book (`py4kids-variants:<book>` → `{item_key: {revision, passed: [n, …]}}`, beside the existing `py4kids-scratch:<item key>`). A case number is added only after a completed "Check these values" that passes; a failure, a redefinition, Stop or a timeout stores nothing. Cancellation is checked again after the runner replies and immediately before a pass is stored, so a Stop during the asynchronous hash comparison stores nothing. The line's denominator is N − 1, the cases `n ≥ 2`. Every read and write is in `try/catch`; when storage is unavailable or cleared the line simply restarts at 0. It is never exported, imported or read by any scoring code. A revision change discards that item's entry.
 - **D5 — No new content, no new leak.**
   - No case, input or expected output is added or changed; revisions, hashes and the check projection are byte-identical.
   - The guarantee is about the variant feature: it ships and shows **no reference output**. An expected value may still appear where it already does, in the statement's worked example (*Medal Ladder*'s `Gold` is the answer to cases 1 and 2 alike) or as the student's own printed value.
-  - Tests plant a distinct sentinel as a reference output and check that it never reaches the page or any fetched resource after switching values, before any execution, and after a variant Run, pass and fail of a **wrong** program (the starter). A separate pass with the reference program checks that nothing but its own observed output appears. The item is one with no gated answer, or the test asserts that no `answerHref` request is made.
+  - The leak test has three parts, on an item with no gated answer and asserting that no `answerHref` request is made throughout:
+    1. a distinct sentinel planted as a case's reference output never reaches the page or any fetched resource after switching to that case, or after a Run and a failing check of a wrong program (the starter);
+    2. a passing check of the reference program shows exactly the permitted text: the row text with ✓, and on Run the program's own stdout and observation, nothing else;
+    3. the fetched check projection is byte-identical to the baseline's.
 - **D6 — Books.**
   - Every `site: true` book with case items gets the control: today python-concepts (`cases`) and ACSL (`stdin-cases`). It needs nothing from a book, so there is no book flag.
   - usaco-bronze's `fixtures` items, python-projects and the aio books show nothing new.
@@ -69,6 +75,7 @@ Reusing cases ships nothing new to the browser: the inputs and the salted hashes
 
 - vitest:
   - the order: 1 → 2 → … → N → 1, and "Back to the example" from any case;
+  - the feedback denominator is N − 1;
   - panel text: given-values equals `givenBlock(case.given)` (case 1: the authored block, byte for byte); stdin equals the case's lines exactly, with no abridging; expression shows `setup` and `expr` in full;
   - the variant store: only a passing completed check adds a case number to `py4kids-variants:<book>`; a revision change resets the item; storage that throws leaves the page working; nothing in `progress.ts`, `progress-io.ts`, `mastery-score.ts`, `pager.ts` or `scripts/toc.ts` reads it;
   - from an untouched baseline, any number of variant Runs and checks (pass, fail, redefinition, Stop, timeout) leaves the raw progress events and attempt records, `itemProgress` (best, `touched`), the pager status, the unit state, the TOC score and mastery identical, and the progress export byte-identical with and without code (fixed export time); an export/import round-trip carries no variant history.
@@ -77,9 +84,11 @@ Reusing cases ships nothing new to the browser: the inputs and the salted hashes
   - "Check these values" passes the reference program and fails the starter on that case; wrong turtle geometry with identical stdout fails; a hard-coded given shows the redefinition message on Run and on the check, and records nothing;
   - a program that passes only the selected case still scores 1/N on full Check;
   - the best score, the pager status, the strip and the map do not move after variant work, and do move after a full Check; an odd exercise's answer does not unlock after a variant check;
+  - "Check these values" and "Back to the example" are hidden on case 1; full Check from case 4 returns to case 1, scores k/N over every case, and the next Run uses case 1's input;
+  - Run on an `observe:` item shows the `… was …` text; Stop during a delayed hash comparison leaves the variant store unchanged;
   - the buttons are disabled during a delayed projection fetch and during a run; switching after a result clears it; "Back to the example" restores case 1's panel text, Run label and note;
   - no `py4kids:check-start` or `py4kids:check` event fires on variant work, and the pager glyph and live region do not change;
-  - files: a test-routed projection gives case `n` a preloaded file that both the variant Run and check read, and a student's write to it is gone on the next fresh run;
+  - files: a test-routed projection gives case `n` a preloaded file that both the variant Run and check read; a Run that also creates an unmounted marker file is followed by a Run and a check that find no marker (a fresh directory each time);
   - the sentinel leak test of D5;
   - axe, light and dark, with a variant shown.
 - The existing case, leak, offline, progress-io and solver-parity suites pass unchanged, including `acsl-cases.spec.ts`'s "Run on the sample" and case-1 stdin assertions and the USACO fixtures label.
@@ -136,3 +145,16 @@ One plan, `variants-001`: the site mechanism (D1–D6) and its tests. It changes
   5. `[FIXED]` The leak test runs the starter for post-run assertions, a separate reference pass, and no answer fetch.
   6. `[FIXED]` Storage key `py4kids-variants:<book>`.
   7. `[FIXED]` `setBusy` covers the named variant buttons.
+
+### Round 3 (1a203d10)
+
+- [codex] gpt-6.2-sol: **REJECT** (1 Must Fix, 3 Should Fix, 1 Nit). Folded in v4:
+  1. `[FIXED]` The leak test was not executable (a wrong program cannot pass) → three parts: sentinel absence after selection and a wrong Run/check, exact permitted text on a reference pass, the projection byte-identical; no answer fetch throughout (D5).
+  2. `[FIXED]` Full Check with a variant selected → it returns to the example first, then runs every case as today; tested from case 4 (D2).
+  3. `[FIXED]` The file test now also proves a fresh directory with an unmounted marker file.
+  4. `[FIXED]` Stop during the asynchronous hash comparison → cancellation rechecked before a pass is stored; tested with a delayed hash (D4).
+  5. `[FIXED]` Run shows an `observe:` item's `… was …` text; the redefinition detector is described as a write before a read (D3).
+- [opus] Opus 5.5: **APPROVE WITH NITS** (3 Nit). All round-2 findings closed. Folded in v4:
+  1. `[FIXED]` "Case n:" heading only on Run output; a check shows the row text once.
+  2. `[FIXED]` "Check these values" and "Back to the example" hidden on case 1, with a Playwright assertion.
+  3. `[FIXED]` The feedback denominator is N − 1.
