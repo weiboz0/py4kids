@@ -26,6 +26,13 @@
  *   cases it ran (fewer than all of them: never scored). Run sends the Given panel's text as its prelude.
  * - plan cases-001 D.1: every Check and typed answer records the item's check revision on its
  *   event (the projection's `revision`), so progress derives bests per revision.
+ * - plan variants-001 (design 017): a case exercise or Try-it (`[data-variant-next]`) can work its
+ *   other cases one at a time. "Try other values" moves 1 -> 2 -> ... -> N -> 1, showing case n's
+ *   values in full; on a variant, Run and "Check these values" send Check's own request for case n
+ *   (Run shows the reply, unjudged; the check shows the case's row). Variant work is practice
+ *   only: it never calls `checkStarted`, `checkEnded`, `addAttempt` or `recordCheck`; a passing
+ *   "Check these values" only adds to the on-device feedback line (src/lib/variants.ts). Full
+ *   Check from a variant first returns to the example, then runs every case as before.
  */
 
 import { answerHash } from '../lib/normalise';
@@ -47,13 +54,26 @@ import {
   type ClientAnswer,
   type ClientCheck,
   type ClientFormat,
+  type ClientTestCase,
   type EventKind,
   type FixturesCheck,
   type Outcome,
 } from '../lib/check-model';
 import { CHECK_EVENT, CHECK_START_EVENT, checklistOf, notify, type CheckEventDetail, type CheckStartDetail } from '../lib/dom-events';
 import { recordCheck, sharedProgress, type Attempt, type ProgressStore } from '../lib/progress';
-import type { ResultReply, RunCase, RunnerClient } from '../lib/runner-client';
+import type { ResultReply, RunCase, RunFile, RunnerClient } from '../lib/runner-client';
+import {
+  nextCase,
+  panelText,
+  recordVariantPass,
+  runLabel,
+  runReplyView,
+  valuesLabel,
+  variantPasses,
+  variantSummary,
+  type CaseForm,
+  type RunReplyView,
+} from '../lib/variants';
 import { mountEditor, tabInserts, textareaEditor, type CodeEditor } from './editor';
 import {
   drawing,
@@ -94,6 +114,34 @@ interface ItemContext {
   /** The run the Stop button interrupts. */
   current: { client: RunnerClient; id: string } | null;
   stopped: boolean;
+  /** Design 017: the case whose values are in use (1, the worked example, unless a variant is shown). */
+  selected: number;
+  /** The variant controls (a case exercise or Try-it), else null. */
+  variants: VariantControls | null;
+}
+
+/** A case item's variant controls and what they show (design 017 D2). */
+interface VariantControls {
+  form: CaseForm;
+  next: HTMLButtonElement;
+  back: HTMLButtonElement;
+  check: HTMLButtonElement;
+  run: HTMLButtonElement;
+  /** Run's own label ("Run", "Run on the sample"), restored on case 1. */
+  runText: string;
+  values: HTMLElement;
+  feedback: HTMLElement;
+  /** The Given panel's `<code>` (a given-values item). */
+  given: HTMLElement | null;
+  /** The Input or Called-with panel and its `<code>` (a stdin or expression item). */
+  panel: HTMLElement | null;
+  panelCode: HTMLElement | null;
+  /** The page's book (`data-book` on `<body>`): the feedback line's store key. */
+  book: string | undefined;
+  /** The item's case count: `data-cases`, then the projection's. */
+  total: number;
+  /** The feedback line's revision: `data-revision`, then the projection's (`revisionOf`). */
+  revision: string | undefined;
 }
 
 const contentHash = document.body.dataset.contentHash ?? '';
@@ -194,7 +242,9 @@ async function addAttempt(ctx: ItemContext, attempt: Omit<Attempt, 'attempt_id' 
 
 function setBusy(ctx: ItemContext, busy: boolean): void {
   ctx.busy = busy;
-  for (const button of ctx.section.querySelectorAll<HTMLButtonElement>('[data-run-item], [data-check-item], form[data-answer-form] button')) {
+  for (const button of ctx.section.querySelectorAll<HTMLButtonElement>(
+    '[data-run-item], [data-check-item], [data-variant-next], [data-variant-back], [data-variant-check], form[data-answer-form] button',
+  )) {
     button.disabled = busy;
   }
   const stop = ctx.section.querySelector<HTMLButtonElement>('[data-stop]');
@@ -341,6 +391,41 @@ async function checkFixtures(ctx: ItemContext, check: FixturesCheck, client: Run
   return cases;
 }
 
+/** What one case's run needs besides the case and the files: the runner, the code and the budget. */
+interface CaseJob {
+  client: RunnerClient;
+  code: string;
+  budget_ms: number;
+}
+
+/**
+ * One case's run: its reply, or how it was cancelled: before dispatch (Stop while preparing: no
+ * Python ran) or interrupted while running (with the runner's reply). Each caller says it its way.
+ */
+type CaseRun =
+  | { kind: 'reply'; reply: ResultReply }
+  | { kind: 'cancelled' }
+  | { kind: 'interrupted'; reply: ResultReply };
+
+/**
+ * Runs one test case (design 015 D3), as Check, a variant Run and "Check these values" all do:
+ * Check's own `kind: 'case'` request, in a fresh session, with the item's files (prepared once per
+ * action by the caller). Cancellation is checked immediately before dispatch.
+ */
+async function runOneCase(ctx: ItemContext, c: ClientTestCase, files: RunFile[], job: CaseJob): Promise<CaseRun> {
+  if (ctx.stopped) return { kind: 'cancelled' };
+  // Each case is its own request in a fresh worker (isolation, design 015 D3).
+  const reply = await startRun(ctx, job.client, {
+    session: freshSession(),
+    code: job.code,
+    files,
+    check: { kind: 'case' },
+    case: caseRequest(c),
+    budget_ms: job.budget_ms,
+  });
+  return reply.status === 'interrupted' ? { kind: 'interrupted', reply } : { kind: 'reply', reply };
+}
+
 /** What a multi-case Check produced: the case results, or the givens the code sets itself. */
 interface CasesOutcome {
   cases: Case[];
@@ -376,21 +461,19 @@ async function checkCases(ctx: ItemContext, check: CasesCheck, client: RunnerCli
     progress.textContent = `Running case ${index} of ${check.cases.length}${runnerBooted() ? '' : ' (starting Python)'}…`;
     li.className = 'case case-running';
     li.textContent = `Case ${c.n}: running…`;
-    // Each case is its own request in a fresh worker (isolation, design 015 D3).
-    const result = await startRun(ctx, client, {
-      session: freshSession(),
-      code,
-      files,
-      check: { kind: 'case' },
-      case: caseRequest(c),
-      budget_ms: check.budget_ms,
-    });
+    const run = await runOneCase(ctx, c, files, { client, code, budget_ms: check.budget_ms });
+    if (run.kind === 'cancelled') {
+      li.className = 'case case-stopped';
+      li.textContent = `Case ${c.n}: not run (stopped)`;
+      continue;
+    }
+    const result = run.reply;
     if (result.redefines !== undefined && result.redefines.length > 0) {
       // D2: every case would see the student's own value, so nothing is scored.
       ctx.result.replaceChildren(el('p', 'verdict verdict-error', redefinesMessage(result.redefines)));
       return { cases: [], redefined: result.redefines };
     }
-    if (result.status === 'interrupted') {
+    if (run.kind === 'interrupted') {
       ctx.stopped = true;
       li.className = 'case case-stopped';
       li.textContent = `Case ${c.n}: stopped`;
@@ -474,6 +557,8 @@ async function checkProgram(ctx: ItemContext, check: ClientCheck, client: Runner
 
 async function onCheck(ctx: ItemContext): Promise<void> {
   if (ctx.busy || !ctx.editor) return;
+  // Design 017 D2: a full Check from a variant first returns to the example, then runs as before.
+  if (ctx.selected !== 1) selectCase(ctx, 1, null);
   setBusy(ctx, true);
   checkStarted(ctx);
   let end: Omit<CheckEventDetail, 'key'> = { result: 'error', saved: true };
@@ -544,6 +629,7 @@ function runPrelude(ctx: ItemContext, check: ClientCheck): { case?: RunCase } {
 
 async function onRun(ctx: ItemContext): Promise<void> {
   if (ctx.busy || !ctx.editor) return;
+  if (ctx.selected !== 1) return onVariantRun(ctx, ctx.selected);
   setBusy(ctx, true);
   const code = ctx.editor.getValue();
   status(ctx, runnerBooted() ? 'Running…' : 'Starting Python (the first run takes a few seconds)…');
@@ -578,6 +664,231 @@ async function onRun(ctx: ItemContext): Promise<void> {
   } finally {
     setBusy(ctx, false);
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Variants (plan variants-001, design 017): practice only, so nothing here calls `checkStarted`,
+// `checkEnded`, `addAttempt` or `recordCheck`.
+
+/** The item's `cases` projection (fetched once per page); the feedback line takes its revision and count. */
+async function loadCases(ctx: ItemContext): Promise<CasesCheck> {
+  const check = await fetchJson<ClientCheck>(ctx.checkHref);
+  if (check.key !== ctx.key || check.kind !== 'cases') throw new Error(`no cases for ${ctx.key}`);
+  const v = ctx.variants;
+  if (v) {
+    v.total = check.cases.length;
+    v.revision = revisionOf(ctx, check);
+    showFeedback(ctx);
+  }
+  return check;
+}
+
+function caseOf(check: CasesCheck, n: number): ClientTestCase {
+  const c = check.cases.find((x) => x.n === n);
+  if (!c) throw new Error(`no case ${n} for ${check.key}`);
+  return c;
+}
+
+/** The feedback line, "passed 3 of 9 variants", from this device's store; hidden without a revision. */
+function showFeedback(ctx: ItemContext): void {
+  const v = ctx.variants;
+  if (!v) return;
+  const passed = v.book === undefined ? null : variantPasses(v.book, ctx.key, v.revision);
+  v.feedback.hidden = passed === null;
+  v.feedback.textContent = passed === null ? '' : variantSummary(passed, v.total);
+}
+
+/**
+ * Shows case `n`'s values (the one renderer for "Try other values", "Back to the example", the
+ * wrap from N to 1 and full Check). Case 1 restores the server-rendered Given block and Run label
+ * exactly and hides the variant panel and actions; case n >= 2 (from `check`) shows its values in
+ * full. Every switch clears the result region; the editor is never touched.
+ */
+function selectCase(ctx: ItemContext, n: number, check: CasesCheck | null): void {
+  const v = ctx.variants;
+  if (!v) return;
+  const c = n === 1 || check === null ? null : caseOf(check, n);
+  if (n !== 1 && c === null) return;
+  ctx.selected = n;
+  ctx.result.replaceChildren();
+  v.values.textContent = valuesLabel(n, v.total);
+  v.run.textContent = runLabel(n, v.runText);
+  v.check.hidden = c === null;
+  v.back.hidden = c === null;
+  if (v.given) v.given.textContent = c === null ? (ctx.givenBlock ?? '') : panelText(c, 'given');
+  if (v.panel && v.panelCode) {
+    v.panel.hidden = c === null;
+    v.panelCode.textContent = c === null ? '' : panelText(c, v.form);
+  }
+}
+
+/** "Try other values": the next case (fetching the projection the first time; Stop keeps the current one). */
+async function onNextValues(ctx: ItemContext): Promise<void> {
+  if (ctx.busy || !ctx.variants) return;
+  setBusy(ctx, true);
+  try {
+    const check = await loadCases(ctx);
+    if (ctx.stopped) return;
+    selectCase(ctx, nextCase(ctx.selected, check.cases.length), check);
+  } catch (error) {
+    warn(error);
+    status(ctx, 'Something went wrong while loading the other values. Try again, or reload the page.');
+  } finally {
+    setBusy(ctx, false);
+  }
+}
+
+/** "Back to the example": case 1 again (its button hides, so focus goes to "Try other values"). */
+function onBackToExample(ctx: ItemContext): void {
+  if (ctx.busy || !ctx.variants) return;
+  selectCase(ctx, 1, null);
+  ctx.variants.next.focus();
+}
+
+/**
+ * A variant run or check that was stopped: "Case 4: stopped" (a check's as its row), with the
+ * restart note when stopping it cost one.
+ */
+function caseStopped(ctx: ItemContext, n: number, options: { row: boolean; reply?: ResultReply }): void {
+  const text = `Case ${n}: stopped`;
+  const line = options.row ? el('li', 'case case-stopped', text) : el('p', 'variant-case-heading', text);
+  if (options.row) line.dataset.case = String(n);
+  const note = options.reply ? restartNote(options.reply) : null;
+  if (note) line.append(el('span', 'run-note', ` ${note}`));
+  if (!options.row) return ctx.result.replaceChildren(line);
+  const list = el('ol', 'case-list');
+  list.append(line);
+  ctx.result.replaceChildren(list);
+}
+
+/** A variant Run's reply as DOM: the student's own output, the case heading, its blocks and notes. */
+function replyParts(ctx: ItemContext, view: RunReplyView, n: number): HTMLElement[] {
+  if (view.redefines !== null) return [el('p', 'verdict verdict-error', view.redefines)];
+  const block = (b: RunReplyView['blocks'][number]) => textBlock(b.label, b.text, `io-${b.tone}`);
+  const parts: HTMLElement[] = view.own.map(block);
+  parts.push(el('p', 'variant-case-heading', view.heading), ...view.blocks.map(block));
+  for (const note of view.notes) parts.push(el('p', 'run-note', note));
+  const svg = drawing(view.segments, `Your drawing for ${ctx.label}, case ${n}`);
+  if (svg) parts.push(svg);
+  return parts;
+}
+
+/** Run on a variant (design 017 D3): Check's request for case n, its reply shown and never judged. */
+async function onVariantRun(ctx: ItemContext, n: number): Promise<void> {
+  const v = ctx.variants;
+  if (!v || !ctx.editor) return;
+  setBusy(ctx, true);
+  const code = ctx.editor.getValue();
+  status(ctx, runnerBooted() ? 'Running…' : 'Starting Python (the first run takes a few seconds)…');
+  try {
+    const [check, client] = await Promise.all([loadCases(ctx), runner()]);
+    const c = caseOf(check, n);
+    status(ctx, 'Running…');
+    const files = await fetchRunFiles(check.files);
+    const run = await runOneCase(ctx, c, files, { client, code, budget_ms: check.budget_ms });
+    if (run.kind === 'cancelled') return caseStopped(ctx, n, { row: false });
+    // An interrupted run is shown too: "Case 4: stopped", with its error and restart note.
+    ctx.result.replaceChildren(...replyParts(ctx, runReplyView(run.reply, c, v.form), n));
+  } catch (error) {
+    if (isUnavailable(error)) unavailable(ctx.result, error);
+    else {
+      warn(error);
+      status(ctx, 'Something went wrong while running. Try again, or reload the page.');
+    }
+  } finally {
+    setBusy(ctx, false);
+  }
+}
+
+/**
+ * "Check these values" (design 017 D3-D4): Check's request for case n, judged as Check judges it,
+ * shown as its row. Only a completed, passing, unstopped check is stored (cancellation is checked
+ * after the reply, after the hash comparison and before storing); the item stays busy until then.
+ */
+async function onVariantCheck(ctx: ItemContext): Promise<void> {
+  const v = ctx.variants;
+  const n = ctx.selected;
+  if (ctx.busy || !v || !ctx.editor || n === 1) return;
+  setBusy(ctx, true);
+  const code = ctx.editor.getValue();
+  status(ctx, startingText());
+  try {
+    const [check, client] = await Promise.all([loadCases(ctx), runner()]);
+    const c = caseOf(check, n);
+    status(ctx, 'Checking…');
+    const files = await fetchRunFiles(check.files);
+    const run = await runOneCase(ctx, c, files, { client, code, budget_ms: check.budget_ms });
+    if (run.kind !== 'reply') return caseStopped(ctx, n, { row: true, reply: run.kind === 'interrupted' ? run.reply : undefined });
+    const result = run.reply;
+    if (result.redefines !== undefined && result.redefines.length > 0) {
+      ctx.result.replaceChildren(el('p', 'verdict verdict-error', redefinesMessage(result.redefines)));
+      return;
+    }
+    if (ctx.stopped) return caseStopped(ctx, n, { row: true, reply: result });
+    const pass = await casePasses(check.key, check.format, c, result);
+    if (ctx.stopped) return caseStopped(ctx, n, { row: true, reply: result });
+    const list = el('ol', 'case-list');
+    const li = el('li', pass ? 'case case-pass' : 'case case-fail', caseRowText(c, pass, result));
+    li.dataset.case = String(n);
+    if (!pass && result.status !== 'ok' && result.stderr !== '') {
+      const details = el('details', 'case-error');
+      details.append(el('summary', undefined, result.status === 'timeout' ? 'What happened' : 'Show the error'));
+      details.append(textBlock(result.status === 'timeout' ? 'Stopped' : 'Error', result.stderr, 'io-error'));
+      li.append(details);
+    }
+    const note = restartNote(result);
+    if (note) li.append(el('span', 'run-note', ` ${note}`));
+    list.append(li);
+    const parts: HTMLElement[] = [list];
+    if (result.student_stdout !== undefined && result.student_stdout !== '') parts.push(textBlock('Your own output', result.student_stdout, 'io-output'));
+    const svg = drawing(result.segments, `Your drawing for ${ctx.label}, case ${n}`);
+    if (svg) parts.push(svg);
+    ctx.result.replaceChildren(...parts);
+    if (pass && !ctx.stopped && v.book !== undefined) {
+      recordVariantPass(v.book, ctx.key, v.revision, n);
+      showFeedback(ctx);
+    }
+  } catch (error) {
+    if (isUnavailable(error)) unavailable(ctx.result, error);
+    else {
+      warn(error);
+      status(ctx, 'Something went wrong while checking. Try again, or reload the page.');
+    }
+  } finally {
+    setBusy(ctx, false);
+  }
+}
+
+/** The item's variant controls, when it has them (a case exercise or Try-it with an editor). */
+function variantControls(ctx: ItemContext): VariantControls | null {
+  const q = <T extends HTMLElement>(selector: string) => ctx.section.querySelector<T>(selector);
+  const next = q<HTMLButtonElement>('[data-variant-next]');
+  const back = q<HTMLButtonElement>('[data-variant-back]');
+  const check = q<HTMLButtonElement>('[data-variant-check]');
+  const run = q<HTMLButtonElement>('[data-run-item]');
+  const values = q<HTMLElement>('[data-variant-values]');
+  const feedback = q<HTMLElement>('[data-variant-feedback]');
+  if (!next || !back || !check || !run || !values || !feedback) return null;
+  const form = values.dataset.caseForm;
+  if (form !== 'given' && form !== 'stdin' && form !== 'expr') return null;
+  const panel = q<HTMLElement>('[data-variant-panel]');
+  const total = Number(ctx.section.dataset.cases);
+  return {
+    form,
+    next,
+    back,
+    check,
+    run,
+    runText: run.textContent ?? '',
+    values,
+    feedback,
+    given: q<HTMLElement>('[data-given-block] code'),
+    panel,
+    panelCode: panel?.querySelector<HTMLElement>('[data-variant-text] code') ?? null,
+    book: document.body.dataset.book,
+    total: Number.isInteger(total) && total > 0 ? total : 0,
+    revision: revisionOf(ctx, {}),
+  };
 }
 
 async function onAnswer(ctx: ItemContext, field: HTMLTextAreaElement): Promise<void> {
@@ -683,6 +994,8 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
     busy: false,
     current: null,
     stopped: false,
+    selected: 1,
+    variants: null,
   };
   let attempts: Attempt[] = [];
   try {
@@ -714,6 +1027,14 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
     section.querySelector('[data-run-item]')?.addEventListener('click', () => void onRun(ctx));
     section.querySelector('[data-check-item]')?.addEventListener('click', () => void onCheck(ctx));
     section.querySelector('[data-stop]')?.addEventListener('click', () => onStop(ctx));
+    ctx.variants = variantControls(ctx);
+    if (ctx.variants) {
+      // The feedback line from the page alone (no fetch); the projection reconciles it when it loads.
+      showFeedback(ctx);
+      ctx.variants.next.addEventListener('click', () => void onNextValues(ctx));
+      ctx.variants.back.addEventListener('click', () => onBackToExample(ctx));
+      ctx.variants.check.addEventListener('click', () => void onVariantCheck(ctx));
+    }
   }
 
   const scratch = section.querySelector<HTMLTextAreaElement>('textarea[data-scratch]');
