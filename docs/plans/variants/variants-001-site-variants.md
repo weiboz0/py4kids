@@ -175,4 +175,13 @@ The code review of this tooling-only plan, against design 017 and this plan.
   4. `[FIXED]` "Your own output" on a variant check kept, commented as deliberate parity with full Check.
   5. `[FIXED]` The feedback line is hidden while the case count is under 2.
 
+### Round 2 (4e9a9f6c) — CONSENSUS
+
+- [codex] gpt-6.1-terra: **APPROVE**. All round-1 folds closed; no finding.
+- [opus] Opus 5.5: **APPROVE WITH NITS** (2 Nice to Have). All round-1 folds closed; the invariant holds across the whole diff.
+  1. `[WONTFIX]` The page-load read, under the page's revision, now discards an entry stored under another revision, so an HTML/projection skew during a deploy (or two tabs on different versions) can drop on-device variant passes. Accepted: the window is a deploy moment, nothing scored is affected, and a real revision change discards the entry anyway (design 017 D4).
+  2. `[WONTFIX]` `stopOnceDispatched` keeps a fixed 10 s warm-up: the runner has no boot signal to wait on, and the residual race (a Stop during worker boot is not delivered, `runner/src/main.ts`) predates this plan and is commented in the spec.
+
+**Content gate closed:** [codex] APPROVE, [opus] APPROVE WITH NITS; no `[OPEN]` items.
+
 ## Post-Execution Report
