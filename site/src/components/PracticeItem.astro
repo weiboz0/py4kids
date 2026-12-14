@@ -13,10 +13,15 @@
  * An item with declared givens (plan cases-001, design 015 D2) shows them in a locked, labelled
  * Given panel above the editor, which holds only the code below them; Run sends the panel's text
  * as its prelude, and Check supplies each case's values in its place.
+ * A case exercise or Try-it (`variants`; design 017 D1-D2) adds "Try other values", "Check these
+ * values" and "Back to the example", the values label (a polite live region) and the feedback
+ * line, and, for a stdin or expression item, a hidden locked Input or Called-with panel; the
+ * check island fills them. Case 1's markup is otherwise unchanged.
  * All bundle data comes through the PracticeItem view model (site/src/lib/entry.ts).
  */
 import type { PracticeItem } from '../lib/entry';
 import { READ_ONLY_LINE, REPORT_LABEL } from '../lib/entry';
+import { valuesLabel } from '../lib/variants';
 
 interface Props {
   item: PracticeItem;
@@ -66,10 +71,20 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
   {item.formatHint && <p class="format-hint" id={`${item.anchor}-hint`}>Answer format: {item.formatHint}</p>}
   {item.editor && (
     <div class="work" data-work>
+      {item.variants && <p class="variant-values" data-variant-values data-case-form={item.caseForm} aria-live="polite">{valuesLabel(1, item.cases ?? 0)}</p>}
       {item.givenBlock !== null && (
         <div class="given" data-given>
           <p class="given-label" id={`${item.anchor}-given`}>Given <span class="given-note">(locked: each test case puts its own values here)</span></p>
           <pre class="given-code" tabindex="0" aria-labelledby={`${item.anchor}-given`} data-given-block><code>{item.givenBlock}</code></pre>
+        </div>
+      )}
+      {item.variants && (item.caseForm === 'stdin' || item.caseForm === 'expr') && (
+        <div class="given" data-variant-panel hidden>
+          <p class="given-label" id={`${item.anchor}-variant`}>
+            {item.caseForm === 'stdin' ? 'Input' : 'Called with'}{' '}
+            <span class="given-note">{item.caseForm === 'stdin' ? '(locked: the lines your program reads)' : '(locked: run after your code)'}</span>
+          </p>
+          <pre class="given-code" tabindex="0" aria-labelledby={`${item.anchor}-variant`} data-variant-text><code></code></pre>
         </div>
       )}
       <label class="work-label" for={`${item.anchor}-code`}>Your code</label>
@@ -85,8 +100,12 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
       <div class="work-actions">
         <button type="button" class="button" data-run-item>{item.sampleRun ? 'Run on the sample' : 'Run'}</button>
         {item.checkKind !== 'self-check' && <button type="button" class="button button-primary" data-check-item>Check</button>}
+        {item.variants && <button type="button" class="button" data-variant-next>Try other values</button>}
+        {item.variants && <button type="button" class="button" data-variant-check hidden>Check these values</button>}
+        {item.variants && <button type="button" class="button" data-variant-back hidden>Back to the example</button>}
         <button type="button" class="button" data-stop hidden>Stop</button>
       </div>
+      {item.variants && <p class="variant-feedback" data-variant-feedback hidden></p>}
     </div>
   )}
   {item.scratch && (

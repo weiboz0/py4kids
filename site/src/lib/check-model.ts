@@ -369,6 +369,14 @@ export function printedSummary(text: string, max = 200): string {
 }
 
 /**
+ * An observed value in words (an `observe:` case): "i was 4", or "the value was (nothing)" when
+ * the case names no expression. Shown by a failed row and by a variant Run (design 017 D3).
+ */
+export function observedText(c: ClientTestCase, observation: { canonical?: string }): string {
+  return `${c.observe ?? 'the value'} was ${observation.canonical ?? '(nothing)'}`;
+}
+
+/**
  * A case's row: "Case 3: score = 72 — ✓", or "Case 3: score = 72 — ✗ — your code printed: Gold"
  * ("returned: …" for an expression case). The expected result is never shown.
  */
@@ -384,7 +392,7 @@ export function caseRowText(c: ClientTestCase, pass: boolean, reply: CaseReply):
     return `${head} — ✗ — returned: ${obs.canonical ?? '(nothing)'}${printed}`;
   }
   const printed = `${head} — ✗ — your code printed: ${printedSummary(obs.stdout)}`;
-  return obs.observed ? `${printed}; ${c.observe ?? 'the value'} was ${obs.canonical ?? '(nothing)'}` : printed;
+  return obs.observed ? `${printed}; ${observedText(c, obs)}` : printed;
 }
 
 /** The verdict of a multi-case Check over its item's cases: "7/10 cases passed (70%)." */

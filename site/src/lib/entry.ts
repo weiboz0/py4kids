@@ -27,7 +27,7 @@ import { itemRevision } from './revision';
 import { chips as conceptChips, contentModel, lessonTree, stepBadges, tocOf, type LessonTree, type SectionBand, type SectionCard, type TocTryit, type TocView } from './sections';
 import { isTryit, TRYIT_LABEL, tryitAnchorsOf } from './tryits';
 import { scoringOf, type Scoring } from './mastery-score';
-import type { Block, Check, ConceptRef, EntryKind, Item } from './types';
+import type { Block, Case, Check, ConceptRef, EntryKind, Item } from './types';
 
 export { ISSUES_URL, REPORT_LABEL, reportHref };
 
@@ -531,6 +531,16 @@ export interface PracticeItem {
   revision: string;
   /** A case item's number of cases (plan acsl-cases-002), for the scores read from the page; null otherwise. */
   cases: number | null;
+  /**
+   * A case item's form (design 017 D2), from its case 1: `given` (given-values), `stdin` or
+   * `expr` (expression); it picks the variant panel. Null for an item without cases.
+   */
+  caseForm: 'given' | 'stdin' | 'expr' | null;
+  /**
+   * The item offers its other cases as variants (design 017 D1): a case exercise or Try-it with an
+   * editor; never a checkpoint or project item.
+   */
+  variants: boolean;
   /** The answer projection's URL: an odd unit exercise only, fetched after a genuine attempt. */
   answerHref: string | null;
   /** The D11 event kind its checks write. */
@@ -682,6 +692,8 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     checkHref: checkUrl(book, entry, anchor),
     revision: itemRevision(item),
     cases: cased ? item.cases!.length : null,
+    caseForm: cased ? caseFormOf(item.cases![0]!) : null,
+    variants: editor && checkKind === 'cases' && eventKindOf(item.kind) === 'exercise',
     answerHref: shipsAnswer(item) ? answerUrl(book, entry, anchor) : null,
     eventKind: eventKindOf(item.kind),
     reportHref: reportHref(item.key, contentHash),
@@ -692,6 +704,13 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     scratch,
     unlock: check.kind === 'self-check' && check.unlock === 'checklist' ? 'checklist' : null,
   };
+}
+
+/** A case's form (design 017 D2): given-values, stdin, else expression. */
+function caseFormOf(c: Case): 'given' | 'stdin' | 'expr' {
+  if (c.given !== undefined) return 'given';
+  if (c.stdin !== undefined) return 'stdin';
+  return 'expr';
 }
 
 /** An aio practice item's label from its set, type and difficulty: "Set B · proof · core". */
