@@ -1,6 +1,7 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
-**Status:** DRAFT v5 (2026-12-17).
+**Status:** DRAFT v6 (2026-12-17).
+- v6 folds design-gate round 5 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 2 Should Fix, 4 Nit).
 - v5 folds design-gate round 4 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 1 Must Fix, 1 Should Fix, 3 Nit).
 - v4 folds design-gate round 3 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 4 Should Fix, 4 Nit).
 - v3 folds design-gate round 2 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 2 Should Fix; [opus] REJECT: 2 Must Fix, 3 Should Fix, 2 Nit).
@@ -104,6 +105,7 @@ items:
     An unaccounted occurrence is a FAIL. So `1` inside an operand, `0` in a program's loop condition or `1` in a matrix rule is never replaced by accident.
   - Slots never overlap. Substitution replaces all slot spans in **one pass** on the original text, so one value can never change another.
   - `pattern` is a full-match regular expression for the slot's value: the example's and every generated one.
+    It must be narrow: bounded repetition only, and no `.`, whitespace class or other unbounded class, because slot contents are not leak-counted beyond D3.6's rules.
   - **Operators never vary.** No slot value (example or generated) contains a token of the book's operator lexicon (D3.4). An operator and its amount are bound separately (`LCIRC` stays, `11` varies), so operators can be neither changed nor reordered.
   - Variant 1's substitution with `example` reproduces `statement_md` exactly (D3.1).
 - **`generator`** names a function family in the book's generator package `acsl/variants/` (e.g. `acsl/variants/base.py`):
@@ -116,7 +118,8 @@ items:
   - Every registered item names at least one domain invariant.
   - They must hold for `example` too, which proves they describe the authored question. They are asserted on every variant.
   - The content gate checks them against the lesson that precedes the item: an octal subtraction item rules out a negative result, for example.
-- **`answer_pattern`** (optional) is a regular expression every answer must match, the example's included. It makes the answer format's shape checkable.
+- **`answer_pattern`** is a regular expression every answer must match, the example's included. It makes the answer's form checkable on every row.
+  It is **required** whenever the grading normalisation erases a distinction the authored answer makes: `case: insensitive` (uppercase hex), or whitespace collapsing. It must then pin that distinction (`^[0-9A-F]+$`), so a generator that writes lowercase on a generated row FAILs even though the hashes agree.
 - **`exempt`** with a reason is for a question with nothing to vary. The content gate judges each exemption.
 - **`complete: true`** requires every unit short answer and short-answer Try-it of the unit to be listed (registered or exempt). CI enforces it once set.
 - **Programs** (Unit 00's Python programs with an Input block; other program units wait for D9.3):
@@ -134,15 +137,21 @@ The export generates each registered item's variants and checks them. Any failur
 1. **Reproduction:**
    - Substituting `example` reproduces `statement_md` byte for byte.
    - Every occurrence of each bound `text` is accounted for (in `at`, inside another slot, or in `keep`, D2); slots do not overlap; each slot's example value matches its `pattern`.
-   - **Operator spans are protected:** no slot span overlaps a lexicon token's span in `statement_md` (a slot over the `O` of `OR` FAILs).
-   - **Structure is kept:** after substitution, each variant's ordered sequence of lexicon tokens equals the example's, and its rendered HTML has the same element skeleton as variant 1's (the same tags and table shape). A slot value that brings in `|` and splits a matrix cell FAILs.
+   - **Operator spans are protected:** no slot span overlaps a lexicon entry's span in `statement_md`.
+     - Lexicon keywords (`NOT`, `OR`, `LCIRC`) are matched as whole `WORD` tokens, so `OR` is not found inside `XOR`.
+     - Lexicon symbols and base subscripts (`⊕`, `&`, `~`, `₂`, `₈`, `₁₆`) are matched by character span, because `WORD` joins a subscript to its digits (`10110₂` is one token).
+     - So a slot over the `O` of `OR` FAILs, and a slot that covers `10110₂` and could yield `10110₈` FAILs: bind `10110` and leave `₂` fixed.
+   - **Structure is kept:** after substitution, each variant's ordered sequence of lexicon entries equals the example's, and its rendered HTML has the same element skeleton as variant 1's (the same tags and table shape). A slot value that brings in `|` and splits a matrix cell FAILs.
    - No slot's example value occurs in `title`, as a whole `WORD`-token sequence (`tools/export/answer_model.py:215`), case-folded under `case: insensitive`.
-   - **A variant never shows an answer the grader would accept.** For each variant `n ≥ 2`, the learner-facing texts and the answer are both put through the item's grading normalisation (`answer_format`, including its aliases, such as Unit 04's `^` for `↑`). The normalised answer must not occur as a whole `WORD`-token sequence, as `_contains_canonical` matches (`answer_model.py:441`), in any learner-facing text of the item. A multi-token answer (`3 2 7`, `7/16`, `0011, 1011`) is matched as its whole sequence. The texts are:
-     - the title;
-     - the answer format's hint (Unit 05 e-006's hint shows the example `00110`, which is a valid answer of `10011 ⊕ 10101`; e-006's own authored answer is `01101`);
-     - the statement outside its slots;
-     - the slots too, unless the item's `answer_in_prompt: allowed` says why.
-     Such a draw is retried. Variant 1 is as authored and is not subject to this rule (e-032's authored answer is its own operand).
+   - **A variant never shows an answer the grader would accept.** For each variant `n ≥ 2`, the check runs on the **rendered, learner-visible text**:
+     - The texts are the variant's rendered statement (its HTML's text content, so `3 **2** 7` reads `3 2 7`), the title and the answer format's hint. Unit 05 e-006's hint shows the example `00110`, which is a valid answer of `10011 ⊕ 10101`; e-006's own authored answer is `01101`.
+     - Text and answer both go through the item's grading normalisation (`answer_format`, aliases included, such as Unit 04's `^` for `↑`).
+     - The answer must not occur as a whole `WORD`-token sequence, as `_contains_canonical` matches (`answer_model.py:441`). A multi-token answer (`3 2 7`, `7/16`, `0011, 1011`) is matched as its whole sequence, including a match that spans a slot edge.
+     - Each visible character keeps its provenance: slot or fixed text.
+   - Such a draw is retried. Exceptions, each with `answer_in_prompt: allowed` and a reason, reviewed at the gate:
+     - `slots`: the whole match lies inside one slot;
+     - `fixed`: the whole match lies in the statement's fixed text, for an item whose fixed text names small counts or values ("is 1 when", "length 3" in Unit 12 e-026), so the answer space is not skewed.
+     The title and hint never have an exception. Variant 1 is as authored and is not subject to this rule (e-032's authored answer is its own operand).
 2. **Agreement on every authored point:**
    - `answer(example)` hashes to the item's authored answer hash, for **every** item a generator family serves.
      A family serving many items is therefore checked at many authored points, not one.
@@ -158,24 +167,26 @@ The export generates each registered item's variants and checks them. Any failur
    - the invariants hold on every variant;
    - every answer is non-empty and matches `answer_pattern`. It also has the **authored answer's form**: the example's answer from `answer` must equal the authored canonical text (in `solutions.ipynb` or `lesson-solutions.ipynb`) exactly, not only after normalisation. So the uppercase hex of `5E` or `C3702D` stays uppercase. Normalisation is used only for hashing;
    - at least half the variants' answers differ from variant 1's;
-   - **operator lexicon:** `acsl/variants/lexicon.yaml` lists the book's operator and keyword tokens (`NOT AND OR XOR ⊕ & ~ LSHIFT RSHIFT LCIRC RCIRC`, base subscripts, …). No slot value contains a lexicon token (checked on the values, as `WORD` tokens), so each variant statement's lexicon tokens are the example's, in the same places. So a variant asks nothing the authored item did not, and taught-before-assessed carries over from the authored item.
+   - **operator lexicon:** `acsl/variants/lexicon.yaml` lists the book's operator and keyword tokens (`NOT AND OR XOR ⊕ & ~ LSHIFT RSHIFT LCIRC RCIRC`, base subscripts, …). No slot value contains a lexicon entry (keywords as `WORD` tokens; symbols and subscripts by character), so each variant statement's lexicon entries are the example's, in the same places. So a variant asks nothing the authored item did not, and taught-before-assessed carries over from the authored item.
 5. **Review listing:**
    - `py4kids-tools --book acsl variants-check --list --prompts` writes every variant's statement, without answers, to an untracked file. `--answers` writes the answers separately, so a blind solver reads prompts only.
    - The content gate reads every emitted prompt for concept closure and teaching point (D9).
      - A Try-it's variants are checked against the teaching available at its marker (design 015 D4), not the end of the unit.
-   - **Boundary fixtures:** each generator family declares `boundaries(params)`: deterministic values at its edges (the longest operand, the largest amount, a carry into a new digit) that satisfy the item's invariants.
-     - They are listed for the blind solve, beside the drawn variants, and checked by the same agreement and validity rules.
-     - They do not ship unless drawn.
+   - **Boundary fixtures:** each generator family declares `boundaries(params)`: deterministic values at its edges (the longest operand, the largest amount, a carry into a new digit).
+     - Per item, a fixture that fails the item's invariants, or whose `answer` is `None`, is dropped. An item left with none FAILs.
+     - The remaining fixtures are listed for the blind solve, beside the drawn variants. Their "agreement" is the reviewers' blind-solve agreement.
+     - They do not ship, so D3.1's own-answer rule and distinctness do not apply to them.
 6. **Hygiene:**
    - `is_hidden_solution_file` also matches any path with a `variants` directory part under a book and any `variants.yaml`, so neither ships (`tools/publish.py:168`).
    - The generator sources join the answer-model hidden code corpus, and generated answers join its canonical-text corpus.
    - **The leak audit works in two steps:**
-     1. **Equality.** The audit reconstructs each variant statement itself, from the authored `statement_md`, the item's `bind` spans and the variant's validated slot values. It requires the bundle's variant `statement_md` to equal that reconstruction exactly. A site build test requires every variant's `statement_html` to equal the site's rendering of the reconstructed statement. A leaked answer appended to a statement fails here.
+     1. **Equality.** The audit reconstructs each variant statement itself, from the authored `statement_md`, the item's `bind` spans and the variant's slot values **regenerated from its seed** (D3.3), never values parsed back out of the bundle. It requires the bundle's variant `statement_md` to equal that reconstruction exactly. A site build test requires every variant's `statement_html` to equal the site's rendering of the reconstructed statement. A leaked answer appended to a statement fails here.
      2. **Counting.** Once step 1 proves a variant statement equals its reconstruction, the audit counts it **only through its slot values**.
         - Its unchanged text is a copy of the authored statement, which the baseline already holds, so it adds nothing. Nine copies of "5-bit" never count against e-056's authored answer `5`, and nine copies of "base 10" never count against a `10`.
         - A hidden text inside a slot value is allowed in that slot only, subject to D3.1's own-answer rule.
         - A hidden text that straddles a slot edge is evaluated on the reconstructed statement around that slot: it is allowed only if the same span, with the example's value, occurs in the authored statement. Otherwise it counts, and FAILs if over baseline.
         - Every other field and string keeps today's rule (shipped count ≤ baseline count). Generated answers are counted against the authored baseline, so a copy planted in another item's hint fails.
+   - **Named in the audit:** variant statements are a new `TIES` entry ("variant statements"), held by step 1's equality, routed by pointer in `tie_of` (`answer_model.py:249`) and listed in `REPEATS`. Checks 1, 2 and 6 (`:731`, `:656`, `_prose_findings` `:1124`) count a variant statement only through its slot values and slot-edge straddles, as step 2 says.
    - **Hashes are re-derived:** check 4 (`answer_model.py:807`) extends to every variant row. Each `hash` must equal `answer_hash(f"{item_key}#v{n}", answer, format)`, recomputed from the regenerated answer, so a swapped or wrong hash fails.
    - A variant's answer exists in the site only as a hash, salted with the item key and the variant number: `answer_hash(f"{item_key}#v{n}", …)`.
    - The boundary is the site artifact. The repository is public, and the salts are public, as for every existing answer.
@@ -187,9 +198,14 @@ The export generates each registered item's variants and checks them. Any failur
   - per variant `n ≥ 2`: `n`, `statement_md` (the substituted statement) and `hash`.
 - The site writes the variant list to a lazily fetched file per item, `/<book>/<entry>/practice/variants/<item>.<version8>.json`, with a strict schema:
   - envelope `{version, answer_format, variants}` and nothing else;
-  - each row `{n, statement_html, hash}` and nothing else;
-  - `answer_format` is the grading format, which the page uses for these checks;
+  - each row `{n, statement_html, hash}` and nothing else, ordered by `n`;
+  - `answer_format` is the grading format, which the page uses for these checks: the item's check format keys `case`, `whitespace` and `aliases` exactly as the bundle has them (`hint` is display text and is not carried);
   - `version` is a hash over everything the browser uses: the rendered HTML, the hashes and the format. A renderer change or a format change therefore gives a new file name.
+- **The delivered file is audited** by a site build test against the independently validated projection:
+  - its ordered `(n, hash)` rows equal the bundle's, whose hashes check 4 re-derived;
+  - its `answer_format` equals the item's check format exactly, aliases included;
+  - its `version` is recomputed from that projection and the rendered HTML.
+  A serializer that swapped two hashes or dropped Unit 04's `^` alias fails the build.
 - The page carries the version (`data-variant-version`) and fetches exactly that file, so a page and a variants file of different builds are never paired.
   - If the file is missing (a 404, as after a deploy that replaced it) or its `version` differs, the page keeps variant 1 and shows "Reload the page to try other values". It records nothing.
   - A downloaded book's service worker serves the page and its variants files from one confirmed cache (`site/src/sw.ts`), and the offline manifest walks `dist`, so offline use stays consistent.
@@ -205,7 +221,9 @@ The controls and labels are design 017's:
 - **"Back to the example"** appears on variant n ≥ 2.
 - **"Check these values"** compares the typed answer with that variant's hash, using the item's own `answer_format` normalisation and `answerHash` with the variant salt. It shows ✓ or "Not yet", and nothing else.
 - **Answer form:**
-  - While a variant is shown, the item's own Check button is hidden. Enter in the answer box runs "Check these values" on a variant, and the item's own Check on variant 1.
+  - On variant 1 the answer form behaves exactly as today: its input element, its keys and its submit path are unchanged.
+  - On a variant, the item's own Check button is hidden. The form's submission (the same element and keys as today) is routed to "Check these values" by a handler that runs **before** the handler that writes progress, so a variant answer can never reach it.
+  - From the first press of "Try other values" until the variants file has loaded, switching and submission are locked, as 017 does during its first fetch.
   - Every successful switch clears the answer box and the previous verdict, so a ✓ never carries to another question.
   - A failed fetch keeps the current version, and shows the error in the result region.
   - The switch controls are disabled while a check is pending, so a result always belongs to the version it was typed for.
@@ -276,7 +294,12 @@ Every plan's content gate includes a **blind solve**:
 - **pytest**, each check with a failing fixture:
   - an occurrence in neither `at`, `keep` nor another slot (FAIL); a slot value that appears in the title as a token (FAIL);
   - an `answer_in_prompt: allowed` item, and a variant whose answer appears in the hint (Unit 05 e-006's hint example `00110`), the title or non-slot text (retried);
-  - a multi-token answer (`3 2 7`, a fraction, a list) and an aliased spelling (`^` for `↑`) in a hint (retried);
+  - a multi-token answer (`3 2 7`, a fraction, a list) and an aliased spelling (`^` for `↑`) in a hint (retried); `3 **2** 7` in a rendered statement, and a match spanning a slot edge (retried);
+  - `answer_in_prompt: allowed` with `slots` and with `fixed` (Unit 12 e-026's "is 1 when");
+  - a binding that covers `10110₂` (FAIL), and `OR` not matched inside `XOR`;
+  - a generator that writes lowercase hex on a generated row only (FAIL by `answer_pattern`), and a case-insensitive item without `answer_pattern` (FAIL);
+  - a too-broad slot `pattern` (FAIL);
+  - boundary fixtures that fail an item's invariants are dropped, and an item left with none FAILs;
   - a slot over part of an operator (FAIL), and a slot value that adds a `|` to a matrix row (FAIL);
   - boundary fixtures agree and are valid; the prompts-only listing has no answers;
   - a slot value containing a lexicon token (FAIL); `LCIRC-11 1011001` bound as amount and operand;
@@ -310,7 +333,8 @@ Every plan's content gate includes a **blind solve**:
 - **Playwright:**
   - Controls present on a registered pilot exercise and on a short-answer Try-it in both views. Absent on a checkpoint, an unregistered item and an exempt item.
   - The whole-statement swap (the u01t01 Try-it shows no stale `1C5`), the live region, Back and the wrap.
-  - A correct and an incorrect variant answer, by click and by Enter.
+  - A correct and an incorrect variant answer, by click and by keyboard submission.
+  - Submission during a delayed first fetch does nothing and records nothing.
   - Variant 1's Check unchanged.
   - A ✓ and the typed answer cleared on the next switch. A failed variants fetch keeps the current version.
   - A missing variants file (a 404) and a version mismatch each show the reload note and record nothing.
@@ -327,7 +351,7 @@ Every plan's content gate includes a **blind solve**:
   - A variant operand that equals another item's authored answer (Unit 05: an operand `01101`, e-006's authored answer) passes inside its slot. The same token copied into another item's hint fails.
   - e-056's authored answer `5` against nine variant copies of "5-bit" passes; a `10` answer against nine copies of "base 10" passes.
   - A canonical that straddles a slot edge: allowed only when the authored statement has the same span.
-  - A wrong or swapped variant hash fails check 4.
+  - A wrong or swapped variant hash fails check 4. A delivered file with swapped hashes, or with Unit 04's alias removed, fails the site build test.
   - Every variant's `statement_html` equals the rendering of its reconstructed statement (site build test).
   - Each variants file matches the strict envelope and row schemas (D4).
 - **Blind solve** in each content gate (D9).
@@ -415,3 +439,19 @@ The site is redeployed after each merge (standing OK).
   3. `[FIXED]` Multi-token answers → "whole `WORD`-token sequence" (D3.1).
   4. `[FIXED]` The YAML example lacked domain invariants → every example item names one; `no_leading_zero` filed under domain.
   5. `[FIXED]` `digest`/`version` drift → the bundle `digest` dropped; `version` everywhere.
+
+### Round 5 (346e2f28)
+
+- [codex] gpt-6.2-sol: **REJECT** (2 Must Fix, 3 Should Fix). All r1–r4 folds close. Folded in v6:
+  1. `[FIXED]` Accepted answers in rendered text (`3 **2** 7`, matches across slot edges) → the guard runs on rendered visible text with slot provenance; exceptions only for whole matches inside an allowed slot or fixed text (D3.1, §3).
+  2. `[FIXED]` The delivered payload was unaudited → a site build test ties the file's ordered rows, format (aliases included) and version to the validated projection; swapped-hash and dropped-alias mutations (D4, §3).
+  3. `[FIXED]` Attached base subscripts → symbols and subscripts matched by character span; a binding covering `10110₂` FAILs (D3.1, §3).
+  4. `[FIXED]` Authored form on generated rows → `answer_pattern` is required when normalisation erases a distinction, and pins it; a lowercase-row fixture (D2, §3).
+  5. `[FIXED]` Typed-form dispatch and fetch serialization → variant 1 unchanged; variant submission routed before the progress handler; switching and submission locked during the first fetch; delayed-fetch test (D5, §3).
+- [opus] Opus 5.5: **APPROVE WITH NITS** (2 Should Fix, 4 Nit). Every round-4 fold closes; all 37 pilot items stay feasible; plausible answers never push check 2 over baseline. Folded in v6:
+  1. `[FIXED]` Fixed text like "is 1 when" made small answers undrawable (Unit 12 e-026) → `answer_in_prompt: allowed` with `fixed`, reviewed at the gate; title and hint stay strict (D3.1).
+  2. `[FIXED]` The audit's checks were unnamed → a `TIES` entry for variant statements, routed in `tie_of`, listed in `REPEATS`; checks 1, 2 and 6 named (D3.6).
+  3. `[FIXED]` `WORD` joins subscripts → keywords by token, symbols and subscripts by character (as codex 3).
+  4. `[FIXED]` Boundary fixtures versus item invariants → dropped per item when invalid, FAIL if none left; D3.1 and distinctness do not apply; agreement is the blind solve's (D3.5).
+  5. `[FIXED]` Reconstruction uses regenerated values; slot patterns must be narrow (D2, D3.6).
+  6. `[FIXED]` The envelope's format keys are named: `case`, `whitespace`, `aliases`; no `hint` (D4).
