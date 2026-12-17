@@ -1,6 +1,7 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
-**Status:** DRAFT v7 (2026-12-17).
+**Status:** DRAFT v8 (2026-12-17).
+- v8 folds design-gate round 7 ([codex] gpt-6.2-sol REJECT: 1 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 3 Nit).
 - v7 folds design-gate round 6 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 4 Nit).
 - v6 folds design-gate round 5 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 2 Should Fix, 4 Nit).
 - v5 folds design-gate round 4 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 1 Must Fix, 1 Should Fix, 3 Nit).
@@ -147,11 +148,12 @@ The export generates each registered item's variants and checks them. Any failur
    - **Structure is kept:** after substitution, each variant's ordered sequence of lexicon entries equals the example's, and its rendered HTML has the same element skeleton as variant 1's (the same tags and table shape). A slot value that brings in `|` and splits a matrix cell FAILs.
    - No slot's example value occurs in `title`, as a whole `WORD`-token sequence (`tools/export/answer_model.py:215`), case-folded under `case: insensitive`.
    - **A variant never shows an answer the grader would accept.** For each variant `n ≥ 2`, the check runs on the **rendered, learner-visible text**:
-     - **One renderer decides.** The visible text comes from `markdown-it-py`, pinned in `pyproject.toml`: the Python port of the site's `markdown-it` (`site/src/lib/markdown.ts`), with the same options and containers. It is available wherever the export runs, so the export, `variants-check` and the audit compute the same visible text and make the same retry decisions. A site build test asserts that each variant's site HTML has the same visible text (math compared by its TeX source). A divergence fails the build; it never changes a selection.
+     - **One renderer decides.** The visible text comes from `markdown-it-py`, pinned in `pyproject.toml`: the Python port of the site's `markdown-it` (`site/src/lib/markdown.ts`), with the same options. The site's custom rules have Python ports that the implementing plan writes, each with a parity fixture: the Pandoc `dollarMath` rule (`site/src/lib/markdown.ts:175–212`), fenced divs with visible labels (`CONTAINER_LABELS`, `:217`), raw `{=latex}` fences and spans that are dropped (`:295`), and `html: false` escaping (`:321`). It is available wherever the export runs, so the export, `variants-check` and the audit compute the same visible text and make the same retry decisions. A site build test asserts that each variant's site HTML has the same visible text (math compared by its TeX source). A divergence fails the build; it never changes a selection.
      - The texts are the variant's rendered statement (its visible text, so `3 **2** 7` reads `3 2 7`), the title and the answer format's hint. Unit 05 e-006's hint shows the example `00110`, which is a valid answer of `10011 ⊕ 10101`; e-006's own authored answer is `01101`.
      - Text and answer both go through the item's grading normalisation (`answer_format`, aliases included, such as Unit 04's `^` for `↑`).
      - The answer must not occur as a whole `WORD`-token sequence, as `_contains_canonical` matches (`answer_model.py:441`). A multi-token answer (`3 2 7`, `7/16`, `0011, 1011`) is matched as its whole sequence, including a match that spans a slot edge.
-     - Each visible character keeps its provenance: slot or fixed text.
+     - Each visible character keeps its provenance, slot or fixed text. Each slot is wrapped in private-use sentinel characters before rendering, and they are stripped from the visible text afterwards. A fixture asserts that no sentinel ever reaches the bundle or the HTML.
+     - **No slot lies inside math.** A slot whose span falls inside a `$…$` math span FAILs. Math appears only in Unit 08 (outside the pilot), and that unit's plan must define math's visible text before it registers items there.
      - Base subscripts are split from their digits before tokenising (the lexicon's character-span rule), so an answer equal to a subscripted value's digits (`77` in `77₁₆`) is seen.
    - Such a draw is retried. Exceptions, each with `answer_in_prompt: allowed` and a reason, reviewed at the gate:
      - `slots`: the whole match lies inside one slot;
@@ -163,7 +165,8 @@ The export generates each registered item's variants and checks them. Any failur
    - The authored answers come from `solutions.ipynb` (exercises) and `lesson-solutions.ipynb` (Try-its), where `verify` cells prove them, so this ties each generator to separately verified answers.
 3. **Determinism:**
    - Variant `n`'s values come from the sampler (D2) over `random.Random(seed)`, where `seed = int.from_bytes(sha256(f"py4kids/variant/1\n{item_key}\n{generator}\n{n}\n{attempt}".encode()).digest()[:8], "big")`. The generator's name is in the seed, so moving an item to another family redraws its values.
-   - `attempt` starts at 0 and increases while a draw is a duplicate, violates an invariant, has no unique answer or fails `answer_pattern`.
+   - `attempt` starts at 0 and increases while a draw is a duplicate, violates an invariant, has no unique answer (`None`), or would show its own answer (D3.1). These are properties of the values drawn.
+   - **Malformed output never retries.** An answer that fails `answer_pattern`, or a slot value that fails its `pattern`, is a generator defect. The build FAILs at once, so a valid next draw cannot mask it.
    - After 1000 attempts the build FAILs.
    - Generators iterate nothing unordered.
    - Variant files are written with sorted keys.
@@ -190,7 +193,8 @@ The export generates each registered item's variants and checks them. Any failur
         - Its unchanged text is a copy of the authored statement, which the baseline already holds, so it adds nothing. Nine copies of "5-bit" never count against e-056's authored answer `5`, and nine copies of "base 10" never count against a `10`.
         - A hidden text inside a slot value is allowed in that slot only, subject to D3.1's own-answer rule.
         - A hidden text that straddles a slot edge is evaluated on the reconstructed statement around that slot: it is allowed only if the same span, with the example's value, occurs in the authored statement. Otherwise it counts, and FAILs if over baseline.
-        - Every other field and string keeps today's rule (shipped count ≤ baseline count). Generated answers are counted against the authored baseline, so a copy planted in another item's hint fails.
+        - Every other field and string keeps today's rule (shipped count ≤ baseline count).
+        - **Generated answers are counted as the grader would accept them.** Each one is matched in rendered visible text (D3.1's renderer, sentinels and provenance) after the grading normalisation of the item it answers (case, whitespace, aliases). It is compared against an authored baseline normalised the same way. So `A B ^` planted in another item's hint, for a generated `A B ↑` with Unit 04's alias, fails, as does an answer split by Markdown (`A **B** ↑`).
    - **Named in the audit:** variant statements are a new `TIES` entry ("variant statements"), held by step 1's equality, routed by pointer in `tie_of` (`answer_model.py:249`) and listed in `REPEATS`. A tie makes the statement uncounted, so:
      - each slot value and each slot-edge straddle window is added as a synthetic counted string, with a variant-scoped `where`;
      - check 6 (`_prose_findings` `:1124`) excludes tied variant statements from its shipped text.
@@ -200,6 +204,7 @@ The export generates each registered item's variants and checks them. Any failur
      - its page's `data-variant-version`;
      - a delivered file at that versioned URL, listed in the book's offline manifest.
      A missing item, row or file FAILs.
+   - **Exact agreement:** the authored inventory, the pages' `data-variant-version` references, the delivered files under `practice/variants/` and those files' offline-manifest entries are four equal sets. An extra file (a stale version, an unregistered item) or a page pointing to a version other than its delivered file FAILs.
    - **Hashes are re-derived:** check 4 (`answer_model.py:807`) extends to every variant row. Each `hash` must equal `answer_hash(f"{item_key}#v{n}", answer, format)`, recomputed from the regenerated answer, so a swapped or wrong hash fails.
    - A variant's answer exists in the site only as a hash, salted with the item key and the variant number: `answer_hash(f"{item_key}#v{n}", …)`.
    - The boundary is the site artifact. The repository is public, and the salts are public, as for every existing answer.
@@ -294,12 +299,14 @@ Every plan's content gate includes a **blind solve**:
 - Each reviewer gets the prompts-only listing (D3.5), with the drawn variants and every boundary fixture.
 - Each reviewer solves at least two drawn variants per item, plus every boundary fixture, from the prompts alone.
 - They record their answers in the plan before the answers listing is opened, then compare.
+- Reviewers may add boundary inputs of their own. The plan runs those through the generator and records the outcomes.
 
 ### D10. Who writes what (AGENTS.md "Agent dispatch")
 
 - **Generators:** they compute answers, like solutions.
-  - Each unit's generators are written by a fresh Opus subagent given only the statements (`exercises.ipynb`, the Try-it statement cells) and the answer formats.
-  - It never sees `solutions.ipynb`, `lesson-solutions.ipynb`, an `answer_md` or the bundle's answers.
+  - Each unit's generators are written by a fresh Opus subagent given a **snapshot**: the statements (from `exercises.ipynb` and the Try-it statement cells) and the answer formats, copied out to a scratch directory. It works from the snapshot, not the repository.
+  - It never sees `solutions.ipynb`, `lesson-solutions.ipynb`, `assets/verify/**` (Unit 05's `bsf_eval.py`), any solution asset, an `answer_md` or the bundle's answers.
+  - **Generators are independent of the verifiers.** A CI check FAILs a generator module that imports from a unit directory or a verification asset, so authored-point agreement never repeats one computation.
   - The plan records each dispatch.
   - The agreement check (D3.2) then ties every generator to every separately verified answer it serves.
 - **`variants.yaml`** (bindings, params, invariants, exemptions): the active session or an Opus subagent. The content gate reviews them.
@@ -340,7 +347,7 @@ Every plan's content gate includes a **blind solve**:
   - `complete: true` coverage, the hidden-source predicate, and the flag gate.
 - **Bundles:**
   - Every existing item's revision, and every check projection, is byte-identical to the merge base's build.
-  - Only `variants` fields and the new variants files are added.
+  - Only `variants` fields and the new variants files are added, except reviewed statement rewordings (D1). The plan lists each one, such as Unit 01 e-054. A rewording changes only `statement_md`, and its check projection and revision stay identical.
   - The schema version and the derived release `content_hash` change, as any schema step does.
 - **Versioning:** a renderer-only change and a format-only change each change the variants file name.
 - **vitest:**
@@ -370,7 +377,11 @@ Every plan's content gate includes a **blind solve**:
   - A variant operand that equals another item's authored answer (Unit 05: an operand `01101`, e-006's authored answer) passes inside its slot. The same token copied into another item's hint fails.
   - e-056's authored answer `5` against nine variant copies of "5-bit" passes; a `10` answer against nine copies of "base 10" passes.
   - A canonical that straddles a slot edge: allowed only when the authored statement has the same span.
-  - A wrong or swapped variant hash fails check 4. A missing registered item, a missing row and a missing delivered file each fail the inventory. A delivered file with swapped hashes, or with Unit 04's alias removed, fails the site build test.
+  - A wrong or swapped variant hash fails check 4. A missing registered item, a missing row and a missing delivered file each fail the inventory. An extra stale file and a page pointing to the wrong version fail exact agreement.
+  - A generated answer planted in another item's hint, as an accepted alias (`A B ^`) and split by Markdown, fails the count.
+  - A malformed generated answer FAILs at once, even when the next draw is valid.
+  - A generator importing a verification asset FAILs.
+  - The Markdown ports' parity fixtures, the sentinel fixture, and a slot inside math (FAIL). A delivered file with swapped hashes, or with Unit 04's alias removed, fails the site build test.
   - Every variant's `statement_html` equals the rendering of its reconstructed statement (site build test).
   - Each variants file matches the strict envelope and row schemas (D4).
 - **Blind solve** in each content gate (D9).
@@ -488,3 +499,15 @@ The site is redeployed after each merge (standing OK).
   2. `[FIXED]` The guard tokenised subscripts with digits → split before tokenising (D3.1).
   3. `[FIXED]` Audit wiring → synthetic counted strings for slots and straddles; check 6 excludes tied statements (D3.6).
   4. `[FIXED]` Control placement and submission → controls in the typed form's block; "Check these values" is the submit button; one handler dispatches on the selection (D5).
+
+### Round 7 (4a3c1753)
+
+- [codex] gpt-6.2-sol: **REJECT** (1 Must Fix, 3 Should Fix). Rounds 1–6 close; the prompt review at the teaching marker and the hidden-source rule confirmed. Folded in v8:
+  1. `[FIXED]` The audit missed grader-accepted spellings elsewhere → generated answers are matched in rendered text under their item's grading normalisation, against a normalised baseline; alias and Markdown-split fixtures (D3.6, §3).
+  2. `[FIXED]` Unexpected artifacts → inventory, page references, delivered files and offline-manifest entries must be equal sets; stale-file and wrong-version fixtures (D3.6, §3).
+  3. `[FIXED]` A shared path between generator and verifier → generator authors work from a statements-and-formats snapshot with verification assets excluded; a CI check forbids such imports; reviewers may add boundary inputs (D9, D10, §3).
+  4. `[FIXED]` Conflicting outcomes → malformed output FAILs at once, never retried; reviewed statement rewordings are allowed in the bundle diff, with projections and revisions identical (D3.3, §3).
+- [opus] Opus 5.5: **APPROVE WITH NITS** (3 Nit). Every round-6 fold holds against the code; the design settles every decision a plan needs. Folded in v8:
+  1. `[FIXED]` The custom Markdown rules to port are named, each with a parity fixture (D3.1).
+  2. `[FIXED]` Math → no slot inside math; Unit 08's plan defines math's visible text first (D3.1).
+  3. `[FIXED]` Provenance through rendering → private-use sentinels, stripped, never shipped; a fixture (D3.1).
