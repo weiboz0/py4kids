@@ -1,6 +1,7 @@
 # Plan export-001 — A deterministic standalone-cell probe
 
-**v4** (2026-12-17) folds plan-review round 3 ([codex] REJECT): fixed re-seed for `seed()`, `setstate` unseeds, stronger tests 6–7.
+**v5** (2026-12-17) folds plan-review round 4 ([codex] REJECT, [opus] APPROVE WITH NITS): `getstate`/`setstate` count as draws; a stronger reseed test; predict-card preludes in the exception.
+**v4** (2026-12-17) folded plan-review round 3 ([codex] REJECT): fixed re-seed for `seed()`, `setstate` unseeds, stronger tests 6–7.
 **v3** (2026-12-17) folded plan-review round 2 ([codex] REJECT): the runner counts draws instead of comparing states; Phase C sweeps through `lesson_export`; a prelude-path test.
 **v2** (2026-12-17) folded plan-review round 1 ([codex] REJECT, [opus] REJECT): an exact unseeded-draw rule replaces the two-seed rule.
 **v1** (2026-12-15) was the first draft.
@@ -38,7 +39,8 @@ The probe's result is a function of the commit alone, and a cell counts as match
 
 **The rule:** every probe run seeds the interpreter's `random` with one fixed value, so every run is reproducible.
 A run that **drew a number while unseeded** never counts as a match, because its output depends on the probe's seed and not on the lesson.
-"Unseeded" is the state from the start of the run until an explicit `random.seed(x)` with `x` not `None`, and again after any `random.seed()` / `random.seed(None)` (an entropy reseed).
+"Unseeded" is the state from the start of the run until an explicit `random.seed(x)` with `x` not `None`, and again after any `random.seed()` / `random.seed(None)` (an entropy reseed) or a `setstate`.
+Reading the state (`getstate()`) while unseeded, and restoring any state (`setstate()`), count as draws: both can carry the injected state, or a cached `gauss` value, into the output.
 
 1. `tools/export/probe.py`:
    - A module constant `SEED = 20261215`, read by `_Runner.run` at call time (not as a default argument), so a test can monkeypatch it.
@@ -52,8 +54,9 @@ A run that **drew a number while unseeded** never counts as a match, because its
        - `seed(x)` with `x` not `None` seeds as asked and sets `seeded`;
        - `seed()` / `seed(None)` re-seeds with the fixed `SEED`, not from the OS, and clears `seeded`.
        So even a run that never matches (an `error` or a `mismatch`) is the same on every probe.
-     - It wraps `setstate` (instance and module): it restores the state as asked and clears `seeded` until the next explicit `seed(x)`.
-       This is conservative, because a restored state may come from the injected seed. No probed lesson calls `setstate`, `getstate` or a bare `seed()` (checked by grep).
+     - It wraps `getstate` (instance and module): a call while not `seeded` sets `drew`.
+     - It wraps `setstate` (instance and module): it restores the state as asked, sets `drew` and clears `seeded`.
+       This is conservative, because a restored state, including a cached `gauss` value, may come from the injected seed. No probed lesson calls `setstate`, `getstate` or a bare `seed()` (checked by grep in rounds 3 and 4).
      - It writes `drew` to a flag file named on its command line, in a `finally` block.
        The file sits in the run's scratch directory beside `cells.json`, outside the entry copy the cells run in, so no cell can list it.
        A missing or unreadable flag (a killed process, `os._exit`) counts as `unseeded`.
@@ -93,7 +96,12 @@ A run that **drew a number while unseeded** never counts as a match, because its
      - `from random import choice` / `choice("ab")`;
      - `from random import random as r` / `r()`;
      - `random.shuffle(xs)`;
-     - an entropy reseed, for both spellings `random.seed()` and `random.seed(None)`, then a draw. The draw also equals `random.Random(SEED)`'s first draw, so it is deterministic;
+     - an entropy reseed, for both spellings:
+       - `random.seed(5)`, then `random.seed()` or `random.seed(None)`, then `print(random.randint(1, 10**9))`;
+       - the draw equals `random.Random(SEED).randint(1, 10**9)`, so the generator really was re-seeded with `SEED`;
+       - a guard asserts it differs from the seed-5 draw;
+     - `print(random.getstate()[1][1])` with no seed;
+     - `random.setstate(...)` after any seed, for example `random.seed(5)`, `s = random.getstate()`, `random.setstate(s)`, `print(random.gauss(0, 1))`;
      - seed, save, restore, draw: `s = random.getstate()`, `random.seed(5)`, `random.setstate(s)`, `print(random.randint(1, 6))`;
      - save, draw, restore: `s = random.getstate()`, `x = random.randint(1, 6)`, `random.setstate(s)`, `print(x)`.
    - `unseeded` is false for:
@@ -130,11 +138,12 @@ A run that **drew a number while unseeded** never counts as a match, because its
   - python-projects unit-02's four random cells are `prelude`.
   - Each emitted block's `probe`, `prelude` and `needs_prelude` equal the frozen deployed block with the same key.
   - Allowed exception: those three fields on the blocks of the four unit-02 cells, and only towards `prelude`.
+    A predict card derived from one of those blocks (`tools/export/cards.py:54–69`) may change its `prelude` the same way, and only to equal the corrected block's.
     This exception is not used today, because the deployed export already has them as `prelude`.
 - **Export stability:** export python-projects twice from the branch. `site/content/python-projects/` is byte-identical between the two runs.
 - **Deployed bundle:**
   - Compare the branch's exported py4kids books with the frozen baseline.
-  - The only allowed differences are the release stamps (`pdfs`, `release.tag`, `content_hash`) and the probe exception above.
+  - The only allowed differences are the release stamps (`pdfs`, `release.tag`, `content_hash`) and the probe exception above (blocks and their predict cards).
   - aio books are not compared: their export re-times lesson runs, and they bypass the probe.
   - Redeploy only if a py4kids bundle differs beyond the stamps.
 - `scripts/ci-local.sh` (scoped). The change touches `tools/`, so the site build and every book's site-check run.
@@ -155,6 +164,15 @@ A run that **drew a number while unseeded** never counts as a match, because its
 - The aio exporter (`tools/aio/site_export.py`), which does not use this probe.
 
 ## Plan Review
+
+### Round 4 (dbb435d5)
+
+- [codex] gpt-6.2-sol: **REJECT** (1 Must Fix, 2 Should Fix). Rounds 1–3 close. Folded in v5:
+  1. `[FIXED]` `getstate()` reads and a restored `gauss` cache bypass the draw primitives → `getstate` while unseeded and every `setstate` count as draws; matching regressions in test 1.
+  2. `[FIXED]` Test 1's reseed case could pass without re-seeding → it seeds 5 first, then asserts the reseeded draw equals `Random(SEED)`'s and differs from seed 5's.
+  3. `[FIXED]` A corrected block also changes its predict card's `prelude` → the exception covers those cards, equal to the block's.
+- [opus] Opus 5.5: **APPROVE WITH NITS** (1 Nit). It built v4: tests 1–7 pass, and each fold's mutant fails its test. `lesson_export` over the four books: 3058 blocks, 0 differences. Nothing blocks implementation. Folded in v5:
+  1. `[FIXED]` The one-sentence rule omitted `setstate` → added.
 
 ### Round 3 (09f09eab)
 
