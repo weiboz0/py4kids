@@ -1,6 +1,7 @@
 # Plan export-001 — A deterministic standalone-cell probe
 
-**v3** (2026-12-17) folds plan-review round 2 ([codex] REJECT): the runner counts draws instead of comparing states; Phase C sweeps through `lesson_export`; a prelude-path test.
+**v4** (2026-12-17) folds plan-review round 3 ([codex] REJECT): fixed re-seed for `seed()`, `setstate` unseeds, stronger tests 6–7.
+**v3** (2026-12-17) folded plan-review round 2 ([codex] REJECT): the runner counts draws instead of comparing states; Phase C sweeps through `lesson_export`; a prelude-path test.
 **v2** (2026-12-17) folded plan-review round 1 ([codex] REJECT, [opus] REJECT): an exact unseeded-draw rule replaces the two-seed rule.
 **v1** (2026-12-15) was the first draft.
 
@@ -47,7 +48,12 @@ A run that **drew a number while unseeded** never counts as a match, because its
      - It wraps the instance's two draw primitives, `_inst.random` and `_inst.getrandbits`. A call while not `seeded` sets `drew`.
        Every module-level function (`randint`, `randrange`, `choice`, `choices`, `sample`, `shuffle`, `uniform`, `gauss`, `randbytes`, …) reaches the generator only through these two, via `self.random` / `self.getrandbits` (instance lookups).
        Module-level `random.random` and `random.getrandbits` are rebound to the wrappers, so `from random import random` gets a wrapper too.
-     - It wraps `seed` (instance and module), setting `seeded = (a is not None)`.
+     - It wraps `seed` (instance and module):
+       - `seed(x)` with `x` not `None` seeds as asked and sets `seeded`;
+       - `seed()` / `seed(None)` re-seeds with the fixed `SEED`, not from the OS, and clears `seeded`.
+       So even a run that never matches (an `error` or a `mismatch`) is the same on every probe.
+     - It wraps `setstate` (instance and module): it restores the state as asked and clears `seeded` until the next explicit `seed(x)`.
+       This is conservative, because a restored state may come from the injected seed. No probed lesson calls `setstate`, `getstate` or a bare `seed()` (checked by grep).
      - It writes `drew` to a flag file named on its command line, in a `finally` block.
        The file sits in the run's scratch directory beside `cells.json`, outside the entry copy the cells run in, so no cell can list it.
        A missing or unreadable flag (a killed process, `os._exit`) counts as `unseeded`.
@@ -87,7 +93,8 @@ A run that **drew a number while unseeded** never counts as a match, because its
      - `from random import choice` / `choice("ab")`;
      - `from random import random as r` / `r()`;
      - `random.shuffle(xs)`;
-     - an entropy reseed: `random.seed()`, then a draw;
+     - an entropy reseed, for both spellings `random.seed()` and `random.seed(None)`, then a draw. The draw also equals `random.Random(SEED)`'s first draw, so it is deterministic;
+     - seed, save, restore, draw: `s = random.getstate()`, `random.seed(5)`, `random.setstate(s)`, `print(random.randint(1, 6))`;
      - save, draw, restore: `s = random.getstate()`, `x = random.randint(1, 6)`, `random.setstate(s)`, `print(x)`.
    - `unseeded` is false for:
      - `random.seed(5)`, then draws;
@@ -103,8 +110,15 @@ A run that **drew a number while unseeded** never counts as a match, because its
    - Assert `c` is `mismatch`. This fails if the prelude path omits the guard.
 4. **Small output spaces:** a lone cell `import random\nprint(random.randint(1, 6) % 3)` is `mismatch` for each stored value `0`, `1` and `2`. This is codex r1's counterexample.
 5. **Self-seeded cell:** `import random\nrandom.seed(5)\nprint(random.randint(1, 10**9))`, stored the seed-5 value, is `standalone`.
-6. **Draw, then seed:** `import random\nrandom.random()\nrandom.seed(5)\nprint(random.randint(1, 10**9))` is `mismatch`. This documents the conservative case.
-7. **Unchanged behaviour:** the existing tests, including `test_probe_is_deterministic`, pass unchanged.
+6. **Draw, then seed:**
+   - The cell is `import random\nrandom.random()\nrandom.seed(5)\nprint(random.randint(1, 10**9))`, stored the seed-5 value.
+   - A precondition asserts that a direct run succeeds and prints exactly that value.
+   - Assert `mismatch`. This documents the conservative case.
+7. **Restored state:**
+   - The cell is `import random\ns = random.getstate()\nrandom.seed(5)\nrandom.setstate(s)\nprint(random.randint(1, 10**9))`, stored the first draw from the injected seed.
+   - A precondition asserts that a direct run prints exactly that.
+   - Assert `mismatch`.
+8. **Unchanged behaviour:** the existing tests, including `test_probe_is_deterministic`, pass unchanged.
 
 ## Verification (Phase C — the named verification phase)
 
@@ -135,11 +149,22 @@ A run that **drew a number while unseeded** never counts as a match, because its
 ## Out of scope
 
 - **Tooling-only exemption:** this plan ships no units, projects or checkpoints and changes no content; its verification phase is Phase C.
+- Deliberate bypasses of the module API: class-level calls on the shared instance (`random.Random.random(random._inst)`), and a forked child's at-fork reseed. No lesson does this.
 - Entropy outside the shared generator `random._inst`: separate `random.Random()` instances, numpy's generator, `secrets`, `time`, `os.urandom`. No site book's probed lesson code uses them (checked in round 1).
 - Reproducibility across Python versions or machines: the probe runs under `sys.executable` with wall-clock timeouts. The guarantee is the same results for the same commit on the same toolchain, which is what the export and CI use.
 - The aio exporter (`tools/aio/site_export.py`), which does not use this probe.
 
 ## Plan Review
+
+### Round 3 (09f09eab)
+
+- [codex] gpt-6.2-sol: **REJECT** (2 Must Fix, 1 Should Fix). The r1 and r2 folds close; there is no status change outside unit-02. Folded in v4:
+  1. `[FIXED]` An entropy reseed left error/mismatch outcomes nondeterministic → `seed()` / `seed(None)` re-seed with the fixed `SEED` and clear `seeded`; test 1 covers both spellings.
+  2. `[FIXED]` `setstate` could restore the injected state while still marked seeded → `setstate` clears `seeded`; test 7, with a deliberately matching stored output.
+  3. `[FIXED]` Test 6 lacked a stored output and precondition → both specified.
+- [opus] Opus 5.5: **APPROVE WITH NITS** (2 Nit). It built v3 as written (Python 3.12.12). Tests 2–6 ran through `probe_cells` with the expected statuses and none passes without the fix. `lesson_export` over the four py4kids books: 3058 blocks, 0 differences. Every r1 and r2 fold closes. Folded in v4:
+  1. `[FIXED]` A `setstate` restoring an unseeded state escaped the flag → `setstate` clears `seeded` (as codex 2); test 1 and test 7.
+  2. `[FIXED]` Class-level calls and at-fork reseeds skip the wrappers → named in Out of scope.
 
 ### Round 2 (616dd859)
 
