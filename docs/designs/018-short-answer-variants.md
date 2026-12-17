@@ -1,6 +1,7 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
-**Status:** DRAFT v1 (2026-12-17).
+**Status:** DRAFT v2 (2026-12-17).
+- v2 folds design-gate round 1 ([codex] gpt-6.2-sol REJECT: 3 Must Fix, 3 Should Fix; [opus] REJECT: 2 Must Fix, 6 Should Fix, 1 Nit).
 
 **First book:** `acsl`. The mechanism is generic over `answer` items; a book opts in with a flag (D7).
 
@@ -31,19 +32,26 @@ What exists today (on `main` at `682ce6a8`):
 - An item's revision is built from its check data only (`site/src/lib/revision.ts`), so a new top-level item field leaves every revision, and so all saved progress, unchanged.
 - Question shapes in the pilot units:
   - one line with values: "What is 10110₂ in base 10?", "Evaluate `NOT 1011010`.", "Evaluate `RSHIFT-3 11010110`.";
-  - later units: a code block plus an **Input** block (WDTPD), a graph given as vertex and edge sets, an expression.
+  - a value repeated across sentences: the Try-it u01t01 reads "A card says 1C5₁₆. What is 1C5₁₆ in base 10?".
+  Every Unit 01 and Unit 05 short answer is a one-line or contiguous question (round 1 tally).
+- Later units are different. The round-1 tally of the 66 WDTPD short answers in Units 03, 06, 10 and 14 found:
+  - 8 Python programs with an Input block;
+  - 14 Python programs with values written into the code and no input;
+  - 44 ACSL pseudocode programs, 8 of them with an inline input line.
+  Units 02 (recursive definitions in pseudocode), 07 (LISP) and 15 (assembly) need a language of their own to compute answers.
+  Those units need a decision this design does not take (D9).
 
 ## 2. Decisions
 
-### D1. A variant is the authored question with other values
+### D1. A variant is the authored statement with other values
 
 - Variant 1 is the item as authored, unchanged.
-- Variants 2…K are the same question text with generated values.
-- Only a marked **question region** of the statement changes. The region is a contiguous piece of `statement_md`: a sentence, an inline-code expression, an Input block.
-- The title, the rest of the statement and the answer format never change.
+- Variants 2…K are the **whole statement** re-rendered with generated values in place of the example's.
+  Every occurrence of a changed value changes together, so a variant never shows a stale example value.
+- The title, the answer format and every unbound word stay as authored. A value that also appears in the title fails the build (D3.1).
 - K is 10 (the case rule's "ten a minimum", design 015).
   An item whose value space is smaller declares `count:`, at least 4.
-  Variants are distinct from each other and from variant 1, by values and by question text.
+  Variants are distinct from each other and from variant 1, by values and by rendered statement.
 
 ### D2. Where variants are authored: `variants.yaml` and book generators
 
@@ -52,66 +60,101 @@ Each opted-in unit has `units/<unit>/variants.yaml`:
 ```yaml
 complete: true            # every unit short answer and short-answer Try-it is listed below
 items:
-  e-040:                  # the item's id: an exercise's heading cell id, or a Try-it's id (u01t02); never the number
+  e-040:                  # the item's id: an exercise's heading cell id, or a Try-it's id (u01t01); never its number
     generator: base.to_decimal
-    params: {base: 2, digits: [4, 6]}
-    question: "What is {n}₂ in base 10?"
+    params: {base: 2, digits: 5, leading: 1}
+    bind:                 # each bound literal, its placeholder, and how many times it occurs in statement_md
+      - {text: "10110", as: n, count: 1}
     example: {n: "10110"}
+    invariants: [no_leading_zero]
+    answer_pattern: '^[1-9][0-9]*$|^0$'
+  u01t01:
+    generator: base.to_decimal
+    params: {base: 16, digits: 3, leading: 1}
+    bind: [{text: "1C5", as: n, count: 2}]
+    example: {n: "1C5"}
   e-0xx:
     exempt: "asks which statement is true; no values to vary"
 ```
 
-- **`question`** is a template over the example's values. Filled with `example`, it must appear **exactly once** in the authored `statement_md`. That occurrence is the question region.
-- **`generator`** names a function in the book's generator package `acsl/variants/` (e.g. `acsl/variants/base.py`). It provides:
-  - `sample(rng, params) -> values`: values within the question's constraints;
-  - `answer(values, params) -> str`: the canonical answer, in the item's answer format.
-- **`exempt`** with a reason: for a question with nothing to vary (a definition, "which of these…"). The content gate judges each exemption.
-- `complete: true` requires every unit short answer and short-answer Try-it of the unit to be listed. CI enforces it once set.
-- A **WDTPD** question varies its input through a shared `program.output` generator:
-  - `sample` draws the input from a stated set or range;
-  - `answer` runs the item's own program on it, under the same sandbox and normalisation as the export's answer-model runs.
-  The program is the item's own code block in `statement_md` (exactly one Python block; else a FAIL). Its question region is the **Input** block.
-  So the answer is the program's real output. The program text, which the student reads, never changes.
+- **`bind`** names each literal of `statement_md` that varies.
+  - `count` must equal the literal's actual number of occurrences in `statement_md`, so every occurrence is bound.
+  - The variant statement is `statement_md` with every occurrence replaced by the variant's value.
+  - Variant 1's substitution with `example` reproduces `statement_md` exactly (D3.1).
+- **`generator`** names a function family in the book's generator package `acsl/variants/` (e.g. `acsl/variants/base.py`):
+  - `sample(rng, params) -> values`, within `params`' bounds (digit counts, lengths, ranges);
+  - `answer(values, params) -> str`, the canonical answer in the item's answer format, or `None` when the values have no unique answer (a tie, two minimal forms, a non-terminating fraction). A `None` draw is rejected and retried (D3.3).
+  - named **invariants**, predicates over values that state the item's teaching point (`different_lengths`, `shift_drops_ones`, `rotation_exceeds_length`, `no_leading_zero`).
+- **`invariants`** must hold for `example` too, which proves they describe the authored question. They are asserted on every variant.
+- **`answer_pattern`** (optional) is a regular expression every answer must match, the example's included. It makes the answer format's shape checkable.
+- **`exempt`** with a reason is for a question with nothing to vary. The content gate judges each exemption.
+- **`complete: true`** requires every unit short answer and short-answer Try-it of the unit to be listed (registered or exempt). CI enforces it once set.
+- **Programs** (Unit 00's Python programs with an Input block, and the WDTPD units later, D9):
+  - The family `program.output` runs the item's own Python block after substitution.
+  - Its stdin is the variant's Input block text, with a final newline.
+  - It runs as a separate subprocess under `sandbox_env()` with a timeout, never the answer-model runner (which reads `/dev/null`). It must exit 0.
+  - A literal in the program text may be bound like any other literal; the student then reads a program with other numbers.
+  - Its answer is the program's stdout under the item's answer format.
 
 ### D3. Build-time generation and checks
 
-The export (`tools/export`) generates each registered item's variants and checks them.
-Any failure is a site-check FAIL.
+The export generates each registered item's variants and checks them. Any failure is a site-check FAIL.
 
-1. **Reproduction:** the template filled with `example` appears exactly once in `statement_md`.
-2. **Agreement:** `answer(example)` hashes to the item's authored answer hash.
-   The generator thus reproduces the authored, verified answer. This is an independent cross-check of the generator against `solutions.ipynb`.
-3. **Determinism:** variant `n`'s values come from `random.Random(sha256("py4kids/variant/1\n" + item_key + "\n" + n))`. The same commit always gives the same variants.
+1. **Reproduction:**
+   - Substituting `example` reproduces `statement_md` byte for byte.
+   - Each bound literal occurs exactly `count` times in `statement_md`, and never in `title`.
+   - No bound literal of the example occurs in any variant's statement unless it is that variant's own value.
+2. **Agreement on every authored point:**
+   - `answer(example)` hashes to the item's authored answer hash, for **every** item a generator family serves.
+     A family serving many items is therefore checked at many authored points, not one.
+   - The authored answers come from `solutions.ipynb`, where `verify` cells prove them, so this ties each generator to separately verified answers.
+3. **Determinism:**
+   - Variant `n`'s values come from `random.Random(seed)`, where `seed = int.from_bytes(sha256(f"py4kids/variant/1\n{item_key}\n{n}\n{attempt}".encode()).digest()[:8], "big")`.
+   - `attempt` starts at 0 and increases while a draw is a duplicate, violates an invariant, has no unique answer or fails `answer_pattern`.
+   - After 1000 attempts the build FAILs.
+   - Generators iterate nothing unordered.
+   - Variant files are written with sorted keys.
 4. **Validity:**
-   - K distinct question texts and values (D1);
-   - every answer is non-empty and one line (or the format's multi-line form);
-   - every answer is unchanged by the format's normalisation (it is canonical);
-   - every answer is different from variant 1's for at least half the variants, so a student cannot simply repeat the example's answer.
-5. **Hygiene:**
-   - `acsl/variants/` and `variants.yaml` never ship. They join the hidden-source rules beside solutions (`is_hidden_solution_file`).
-   - A variant's answer exists in the bundle only as a hash, salted with the item key and the variant number: `answer_hash(f"{item_key}#v{n}", …)`.
+   - K distinct rendered statements;
+   - the invariants hold on every variant;
+   - every answer is non-empty, matches `answer_pattern`, and is unchanged by the format's normalisation (it is canonical);
+   - at least half the variants' answers differ from variant 1's;
+   - the variant's operator and keyword vocabulary (bit operators, `LCIRC`, base subscripts…) is a subset of the example's.
+     So a variant asks nothing the authored item did not, and taught-before-assessed carries over from the authored item.
+5. **Review listing:**
+   - `py4kids-tools --book acsl variants-check --list` writes every variant's statement and answer to an untracked file.
+   - The content gate reads every emitted prompt for concept closure and teaching point (D9).
+6. **Hygiene:**
+   - `is_hidden_solution_file` also matches any path with a `variants` directory part under a book and any `variants.yaml`, so neither ships (`tools/publish.py:168`).
+   - The generator sources join the answer-model hidden code corpus, and generated answers join its canonical-text corpus.
+     A literal that also appears in a rendered prompt is allowed, with its provenance recorded.
+   - A variant's answer exists in the site only as a hash, salted with the item key and the variant number: `answer_hash(f"{item_key}#v{n}", …)`.
+   - The boundary is the site artifact. The repository is public, and the salts are public, as for every existing answer.
 
 ### D4. The bundle and the site's data
 
-- The item gets a new top-level `variants` field (not inside `check`, so revisions do not change).
-  It holds, per variant `n ≥ 2`: `n`, `question_md` (the filled template) and `hash`.
-  It also holds `region` (the authored region's text) and `digest`, a hash over the whole variant list.
-- As with check projections, the site writes the variant list to a lazily fetched file per item, `/<book>/<entry>/practice/variants/<item>.json`.
-  The page does not inline it.
-  The file holds each variant's `question_html`, rendered at build time by the site's own markdown pipeline, and its `hash`.
-- The rendered statement wraps the question region in one element (`data-variant-question`, a `span` or a `div` as the region's markdown requires), so the page can swap it.
-  The statement's visible text is otherwise unchanged.
+- The item gets a new top-level `variants` field, not inside `check`, so revisions and saved progress do not change (`site/src/lib/revision.ts`).
+  It holds:
+  - per variant `n ≥ 2`: `n`, `statement_md` (the substituted statement) and `hash`;
+  - `digest`, a hash over the whole variant list.
+- The site writes the variant list to a lazily fetched file per item, `/<book>/<entry>/practice/variants/<item>.json`, holding each variant's `statement_html` and `hash`.
+  `statement_html` is rendered at build time by the same pipeline and options as the item's own statement.
+  A build test asserts that variant 1 rendered that way equals the page's statement.
+- The page swaps the whole statement element. No sub-block region exists, so inline code, fenced blocks, tables and lists render in their own context.
 
 ### D5. On the page
 
-The controls follow design 017 wherever they can:
-- **"Try other values"** cycles 1→2…K→1 and swaps the question region in place. A polite live region announces "Version n of K".
+The controls and labels are design 017's:
+- **"Try other values"** cycles 1→2…K→1 and swaps the statement. A polite live region announces "Values: case n of K".
 - **"Back to the example"** appears on variant n ≥ 2.
-- The answer box is cleared on every switch.
-- On a variant, the item's Check button reads **"Check this version"** and compares the typed answer with that variant's hash, using the item's own `answer_format` normalisation and `answerHash` with the variant salt.
-  It shows ✓ or "Not yet", and nothing else.
-- **No solution, no worked answer and no answer reveal** appear for a variant.
-  The odd-exercise answer slot keeps its existing rule for variant 1 only.
+- **"Check these values"** compares the typed answer with that variant's hash, using the item's own `answer_format` normalisation and `answerHash` with the variant salt. It shows ✓ or "Not yet", and nothing else.
+- **Answer form:**
+  - While a variant is shown, the item's own Check button is hidden. Enter in the answer box runs "Check these values" on a variant, and the item's own Check on variant 1.
+  - The answer box is cleared on every switch.
+  - The switch controls are disabled while a check is pending, so a result always belongs to the version it was typed for.
+  - On a variant, the odd-exercise answer slot is hidden, whether it was unlocked before or a reveal lands late. It is restored on the return to variant 1.
+  - No solution, worked answer or answer reveal appears for a variant.
+- Items: unit exercises on the practice page, and short-answer Try-its in both views (the reading view's Try-it panel and the practice page), as 017 serves both.
 - The controls are absent from checkpoints and from items with no registered variants.
 
 ### D6. Practice only
@@ -119,13 +162,14 @@ The controls follow design 017 wherever they can:
 As design 017 D4:
 - A variant check records no attempt and emits no progress event, no `py4kids:check-start` and no `py4kids:check`.
 - It never changes a best score, "tried", "done", the TOC, the strip or the map.
-- On-device feedback goes in `localStorage` `py4kids-variants:<book>`, beside 017's entries: `{item_key: {digest, passed: [n]}}`.
-  A changed `digest` discards the entry. The page shows "passed k of K − 1 versions".
-- Full Check (variant 1) behaves exactly as today.
+- On-device feedback uses 017's store and shape, `py4kids-variants:<book>` → `{item_key: {revision, passed: [n]}}`.
+  For a short answer, `revision` holds the item's revision joined to its variant `digest`, so a changed authored answer or a changed variant list discards the entry.
+- The page shows 017's line, "passed k of N − 1 variants".
+- Variant 1's Check behaves exactly as today.
 
 ### D7. Opt-in and coverage
 
-- `books.yaml` gets a feature flag, `answer_variants`. The `acsl` book sets it. A book without the flag gets no variants, even if it has `variants.yaml` (that is a FAIL).
+- `books.yaml` gets a feature flag, `answer_variants`. The `acsl` book sets it. A `variants.yaml` in a book without the flag is a FAIL.
 - A per-book `variants-check` (in `scripts/ci-local.sh`, beside `cases-check`) runs D3 on every registered item and enforces `complete: true` coverage.
 - Completeness is per unit, so the rollout can proceed unit by unit (D9).
 
@@ -139,54 +183,110 @@ As design 017 D4:
 
 ### D9. Rollout
 
-1. **sav-001** — the mechanism (D2–D7: export, schema step, site, CI check, tests) and ACSL **Unit 01** (number systems) and **Unit 05** (bit strings) with `complete: true`.
-2. **sav-002…** — the remaining units in groups of three or four, each to `complete: true`. WDTPD units (03, 06, 10, 14) share `program.output`.
+1. **sav-001:** the mechanism (D2–D7: export, schema step, site, CI check, tests), and ACSL **Unit 01** (number systems, 19 items) and **Unit 05** (bit strings, 18 items) with `complete: true`.
+2. **Further plans, generator families only:** the units whose answers a formula or algorithm computes:
+   - 04 (prefix/infix/postfix);
+   - 08 (Boolean algebra, with uniqueness guards on simplification);
+   - 09 (data structures);
+   - 11 (FSAs and regular expressions);
+   - 12 (graphs);
+   - 13 (digital electronics);
+   - 00, whose Python programs with Input blocks use `program.output`.
+   They come in groups of three or four, each to `complete: true`.
+3. **Programs in other languages** need an author decision before planning, recorded as an amendment to this design. These are Units 02 (recursive pseudocode), 03, 06, 10 and 14 (WDTPD: mostly ACSL pseudocode, some Python with written-in values), 07 (LISP) and 15 (assembly). The options are:
+   - (a) a book interpreter per language, verified by agreement on every authored item in that language;
+   - (b) binding the literals of Python programs only, and exempting the rest;
+   - (c) exempting those items, and stating the coverage honestly.
+   Until then those units have no `variants.yaml`.
 
-Each plan's content gate includes a **blind solve**: both reviewers solve a sample of generated variants (at least two per item) from the statements alone, and their answers must match the generator's.
+Every plan's content gate includes a **blind solve**:
+- Each reviewer picks at least two variants per item, including the generator's boundaries (the longest values, edge cases the invariants allow).
+- They solve them from the rendered statements alone, and record their answers in the plan before comparing them with the generator's.
 
 ### D10. Who writes what (AGENTS.md "Agent dispatch")
 
-- **Generators:** they compute answers, like solutions. Each unit's generators are written by an Opus subagent working from the statements and answer formats, never from `solutions.ipynb`.
-  The agreement check (D3.2) then ties every generator to the separately authored, verified answer.
-- **`variants.yaml` templates and exemptions:** the active session or an Opus subagent. The content gate reviews them.
+- **Generators:** they compute answers, like solutions.
+  - Each unit's generators are written by a fresh Opus subagent given only the statements (`exercises.ipynb`, the Try-it statement cells) and the answer formats.
+  - It never sees `solutions.ipynb`, `lesson-solutions.ipynb`, an `answer_md` or the bundle's answers.
+  - The plan records each dispatch.
+  - The agreement check (D3.2) then ties every generator to every separately verified answer it serves.
+- **`variants.yaml`** (bindings, params, invariants, exemptions): the active session or an Opus subagent. The content gate reviews them.
 - **Tooling** (export, check, site): an Opus subagent, reviewed by the active session.
 
 ## 3. Verification (for the plans implementing this design)
 
-- **pytest:**
-  - D3's checks, each with a failing fixture: a missing region, a region found twice, a generator that disagrees with the authored answer, duplicate variants, a non-canonical answer, a shipped generator file;
-  - determinism (two exports byte-identical);
-  - `complete: true` coverage;
-  - the hidden-source rules;
-  - the flag gate.
-- **Bundles:** every existing item's revision and every check projection byte-identical to the merge base's build. Only `variants` fields and the new variants files are added.
-- **vitest:** the variant store (`digest` reset); the salted hash agrees with Python's `answer_hash` on shared vectors; the view helpers.
+- **pytest**, each check with a failing fixture:
+  - a bound literal whose `count` is wrong, or that appears in the title;
+  - a stale example literal left in a variant;
+  - a generator that disagrees with any authored answer it serves;
+  - an invariant that fails on the example;
+  - a draw with no unique answer (it is retried);
+  - an exhausted retry (FAIL);
+  - an answer that fails `answer_pattern`, or is not canonical;
+  - a vocabulary outside the example's;
+  - duplicate variants;
+  - a shipped generator file or `variants.yaml`;
+  - `program.output` stdin feeding, a non-zero exit, and a timeout.
+- **More pytest:**
+  - Determinism: two exports in fresh processes, with different `PYTHONHASHSEED`, are byte-identical.
+    This relies on export-001 (the probe fix, a separate plan that lands first). The python-projects unit-02 flip is then gone.
+  - `complete: true` coverage, the hidden-source predicate, and the flag gate.
+- **Bundles:**
+  - Every existing item's revision, and every check projection, is byte-identical to the merge base's build.
+  - Only `variants` fields and the new variants files are added.
+  - The schema version and the derived release `content_hash` change, as any schema step does.
+- **vitest:**
+  - the store, with a revision or digest change resetting the entry;
+  - the salted hash agrees with Python's `answer_hash` on shared vectors;
+  - the view helpers.
 - **Playwright:**
-  - controls present on a registered pilot item and absent on a checkpoint, an unregistered item and a case item's answer path;
-  - the swap, the live region, Back and the wrap;
-  - a correct and an incorrect variant answer;
-  - variant 1's Check unchanged;
-  - no progress records or check events after variant checks;
-  - no answer reveal on a variant;
-  - feedback survives a reload and resets on a new digest;
+  - Controls present on a registered pilot exercise and on a short-answer Try-it in both views. Absent on a checkpoint, an unregistered item and an exempt item.
+  - The whole-statement swap (the u01t01 Try-it shows no stale `1C5`), the live region, Back and the wrap.
+  - A correct and an incorrect variant answer, by click and by Enter.
+  - Variant 1's Check unchanged.
+  - Switches disabled while a check is pending.
+  - An odd item already unlocked, and a reveal that lands late, both stay hidden on a variant and return on variant 1.
+  - Unchanged attempt and event stores, unchanged progress export, and no check events after variant checks.
+  - Feedback survives a reload and resets on a new digest.
   - axe in light and dark.
 - **Leak:**
   - The poisoned-bundle leak test also plants a generator file and a `variants.yaml` and asserts neither ships.
-  - A seeded fixture item whose generator answers are unique sentinels asserts no sentinel appears anywhere in `site/dist`. Real answers such as `22` are too short to scan for.
-  - Each variants file holds only `n`, `question_html` and `hash`.
+  - A seeded fixture item whose generator answers are unique sentinels asserts no sentinel appears anywhere in `site/dist`.
+  - The answer-model leak audit runs over the generated answers (D3.6).
+  - Each variants file holds only `n`, `statement_html` and `hash`.
 - **Blind solve** in each content gate (D9).
 
 ## 4. Rollout
 
-As D9: sav-001 (mechanism + Units 01 and 05), then the remaining units in groups.
+As D9: sav-001 (mechanism + Units 01 and 05), then the generator-family units in groups, then an amendment for the units with programs in other languages.
 The site is redeployed after each merge (standing OK).
 
 ## 5. Non-goals
 
 - Variants for checkpoints, case items (design 017 covers those), or other books in this rollout.
 - Mastery credit for variants.
-- Changing a question's program text, structure or answer format in a variant.
+- Changing a question's structure, operators or answer format in a variant. Only bound literals change.
 - Showing worked solutions for variants.
 - Unlimited or random-on-load variants: the set is fixed per commit, so the content gate can review it.
 
 ## Design Review
+
+### Round 1 (456d2c8d)
+
+- [codex] gpt-6.2-sol: **REJECT** (3 Must Fix, 3 Should Fix). Hash framing agrees across Python and TypeScript; the top-level field leaves revisions and mastery intact. Folded in v2:
+  1. `[FIXED]` A sub-statement region leaves repeated values stale (u01t01 repeats `1C5₁₆`) and breaks Markdown context → `bind` counts every occurrence; the whole statement is re-rendered and swapped (D1, D2, D4). Fixtures for the repeated value, an Input block, an edge set and a table go into §3 through the plans' pytest.
+  2. `[FIXED]` WDTPD does not fit one Python path → `program.output` specifies stdin feeding, a separate subprocess, exit and timeout checks, and bound literals. Pseudocode, written-in-value programs, LISP and assembly are deferred to an author decision (D9.3).
+  3. `[FIXED]` Taught-before-assessed and valid answer domains → per-item invariants (held by the example), `answer_pattern`, unique answers, vocabulary subset, a review listing of every prompt (D2, D3.4, D3.5).
+  4. `[FIXED]` Answer-form state → D5 specifies Enter, the hidden Check, cleared input, disabled switches while pending, and the answer slot (pre-unlocked and late reveal). §3 tests each.
+  5. `[FIXED]` Leak verification → the generated-answer corpus with provenance allowances, generator sources in the hidden code corpus, and the boundary stated (D3.6, §3).
+  6. `[FIXED]` Determinism and independence → seed encoding, bounded retries, sorted output, fresh-process cross-hash-seed test; export-001 lands first; generator authors see no solutions; reviewers pick boundary cases and record their answers first (D3.3, D9, D10).
+- [opus] Opus 5.5: **REJECT** (2 Must Fix, 6 Should Fix, 1 Nit). The counts, hash and revision claims hold; every pilot item is contiguous. Folded in v2:
+  1. `[FIXED]` WDTPD (58 of 66 cannot vary under v1) → an author decision with options (a) interpreter, (b) Python literals, (c) exempt (D9.3); stdin feeding specified.
+  2. `[FIXED]` Example values outside the region → `count` binds every occurrence, and a value in the title is a FAIL (D3.1).
+  3. `[FIXED]` Region shape → the whole statement is swapped; variant 1's rendering is asserted equal to the page's (D4).
+  4. `[FIXED]` Teaching point and uniqueness → invariants, uniqueness (`answer` returns `None`), vocabulary subset, `params` bounds (D2, D3.4).
+  5. `[FIXED]` Single-point independence → agreement on every authored item a family serves; authors never see `answer_md`; dispatch recorded (D3.2, D10).
+  6. `[FIXED]` Determinism → seed encoding, retry rule, cross-hash-seed test; the unit-02 fix is export-001 (D3.3, §3).
+  7. `[FIXED]` Hygiene → the exact predicate change and the corpora (D3.6).
+  8. `[FIXED]` Consistency with 017 → 017's store shape with `revision` joined to `digest`; 017's labels; reading-view Try-its included and tested (D5, D6, §3).
+  9. `[FIXED]` Overclaim and missing units → D9 lists every unit by path; Units 00 and 02 are placed.
