@@ -1,6 +1,7 @@
 # Plan export-001 — A deterministic standalone-cell probe
 
-**v5** (2026-12-17) folds plan-review round 4 ([codex] REJECT, [opus] APPROVE WITH NITS): `getstate`/`setstate` count as draws; a stronger reseed test; predict-card preludes in the exception.
+**v5.1** (2026-12-17) folds the round-5 nits. **Plan gate CLOSED (consensus, round 5).**
+**v5** (2026-12-17) folded plan-review round 4 ([codex] REJECT, [opus] APPROVE WITH NITS): `getstate`/`setstate` count as draws; a stronger reseed test; predict-card preludes in the exception.
 **v4** (2026-12-17) folded plan-review round 3 ([codex] REJECT): fixed re-seed for `seed()`, `setstate` unseeds, stronger tests 6–7.
 **v3** (2026-12-17) folded plan-review round 2 ([codex] REJECT): the runner counts draws instead of comparing states; Phase C sweeps through `lesson_export`; a prelude-path test.
 **v2** (2026-12-17) folded plan-review round 1 ([codex] REJECT, [opus] REJECT): an exact unseeded-draw rule replaces the two-seed rule.
@@ -77,7 +78,7 @@ Reading the state (`getstate()`) while unseeded, and restoring any state (`setst
 - A cell that draws while unseeded, then seeds, then prints only seeded numbers is treated as unseeded. It gets the prelude path, and is a `mismatch` if that fails.
 - No site lesson does this; the verification below asserts every status.
 
-**Inline:** Phase A is about 25 lines in one module, a "trivially-scoped edit" under AGENTS.md "Agent dispatch", so the active session writes it. The content gate reviews it.
+**Inline:** Phase A is about 40 lines in one module, a "trivially-scoped edit" under AGENTS.md "Agent dispatch", so the active session writes it. The content gate reviews it.
 
 ## Expected effect on the bundles
 
@@ -90,7 +91,7 @@ Reading the state (`getstate()`) while unseeded, and restoring any state (`setst
 
 ## Tests (Phase B, `tests/test_site_probe.py`)
 
-1. **The runner reports draws (direct `_Runner` runs):**
+1. **The runner reports draws (direct `_Runner` runs).** Every case asserts `outcome == "ok"` and its exact stdout as well as the flag, so a crashed run cannot satisfy a flag assertion.
    - `import random\nprint(random.randint(1, 10**9))` prints `random.Random(SEED).randint(1, 10**9)` with `unseeded` true. This also proves the injected seed reaches the subprocess.
    - `unseeded` is true for:
      - `from random import choice` / `choice("ab")`;
@@ -101,7 +102,7 @@ Reading the state (`getstate()`) while unseeded, and restoring any state (`setst
        - the draw equals `random.Random(SEED).randint(1, 10**9)`, so the generator really was re-seeded with `SEED`;
        - a guard asserts it differs from the seed-5 draw;
      - `print(random.getstate()[1][1])` with no seed;
-     - `random.setstate(...)` after any seed, for example `random.seed(5)`, `s = random.getstate()`, `random.setstate(s)`, `print(random.gauss(0, 1))`;
+     - a restored cached `gauss` value: `random.seed(5)`, `random.gauss(0, 1)` (fills the cache), `s = random.getstate()`, `random.setstate(s)`, `print(random.gauss(0, 1))`. The last call is served from the cache without a draw, so only the `setstate` rule flags it;
      - seed, save, restore, draw: `s = random.getstate()`, `random.seed(5)`, `random.setstate(s)`, `print(random.randint(1, 6))`;
      - save, draw, restore: `s = random.getstate()`, `x = random.randint(1, 6)`, `random.setstate(s)`, `print(x)`.
    - `unseeded` is false for:
@@ -164,6 +165,16 @@ Reading the state (`getstate()`) while unseeded, and restoring any state (`setst
 - The aio exporter (`tools/aio/site_export.py`), which does not use this probe.
 
 ## Plan Review
+
+### Round 5 (c613f048) — CONSENSUS
+
+- [codex] gpt-6.2-sol: **APPROVE WITH NITS** (1 Should Fix). Rounds 1–4 close. Folded in v5.1:
+  1. `[FIXED]` The cached-`gauss` case saved state before filling the cache, so it passed without the `setstate` rule → the cache is filled first; every direct-run case asserts `ok` and its stdout.
+- [opus] Opus 5.5: **APPROVE WITH NITS** (2 Nit). It built v5: tests 1–7 pass; `lesson_export` gives 3058 blocks with 0 differences; nothing blocks implementation. Folded in v5.1:
+  1. `[FIXED]` The same cached-`gauss` gap (shown with a mutant) → as codex 1.
+  2. `[FIXED]` The size estimate is now about 40 lines.
+
+**Plan gate closed:** [codex] APPROVE WITH NITS, [opus] APPROVE WITH NITS; no `[OPEN]` items.
 
 ### Round 4 (dbb435d5)
 
