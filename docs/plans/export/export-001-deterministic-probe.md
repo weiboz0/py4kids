@@ -1,6 +1,7 @@
 # Plan export-001 — A deterministic standalone-cell probe
 
-**v2** (2026-12-17) folds plan-review round 1 ([codex] REJECT, [opus] REJECT): an exact unseeded-draw rule replaces the two-seed rule.
+**v3** (2026-12-17) folds plan-review round 2 ([codex] REJECT): the runner counts draws instead of comparing states; Phase C sweeps through `lesson_export`; a prelude-path test.
+**v2** (2026-12-17) folded plan-review round 1 ([codex] REJECT, [opus] REJECT): an exact unseeded-draw rule replaces the two-seed rule.
 **v1** (2026-12-15) was the first draft.
 
 **Origin:** the author, 2026-12-15: "fix the unit-02 export nondeterminism".
@@ -35,19 +36,28 @@ The probe's result is a function of the commit alone, and a cell counts as match
 ## Change (Phase A)
 
 **The rule:** every probe run seeds the interpreter's `random` with one fixed value, so every run is reproducible.
-A run that **drew from that injected state** (before any explicit `random.seed(…)` call in the run) never counts as a match, because its output depends on the probe's seed and not on the lesson.
+A run that **drew a number while unseeded** never counts as a match, because its output depends on the probe's seed and not on the lesson.
+"Unseeded" is the state from the start of the run until an explicit `random.seed(x)` with `x` not `None`, and again after any `random.seed()` / `random.seed(None)` (an entropy reseed).
 
 1. `tools/export/probe.py`:
    - A module constant `SEED = 20261215`, read by `_Runner.run` at call time (not as a default argument), so a test can monkeypatch it.
-   - `_RUNNER`, before the first cell:
-     - `import random`, `random.seed(seed)` (the seed from its command line), and the initial state `start = random.getstate()`.
-     - It replaces `random.seed` with a wrapper. On the run's first explicit call, the wrapper records `drew = random.getstate() != start` (were numbers drawn from the injected state first?), then seeds as before.
-     - At exit, a run that never called `random.seed` records `drew = random.getstate() != start`.
+   - `_RUNNER`, before the first cell (prototyped in round 2; every case below behaved as stated):
+     - It seeds the shared generator `random._inst` with the seed from its command line.
+     - It keeps a mode, `seeded = False`, and a flag, `drew = False`.
+     - It wraps the instance's two draw primitives, `_inst.random` and `_inst.getrandbits`. A call while not `seeded` sets `drew`.
+       Every module-level function (`randint`, `randrange`, `choice`, `choices`, `sample`, `shuffle`, `uniform`, `gauss`, `randbytes`, …) reaches the generator only through these two, via `self.random` / `self.getrandbits` (instance lookups).
+       Module-level `random.random` and `random.getrandbits` are rebound to the wrappers, so `from random import random` gets a wrapper too.
+     - It wraps `seed` (instance and module), setting `seeded = (a is not None)`.
      - It writes `drew` to a flag file named on its command line, in a `finally` block.
-   - Every module-level `random` function (`randint`, `choice`, `shuffle`, … and `from random import …` names) draws from the one shared generator, `random._inst`, so the flag sees draws however the module was reached: a cell, a helper module, `__import__`.
+       The file sits in the run's scratch directory beside `cells.json`, outside the entry copy the cells run in, so no cell can list it.
+       A missing or unreadable flag (a killed process, `os._exit`) counts as `unseeded`.
+     - The runner's own names (the module, the wrappers, the mode) live in the runner's module globals, never in the `namespace` dict the cells run in.
+       Today's `_RUNNER` already separates them (`tools/export/probe.py:44–52`), so a cell that uses `random` without importing it still fails alone.
+   - Saving and restoring state (`getstate` / `setstate`) does not undo a counted draw. A draw before the restore is already recorded.
+   - The flag sees draws however `random` is reached: a cell, a helper module, `__import__`.
    - `_Runner.run(sources)` returns a fourth value, `unseeded` (the flag).
-   - In `probe_cells`, a run **matches** only when it finished, its stdout equals the stored output, and `unseeded` is false. This applies to the standalone pass and to each prelude attempt.
-     The status names and the order of attempts are unchanged.
+   - In `probe_cells`, a run **matches** only when it finished, its stdout equals the stored output, and `unseeded` is false.
+     This applies to the standalone pass and to each prelude attempt. The status names and the order of attempts are unchanged.
    - The module docstring states the rule.
 2. Nothing else changes:
    - `sandbox_env` (shared with answer-model runs) is unchanged.
@@ -55,7 +65,7 @@ A run that **drew from that injected state** (before any explicit `random.seed(�
    - There is no extra run: the flag comes from the same run.
 
 **Conservative cases:**
-- A cell that draws, then seeds, then prints only seeded numbers is treated as unseeded. It gets the prelude path, and is a `mismatch` if that fails.
+- A cell that draws while unseeded, then seeds, then prints only seeded numbers is treated as unseeded. It gets the prelude path, and is a `mismatch` if that fails.
 - No site lesson does this; the verification below asserts every status.
 
 **Inline:** Phase A is about 25 lines in one module, a "trivially-scoped edit" under AGENTS.md "Agent dispatch", so the active session writes it. The content gate reviews it.
@@ -72,32 +82,45 @@ A run that **drew from that injected state** (before any explicit `random.seed(�
 ## Tests (Phase B, `tests/test_site_probe.py`)
 
 1. **The runner reports draws (direct `_Runner` runs):**
-   - `import random\nprint(random.randint(1, 10**9))` prints `random.Random(SEED).randint(1, 10**9)` with `unseeded` true.
-     This also proves the injected seed reaches the subprocess.
-   - `import random\nrandom.seed(5)\nprint(random.randint(1, 10**9))` gives `unseeded` false.
-   - `from random import choice\nprint(choice("ab"))` gives `unseeded` true.
-   - `print(1)` gives `unseeded` false.
-2. **A lucky match is rejected:**
+   - `import random\nprint(random.randint(1, 10**9))` prints `random.Random(SEED).randint(1, 10**9)` with `unseeded` true. This also proves the injected seed reaches the subprocess.
+   - `unseeded` is true for:
+     - `from random import choice` / `choice("ab")`;
+     - `from random import random as r` / `r()`;
+     - `random.shuffle(xs)`;
+     - an entropy reseed: `random.seed()`, then a draw;
+     - save, draw, restore: `s = random.getstate()`, `x = random.randint(1, 6)`, `random.setstate(s)`, `print(x)`.
+   - `unseeded` is false for:
+     - `random.seed(5)`, then draws;
+     - `print(1)`.
+2. **A lucky standalone match is rejected:**
    - Monkeypatch `probe.SEED = 1`.
    - Cells: `a` `import random`, `b` `random.seed(1)`, `c` `import random\nprint(random.randint(1, 10**9))`, with the stored output `random.Random(1).randint(1, 10**9)`.
    - A precondition asserts that a direct standalone run of `c` prints exactly the stored output: the lucky case really occurs.
    - Assert `c` is `prelude` with `[a, b]`.
-3. **Small output spaces:** a lone cell `import random\nprint(random.randint(1, 6) % 3)` is `mismatch` for each stored value `0`, `1` and `2`. This is codex r1's counterexample.
-4. **Self-seeded cell:** `import random\nrandom.seed(5)\nprint(random.randint(1, 10**9))`, stored the seed-5 value, is `standalone`.
-5. **Draw, then seed:** `import random\nrandom.random()\nrandom.seed(5)\nprint(random.randint(1, 10**9))` is `mismatch`. This documents the conservative case.
-6. **Unchanged behaviour:** the existing tests, including `test_probe_is_deterministic`, pass unchanged.
+3. **A lucky prelude match is rejected:**
+   - Cells: `a` `import random`, `c` `print(random.randint(1, 10**9))` (no import of its own, so it fails alone), with the stored output the first draw after the injected seed.
+   - A precondition asserts that a direct run of `[a, c]` prints exactly the stored output.
+   - Assert `c` is `mismatch`. This fails if the prelude path omits the guard.
+4. **Small output spaces:** a lone cell `import random\nprint(random.randint(1, 6) % 3)` is `mismatch` for each stored value `0`, `1` and `2`. This is codex r1's counterexample.
+5. **Self-seeded cell:** `import random\nrandom.seed(5)\nprint(random.randint(1, 10**9))`, stored the seed-5 value, is `standalone`.
+6. **Draw, then seed:** `import random\nrandom.random()\nrandom.seed(5)\nprint(random.randint(1, 10**9))` is `mismatch`. This documents the conservative case.
+7. **Unchanged behaviour:** the existing tests, including `test_probe_is_deterministic`, pass unchanged.
 
 ## Verification (Phase C — the named verification phase)
 
 - `uv run pytest tests/test_site_probe.py tests/test_site_lesson.py`.
+- **Freeze the baseline:** copy the deployed bundles (main checkout `site/content/`, release `pdfs-2026-12-10`, built from `682ce6a8`) to the scratchpad before any export.
 - **Probe statuses:**
-  - Run `probe_cells` over every `site: true` py4kids book's lessons, three times.
-  - The results are identical across the three runs.
+  - Run `lesson_export` (the export's own cell set: Try-it starters excluded, as `tools/export/lesson.py:216–219` does) over every lesson of every `site: true` py4kids book, three times.
+  - `Lesson.probes` are identical across the three runs. This checks reproducibility only: with a fixed seed every run draws the same numbers. Luck is caught by the comparison with the deployed fields below.
   - python-projects unit-02's four random cells are `prelude`.
-  - Every cell's status equals the deployed bundle's `probe` (main checkout `site/content/`). The only allowed differences are those four cells, if the deployed export happened to be lucky (it is not today).
+  - Each emitted block's `probe`, `prelude` and `needs_prelude` equal the frozen deployed block with the same key.
+  - Allowed exception: those three fields on the blocks of the four unit-02 cells, and only towards `prelude`.
+    This exception is not used today, because the deployed export already has them as `prelude`.
 - **Export stability:** export python-projects twice from the branch. `site/content/python-projects/` is byte-identical between the two runs.
 - **Deployed bundle:**
-  - Compare the branch's exported py4kids books with the deployed `site/content/` (release `pdfs-2026-12-10`). The only allowed differences are the release stamps (`pdfs`, `release.tag`, `content_hash`).
+  - Compare the branch's exported py4kids books with the frozen baseline.
+  - The only allowed differences are the release stamps (`pdfs`, `release.tag`, `content_hash`) and the probe exception above.
   - aio books are not compared: their export re-times lesson runs, and they bypass the probe.
   - Redeploy only if a py4kids bundle differs beyond the stamps.
 - `scripts/ci-local.sh` (scoped). The change touches `tools/`, so the site build and every book's site-check run.
@@ -112,11 +135,24 @@ A run that **drew from that injected state** (before any explicit `random.seed(�
 ## Out of scope
 
 - **Tooling-only exemption:** this plan ships no units, projects or checkpoints and changes no content; its verification phase is Phase C.
-- Entropy outside `random`'s shared generator: separate `random.Random()` instances, numpy's generator, `secrets`, `time`, `os.urandom`. No site book's probed lesson code uses them (checked in round 1).
+- Entropy outside the shared generator `random._inst`: separate `random.Random()` instances, numpy's generator, `secrets`, `time`, `os.urandom`. No site book's probed lesson code uses them (checked in round 1).
 - Reproducibility across Python versions or machines: the probe runs under `sys.executable` with wall-clock timeouts. The guarantee is the same results for the same commit on the same toolchain, which is what the export and CI use.
 - The aio exporter (`tools/aio/site_export.py`), which does not use this probe.
 
 ## Plan Review
+
+### Round 2 (616dd859)
+
+- [codex] gpt-6.2-sol: **REJECT** (2 Must Fix, 1 Should Fix). The round-1 inventory, test precondition, seed assertion, ACSL correction and inline note close. Folded in v3:
+  1. `[FIXED]` An entropy reseed (`random.seed()`) or a draw undone by `setstate` evades the state comparison → the runner counts draws on the generator's two primitives while unseeded, and an entropy reseed returns to unseeded. Prototyped: all listed cases behave as stated; regressions in test 1.
+  2. `[FIXED]` Phase C swept raw cells (the comment-only Coin String starter is excluded by the export) → the sweeps run `lesson_export` and compare emitted block fields with a frozen deployed snapshot. The probe exception is scoped to the same three fields on the four blocks in both comparisons.
+  3. `[FIXED]` No test caught a missing prelude-path guard → test 3, a lucky prelude match, must be `mismatch`.
+- [opus] Opus 5.5: **APPROVE WITH NITS** (1 Should Fix, 4 Nit). All round-1 folds closed. It built the v2 rule and ran it through `lesson_export` over all four py4kids site books: 3058 blocks, 0 differences from the deployed probe fields. Folded in v3:
+  1. `[FIXED]` `random.seed()` reseeds from entropy but counted as an explicit seed → an entropy reseed returns the run to unseeded (as codex 1); test 1 covers it.
+  2. `[FIXED]` A missing or unreadable flag counts as `unseeded`.
+  3. `[FIXED]` The flag file sits beside `cells.json`, outside the entry copy.
+  4. `[FIXED]` The runner's names stay out of the cells' namespace (stated).
+  5. `[FIXED]` "Three runs" checks reproducibility only, and luck is caught by the deployed comparison (stated).
 
 ### Round 1 (3a9a6449)
 
