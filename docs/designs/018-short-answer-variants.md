@@ -1,6 +1,7 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
-**Status:** DRAFT v11 (2026-12-17).
+**Status:** DRAFT v12 (2026-12-17).
+- v12 folds design-gate round 11 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 2 Should Fix; [opus] APPROVE WITH NITS: 4 Nit).
 - v11 folds design-gate round 10 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 1 Should Fix, 1 Nit; [opus] APPROVE WITH NITS: 3 Nit).
 - v10 folds design-gate round 9 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 2 Should Fix; [opus] APPROVE WITH NITS: 2 Nit).
 - v9 folds design-gate round 8 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 2 Should Fix; [opus] APPROVE WITH NITS: 2 Nit).
@@ -132,7 +133,7 @@ items:
 - **`complete: true`** requires every unit short answer and short-answer Try-it of the unit to be listed (registered or exempt). CI enforces it once set.
 - **Programs** (Unit 00's Python programs with an Input block; other program units wait for D9.3):
   - The family `program.output` runs the item's own Python block, unchanged, on the variant's input.
-  - Its slots are in the Input block only: the visible content of the one fence marked as the item's input (the first fence after an unindented heading whose text is exactly `Input`, as Unit 00's Exercises 1 and 3 have `17 5` and `40 2`; its content occupies source lines `map[0]+1` to `map[1]-1`). The fence's delimiters and info string, and the program's own fence, stay fixed. Binding a literal inside program text is option (b) of D9.3, not part of this design yet.
+  - Its slots are in the Input block only: the visible content of the one fence marked as the item's input (in the **exported** `statement_md`, which is what slots bind to: a standalone paragraph exactly `**Input**`, immediately followed by one `text` fence. The exporter turns the notebook's `### Input` heading into that paragraph, `tools/publish.py:793–842`. Unit 00's Exercises 1 and 3 have `17 5` and `40 2`. The fence content occupies source lines `map[0]+1` to `map[1]-1`. No match, or more than one, FAILs). The fence's delimiters and info string, and the program's own fence, stay fixed. Binding a literal inside program text is option (b) of D9.3, not part of this design yet.
   - Its stdin is the Input block's text, with a final newline.
   - It runs as a separate subprocess under `sandbox_env()` in a fresh empty working directory, with a timeout, never the answer-model runner (which reads `/dev/null`). It must exit 0.
   - It runs **twice**, with `PYTHONHASHSEED` 0 and 1. The two stdouts must agree exactly, so an order-dependent program is caught.
@@ -155,7 +156,9 @@ The export generates each registered item's variants and checks them. Any failur
      - the content of the item's designated Input fence (D2 *Programs*).
      That rules out a link destination, an image source, any other fence's content or info string, an attribute and raw HTML. A slot that falls inside a backslash escape or an entity also FAILs, since the token's content differs from the source there.
      **Offsets.** Block tokens carry only line ranges, and inline tokens carry no map, so the parser is instrumented. The source is never rewritten.
-     - **At block level**, each inline token's source span is recorded where the block rule extracts it. A table row's cells are separate inline tokens with no map: in Unit 12 e-026's row `0 | 1 | 0 | 1`, both `1` cells start at local offset zero. So the ported table rule records each cell's source span, and paragraphs and headings record theirs the same way.
+     - **At block level**, each inline token's source is recorded as a **segment list** (one segment per source line), where the block rule extracts it. The block rules strip list and blockquote indents and `> ` markers on continuation lines, and trim table cells and unescape their `\|`. So one span per token would misplace slots.
+       A table row's cells are separate inline tokens with no map: in Unit 12 e-026's row `0 | 1 | 0 | 1`, both `1` cells start at local offset zero. So the ported table rule records each cell's segments, and paragraphs, headings and list items record theirs the same way.
+       The block segments are composed with the inline segments below.
      - **At inline level**, each token keeps a list of **segments**, each pairing a source span with its content span. They are captured at `push` and `pushPending`, and carried through `fragments_join`, the core `text_join`, `stripComments` and the ported `{=latex}` slice.
      - A slot is mapped through those segments. A slot that falls in a non-identity segment (an escape, an entity, a merged delimiter) FAILs.
    - **Only slot text changes.** After substitution, each variant must parse to the same token sequence as variant 1, with the same types, tags, attributes, nesting and list and table shape. Only the content of the slot-bearing tokens may differ. Its rendered HTML must equal variant 1's HTML with only those text runs replaced.
@@ -166,7 +169,7 @@ The export generates each registered item's variants and checks them. Any failur
      - **One renderer decides.** The visible text comes from `markdown-it-py`, pinned in `pyproject.toml`: the Python port of the site's `markdown-it` (`site/src/lib/markdown.ts`), with the same options. The site's custom rules have Python ports that the implementing plan writes, each with a parity fixture: the Pandoc `dollarMath` rule (`site/src/lib/markdown.ts:175–212`), fenced divs with visible labels (`CONTAINER_LABELS`, `:217`), raw `{=latex}` fences and spans that are dropped (`:295`), `html: false` escaping (`:321`), the image rule that shows alt text as a visible span (`:332`), and `stripComments`, which drops `<!-- … -->` marks (`:341`). It is available wherever the export runs, so the export, `variants-check` and the audit compute the same visible text and make the same retry decisions. A site build test asserts that each variant's site HTML has the same visible text (math compared by its TeX source). A divergence fails the build; it never changes a selection.
      - The texts are the variant's rendered statement (its visible text, so `3 **2** 7` reads `3 2 7`), the title and the answer format's hint. Unit 05 e-006's hint shows the example `00110`, which is a valid answer of `10011 ⊕ 10101`; e-006's own authored answer is `01101`.
      - **Grader-equivalent matching.** The grader normalises the whole submitted string (`tools/export/answers.py:434–445`, `site/src/lib/normalise.ts`), so the guard does too:
-       - every contiguous `WORD`-token-aligned span of the visible text, of any length, is normalised **on its own**. The graders apply aliases throughout a submission, and keys may be multi-token (`p q` → `x`), so no length bound is safe. Statements are short, so the quadratic number of spans is cheap. Each span is normalised with the item's grading normalisation (`answer_format`: case, whitespace, aliases such as Unit 04's `^` for `↑`);
+       - every contiguous span of the visible text whose ends are `WORD`-token boundaries, or, for `exact` and `lines` whitespace modes (which keep leading and trailing whitespace), whitespace-run boundaries too, so a visible preformatted `  42` is tried with its spaces. Each span, of any length, is normalised **on its own**. The graders apply aliases throughout a submission, and keys may be multi-token (`p q` → `x`), so no length bound is safe. Statements are short, so the quadratic number of spans is cheap. Each span is normalised with the item's grading normalisation (`answer_format`: case, whitespace, aliases such as Unit 04's `^` for `↑`);
        - a span whose normalised form equals the normalised answer is a match.
        Overlapping alias keys (`x` → `42`, `is x` → `0`) therefore cannot hide a match, because "x" is tried as its own span. A multi-token answer (`3 2 7`, `7/16`, `0011, 1011`) and a match across a slot edge are found the same way.
      - **Provenance from the unmodified parse.** Each visible character's provenance, slot or fixed, comes from the recorded token offsets of the unmodified parse plus the slot spans. No marker is ever inserted into the source, so the parse is never perturbed.
@@ -175,7 +178,7 @@ The export generates each registered item's variants and checks them. Any failur
    - Such a draw is retried. Exceptions, each with `answer_in_prompt: allowed` and a reason, reviewed at the gate:
      - `slots`: the whole match lies inside one slot;
      - `fixed`: the whole match lies in the statement's fixed text, for an item whose fixed text names small counts or values ("is 1 when", "length 3" in Unit 12 e-026), so the answer space is not skewed.
-     - `choices`: the answer is one of a fixed set of choices that the prompt or hint names, such as `YES` / `NO` in Unit 12's two traversability questions. The guard ignores those choice tokens wherever they appear. The gate checks that the variants still vary (D3.4's half-differ rule) and that the choices are the authored ones.
+     - `choices`: the answer is one of a fixed set of choices that the prompt or hint names, such as `YES` / `NO` in Unit 12's two traversability questions ("Answer `YES` or `NO`."). The item declares the **option-list spans** (`choice_spans`, by `text` and `at`, like bindings, in the statement and the hint). The guard ignores the choice tokens only inside those spans. The same token anywhere else (an `Expected: YES`) is still a match. The gate checks that the variants still vary (D3.4's half-differ rule) and that the choices are the authored ones.
      Apart from `choices`, the title and hint never have an exception. Variant 1 is as authored and is not subject to this rule (e-032's authored answer is its own operand).
 2. **Agreement on every authored point:**
    - `answer(example)` hashes to the item's authored answer hash, for **every** item a generator family serves.
@@ -327,9 +330,10 @@ Every plan's content gate includes a **blind solve**:
   - **Generators are independent of the verifiers, in both directions.** A CI check enforces it:
     - Generator modules (`acsl/variants/**`) may import only the standard library, the sampler `tools/variants/draw.py` and each other.
     - They may hold no string literal or path pointing into `acsl/units/` or any `assets/verify/`.
-    - **They run confined.** The export runs each generator family in a subprocess. Its working directory is a temporary copy holding only the generator package, the sampler and the item's declared inputs (`variants.yaml`'s entry and the example). The repository is not on `sys.path`. An audit hook (`sys.addaudithook`) checks every path-bearing event (`open`, `os.listdir`, `os.scandir`, `glob.glob`, `import` and the like) against that copy and the standard library. It FAILs every process, exec, spawn and `ctypes` event outright (`subprocess.Popen`, `os.system`, `os.exec`, `os.posix_spawn`, `os.spawn`, `ctypes.dlopen`). A dynamically assembled path to a verifier therefore fails at run time, not only by inspection. The hook catches **accidental reuse by a cooperative author** (the threat here); it is not a security sandbox.
+    - **They run confined.** The export runs each generator family in a subprocess. Its working directory is a temporary copy holding only the generator package, the sampler and the item's declared inputs (`variants.yaml`'s entry and the example). The repository is not on `sys.path`. An audit hook (`sys.addaudithook`) checks every path-bearing event (`open`, `os.listdir`, `os.scandir`, `glob.glob`, `import` and the like) against that copy and the standard library. It FAILs these events outright: `subprocess.Popen`, `os.system`, `os.exec`, `os.posix_spawn`, `os.spawn`, `os.fork`, `os.forkpty` and `ctypes.dlopen`. The built-in `exec` and `compile` events fire on every import and are allowed. A dynamically assembled path to a verifier therefore fails at run time, not only by inspection. The hook catches **accidental reuse by a cooperative author** (the threat here); it is not a security sandbox.
     - No solution notebook, verification asset or other answer-computing code imports `acsl/variants` or anything a generator imports beyond the standard library and the hashing and normalisation infrastructure.
-    - **The reverse direction at run time:** CI's notebook-execution step runs solutions and verification assets with the same kind of audit hook. It FAILs any read of `acsl/variants/**`, `variants.yaml`, generated variant data (`site/content/*/entries`' `variants` fields and `practice/variants/**`) or the review listings. A verifier therefore cannot reuse a generator's output without importing it.
+    - **The reverse direction at run time:** a filesystem view, not a hook. CI's notebook execution for an `answer_variants` book runs from a temporary tree made with `git archive` that omits `acsl/variants/**` and every `variants.yaml`. Generated variant data and the review listings are gitignored, so they are never in an archive.
+      The kernels nbclient starts, and every subprocess a `verify` cell launches (`acsl/units/unit-10-wdtpd-arrays/solutions.ipynb`'s helpers), run inside that tree. They cannot read generator sources or outputs, however a path is built. So a verifier cannot reuse a generator's computation without failing to find it.
     So no answer computation is shared, and authored-point agreement never repeats one computation.
     The `program.output` family runs the item's own block by design. It is outside the pilot, and outside this check.
   - The plan records each dispatch.
@@ -359,7 +363,7 @@ Every plan's content gate includes a **blind solve**:
   - a draw with no unique answer (it is retried);
   - an exhausted retry (FAIL);
   - an answer that fails `answer_pattern`, or is not canonical;
-  - slots: `LCIRC-11 1011001` (the amount's `11` also inside the operand); the u01t01 Try-it's two `1C5`s; a Unit 12 adjacency matrix whose `1` also appears in the rule text (`keep`); a weighted edge set; a Python fence with its exported `**Input**` block; an unaccounted occurrence (FAIL); overlapping slots (FAIL);
+  - slots: `LCIRC-11 1011001` (the amount's `11` also inside the operand); the u01t01 Try-it's two `1C5`s; a Unit 12 adjacency matrix whose `1` also appears in the rule text (`keep`); a weighted edge set; a Python fence with its exported `**Input**` paragraph and `text` fence; an unaccounted occurrence (FAIL); overlapping slots (FAIL);
   - the authored-form check on an uppercase hex answer under `case: insensitive`;
   - a variant whose own answer appears in its statement (retried);
   - duplicate variants;
@@ -413,9 +417,12 @@ Every plan's content gate includes a **blind solve**:
   - Repeated multi-token aliases (`p q` → `x`; `p q p q p q p q` accepted for `x x x x`) are matched, in the prompt guard and in the cross-item audit.
   - Unit 00's real quotient item: its Input fence slot (`17 5`) goes through substitution, rendering and stdin; the program fence is unchanged.
   - Unit 12 e-026's row `0 | 1 | 0 | 1`: binding only the second `1` changes only that cell; the first stays fixed; leak provenance attributes it to that cell.
-  - Unit 12's two traversability questions with `answer_in_prompt: allowed` as `choices`: they draw valid variants (before Unit 12 may set `complete: true`).
+  - Unit 12's two traversability questions with `answer_in_prompt: allowed` as `choices` and their option-list spans: they draw valid variants (before Unit 12 may set `complete: true`), and the same token outside those spans is still matched.
+  - Unit 00's two real Input items (Exercises 1 and 3) are found by the exported `**Input**` selector; an ambiguous statement FAILs.
+  - Whitespace-mode answers: a preformatted `  42` in a prompt and in another item's hint is matched under `exact`.
+  - A two-line list item, a blockquote continuation and a `\|` table cell place slots exactly.
   - An unmatched `*` beside a slot is placed exactly.
-  - A verifier that reads generated variant data FAILs under the notebook-execution hook. A generator that calls `os.system` or `os.scandir` outside its copy FAILs.
+  - A verifier that reads generator sources or generated data, directly or through a subprocess helper, finds nothing in the archived tree and FAILs. A generator that calls `os.system` or `os.scandir` outside its copy FAILs.
   - A slot next to a backslash escape is placed exactly; a slot inside an escape or entity FAILs.
   - A family whose `sample` returns a key that is not bound, or that varies an unbound base, FAILs before hashing. A delivered file with swapped hashes, or with Unit 04's alias removed, fails the site build test.
   - Every variant's `statement_html` equals the rendering of its reconstructed statement (site build test).
@@ -581,3 +588,16 @@ The site is redeployed after each merge (standing OK).
   1. `[FIXED]` Incomplete audit events → every path-bearing event checked; process, exec, spawn and ctypes events FAIL; not a security sandbox (D10).
   2. `[FIXED]` Offsets through `pushPending`, `fragments_join`, `text_join` and the latex slice → per-token segment lists; non-identity segments FAIL; unmatched-`*` fixture (D3.1, §3).
   3. `[FIXED]` The Input label → the first fence after an unindented heading exactly `Input`; content lines `map[0]+1`…`map[1]-1` (D2).
+
+### Round 11 (0f0c171f)
+
+- [codex] gpt-6.2-sol: **REJECT** (2 Must Fix, 2 Should Fix). The other folds close, including table-cell offsets, forward isolation and the qualified hash claim. Folded in v12:
+  1. `[FIXED]` The Input selector missed the exported shape → slots bind to exported Markdown, so the selector is a standalone `**Input**` paragraph followed by one `text` fence; ambiguity FAILs; both real Unit 00 items tested (D2, §3).
+  2. `[FIXED]` A hook stops at the kernel boundary → the reverse direction is a filesystem view: notebook execution runs from a `git archive` tree without generators, and generated data is gitignored, so kernels and their subprocesses cannot reach either (D10, §3).
+  3. `[FIXED]` `choices` exempted the tokens everywhere → scoped to declared option-list spans; the same token elsewhere is matched (D3.1, §3).
+  4. `[FIXED]` Leading whitespace under `exact`/`lines` → spans also end at whitespace-run boundaries in those modes; fixtures (D3.1, §3).
+- [opus] Opus 5.5: **APPROVE WITH NITS** (4 Nit). The round-10 folds close; the table rule can be swapped and cell offsets are known. Folded in v12:
+  1. `[FIXED]` Continuation lines, blockquote markers and `\|` cells → per-line block segments composed with inline segments; fixtures (D3.1, §3).
+  2. `[FIXED]` The kernel runs apart from the CI driver → superseded by the archived-tree view (codex 2).
+  3. `[FIXED]` Ambiguous "exec" → exact event names, `os.fork` and `os.forkpty` added; built-in `exec`/`compile` allowed (D10).
+  4. `[FIXED]` Input wording aligned with the exported shape (codex 1).
