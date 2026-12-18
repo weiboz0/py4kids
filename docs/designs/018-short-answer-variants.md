@@ -1,6 +1,7 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
-**Status:** DRAFT v9 (2026-12-17).
+**Status:** DRAFT v10 (2026-12-17).
+- v10 folds design-gate round 9 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 2 Should Fix; [opus] APPROVE WITH NITS: 2 Nit).
 - v9 folds design-gate round 8 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 2 Should Fix; [opus] APPROVE WITH NITS: 2 Nit).
 - v8 folds design-gate round 7 ([codex] gpt-6.2-sol REJECT: 1 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 3 Nit).
 - v7 folds design-gate round 6 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 4 Nit).
@@ -114,7 +115,8 @@ items:
   - **Operators never vary.** No slot value (example or generated) contains a token of the book's operator lexicon (D3.4). An operator and its amount are bound separately (`LCIRC` stays, `11` varies), so operators can be neither changed nor reordered.
   - Variant 1's substitution with `example` reproduces `statement_md` exactly (D3.1).
 - **`generator`** names a function family in the book's generator package `acsl/variants/` (e.g. `acsl/variants/base.py`):
-  - `sample(rng, params) -> values`, within `params`' bounds (digit counts, lengths, ranges);
+  - `sample(rng, params) -> values`, within `params`' bounds (digit counts, lengths, ranges). **Its keys are exactly the item's binding names** (`as`), no more and no fewer, so every input to the answer is visible in the prompt. Anything else the answer depends on is a fixed `param`, the same for every variant;
+  - `check_params(example, params, statement_md)`: the family declares which `params` the statement shows in its fixed text, and checks each against it (base 2 requires the fixed `₂`; a length must equal the example operand's). It runs before any hashing, so a param that silently changes the question (an unbound base) FAILs;
   - `answer(values, params) -> str`, the answer in the authored answer's form (D3.4), or `None` when the values have no unique answer (a tie, two minimal forms, a non-terminating fraction). A `None` draw is rejected and retried (D3.3).
   - Generators draw only through a repo-owned sampler, `tools/variants/draw.py`. It provides `below(n)` (rejection sampling on `getrandbits`), `pick(seq)` and `bits(k)`, all built on `getrandbits` of a `random.Random` seeded with an integer.
     Golden vectors pin its first outputs for fixed seeds, so a Python change that altered them fails a test rather than silently redrawing every variant. The export runs under the repo's pinned Python (`.python-version`).
@@ -129,7 +131,7 @@ items:
 - **`complete: true`** requires every unit short answer and short-answer Try-it of the unit to be listed (registered or exempt). CI enforces it once set.
 - **Programs** (Unit 00's Python programs with an Input block; other program units wait for D9.3):
   - The family `program.output` runs the item's own Python block, unchanged, on the variant's input.
-  - Its slots are in the Input block only. Binding a literal inside program text is option (b) of D9.3, not part of this design yet.
+  - Its slots are in the Input block only: the visible content of the one fence marked as the item's input (the `text` fence that follows its **Input** label, as Unit 00's quotient exercise has `17 5`). The fence's delimiters and info string, and the program's own fence, stay fixed. Binding a literal inside program text is option (b) of D9.3, not part of this design yet.
   - Its stdin is the Input block's text, with a final newline.
   - It runs as a separate subprocess under `sandbox_env()` in a fresh empty working directory, with a timeout, never the answer-model runner (which reads `/dev/null`). It must exit 0.
   - It runs **twice**, with `PYTHONHASHSEED` 0 and 1. The two stdouts must agree exactly, so an order-dependent program is caught.
@@ -146,7 +148,12 @@ The export generates each registered item's variants and checks them. Any failur
      - Lexicon keywords (`NOT`, `OR`, `LCIRC`) are matched as whole `WORD` tokens, so `OR` is not found inside `XOR`.
      - Lexicon symbols and base subscripts (`⊕`, `&`, `~`, `₂`, `₈`, `₁₆`) are matched by character span, because `WORD` joins a subscript to its digits (`10110₂` is one token).
      - So a slot over the `O` of `OR` FAILs, and a slot that covers `10110₂` and could yield `10110₈` FAILs: bind `10110` and leave `₂` fixed.
-   - **Slots are visible text only.** On the unmodified parse of `statement_md` (`markdown-it-py`, below), every slot span must lie wholly inside one inline `text` token or one `code_inline` token's content. That rules out a link destination, an image source, a fence's info string, an attribute and raw HTML. The token map is used for this, and the source is never rewritten.
+   - **Slots are visible text only.** On the unmodified parse of `statement_md` (`markdown-it-py`, below), every slot span must lie wholly inside one of these:
+     - one inline `text` token;
+     - one `code_inline` token's content;
+     - the content of the item's designated Input fence (D2 *Programs*).
+     That rules out a link destination, an image source, any other fence's content or info string, an attribute and raw HTML. A slot that falls inside a backslash escape or an entity also FAILs, since the token's content differs from the source there.
+     **Offsets:** block tokens carry only line ranges, and inline tokens carry no map, so the parser's inline rules are wrapped to record each child token's source start and end (`state.pos`). Those are mapped through the inline block's source offset. The source is never rewritten.
    - **Only slot text changes.** After substitution, each variant must parse to the same token sequence as variant 1, with the same types, tags, attributes, nesting and list and table shape. Only the content of the slot-bearing tokens may differ. Its rendered HTML must equal variant 1's HTML with only those text runs replaced.
      So a slot value that brings in `|` and splits a matrix cell, turns `1.` into a list marker, or changes a link's `href` FAILs.
      The ordered sequence of lexicon entries is therefore the example's too.
@@ -155,10 +162,10 @@ The export generates each registered item's variants and checks them. Any failur
      - **One renderer decides.** The visible text comes from `markdown-it-py`, pinned in `pyproject.toml`: the Python port of the site's `markdown-it` (`site/src/lib/markdown.ts`), with the same options. The site's custom rules have Python ports that the implementing plan writes, each with a parity fixture: the Pandoc `dollarMath` rule (`site/src/lib/markdown.ts:175–212`), fenced divs with visible labels (`CONTAINER_LABELS`, `:217`), raw `{=latex}` fences and spans that are dropped (`:295`), `html: false` escaping (`:321`), the image rule that shows alt text as a visible span (`:332`), and `stripComments`, which drops `<!-- … -->` marks (`:341`). It is available wherever the export runs, so the export, `variants-check` and the audit compute the same visible text and make the same retry decisions. A site build test asserts that each variant's site HTML has the same visible text (math compared by its TeX source). A divergence fails the build; it never changes a selection.
      - The texts are the variant's rendered statement (its visible text, so `3 **2** 7` reads `3 2 7`), the title and the answer format's hint. Unit 05 e-006's hint shows the example `00110`, which is a valid answer of `10011 ⊕ 10101`; e-006's own authored answer is `01101`.
      - **Grader-equivalent matching.** The grader normalises the whole submitted string (`tools/export/answers.py:434–445`, `site/src/lib/normalise.ts`), so the guard does too:
-       - every contiguous `WORD`-token-aligned span of the visible text, up to the answer's token length plus the longest alias key's, is normalised **on its own** with the item's grading normalisation (`answer_format`: case, whitespace, aliases such as Unit 04's `^` for `↑`);
+       - every contiguous `WORD`-token-aligned span of the visible text, of any length, is normalised **on its own**. The graders apply aliases throughout a submission, and keys may be multi-token (`p q` → `x`), so no length bound is safe. Statements are short, so the quadratic number of spans is cheap. Each span is normalised with the item's grading normalisation (`answer_format`: case, whitespace, aliases such as Unit 04's `^` for `↑`);
        - a span whose normalised form equals the normalised answer is a match.
        Overlapping alias keys (`x` → `42`, `is x` → `0`) therefore cannot hide a match, because "x" is tried as its own span. A multi-token answer (`3 2 7`, `7/16`, `0011, 1011`) and a match across a slot edge are found the same way.
-     - **Provenance from the unmodified parse.** Each visible character's provenance, slot or fixed, comes from the token map of the unmodified parse plus the slot spans. No marker is ever inserted into the source, so the parse is never perturbed.
+     - **Provenance from the unmodified parse.** Each visible character's provenance, slot or fixed, comes from the recorded token offsets of the unmodified parse plus the slot spans. No marker is ever inserted into the source, so the parse is never perturbed.
      - **No slot lies inside math.** A slot whose span falls inside a `$…$` math span FAILs. Math appears only in Unit 08 (outside the pilot), and that unit's plan must define math's visible text before it registers items there.
      - Base subscripts are split from their digits before tokenising (the lexicon's character-span rule), so an answer equal to a subscripted value's digits (`77` in `77₁₆`) is seen.
    - Such a draw is retried. Exceptions, each with `answer_in_prompt: allowed` and a reason, reviewed at the gate:
@@ -315,6 +322,7 @@ Every plan's content gate includes a **blind solve**:
   - **Generators are independent of the verifiers, in both directions.** A CI check enforces it:
     - Generator modules (`acsl/variants/**`) may import only the standard library, the sampler `tools/variants/draw.py` and each other.
     - They may hold no string literal or path pointing into `acsl/units/` or any `assets/verify/`.
+    - **They run confined.** The export runs each generator family in a subprocess. Its working directory is a temporary copy holding only the generator package, the sampler and the item's declared inputs (`variants.yaml`'s entry and the example). The repository is not on `sys.path`. An audit hook (`sys.addaudithook`) FAILs any `open`, `os.listdir`, `subprocess` or `import` event outside that copy and the standard library. A dynamically assembled path to a verifier therefore fails at run time, not only by inspection.
     - No solution notebook, verification asset or other answer-computing code imports `acsl/variants` or anything a generator imports beyond the standard library and the hashing and normalisation infrastructure.
     So no answer computation is shared, and authored-point agreement never repeats one computation.
     The `program.output` family runs the item's own block by design. It is outside the pilot, and outside this check.
@@ -395,7 +403,11 @@ Every plan's content gate includes a **blind solve**:
   - The Markdown ports' parity fixtures (image alt text and comments included), and a slot inside math (FAIL).
   - A slot inside a link destination (`[Graph](…/17)`) FAILs; a value that turns a slot into a list marker (`1.`) or changes a code span's edge spaces FAILs the token-sequence check.
   - Overlapping alias keys (`x` → `42`, `is x` → `0`) in an item's own prompt and in another item's hint are matched (retried or counted).
-  - A shared answer helper imported by both a generator and a verifier FAILs the independence check, as does a generator reading a file under `acsl/units/`. A delivered file with swapped hashes, or with Unit 04's alias removed, fails the site build test.
+  - A shared answer helper imported by both a generator and a verifier FAILs the independence check, as does a generator reading a file under `acsl/units/`, including through a path assembled at run time (the confined run FAILs).
+  - Repeated multi-token aliases (`p q` → `x`; `p q p q p q p q` accepted for `x x x x`) are matched, in the prompt guard and in the cross-item audit.
+  - Unit 00's real quotient item: its Input fence slot (`17 5`) goes through substitution, rendering and stdin; the program fence is unchanged.
+  - A slot next to a backslash escape is placed exactly; a slot inside an escape or entity FAILs.
+  - A family whose `sample` returns a key that is not bound, or that varies an unbound base, FAILs before hashing. A delivered file with swapped hashes, or with Unit 04's alias removed, fails the site build test.
   - Every variant's `statement_html` equals the rendering of its reconstructed statement (site build test).
   - Each variants file matches the strict envelope and row schemas (D4).
 - **Blind solve** in each content gate (D9).
@@ -524,7 +536,7 @@ The site is redeployed after each merge (standing OK).
 - [opus] Opus 5.5: **APPROVE WITH NITS** (3 Nit). Every round-6 fold holds against the code; the design settles every decision a plan needs. Folded in v8:
   1. `[FIXED]` The custom Markdown rules to port are named, each with a parity fixture (D3.1).
   2. `[FIXED]` Math → no slot inside math; Unit 08's plan defines math's visible text first (D3.1).
-  3. `[FIXED]` Provenance through rendering → private-use sentinels, stripped, never shipped; a fixture (D3.1).
+  3. `[FIXED]` Provenance through rendering → private-use sentinels, stripped, never shipped; a fixture (D3.1). *(Superseded in v9 by Round 8 #3: no markers; provenance from the unmodified parse.)*
 
 ### Round 8 (f8102c77)
 
@@ -536,3 +548,14 @@ The site is redeployed after each merge (standing OK).
 - [opus] Opus 5.5: **APPROVE WITH NITS** (2 Nit). All round-7 folds close against the code; the design settles every decision a plan needs. Folded in v9:
   1. `[FIXED]` The image alt-text rule and `stripComments` → named ports with parity fixtures (D3.1).
   2. `[FIXED]` Non-import paths to a verifier → string literals and paths into units or verify assets FAIL; `program.output` exempt by design, outside the pilot (D10).
+
+### Round 9 (a2b1e0d1)
+
+- [codex] gpt-6.2-sol: **REJECT** (2 Must Fix, 2 Should Fix). The earlier folds close except the items below; pilot counts, whole-statement shapes, revisions, submit routing and the hidden-source point confirmed. Folded in v10:
+  1. `[FIXED]` A span cap misses repeated multi-token aliases → every token-aligned span, any length; repeated-alias fixtures for guard and audit (D3.1, §3).
+  2. `[FIXED]` The visible-slot rule excluded Unit 00's Input fence → the designated Input fence's content is a slot location; its delimiters, info string and the program fence stay fixed; the real quotient item is tested end to end (D2, D3.1, §3).
+  3. `[FIXED]` Dynamically assembled paths evade a static check → generators run confined in a temporary copy, with an audit hook failing any outside file, listing, process or import event; fixture (D10, §3).
+  4. `[FIXED]` A hidden parameter could vary unseen → `sample`'s keys equal the binding names exactly; fixed params are checked against the statement before hashing (`check_params`); unbound-base fixture (D2, §3).
+- [opus] Opus 5.5: **APPROVE WITH NITS** (2 Nit). All round-8 folds hold; with the site's own `markdown-it`, every slot in all 37 pilot items lies inside one `text` or `code_inline` token, and token-sequence equality is achievable. Folded in v10:
+  1. `[FIXED]` Inline tokens carry no map → offsets recorded by wrapping the inline rules (`state.pos`); slots inside an escape or entity FAIL; escape fixture (D3.1, §3).
+  2. `[FIXED]` Round 7's sentinel line marked as superseded.
