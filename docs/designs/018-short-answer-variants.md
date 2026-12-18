@@ -1,6 +1,7 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
-**Status:** DRAFT v12 (2026-12-17).
+**Status:** DRAFT v13 (2026-12-17).
+- v13 folds design-gate round 12 ([codex] gpt-6.2-sol REJECT: 1 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 3 Nit).
 - v12 folds design-gate round 11 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 2 Should Fix; [opus] APPROVE WITH NITS: 4 Nit).
 - v11 folds design-gate round 10 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 1 Should Fix, 1 Nit; [opus] APPROVE WITH NITS: 3 Nit).
 - v10 folds design-gate round 9 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 2 Should Fix; [opus] APPROVE WITH NITS: 2 Nit).
@@ -133,7 +134,7 @@ items:
 - **`complete: true`** requires every unit short answer and short-answer Try-it of the unit to be listed (registered or exempt). CI enforces it once set.
 - **Programs** (Unit 00's Python programs with an Input block; other program units wait for D9.3):
   - The family `program.output` runs the item's own Python block, unchanged, on the variant's input.
-  - Its slots are in the Input block only: the visible content of the one fence marked as the item's input (in the **exported** `statement_md`, which is what slots bind to: a standalone paragraph exactly `**Input**`, immediately followed by one `text` fence. The exporter turns the notebook's `### Input` heading into that paragraph, `tools/publish.py:793–842`. Unit 00's Exercises 1 and 3 have `17 5` and `40 2`. The fence content occupies source lines `map[0]+1` to `map[1]-1`. No match, or more than one, FAILs). The fence's delimiters and info string, and the program's own fence, stay fixed. Binding a literal inside program text is option (b) of D9.3, not part of this design yet.
+  - Its slots are in the Input block only: the visible content of the one fence marked as the item's input (in the **exported** `statement_md`, which is what slots bind to: a standalone paragraph exactly `**Input**`, immediately followed by one `text` fence. The exporter turns the notebook's `### Input` heading into that paragraph, `tools/publish.py:793–842`. Unit 00 has five such items: Exercises 1, 3, 6, 9 and 12. Exercise 6's input is multiline, ending in a terminating `0`. The fence content occupies source lines `map[0]+1` to `map[1]-1`. No match, or more than one, FAILs). The fence's delimiters and info string, and the program's own fence, stay fixed. Binding a literal inside program text is option (b) of D9.3, not part of this design yet.
   - Its stdin is the Input block's text, with a final newline.
   - It runs as a separate subprocess under `sandbox_env()` in a fresh empty working directory, with a timeout, never the answer-model runner (which reads `/dev/null`). It must exit 0.
   - It runs **twice**, with `PYTHONHASHSEED` 0 and 1. The two stdouts must agree exactly, so an order-dependent program is caught.
@@ -169,7 +170,7 @@ The export generates each registered item's variants and checks them. Any failur
      - **One renderer decides.** The visible text comes from `markdown-it-py`, pinned in `pyproject.toml`: the Python port of the site's `markdown-it` (`site/src/lib/markdown.ts`), with the same options. The site's custom rules have Python ports that the implementing plan writes, each with a parity fixture: the Pandoc `dollarMath` rule (`site/src/lib/markdown.ts:175–212`), fenced divs with visible labels (`CONTAINER_LABELS`, `:217`), raw `{=latex}` fences and spans that are dropped (`:295`), `html: false` escaping (`:321`), the image rule that shows alt text as a visible span (`:332`), and `stripComments`, which drops `<!-- … -->` marks (`:341`). It is available wherever the export runs, so the export, `variants-check` and the audit compute the same visible text and make the same retry decisions. A site build test asserts that each variant's site HTML has the same visible text (math compared by its TeX source). A divergence fails the build; it never changes a selection.
      - The texts are the variant's rendered statement (its visible text, so `3 **2** 7` reads `3 2 7`), the title and the answer format's hint. Unit 05 e-006's hint shows the example `00110`, which is a valid answer of `10011 ⊕ 10101`; e-006's own authored answer is `01101`.
      - **Grader-equivalent matching.** The grader normalises the whole submitted string (`tools/export/answers.py:434–445`, `site/src/lib/normalise.ts`), so the guard does too:
-       - every contiguous span of the visible text whose ends are `WORD`-token boundaries, or, for `exact` and `lines` whitespace modes (which keep leading and trailing whitespace), whitespace-run boundaries too, so a visible preformatted `  42` is tried with its spaces. Each span, of any length, is normalised **on its own**. The graders apply aliases throughout a submission, and keys may be multi-token (`p q` → `x`), so no length bound is safe. Statements are short, so the quadratic number of spans is cheap. Each span is normalised with the item's grading normalisation (`answer_format`: case, whitespace, aliases such as Unit 04's `^` for `↑`);
+       - every contiguous span of the visible text whose ends are `WORD`-token boundaries, or, for `exact` and `lines` whitespace modes (which keep leading and trailing whitespace), **any position inside a whitespace run** too. So from a visible preformatted `   42`, the spans `  42` and ` 42` are tried as well as `   42` and `42`, and under `lines` a span may start on any newline of a longer run. Each span, of any length, is normalised **on its own**. The graders apply aliases throughout a submission, and keys may be multi-token (`p q` → `x`), so no length bound is safe. Statements are short, so the quadratic number of spans is cheap. Each span is normalised with the item's grading normalisation (`answer_format`: case, whitespace, aliases such as Unit 04's `^` for `↑`);
        - a span whose normalised form equals the normalised answer is a match.
        Overlapping alias keys (`x` → `42`, `is x` → `0`) therefore cannot hide a match, because "x" is tried as its own span. A multi-token answer (`3 2 7`, `7/16`, `0011, 1011`) and a match across a slot edge are found the same way.
      - **Provenance from the unmodified parse.** Each visible character's provenance, slot or fixed, comes from the recorded token offsets of the unmodified parse plus the slot spans. No marker is ever inserted into the source, so the parse is never perturbed.
@@ -178,7 +179,7 @@ The export generates each registered item's variants and checks them. Any failur
    - Such a draw is retried. Exceptions, each with `answer_in_prompt: allowed` and a reason, reviewed at the gate:
      - `slots`: the whole match lies inside one slot;
      - `fixed`: the whole match lies in the statement's fixed text, for an item whose fixed text names small counts or values ("is 1 when", "length 3" in Unit 12 e-026), so the answer space is not skewed.
-     - `choices`: the answer is one of a fixed set of choices that the prompt or hint names, such as `YES` / `NO` in Unit 12's two traversability questions ("Answer `YES` or `NO`."). The item declares the **option-list spans** (`choice_spans`, by `text` and `at`, like bindings, in the statement and the hint). The guard ignores the choice tokens only inside those spans. The same token anywhere else (an `Expected: YES`) is still a match. The gate checks that the variants still vary (D3.4's half-differ rule) and that the choices are the authored ones.
+     - `choices`: the answer is one of a fixed set of choices that the prompt or hint names, such as `YES` / `NO` in Unit 12's two traversability questions ("Answer `YES` or `NO`."). The item declares the **option-list spans** (`choice_spans`, by `text` and `at`, like bindings, in the statement and the hint). Their `at` is resolved against the unmodified statement, and they are carried through the same provenance map as fixed text. The guard ignores the choice tokens only inside those spans. The same token anywhere else (an `Expected: YES`) is still a match. The gate checks that the variants still vary (D3.4's half-differ rule) and that the choices are the authored ones.
      Apart from `choices`, the title and hint never have an exception. Variant 1 is as authored and is not subject to this rule (e-032's authored answer is its own operand).
 2. **Agreement on every authored point:**
    - `answer(example)` hashes to the item's authored answer hash, for **every** item a generator family serves.
@@ -333,7 +334,10 @@ Every plan's content gate includes a **blind solve**:
     - **They run confined.** The export runs each generator family in a subprocess. Its working directory is a temporary copy holding only the generator package, the sampler and the item's declared inputs (`variants.yaml`'s entry and the example). The repository is not on `sys.path`. An audit hook (`sys.addaudithook`) checks every path-bearing event (`open`, `os.listdir`, `os.scandir`, `glob.glob`, `import` and the like) against that copy and the standard library. It FAILs these events outright: `subprocess.Popen`, `os.system`, `os.exec`, `os.posix_spawn`, `os.spawn`, `os.fork`, `os.forkpty` and `ctypes.dlopen`. The built-in `exec` and `compile` events fire on every import and are allowed. A dynamically assembled path to a verifier therefore fails at run time, not only by inspection. The hook catches **accidental reuse by a cooperative author** (the threat here); it is not a security sandbox.
     - No solution notebook, verification asset or other answer-computing code imports `acsl/variants` or anything a generator imports beyond the standard library and the hashing and normalisation infrastructure.
     - **The reverse direction at run time:** a filesystem view, not a hook. CI's notebook execution for an `answer_variants` book runs from a temporary tree made with `git archive` that omits `acsl/variants/**` and every `variants.yaml`. Generated variant data and the review listings are gitignored, so they are never in an archive.
-      The kernels nbclient starts, and every subprocess a `verify` cell launches (`acsl/units/unit-10-wdtpd-arrays/solutions.ipynb`'s helpers), run inside that tree. They cannot read generator sources or outputs, however a path is built. So a verifier cannot reuse a generator's computation without failing to find it.
+      - The tree is built from the **working tree**: tracked files with their current, possibly uncommitted, contents (`git ls-files`), minus `acsl/variants/**` and `variants.yaml`. So a local CI run checks the candidate files, not `HEAD`.
+      - The kernels nbclient starts, and every subprocess a `verify` cell launches (`acsl/units/unit-10-wdtpd-arrays/solutions.ipynb`'s helpers), run inside that tree. A relative or repo-anchored path finds nothing.
+      - A static scan FAILs any verification source or solution notebook that names an absolute path, or a `..` path that climbs out of the repository.
+      - **Threat model:** like the generator-side hook, this guards against accidental reuse by cooperative authors, the authors of both sides being this project's own sessions. It is not a sandbox against a hostile verifier.
     So no answer computation is shared, and authored-point agreement never repeats one computation.
     The `program.output` family runs the item's own block by design. It is outside the pilot, and outside this check.
   - The plan records each dispatch.
@@ -395,6 +399,7 @@ Every plan's content gate includes a **blind solve**:
   - A missing variants file (a 404) and a version mismatch each show the reload note and record nothing.
   - Switches disabled while a check is pending.
   - An odd item already unlocked, and a reveal that lands late, both stay hidden on a variant and return on variant 1.
+  - **The answer-fetch boundary** (as design 017 D5): on a fresh odd exercise with a real `answerHref`, switching to variants and submitting a failing and then a passing variant answer makes **zero** answer requests and unlocks nothing. The authored Check afterwards still unlocks the answer as today.
   - Unchanged attempt and event stores, unchanged progress export, and no check events after variant checks.
   - Feedback survives a reload and resets on a new version.
   - axe in light and dark.
@@ -418,11 +423,12 @@ Every plan's content gate includes a **blind solve**:
   - Unit 00's real quotient item: its Input fence slot (`17 5`) goes through substitution, rendering and stdin; the program fence is unchanged.
   - Unit 12 e-026's row `0 | 1 | 0 | 1`: binding only the second `1` changes only that cell; the first stays fixed; leak provenance attributes it to that cell.
   - Unit 12's two traversability questions with `answer_in_prompt: allowed` as `choices` and their option-list spans: they draw valid variants (before Unit 12 may set `complete: true`), and the same token outside those spans is still matched.
-  - Unit 00's two real Input items (Exercises 1 and 3) are found by the exported `**Input**` selector; an ambiguous statement FAILs.
-  - Whitespace-mode answers: a preformatted `  42` in a prompt and in another item's hint is matched under `exact`.
+  - All five Unit 00 Input items (Exercises 1, 3, 6, 9 and 12) are found by the exported `**Input**` selector, and their stdin is fed exactly (Exercise 6: line boundaries and the terminating `0` kept). This is required before Unit 00 may set `complete: true`. An ambiguous statement FAILs.
+  - Whitespace-mode answers under `exact`: an answer `  42` inside a visible `   42` (two of three spaces) is matched, in the prompt guard and in the cross-item audit. Under `lines`, a span starting on one newline of a longer run is matched.
   - A two-line list item, a blockquote continuation and a `\|` table cell place slots exactly.
   - An unmatched `*` beside a slot is placed exactly.
-  - A verifier that reads generator sources or generated data, directly or through a subprocess helper, finds nothing in the archived tree and FAILs. A generator that calls `os.system` or `os.scandir` outside its copy FAILs.
+  - A verifier that reads generator sources or generated data by a relative path, directly or through a subprocess helper, finds nothing in the tree and FAILs. One that names an absolute or escaping path FAILs the static scan.
+  - The tree carries an uncommitted edit to a solution notebook (the candidate, not `HEAD`). A generator that calls `os.system` or `os.scandir` outside its copy FAILs.
   - A slot next to a backslash escape is placed exactly; a slot inside an escape or entity FAILs.
   - A family whose `sample` returns a key that is not bound, or that varies an unbound base, FAILs before hashing. A delivered file with swapped hashes, or with Unit 04's alias removed, fails the site build test.
   - Every variant's `statement_html` equals the rendering of its reconstructed statement (site build test).
@@ -601,3 +607,15 @@ The site is redeployed after each merge (standing OK).
   2. `[FIXED]` The kernel runs apart from the CI driver → superseded by the archived-tree view (codex 2).
   3. `[FIXED]` Ambiguous "exec" → exact event names, `os.fork` and `os.forkpty` added; built-in `exec`/`compile` allowed (D10).
   4. `[FIXED]` Input wording aligned with the exported shape (codex 1).
+
+### Round 12 (d5bbd08c)
+
+- [codex] gpt-6.2-sol: **REJECT** (1 Must Fix, 3 Should Fix). The other folds close at the design level. Folded in v13:
+  1. **[OPEN, put to the author]** An archived tree does not stop an absolute path into the live checkout; codex asks for a filesystem namespace around kernels and their descendants. v13 adds a working-tree build, a static scan for absolute and escaping paths, and an explicit cooperative-author threat model. A namespace sandbox is a tooling and threat-model decision, put to the author (see below).
+  2. `[FIXED]` Whitespace spans starting inside a run (`  42` within `   42`) → any position inside a whitespace run under `exact`/`lines`; fixtures for guard and audit (D3.1, §3).
+  3. `[FIXED]` Unit 00 has five Input items, not two → all five covered, Exercise 6's multiline stdin included, before `complete: true` (D2, §3).
+  4. `[FIXED]` The answer-fetch boundary on a locked odd exercise → design 017's zero-request assertion carried forward, with the authored Check still unlocking (§3).
+- [opus] Opus 5.5: **APPROVE WITH NITS** (3 Nit). The round-11 folds close; the archived tree is implementable with `execute_notebooks`' existing `root`; no verify cell needs gitignored data. Folded in v13:
+  1. `[FIXED]` `git archive HEAD` would check stale notebooks → the tree is built from the working tree (D10, §3).
+  2. `[FIXED]` "However a path is built" overclaimed → qualified to relative and repo-anchored paths, plus the static scan; threat model stated (D10).
+  3. `[FIXED]` `choice_spans` offsets under substitution → resolved on the unmodified statement and carried by the provenance map (D3.1).
