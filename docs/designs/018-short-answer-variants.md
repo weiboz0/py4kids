@@ -1,6 +1,7 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
-**Status:** DRAFT v10 (2026-12-17).
+**Status:** DRAFT v11 (2026-12-17).
+- v11 folds design-gate round 10 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 1 Should Fix, 1 Nit; [opus] APPROVE WITH NITS: 3 Nit).
 - v10 folds design-gate round 9 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 2 Should Fix; [opus] APPROVE WITH NITS: 2 Nit).
 - v9 folds design-gate round 8 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 2 Should Fix; [opus] APPROVE WITH NITS: 2 Nit).
 - v8 folds design-gate round 7 ([codex] gpt-6.2-sol REJECT: 1 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 3 Nit).
@@ -36,7 +37,7 @@ What exists today (on `main` at `682ce6a8`):
 
 - A short answer's statement is markdown in `exercises.ipynb`.
   Its answer is authored in `solutions.ipynb` and proved there by a `verify` cell (`assert str(int("10110", 2)) == "22"`).
-- The bundle carries only a salted hash of the canonical answer: `answer_hash(item_key, canonical, …)` in `tools/export/normalise.py:66`, `answerHash` in `site/src/lib/normalise.ts:126`.
+- The check payload carries a salted hash of the canonical answer: `answer_hash(item_key, canonical, …)` in `tools/export/normalise.py:66`, `answerHash` in `site/src/lib/normalise.ts:126`. Eligible odd exercises also carry the authored worked answer in `answer_md` (Unit 01 e-040, for one), revealed after an attempt (`tools/export/answers.py:992–994`). The hash-only guarantee in this design is for **generated** answers.
 - An item's revision is built from its check data only (`site/src/lib/revision.ts`), so a new top-level item field leaves every revision, and so all saved progress, unchanged.
 - Question shapes in the pilot units:
   - one line with values: "What is 10110₂ in base 10?", "Evaluate `NOT 1011010`.", "Evaluate `RSHIFT-3 11010110`.";
@@ -131,7 +132,7 @@ items:
 - **`complete: true`** requires every unit short answer and short-answer Try-it of the unit to be listed (registered or exempt). CI enforces it once set.
 - **Programs** (Unit 00's Python programs with an Input block; other program units wait for D9.3):
   - The family `program.output` runs the item's own Python block, unchanged, on the variant's input.
-  - Its slots are in the Input block only: the visible content of the one fence marked as the item's input (the `text` fence that follows its **Input** label, as Unit 00's quotient exercise has `17 5`). The fence's delimiters and info string, and the program's own fence, stay fixed. Binding a literal inside program text is option (b) of D9.3, not part of this design yet.
+  - Its slots are in the Input block only: the visible content of the one fence marked as the item's input (the first fence after an unindented heading whose text is exactly `Input`, as Unit 00's Exercises 1 and 3 have `17 5` and `40 2`; its content occupies source lines `map[0]+1` to `map[1]-1`). The fence's delimiters and info string, and the program's own fence, stay fixed. Binding a literal inside program text is option (b) of D9.3, not part of this design yet.
   - Its stdin is the Input block's text, with a final newline.
   - It runs as a separate subprocess under `sandbox_env()` in a fresh empty working directory, with a timeout, never the answer-model runner (which reads `/dev/null`). It must exit 0.
   - It runs **twice**, with `PYTHONHASHSEED` 0 and 1. The two stdouts must agree exactly, so an order-dependent program is caught.
@@ -153,7 +154,10 @@ The export generates each registered item's variants and checks them. Any failur
      - one `code_inline` token's content;
      - the content of the item's designated Input fence (D2 *Programs*).
      That rules out a link destination, an image source, any other fence's content or info string, an attribute and raw HTML. A slot that falls inside a backslash escape or an entity also FAILs, since the token's content differs from the source there.
-     **Offsets:** block tokens carry only line ranges, and inline tokens carry no map, so the parser's inline rules are wrapped to record each child token's source start and end (`state.pos`). Those are mapped through the inline block's source offset. The source is never rewritten.
+     **Offsets.** Block tokens carry only line ranges, and inline tokens carry no map, so the parser is instrumented. The source is never rewritten.
+     - **At block level**, each inline token's source span is recorded where the block rule extracts it. A table row's cells are separate inline tokens with no map: in Unit 12 e-026's row `0 | 1 | 0 | 1`, both `1` cells start at local offset zero. So the ported table rule records each cell's source span, and paragraphs and headings record theirs the same way.
+     - **At inline level**, each token keeps a list of **segments**, each pairing a source span with its content span. They are captured at `push` and `pushPending`, and carried through `fragments_join`, the core `text_join`, `stripComments` and the ported `{=latex}` slice.
+     - A slot is mapped through those segments. A slot that falls in a non-identity segment (an escape, an entity, a merged delimiter) FAILs.
    - **Only slot text changes.** After substitution, each variant must parse to the same token sequence as variant 1, with the same types, tags, attributes, nesting and list and table shape. Only the content of the slot-bearing tokens may differ. Its rendered HTML must equal variant 1's HTML with only those text runs replaced.
      So a slot value that brings in `|` and splits a matrix cell, turns `1.` into a list marker, or changes a link's `href` FAILs.
      The ordered sequence of lexicon entries is therefore the example's too.
@@ -171,7 +175,8 @@ The export generates each registered item's variants and checks them. Any failur
    - Such a draw is retried. Exceptions, each with `answer_in_prompt: allowed` and a reason, reviewed at the gate:
      - `slots`: the whole match lies inside one slot;
      - `fixed`: the whole match lies in the statement's fixed text, for an item whose fixed text names small counts or values ("is 1 when", "length 3" in Unit 12 e-026), so the answer space is not skewed.
-     The title and hint never have an exception. Variant 1 is as authored and is not subject to this rule (e-032's authored answer is its own operand).
+     - `choices`: the answer is one of a fixed set of choices that the prompt or hint names, such as `YES` / `NO` in Unit 12's two traversability questions. The guard ignores those choice tokens wherever they appear. The gate checks that the variants still vary (D3.4's half-differ rule) and that the choices are the authored ones.
+     Apart from `choices`, the title and hint never have an exception. Variant 1 is as authored and is not subject to this rule (e-032's authored answer is its own operand).
 2. **Agreement on every authored point:**
    - `answer(example)` hashes to the item's authored answer hash, for **every** item a generator family serves.
      A family serving many items is therefore checked at many authored points, not one.
@@ -219,7 +224,7 @@ The export generates each registered item's variants and checks them. Any failur
      A missing item, row or file FAILs.
    - **Exact agreement:** the authored inventory, the pages' `data-variant-version` references, the delivered files under `practice/variants/` and those files' offline-manifest entries are four equal sets. An extra file (a stale version, an unregistered item) or a page pointing to a version other than its delivered file FAILs.
    - **Hashes are re-derived:** check 4 (`answer_model.py:807`) extends to every variant row. Each `hash` must equal `answer_hash(f"{item_key}#v{n}", answer, format)`, recomputed from the regenerated answer, so a swapped or wrong hash fails.
-   - A variant's answer exists in the site only as a hash, salted with the item key and the variant number: `answer_hash(f"{item_key}#v{n}", …)`.
+   - A variant's (generated) answer exists in the site only as a hash, salted with the item key and the variant number: `answer_hash(f"{item_key}#v{n}", …)`. Variants never carry an `answer_md`.
    - The boundary is the site artifact. The repository is public, and the salts are public, as for every existing answer.
 
 ### D4. The bundle and the site's data
@@ -322,8 +327,9 @@ Every plan's content gate includes a **blind solve**:
   - **Generators are independent of the verifiers, in both directions.** A CI check enforces it:
     - Generator modules (`acsl/variants/**`) may import only the standard library, the sampler `tools/variants/draw.py` and each other.
     - They may hold no string literal or path pointing into `acsl/units/` or any `assets/verify/`.
-    - **They run confined.** The export runs each generator family in a subprocess. Its working directory is a temporary copy holding only the generator package, the sampler and the item's declared inputs (`variants.yaml`'s entry and the example). The repository is not on `sys.path`. An audit hook (`sys.addaudithook`) FAILs any `open`, `os.listdir`, `subprocess` or `import` event outside that copy and the standard library. A dynamically assembled path to a verifier therefore fails at run time, not only by inspection.
+    - **They run confined.** The export runs each generator family in a subprocess. Its working directory is a temporary copy holding only the generator package, the sampler and the item's declared inputs (`variants.yaml`'s entry and the example). The repository is not on `sys.path`. An audit hook (`sys.addaudithook`) checks every path-bearing event (`open`, `os.listdir`, `os.scandir`, `glob.glob`, `import` and the like) against that copy and the standard library. It FAILs every process, exec, spawn and `ctypes` event outright (`subprocess.Popen`, `os.system`, `os.exec`, `os.posix_spawn`, `os.spawn`, `ctypes.dlopen`). A dynamically assembled path to a verifier therefore fails at run time, not only by inspection. The hook catches **accidental reuse by a cooperative author** (the threat here); it is not a security sandbox.
     - No solution notebook, verification asset or other answer-computing code imports `acsl/variants` or anything a generator imports beyond the standard library and the hashing and normalisation infrastructure.
+    - **The reverse direction at run time:** CI's notebook-execution step runs solutions and verification assets with the same kind of audit hook. It FAILs any read of `acsl/variants/**`, `variants.yaml`, generated variant data (`site/content/*/entries`' `variants` fields and `practice/variants/**`) or the review listings. A verifier therefore cannot reuse a generator's output without importing it.
     So no answer computation is shared, and authored-point agreement never repeats one computation.
     The `program.output` family runs the item's own block by design. It is outside the pilot, and outside this check.
   - The plan records each dispatch.
@@ -406,6 +412,10 @@ Every plan's content gate includes a **blind solve**:
   - A shared answer helper imported by both a generator and a verifier FAILs the independence check, as does a generator reading a file under `acsl/units/`, including through a path assembled at run time (the confined run FAILs).
   - Repeated multi-token aliases (`p q` → `x`; `p q p q p q p q` accepted for `x x x x`) are matched, in the prompt guard and in the cross-item audit.
   - Unit 00's real quotient item: its Input fence slot (`17 5`) goes through substitution, rendering and stdin; the program fence is unchanged.
+  - Unit 12 e-026's row `0 | 1 | 0 | 1`: binding only the second `1` changes only that cell; the first stays fixed; leak provenance attributes it to that cell.
+  - Unit 12's two traversability questions with `answer_in_prompt: allowed` as `choices`: they draw valid variants (before Unit 12 may set `complete: true`).
+  - An unmatched `*` beside a slot is placed exactly.
+  - A verifier that reads generated variant data FAILs under the notebook-execution hook. A generator that calls `os.system` or `os.scandir` outside its copy FAILs.
   - A slot next to a backslash escape is placed exactly; a slot inside an escape or entity FAILs.
   - A family whose `sample` returns a key that is not bound, or that varies an unbound base, FAILs before hashing. A delivered file with swapped hashes, or with Unit 04's alias removed, fails the site build test.
   - Every variant's `statement_html` equals the rendering of its reconstructed statement (site build test).
@@ -559,3 +569,15 @@ The site is redeployed after each merge (standing OK).
 - [opus] Opus 5.5: **APPROVE WITH NITS** (2 Nit). All round-8 folds hold; with the site's own `markdown-it`, every slot in all 37 pilot items lies inside one `text` or `code_inline` token, and token-sequence equality is achievable. Folded in v10:
   1. `[FIXED]` Inline tokens carry no map → offsets recorded by wrapping the inline rules (`state.pos`); slots inside an escape or entity FAIL; escape fixture (D3.1, §3).
   2. `[FIXED]` Round 7's sentinel line marked as superseded.
+
+### Round 10 (35efa657)
+
+- [codex] gpt-6.2-sol: **REJECT** (2 Must Fix, 1 Should Fix, 1 Nit). The round-9 folds close except as below; revisions, mastery and submit routing confirmed. Folded in v11:
+  1. `[FIXED]` Unit 12's YES/NO questions could never draw → an `answer_in_prompt: allowed` kind `choices` for authored answer-choice wording, gate-reviewed, exercised on both items before Unit 12's `complete: true` (D3.1, §3).
+  2. `[FIXED]` Matrix cells have no map (both `1`s at local offset 0) → spans recorded at block level by the ported table rule and carried as per-token segments through inline merging, comment stripping and the latex slice; e-026 fixture (D3.1, §3).
+  3. `[FIXED]` Reverse direction at run time → notebook execution runs with an audit hook denying generator sources and generated data; the generator hook is described as catching cooperative accidental reuse, with its full event list (D10, §3).
+  4. `[FIXED]` The hash-only claim is qualified: `answer_md` on odd exercises; the guarantee is for generated answers (§1, D3.6).
+- [opus] Opus 5.5: **APPROVE WITH NITS** (3 Nit). All round-9 folds close. Folded in v11:
+  1. `[FIXED]` Incomplete audit events → every path-bearing event checked; process, exec, spawn and ctypes events FAIL; not a security sandbox (D10).
+  2. `[FIXED]` Offsets through `pushPending`, `fragments_join`, `text_join` and the latex slice → per-token segment lists; non-identity segments FAIL; unmatched-`*` fixture (D3.1, §3).
+  3. `[FIXED]` The Input label → the first fence after an unindented heading exactly `Input`; content lines `map[0]+1`…`map[1]-1` (D2).
