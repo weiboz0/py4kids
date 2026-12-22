@@ -8,10 +8,11 @@ The pre-PR quality gate for course content
 | # | Reviewer | Dispatch | Model |
 |---|----------|----------|-------|
 | 1 | Codex | `codex exec -s read-only -m gpt-6.1-terra` (fresh, read-only; Node v20 on `PATH`, AGENTS.md) | gpt-6.1-terra |
-| 2 | Independent Opus | `Agent` general-purpose, fresh context, read-only, `model: opus` | Opus 5.5 |
+| 2 | Independent Opus | `Agent` general-purpose, fresh context, read-only, `model: opus` | Opus 5.6 |
 
 (GLM removed 2026-10-05; on 2026-12-06 the user moved this gate from 3-way [self]/[sol]/[fable]
-to this 2-way roster, adopting the oddslab model pins. Always pass the model explicitly.)
+to this 2-way roster, adopting the oddslab model pins; on 2026-12-22 Opus moved
+from 5.5 to 5.6, with Codex unchanged here. Always pass the model explicitly.)
 
 Dispatch both in parallel. The author self-reviews before dispatch, but that is not a verdict.
 Tooling code changes (`tools/`, `scripts/`) in the same plan get conventional code review
