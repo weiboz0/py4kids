@@ -134,7 +134,7 @@ def _one_kind(low: int, high: int) -> bool:
 def pattern_problem(pattern: object) -> str | None:
     """Why a slot's `pattern` is not narrow (D2), or None. A slot's text is not leak-counted, so
     the pattern may only repeat a small number of times and name the characters it takes: no
-    class holds whitespace or a range across digits, capitals and small letters."""
+    whitespace, and no range across digits, capitals and small letters."""
     problem = _regex_problem(pattern)
     if problem:
         return problem
@@ -145,6 +145,8 @@ def pattern_problem(pattern: object) -> str | None:
             return "repeats without a bound"
         if operator in REPEATS and argument[1] > MAX_REPEAT:
             return f"repeats more than {MAX_REPEAT} times"
+        if operator is sre.LITERAL and chr(argument).isspace():
+            return "takes whitespace"  # the parser also reads the class `[ ]` as this
         if operator is sre.NOT_LITERAL:
             return "uses a negated class"
         if operator is sre.IN:
@@ -152,7 +154,7 @@ def pattern_problem(pattern: object) -> str | None:
                 return "uses a negated class"
             for kind, category in argument:
                 if kind is sre.LITERAL and chr(category).isspace():
-                    return "has whitespace in a class"
+                    return "takes whitespace"
                 if kind is sre.RANGE and not _one_kind(*category):
                     return "has a range across kinds of character"
                 if kind is not sre.CATEGORY or category is sre.CATEGORY_DIGIT:

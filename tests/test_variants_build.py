@@ -48,8 +48,8 @@ def test_a_rebuild_rejects_the_same_draws(tmp_path):
      "the example value '1011' of 'x' does not match its pattern"),
     ({"statement": "Evaluate `NOT 1011` and 1011."}, "occurrence 2 of '1011' is unaccounted for"),
     ({"statement": "Find $1011$."}, "unsupported Markdown in the statement: `$` math"),
-    ({"bind": [{"text": "OT 1011", "as": "x", "at": [1], "pattern": "OT [01]{4}"}],
-      "example": {"x": "OT 1011"}}, "slot 'x' covers part of the operator 'NOT'"),
+    ({"bind": [{"text": "OT", "as": "x", "at": [1], "pattern": "OT"}],
+      "example": {"x": "OT"}}, "slot 'x' covers part of the operator 'NOT'"),
     ({"statement": "Write 1011₂ in base 8.",
       "bind": [{"text": "1011₂", "as": "x", "at": [1], "pattern": "[01]{4}₂"}],
       "example": {"x": "1011₂"}}, "slot 'x' covers part of the operator '₂'"),
@@ -76,8 +76,8 @@ def test_a_title_match_folds_case_with_the_format(tmp_path):
 def test_or_is_not_found_inside_xor(tmp_path):
     # A slot over XOR's own letters is refused for XOR, never for OR.
     _, problems = build(tmp_path, statement="Evaluate `XOR 1011`.",
-                        bind=[{"text": "OR 1011", "as": "x", "at": [1], "pattern": "OR [01]{4}"}],
-                        example={"x": "OR 1011"})
+                        bind=[{"text": "OR", "as": "x", "at": [1], "pattern": "OR"}],
+                        example={"x": "OR"})
     assert only(problems) == "slot 'x' covers part of the operator 'XOR'"
 
 
@@ -125,8 +125,10 @@ def test_an_invariant_is_retried_and_holds_on_every_variant(tmp_path):
     assert all(variant.values["x"][0] == "1" for variant in made.variants)
 
 
-def test_duplicates_are_retried_as_the_page_shows_them(tmp_path):
-    """Two values that differ only in the width of a space look the same once rendered."""
+def test_duplicates_are_retried_as_the_page_shows_them(tmp_path, monkeypatch):
+    """Two values that differ only in the width of a space look the same once rendered.
+    No pattern may take a space, so that rule is off here."""
+    monkeypatch.setattr("tools.variants.spec.pattern_problem", lambda pattern: None)
     code = family("{'x': draw.pick(['1  1', '1 1', '0 1', '1 0', '0 0'])}",
                   "values['x'].replace(' ', '')", boundaries="[{'x': '0 0'}]")
     made, problems = build(tmp_path, code, statement="Join `1 1`.", canonical="11", count=4,

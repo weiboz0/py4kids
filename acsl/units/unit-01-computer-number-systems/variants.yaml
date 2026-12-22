@@ -36,12 +36,12 @@ items:
     answer_pattern: '[1-9A-F][0-9A-F]'
   e-048:  # Binary Addition
     generator: base.add
-    params: {base: 2, digits: [4, 3], min_carries: 2}
+    params: {base: 2, digits: [4, 3], min_carries: 2, taught: [{a: '1011', b: '110'}]}  # the lesson's Example 9
     bind:
     - {text: '1011', as: 'a', at: [1], pattern: '1[01]{3}'}
     - {text: '111', as: 'b', at: [1], pattern: '1[01]{2}'}
     example: {a: '1011', b: '111'}
-    invariants: [well_formed, enough_carries]
+    invariants: [well_formed, enough_carries, not_taught]
     answer_pattern: '1[01]{3,4}'
   e-050:  # Octal Subtraction
     generator: base.subtract
@@ -122,7 +122,7 @@ items:
     answer_pattern: '[1-9A-F][0-9A-F]{5}'
   e-074:  # Octal Fraction
     generator: base.fraction_to_decimal
-    params: {base: 8, places: 2, taught: ['0.24']}  # the lesson's Example 2
+    params: {base: 8, places: 2, taught: [{n: '0.24'}]}  # Lesson 3, Example 2
     bind:
     - {text: '0.34', as: 'n', at: [1], pattern: '0\.[1-7][0-7]'}
     example: {n: '0.34'}
@@ -130,11 +130,11 @@ items:
     answer_pattern: '[1-9][0-9]?/(16|32)'
   e-076:  # Hex Fraction
     generator: base.fraction_to_decimal
-    params: {base: 16, places: 2}
+    params: {base: 16, places: 2, taught: [{n: '0.4C'}]}  # Lesson 3, Example 3
     bind:
     - {text: '0.A8', as: 'n', at: [1], pattern: '0\.[1-9A-F][0-9A-F]'}
     example: {n: '0.A8'}
-    invariants: [well_formed, no_trailing_zero, needs_reducing, has_letter]
+    invariants: [well_formed, no_trailing_zero, needs_reducing, has_letter, not_taught]
     answer_pattern: '[1-9][0-9]{0,2}/(32|64|128)'
   e-078:  # A Fraction in Binary
     generator: base.fraction_to_binary

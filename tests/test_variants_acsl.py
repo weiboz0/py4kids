@@ -1,13 +1,17 @@
 """The drawn variants of the real ACSL items (plan sav-001 Part 4): what the content gate asked for."""
 
+import importlib.util
 import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tools.variants.build import book_variants
 
 ROOT = Path(__file__).resolve().parents[1]
+UNIT_01 = ROOT / "acsl" / "units" / "unit-01-computer-number-systems"
+SPEC = importlib.util.spec_from_file_location("acsl_variants_base", ROOT / "acsl/variants/base.py")
 OTHER = {"L": "R", "R": "L"}
 
 
@@ -43,6 +47,15 @@ def test_circulating_the_wrong_way_changes_the_answer(made):
         assert variant.answer != right_to_left(variant.values, "L")
 
 
+def test_every_circulate_item_but_one_keeps_the_direction_rule():
+    """e-032's authored values do not meet it, so it cannot register it."""
+    path = ROOT / "acsl/units/unit-05-bit-string-flicking/variants.yaml"
+    items = yaml.safe_load(path.read_text(encoding="utf-8"))["items"]
+    circulates = {name for name, entry in items.items() if "CIRC" in str(entry.get("params"))}
+    ruled = {name for name, entry in items.items() if "direction_matters" in entry["invariants"]}
+    assert circulates - ruled == {"e-032"} and ruled <= circulates
+
+
 def test_right_to_left_keeps_its_answers_varied(made):
     assert len({variant.answer for variant in made["e-016"].variants}) >= 5
 
@@ -52,8 +65,20 @@ def test_undo_the_xor_never_has_a_plain_answer(made):
         assert set(variant.answer) == {"0", "1"}
 
 
-def test_octal_fraction_never_repeats_the_lessons_example(made):
-    assert all("0.24" not in variant.statement_md for variant in made["u1 e-074"].variants)
+@pytest.mark.parametrize(("item", "family", "params", "values"), [
+    ("u1 e-048", "add", {"taught": [{"a": "1011", "b": "110"}]}, {"a": "1011", "b": "110"}),
+    ("u1 e-074", "fraction_to_decimal", {"taught": [{"n": "0.24"}]}, {"n": "0.24"}),
+    ("u1 e-076", "fraction_to_decimal", {"taught": [{"n": "0.4C"}]}, {"n": "0.4C"}),
+])
+def test_no_version_repeats_what_the_lesson_works_out(made, item, family, params, values):
+    assert all(variant.values != values for variant in made[item].variants)
+    base = importlib.util.module_from_spec(SPEC)
+    SPEC.loader.exec_module(base)
+    check = getattr(base, family).INVARIANTS["not_taught"]
+    assert not check(values, params) and check(values, {})
+    registered = yaml.safe_load((UNIT_01 / "variants.yaml").read_text(encoding="utf-8"))["items"]
+    entry = registered[item.removeprefix("u1 ")]
+    assert entry["params"]["taught"] == params["taught"] and "not_taught" in entry["invariants"]
 
 
 def test_no_item_lists_a_boundary_fixture_twice(made):

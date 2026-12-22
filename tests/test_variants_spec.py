@@ -88,7 +88,10 @@ def test_file_level_rejections(tmp_path, data, message):
     ("(?:[01]{2}|[01]{4,})", "repeats without a bound"),
     ("(0[01]+?)?", "repeats without a bound"),
     ("[01]{1,17}", "repeats more than 16 times"),
-    ("[ 01]{3}", "has whitespace in a class"),
+    ("[ 01]{3}", "takes whitespace"),
+    ("[01] [01]", "takes whitespace"),
+    ("a[ ]b", "takes whitespace"),
+    ("(?:[a-z]{2}[ ]){3}", "takes whitespace"),
     ("[ -~]{1,9}", "has a range across kinds of character"),
     ("[0-z]{2}", "has a range across kinds of character"),
 ])

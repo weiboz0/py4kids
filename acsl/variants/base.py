@@ -123,6 +123,11 @@ def first_good(family, params, cases):
     return []
 
 
+def not_taught(values, params):
+    """Not one of `params["taught"]`, the values the lesson works out in full."""
+    return values not in params.get("taught", ())
+
+
 def distinct(cases):
     """The cases without repeats, in the same order."""
     kept = []
@@ -201,13 +206,14 @@ class convert:
 
 
 class add:
-    """a + b in `base`. params: base, digits [a, b], min_carries."""
+    """a + b in `base`. params: base, digits [a, b], min_carries, and optionally taught."""
 
     INVARIANTS = {
         "well_formed": lambda v, p: all(
             well_formed(v[k], p["base"], d) for k, d in zip("ab", p["digits"])),
         "enough_carries": lambda v, p: count_carries(
             to_int(v["a"], p["base"]), to_int(v["b"], p["base"]), p["base"]) >= p["min_carries"],
+        "not_taught": not_taught,
     }
 
     @staticmethod
@@ -509,7 +515,7 @@ class count_ones:
 class fraction_to_decimal:
     """0.xy in `base` -> a base-10 fraction in lowest terms.
 
-    params: base, places, and optionally taught: numbers the lesson works out in full."""
+    params: base, places, and optionally taught (`not_taught`)."""
 
     INVARIANTS = {
         "well_formed": lambda v, p: (
@@ -517,7 +523,7 @@ class fraction_to_decimal:
         "no_trailing_zero": lambda v, p: v["n"][-1] != "0",
         # "In lowest terms" has to mean some work.
         "needs_reducing": lambda v, p: to_int(v["n"][-1], p["base"]) % 2 == 0,
-        "not_taught": lambda v, p: v["n"] not in p.get("taught", ()),
+        "not_taught": not_taught,
         "has_letter": lambda v, p: has_letter(v["n"]),
     }
 
@@ -596,7 +602,7 @@ class fraction_to_binary:
 
     @staticmethod
     def check_params(example, params, statement_md):
-        problems = missing(statement_md, f"Write {example['f']} in base 2.")
+        problems = missing(statement_md, f"Write {example['f']} in base 2, with no extra 0s at the end.")
         if not fraction_to_binary.INVARIANTS["size_kept"](example, params):
             problems.append("the fraction does not fit denominators / low_top")
         return problems

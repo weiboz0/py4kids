@@ -239,6 +239,28 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
 
 ## Content Review
 
+### Round 2 (8f2e1042, 54f28b6a)
+
+**Blind re-solve** of every item whose rows changed: 101 rows at 8f2e1042, then e-016's 13 rows at 54f28b6a.
+[codex] gpt-6.1-terra and [opus] Opus 5.6 each agree on all of them. Folded:
+
+1. `[FIXED]` [opus] With the direction rule, e-016's nine versions had only four different answers → both moves go one or two places (six different answers); a test holds at least five.
+
+**Code and content review.**
+
+- [codex] gpt-6.1-terra. One whole-scope session again ended without a verdict (not counted). Three small sessions with their material pasted in full replaced it. (A first pair of content packets held only the Try-its, by a packet error of the active session; those approvals are not counted.)
+  - Unit 05, all 18 items and `bits.py`: **APPROVE**.
+  - Unit 01, all 19 items and `base.py`: **REJECT** (1 Must Fix, 2 Should Fix):
+    1. `[FIXED]` e-078: `0.10110` is as right as `0.1011`, but only the shortest form is accepted → the statement now ends ", with no extra 0s at the end". The statement is not part of an item's revision, so no saved result resets.
+    2. `[FIXED]` e-048 drew `1011₂ + 110₂`, the lesson's Example 9 → `not_taught`. A search of every drawn version against both lessons found no other repeat.
+    3. `[FIXED]` e-076 could draw the lesson's `0.4C₁₆` → `not_taught`.
+  - Tools: **REJECT** (1 Must Fix):
+    1. `[FIXED]` The class `[ ]` passed the narrow-pattern check, because Python parses it as a plain literal → any whitespace in a slot pattern is refused.
+- [opus] Opus 5.6: **APPROVE WITH NITS** at 54f28b6a. Its rewritten solver agrees on every row and on 4,000 seeds per changed item; no invariant starves a draw; both `[WONTFIX]` reasons accepted. Folded:
+  1. `[FIXED]` The blind-solve record must cover the redrawn rows → this section and round 3's.
+  2. `[FIXED]` The single-character whitespace class → as codex.
+  3. `[FIXED]` Only two items' direction rule had a test → a test holds it on all six.
+
 ### Round 1 (16123b00)
 
 **Blind solve**, from a directory that holds only the prompts-only listing and the two student lessons.
