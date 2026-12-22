@@ -1,0 +1,4 @@
+# Words and signs that must stay as they are in every variant.
+# ASCII "-", "/" and "." are left out: here they are part of a numeral (-11, 11/16, 0.34).
+keywords: [NOT, AND, OR, XOR, LSHIFT, RSHIFT, LCIRC, RCIRC]
+symbols: ["⊕", "&", "~", "+", "×", "−", "₂", "₈", "₁₀", "₁₆"]

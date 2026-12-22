@@ -1,0 +1,178 @@
+# Short-answer variants (design 018 D2; plan sav-001). Each item's generator is in acsl/variants/;
+# `example` is the authored question, and the build checks its answer against solutions.ipynb.
+complete: true
+items:
+  e-002:  # Flip Every Bit
+    generator: bits.evaluate
+    params: {expression: 'NOT {a}', slots: {a: 7}}
+    bind:
+    - {text: '1011010', as: 'a', at: [1], pattern: '[01]{7}'}
+    example: {a: '1011010'}
+    invariants: [operands_mixed, answer_mixed]
+    answer_pattern: '[01]{7}'
+  e-004:  # Both Must Be On
+    generator: bits.evaluate
+    params: {expression: '{a} AND {b}', slots: {a: 8, b: 8}}
+    bind:
+    - {text: '10110101', as: 'a', at: [1], pattern: '[01]{8}'}
+    - {text: '01111100', as: 'b', at: [1], pattern: '[01]{8}'}
+    example: {a: '10110101', b: '01111100'}
+    invariants: [operands_mixed, operands_differ, answer_mixed]
+    answer_pattern: '[01]{8}'
+  e-006:  # Exclusive Or
+    generator: bits.evaluate
+    params: {expression: '{a} ⊕ {b}', slots: {a: 5, b: 5}}
+    bind:
+    - {text: '10110', as: 'a', at: [1], pattern: '[01]{5}'}
+    - {text: '11011', as: 'b', at: [1], pattern: '[01]{5}'}
+    example: {a: '10110', b: '11011'}
+    invariants: [operands_mixed, operands_differ, exclusive_matters, answer_mixed]
+    answer_pattern: '[01]{5}'
+  e-008:  # Different Lengths
+    generator: bits.evaluate
+    params: {expression: '{a} OR {b}', slots: {a: 4, b: 7}}
+    bind:
+    - {text: '1101', as: 'a', at: [1], pattern: '[01]{4}'}
+    - {text: '1010011', as: 'b', at: [1], pattern: '[01]{7}'}
+    example: {a: '1101', b: '1010011'}
+    invariants: [operands_mixed, different_lengths, padding_matters, leading_one_answer, answer_mixed]
+    answer_pattern: '1[01]{6}'
+  e-010:  # Slide Right
+    generator: bits.evaluate
+    params: {expression: 'RSHIFT{s} {a}', slots: {s: [2, 4], a: 8}}
+    bind:
+    - {text: '-3', as: 's', at: [1], pattern: '-[1-9]'}
+    - {text: '11010110', as: 'a', at: [1], pattern: '[01]{8}'}
+    example: {s: '-3', a: '11010110'}
+    invariants: [operands_mixed, moves_do_something, shift_loses_a_one, answer_mixed]
+    answer_pattern: '[01]{8}'
+  e-012:  # Round and Round
+    generator: bits.evaluate
+    params: {expression: 'LCIRC{s} {a}', slots: {s: [10, 16], a: 7}}
+    bind:
+    - {text: '-11', as: 's', at: [1], pattern: '-1[0-9]'}
+    - {text: '1011001', as: 'a', at: [1], pattern: '[01]{7}'}
+    example: {s: '-11', a: '1011001'}
+    invariants: [operands_mixed, moves_do_something, turns_longer, answer_mixed]
+    answer_pattern: '[01]{7}'
+  e-014:  # Which Goes First?
+    generator: bits.evaluate
+    params: {expression: 'NOT {a} AND {b} OR {c}', slots: {a: 5, b: 5, c: 5}}
+    bind:
+    - {text: '10110', as: 'a', at: [1], pattern: '[01]{5}'}
+    - {text: '01110', as: 'b', at: [1], pattern: '[01]{5}'}
+    - {text: '10001', as: 'c', at: [1], pattern: '[01]{5}'}
+    example: {a: '10110', b: '01110', c: '10001'}
+    invariants: [operands_mixed, operands_differ, precedence_matters, leading_one_answer, answer_mixed]
+    answer_pattern: '1[01]{4}'
+  e-016:  # Right to Left
+    generator: bits.evaluate
+    params: {expression: 'LSHIFT{s} NOT RCIRC{r} {a}', slots: {s: [1, 3], r: [1, 3], a: 6}}
+    bind:
+    - {text: '-2', as: 's', at: [1], pattern: '-[1-9]'}
+    - {text: '-1', as: 'r', at: [1], pattern: '-[1-9]'}
+    - {text: '101100', as: 'a', at: [1], pattern: '[01]{6}'}
+    example: {s: '-2', r: '-1', a: '101100'}
+    invariants: [operands_mixed, moves_do_something, order_matters, leading_one_answer, answer_mixed]
+    answer_pattern: '1[01]{5}'
+  e-018:  # Lost Off the Edge
+    generator: bits.solve
+    params: {equation: 'LSHIFT{s} x = {t}', width: 4, slots: {s: [1, 2]}, target: 't', output: 'list', solutions: [2, 4]}
+    bind:
+    - {text: '-1', as: 's', at: [1], pattern: '-[1-9]'}
+    - {text: '0110', as: 't', at: [1], pattern: '[01]{4}'}
+    example: {s: '-1', t: '0110'}
+    invariants: [moves_do_something, target_mixed, solution_count_kept, end_bit_unused]
+    answer_pattern: '[01]{4}(, [01]{4}){1,3}'
+    count: 8
+  e-020:  # One Pattern
+    generator: bits.solve
+    params: {equation: 'x AND {a} = {t}', width: 5, slots: {a: 5}, target: 't', output: 'pattern', solutions: [2, 8]}
+    bind:
+    - {text: '10110', as: 'a', at: [1], pattern: '[01]{5}'}
+    - {text: '00100', as: 't', at: [1], pattern: '[01]{5}'}
+    example: {a: '10110', t: '00100'}
+    invariants: [operands_mixed, target_mixed, solution_count_kept, one_pattern]
+    answer_pattern: '[01*]{5}'
+  e-022:  # How Many Switches?
+    generator: bits.solve
+    params: {equation: 'x OR {a} = {t}', width: 6, slots: {a: 6}, target: 't', output: 'count', solutions: [4, 16]}
+    bind:
+    - {text: '100101', as: 'a', at: [1], pattern: '[01]{6}'}
+    - {text: '110111', as: 't', at: [1], pattern: '[01]{6}'}
+    example: {a: '100101', t: '110111'}
+    invariants: [operands_mixed, target_mixed, solution_count_kept]
+    answer_pattern: '4|8|16'
+  e-024:  # Undo the XOR
+    generator: bits.solve
+    params: {equation: 'x XOR {a} = {t}', width: 5, slots: {a: 5}, target: 't', output: 'list', solutions: [1, 1]}
+    bind:
+    - {text: '01101', as: 'a', at: [1], pattern: '[01]{5}'}
+    - {text: '11000', as: 't', at: [1], pattern: '[01]{5}'}
+    example: {a: '01101', t: '11000'}
+    invariants: [operands_mixed, target_mixed, solution_count_kept]
+    answer_pattern: '[01]{5}'
+  e-030:  # Symbols Only
+    generator: bits.evaluate
+    params: {expression: 'RCIRC{r} LSHIFT{s} ~{a} ⊕ {b} & {c}', slots: {r: [1, 4], s: [1, 2], a: 5, b: 5, c: 5}}
+    bind:
+    - {text: '-3', as: 'r', at: [1], pattern: '-[1-9]'}
+    - {text: '-1', as: 's', at: [1], pattern: '-[1-9]'}
+    - {text: '11001', as: 'a', at: [1], pattern: '[01]{5}'}
+    - {text: '10110', as: 'b', at: [1], pattern: '[01]{5}'}
+    - {text: '11100', as: 'c', at: [1], pattern: '[01]{5}'}
+    example: {r: '-3', s: '-1', a: '11001', b: '10110', c: '11100'}
+    invariants: [operands_mixed, operands_differ, moves_do_something, precedence_matters, answer_mixed]
+    answer_pattern: '[01]{5}'
+  e-032:  # Parentheses First
+    generator: bits.evaluate
+    params: {expression: '(RCIRC{r} {a} OR {b}) AND NOT LSHIFT{s} {c}', slots: {r: [10, 17], a: 6, b: 6, s: [1, 3], c: 6}}
+    bind:
+    - {text: '-14', as: 'r', at: [1], pattern: '-1[0-9]'}
+    - {text: '110100', as: 'a', at: [1], pattern: '[01]{6}'}
+    - {text: '001011', as: 'b', at: [1], pattern: '[01]{6}'}
+    - {text: '-2', as: 's', at: [1], pattern: '-[1-9]'}
+    - {text: '101101', as: 'c', at: [1], pattern: '[01]{6}'}
+    example: {r: '-14', a: '110100', b: '001011', s: '-2', c: '101101'}
+    invariants: [operands_mixed, operands_differ, moves_do_something, turns_longer, parentheses_matter, answer_mixed]
+    answer_pattern: '[01]{6}'
+  e-034:  # Two Moves Back
+    generator: bits.solve
+    params: {equation: 'RSHIFT{s} LCIRC{r} x = {t}', width: 5, slots: {s: [1, 2], r: [1, 3]}, target: 't', output: 'list', solutions: [2, 4]}
+    bind:
+    - {text: '-1', as: 's', at: [1], pattern: '-[1-9]'}
+    - {text: '-2', as: 'r', at: [1], pattern: '-[1-9]'}
+    - {text: '00110', as: 't', at: [1], pattern: '[01]{5}'}
+    example: {s: '-1', r: '-2', t: '00110'}
+    invariants: [moves_do_something, target_mixed, solution_count_kept, order_matters]
+    answer_pattern: '[01]{5}(, [01]{5}){1,3}'
+  e-036:  # Spin and Mask
+    generator: bits.solve
+    params: {equation: '(LCIRC{r} x) AND {a} = {t}', width: 5, slots: {r: [1, 3], a: 5}, target: 't', output: 'list', solutions: [2, 4]}
+    bind:
+    - {text: '-2', as: 'r', at: [1], pattern: '-[1-9]'}
+    - {text: '11011', as: 'a', at: [1], pattern: '[01]{5}'}
+    - {text: '01010', as: 't', at: [1], pattern: '[01]{5}'}
+    example: {r: '-2', a: '11011', t: '01010'}
+    invariants: [operands_mixed, moves_do_something, target_mixed, solution_count_kept]
+    answer_pattern: '[01]{5}(, [01]{5}){1,3}'
+  e-040:  # Two Copies of x
+    generator: bits.solve
+    params: {equation: '(LCIRC{r} x) XOR (RSHIFT{s} x) = {t}', width: 5, slots: {r: [1, 2], s: [1, 2]}, target: 't', output: 'list', solutions: [1, 2]}
+    bind:
+    - {text: '-1', as: 'r', at: [1], pattern: '-[1-9]'}
+    - {text: '-1', as: 's', at: [2], pattern: '-[1-9]'}
+    - {text: '10100', as: 't', at: [1], pattern: '[01]{5}'}
+    example: {r: '-1', s: '-1', t: '10100'}
+    invariants: [moves_do_something, target_mixed, solution_count_kept]
+    answer_pattern: '[01]{5}(, [01]{5}){0,1}'
+  u05t01:  # Mix, Then Mask
+    generator: bits.evaluate
+    params: {expression: '({a} XOR {b}) AND {c}', slots: {a: 8, b: 8, c: 8}}
+    bind:
+    - {text: '01101011', as: 'a', at: [1], pattern: '[01]{8}'}
+    - {text: '11000110', as: 'b', at: [1], pattern: '[01]{8}'}
+    - {text: '01110111', as: 'c', at: [1], pattern: '[01]{8}'}
+    example: {a: '01101011', b: '11000110', c: '01110111'}
+    invariants: [operands_mixed, operands_differ, parentheses_matter, answer_mixed]
+    answer_pattern: '[01]{8}'

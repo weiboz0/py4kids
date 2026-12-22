@@ -122,6 +122,7 @@ books:
   teaching_markers: true
   test_cases: true
   try_its_complete: true
+  answer_variants: true
 - id: aio-ml
   number: 4
   root: aio-ml

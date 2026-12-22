@@ -178,7 +178,10 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
 ## Dispatch record
 
 - Phase A (Part 1): an Opus 5.6 subagent, 2026-12-22, in this branch's worktree.
-- Phase C generators: a separate fresh Opus 5.6 subagent, 2026-12-22, given only a snapshot directory with each item's id, title, statement and answer format, and the interface. No repository path was given to it.
+- Phase C generators: a separate fresh Opus 5.6 subagent, 2026-12-22, given only a snapshot directory with each item's id, title, statement and answer format, and the interface, and told to read nothing outside it. It reports that it did not; its session also held the project instructions and memory index, which contain no answer.
+  - Its answers to all 37 authored questions matched the authored hashes on the first comparison. It was then asked, with no answer shown, for more boundary fixtures: nine items had none that kept their invariants.
+  - It also drafted the bindings, params and invariants. The active session wrote them into the two `variants.yaml` files, read every drawn variant, and changed no value rule.
+- Phases B (Part 2) and D (Part 3): two Opus 5.6 subagents in parallel, 2026-12-22, on separate directories (`tools/` and `tests/`; `site/`).
 
 ## Plan Review
 
