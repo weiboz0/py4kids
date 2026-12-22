@@ -1,6 +1,7 @@
 # Plan sav-002 — Short-answer variants for ACSL Units 04, 09 and 12
 
-**v2** (2026-12-22) folds plan-review round 1 ([codex] REJECT, [opus] REJECT).
+**v3** (2026-12-22) folds plan-review round 2 ([codex] REJECT, [opus] APPROVE WITH NITS).
+**v2** (2026-12-22) folded plan-review round 1 ([codex] REJECT, [opus] REJECT).
 **v1** (2026-12-22) was the first draft.
 
 **Origin:** the author's rollout choice of 2026-12-17 ("pilot, then roll out"). The pilot is sav-001 (PR #199, live).
@@ -32,7 +33,9 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 
 1. **Command fences** (`tools/variants/markdown.py`, `spec.py`, `build.py`; design D3.1 v14): an entry may declare `command_fence: true`.
    - The parser places a `text` fence's content as one `Run`, with offsets from source lines `map[0]+1` to `map[1]-1`. The opening and closing delimiters must both start at column 0, and each content line must equal its source line. Otherwise the item FAILs.
-   - Eligibility is a separate step in the builder. Without the declaration, a statement with a fence FAILs. With it, the statement must hold exactly one fence, and every line must be `PUSH(…)` or `NAME = POP()`. So no program text can be bound before the author's D9.3 decision.
+   - Eligibility is a separate step in the builder. Without the declaration, a statement with a fence FAILs. With it, the statement must hold exactly one fence, and every line must match the command grammar in full: `PUSH\(([A-Z]|\d{1,2})( [-+*] ([A-Z]|\d{1,2}))?\)` or `[A-Z] = POP\(\)`. All six real fences do.
+   - **What a slot may be:** a whole numeral, or the single letter of a `PUSH(X)` whose letter no line assigns. A slot over an operator, an assigned name or a reference to one FAILs. The substituted fence is checked against the grammar again, and its operators, names and references must equal the authored ones. So no program text can be bound before the author's D9.3 decision.
+   - The parser's fence content ends with a line break, which the site strips before it highlights. The visible text leaves that last break out on both sides.
    - The source scan still refuses `$` and `<`, fences included. Any info string but `text` FAILs.
 2. **Tables:** the table tokens become supported, with slots in cells.
    - All cells of a row report the same source line, so each cell gets its own offsets: the row is split at `|`, each cell is trimmed, and it must equal its inline token's content.
@@ -44,24 +47,25 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
    - The title never has an exception, and the hint has only `choices`.
    - Registered use: `slots` for Unit 09 e-002, e-004 and u09t01 (their answer is always a pushed value); `slots` with `fixed` for Unit 12 e-026; `fixed` for e-024 and e-050; `choices` for e-008 and e-018. Phase C may add one only with a reason, and the gate reviews each.
 4. **Lexicon per unit** (`spec.py`, `acsl/variants/lexicon.yaml`): an optional `units:` map from a unit's folder name to extra `keywords` and `symbols`, used together with the book's list. An unknown unit FAILs.
-   - Unit 04 adds `*`, `/`, `-`, `↑`, `^`, `(` and `)`. Unit 09 adds the keywords `PUSH`, `POP` and `NIL`. Unit 12 adds none.
+   - Unit 04 adds `*`, `/`, `-`, `↑`, `^`, `(` and `)`. Unit 09 adds the keywords `PUSH`, `POP` and `NIL` and the symbols `-`, `*`, `+` and `=`. Unit 12 adds none.
    - The book-wide list stays as it is, so Units 01 and 05 build byte-identically.
 5. **Straddles are no longer counted** (`answer_model.py`; design D3.6 step 2, v14): `_straddles`, `_edge_crossings` and their use in check 2 are removed.
-   - Step 1 already proves that each shipped statement is the authored text plus values regenerated from the seed. The generator's author saw no answers. So a match across a slot edge is a coincidence, and it tells the reader nothing about another item. sav-001 made the same narrowing for generated answers.
+   - Step 1 already proves that each shipped statement is the authored text plus values regenerated from the seed and the reviewed `params`. So a match across a slot edge is a coincidence, and it tells the reader nothing about another item. sav-001 made the same narrowing for generated answers.
    - What still fails: any text added to a variant statement (equality), and any change in a field outside `variants` (the variant-free projection, and check 2's baselines).
    - Two narrower rules were considered and refused. Allowing only rows of operands leaves `- 5`. A redraw would tie one item's variants to every other item's answer.
-6. **Small answer spaces.** `_half_differ` needs at least half the variants to answer differently, and it never redraws. A family with few possible answers therefore draws its **target answer first**, from `weights` in `params`, and then a structure that has it. `check_params` requires the weights to name only reachable answers.
+6. **Small answer spaces.** `_half_differ` needs at least half the variants to answer differently, and it never redraws. A family with few possible answers therefore draws its **target answer first**, from `weights` in `params`, and then a structure that has it. `check_params` requires the weights to name only reachable answers. The active session tunes the weights in Phase C until the build passes. The build is deterministic, so it then always passes.
 
 ## Part 2: content
 
 1. **Snapshot** for the generator author (design D10): each registered item's id, title, statement and answer format; the sampler; the interface; and a page of **ACSL conventions** that the statements rely on without stating. The active session writes that page from the lessons' rules, without any worked answer:
-   - Unit 04: the Elementary limits (single digits, division by 1 or 2 only, powers of 1 or 2), precedence, left-to-right order at one level, right-to-left powers, and how a non-whole value is written;
+   - Unit 04: the Elementary limits (single digits, division by 1 or 2 only, powers of 1 or 2), precedence, left-to-right order at one level, that powers are never chained without brackets, and how a non-whole value is written;
    - Unit 09: a duplicate goes left; the root has depth 0; internal and external path length; heap insertion and removal; the tree deletion rule; NIL on an empty structure; a deleted letter appears once in its word; a one-letter name given a value by `= POP()` stands for that value;
    - Unit 12: when a cycle counts once or once per direction, what a simple path is, when a path may repeat vertices, that a vertex with no edges does not matter to traversability, and that spanning trees need a connected graph.
+   The snapshot also carries a **neutral specification**: each invariant's name and rule, and `weights` as a general parameter (answer → weight). It leaves out this plan, the chosen weights, the reachable answers, the two-answer notes and every remark that hints at an authored answer. The active session checks the snapshot for such hints before the dispatch, and sets the weights itself in Phase C.
 2. **Generators,** by one fresh Opus subagent that sees only the snapshot:
    - `acsl/variants/expressions.py`: `evaluate` (prefix and postfix) and `convert`, with exact rational arithmetic;
    - `acsl/variants/structures.py`: `bst`, `heap` and `commands`;
-   - `acsl/variants/graphs.py`: `paths`, `cycles`, `walks`, `degree`, `traversable`, `components`, `cheapest`, `spanning`, `acyclic` and `formula`, each with its named invariants from the tables below.
+   - `acsl/variants/graphs.py`: `paths`, `cycles`, `walks`, `degree`, `traversable`, `components`, `cheapest`, `spanning`, `acyclic` and `formula`, each with its named invariants from the snapshot's specification.
    - Each family has `sample`, `answer`, `check_params`, `boundaries` and named invariants. `boundaries` gives **at most three** fixtures per item, chosen at its edges.
 3. **`variants.yaml`** for the three units, by the active session. Every rule below is a **named invariant**, so it holds for the authored example, every drawn row and every kept boundary fixture.
 
@@ -74,17 +78,20 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
    | e-018 "Left to Right" | the right-to-left reading gives another value |
    | e-020 "Bigger Numbers" | at least one two-digit operand |
    | e-036 "A Non-Whole Answer" | the final answer is not whole, and terminates |
-   | items with letters | letters distinct; e-040 keeps `A`, which is in its title |
+   | items with letters | letters distinct, and never `I` or `O`, which read as 1 and 0; e-040 keeps `A`, which is in its title |
 
    **Unit 09**
 
    | Items | Invariants |
    |---|---|
-   | word items | words come from lists in `params`, written by the active session: real, familiar words, none worked in the lesson or used by another item. "The Library Tree" and "Castle Order" use words on their own theme |
-   | e-012 "Three of a Kind" | the word **and** the letter vary; the letter occurs exactly three times; the third copy's depth takes at least three values over the list |
+   | word items | words come from lists in `params`, written by the active session: real, familiar words. The lists share no word with each other, with any authored statement of the unit or with the lesson. The authored examples are exempt from this rule (e-022 and e-040 both use `ALGORITHM`). "The Library Tree" and "Castle Order" use words on their own theme |
+   | e-012 "Three of a Kind" | the word **and** the letter vary; the letter occurs exactly three times; at least half of the list has another depth than the authored word |
+   | e-010 | at least half of the list has another number of leaves than the authored word |
    | e-030 | `15` stays fixed (title) and is unique; all numbers distinct |
-   | e-036, e-040 | the deleted letter occurs exactly once, and its node has two children |
-   | e-028, e-038 | no choice between equal children. The lesson picks the left one, but ACSL leaves it open, so such draws are avoided |
+   | e-036 "Pull Out the R" | `R` stays fixed (title); every word holds exactly one `R`, and its node has two children |
+   | e-040 | the deleted letter varies, occurs exactly once, and its node has two children |
+   | e-028 | at least one insertion swaps, and the bottom row has at least two letters |
+   | e-038 | removing the root never chooses between equal children. The lesson picks the left one, but ACSL leaves it open, so such draws are avoided |
    | e-002, e-004, u09t01 | pushed values distinct; no pushed letter is a name that the commands use |
    | e-018, e-020 | no negative value is pushed; numbers stay below 100 |
 
@@ -93,19 +100,21 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
    | Items | Invariants |
    |---|---|
    | e-002, e-012, e-048 | one to eight answers in the list |
-   | e-006 "The Busiest Corner" | `C` is the only vertex of highest degree |
+   | e-006 "The Busiest Corner" | `C` is the only vertex of highest degree; target first: 4 or 5 |
+   | e-024 | target first: 0, 1 or 2 |
+   | u12t01 | target first: 0, 2, 4 or 6 |
    | e-008, e-018 | target first; e-008 weights `NO` above one half, e-018 weights `YES` above one half. Both answers appear among the shipped variants |
    | e-018 "Two Triangles" | exactly two triangles and no other cycle: apart, or sharing one corner with the sixth vertex alone |
    | e-016 | the two cycles the text names become slots, so they are always on the list. Only five other graphs fit, so `count` is 6 |
-   | e-026 | the cells vary freely off the diagonal, 6 to 9 edges in all, so 0, 1, 2 and 3 are all reachable; target first |
-   | e-030 | target first: 4 or 5 components (5 needs a cycle) |
-   | e-038 | `F` is reachable; `AB4` stays |
+   | e-026 | the cells vary freely off the diagonal, 6 to 9 edges in all; target first: 0 to 4 are reachable, and the weights leave out 4, which only six graphs give |
+   | e-030 | target first: 4, 5 or 6 (5 and 6 need a cycle) |
+   | e-038 | `F` is reachable; `AB4` stays; the cheapest path is not the one with the fewest edges, so the weights matter |
    | e-040 | at least two correct labels |
    | e-042 | the graph is connected |
    | e-050 | `AD` and `DA` are not among the drawn edges |
    | cited edges stay fixed | e-004 `AB`, `AC`, `BC`; e-014 `AB`, `BC`; e-022 `AB`, `AE`, `BE`; e-028 `AB`; e-044 `AA` |
 
-   **Two possible answers only.** e-004 (12 or 14) and e-022 (6 or 7) have seven edges on five vertices, which allows no other count. e-008, e-018 and e-030 also have two. They are guessable, but practice only, and the counting is the exercise. Target weights keep both answers present. The gate confirms each is worth having, or it becomes an exemption with that reason.
+   **Two possible answers only.** e-004 (12 or 14) and e-022 (6 or 7) have seven edges on five vertices, which allows no other count. e-006, e-008 and e-018 also have two. They are guessable, but practice only, and the counting is the exercise. Target weights keep both answers present. The gate confirms each is worth having, or it becomes an exemption with that reason.
    In e-040, the answers `A, B` and `A, C` are always refused, since the text and the hint show them. That is intended.
 4. **No statement, title, hint or answer is changed.** Every revision, check projection and PDF stays as it is.
 5. **Thin practice, accepted knowingly:** a conversion item keeps its operators, so its answer has the same operator pattern in every variant. Moving operators is a non-goal of design 018. The gate is asked to confirm that these variants are still worth having.
@@ -113,7 +122,7 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 ## Part 3: tests
 
 **pytest**
-- **Fences:** a slot in a command; two equal lines told apart by `at`; each of these FAILs: an undeclared fence, a second fence, a program line in a declared fence, an indented fence whose content line is not indented, an unclosed fence, another info string, a `<`, a value that closes the fence.
+- **Fences:** a slot in a command; two equal lines told apart by `at`; each of these FAILs: an undeclared fence, a second fence, a program line in a declared fence, an indented fence whose content line is not indented, an unclosed fence, another info string, a `<`, a value that closes the fence, `PUSH(f(3))`, a slot over an operator, over an assigned name and over a reference to one.
 - **Tables:** e-026's matrix with cells bound and the rule text's `1` in `keep`; empty and padded cells; a header cell; each of these FAILs: a short row, a long row, `\|`, a value with `|`.
 - **Parity:** each new construct's visible text equals the site's, **line breaks and cell order included**, through direct fixtures.
 - **`answer_in_prompt`:** a match in a matrix cell and one in "is 1 when", each allowed only by its own key; refused across a slot edge, in the title and in the hint; `Expected: YES` outside the span refused; a span that is not found FAILs; `choices` with another key FAILs.
@@ -121,11 +130,13 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 - **Straddles:** `9 - 5` beside a hidden `-5`, and `A + B` across a slot edge, both pass. The same hidden text appended to a variant statement, or planted in another item's hint, FAILs. sav-001's straddle fixtures are rewritten to this rule.
 - **Answer spread:** for every item with `weights`, each weighted answer appears among the shipped variants; the reachable answers are listed by exhaustive search where the space allows it.
 - **Invariants:** each one in the tables has a value it refuses.
+- **Word lists:** no shared, authored or lesson word, but for the authored `ALGORITHM` pair.
+- **Snapshot:** a scan of it finds no `solutions` text, no `weights` value and no canonical answer beyond what the statements and hints themselves hold.
 - **Unchanged pilot:** the variants of Units 01 and 05 are byte-identical to `main`'s.
 - **Real units:** all three build with `complete: true`, and the unmodified ACSL bundle passes the audit.
 - **Generators against brute force:** for each family, a second method written in the tests by the tooling subagent, not by the generator author, agrees on at least 200 seeded draws.
 
-**vitest:** `answer-variants-dist.ts` learns the renderer's table wrapper, cells and highlighted code, and keeps line breaks. The test that expects a fence to throw changes to a construct that is still unsupported. sav-001's dist checks then cover the new items, with updated counts.
+**vitest:** `answer-variants-dist.ts` learns the renderer's table wrapper, cells and highlighted code, and keeps line breaks. The dist comparison stops collapsing whitespace for fences and tables, and a mutation that turns a command's line break into a space must FAIL. The test that expects a fence to throw changes to a construct that is still unsupported. sav-001's dist checks then cover the new items, with updated counts.
 
 **Playwright:** in `answer-variants.spec.ts`, one item with a fence (Unit 09 e-018), one with a table (Unit 12 e-026) and one with `choices` (Unit 12 e-008): switch, a wrong answer, a right answer, Back. Axe in light and dark, and no horizontal page scroll at 390 px. Existing specs that use a short answer of these units as their "no variants" example move to another unit.
 
@@ -154,6 +165,20 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 ## Dispatch record
 
 ## Plan Review
+
+### Round 2 (aff6d0c9)
+
+- [codex] gpt-6.3-astra: **REJECT** (2 Must Fix, 2 Should Fix, 2 Nit). It confirms the straddle removal, the guard exceptions, the exemption and the offsets. Folded in v3:
+  1. `[FIXED]` Two authored items share `ALGORITHM`, so "no reused word" fails on them → the authored examples are exempt; the drawn lists stay disjoint.
+  2. `[FIXED]` `PUSH(…)` left operators and references open → an exact grammar, what a slot may be, a second check after substitution, and the lexicon.
+  3. `[FIXED]` e-026 can give 4, e-030 can give 6, and e-006 has two answers → corrected and weighted.
+  4. `[FIXED]` The dist test collapses whitespace → compared with line breaks, with a mutation; the fence's last line break defined.
+  5. `[FIXED]` The powers convention; the design's words on table maps.
+- [opus] Opus 5.6: **APPROVE WITH NITS** (5 Should Fix, 4 Nit). It found no leak that the straddle removal lets through, and accepts the conversion items and the two-answer items as worth having. Folded in v3:
+  1. `[FIXED]` e-006, u12t01 and e-024 need weights too.
+  2. `[FIXED]` The generator author needs the invariants, but this plan's tables hint at answers → a neutral specification in the snapshot, checked for hints.
+  3. `[FIXED]` e-036 keeps `R`; the command grammar; e-028 has no choice between children, so it gets an invariant that can refuse.
+  4. `[FIXED]` The wording on who saw answers; e-010 and e-012 word lists; no `I` or `O`; e-038's fewest-edges path.
 
 ### Round 1 (ff187994)
 
