@@ -1,6 +1,7 @@
 # Plan sav-001 — Short-answer variants: the mechanism, and ACSL Units 01 and 05
 
-**v1** (2026-12-22) is the first draft.
+**v2** (2026-12-22) folds plan-review round 1 ([codex] REJECT, [opus] REJECT).
+**v1** (2026-12-22) was the first draft.
 
 **Origin:** the author, 2026-12-15 ("short-answer variants"), with the choices of 2026-12-17: generators, and a pilot before the rollout.
 **Design:** design 018 v13.2 (approved; this plan's branch carries it).
@@ -31,45 +32,55 @@ The design covers every ACSL unit. This plan builds what the pilot's 37 items us
 |---|---|
 | `program.output`, the exported `**Input**` selector and Input-fence slots | Unit 00 |
 | Slots in table cells; `answer_in_prompt: fixed` and `choices` with `choice_spans` | Unit 12 |
-| Visible text of math, fences, images, containers, comments, escapes and entities (the site's custom Markdown rules) | the first unit whose statement has one |
+| **Registering** a statement that holds math, fences, images, containers, comments, escapes or entities, with the parity fixtures of the site's custom Markdown rules | the first unit whose statement has one |
 | Aliases in the grader-equivalent matcher beyond the shared fixtures | Unit 04 |
 
+This table limits which statements can be **registered**. It does not limit the leak audit, which reads every field of the book (Part 2.4).
 Aliases, `exact` and `lines` **are** implemented and tested in the matcher here, because the cross-item audit runs over the whole book, and Unit 04 already ships an alias.
 
 ## Part 1: `tools/variants/` (Python core)
 
 1. **Dependency:** `markdown-it-py`, pinned exactly in `pyproject.toml` and `uv.lock`.
 2. **`draw.py`:** the sampler. `Draw(seed)` over `random.Random(int)`, using `getrandbits` only: `below(n)` by rejection, `pick(seq)`, `bits(k)`. Golden vectors in the tests.
-3. **`spec.py`:** loads and validates `variants.yaml` (D2): `complete`, and per item either `exempt` with a reason, or `generator`, `params`, `bind` (`text`, `as`, `at`, `keep`, `pattern`), `example`, `invariants`, `answer_pattern`, optional `count` (4..10, default 10) and `answer_in_prompt: slots` with a reason. Unknown keys, unknown item ids and unlisted short answers of a `complete` unit FAIL. A `pattern` with `.`, a whitespace class or unbounded repetition FAILs.
+3. **`spec.py`:** loads and validates `variants.yaml` (D2): `complete`, and per item either `exempt` with a reason, or `generator`, `params`, `bind` (`text`, `as`, `at`, `keep`, `pattern`), `example`, `invariants`, `answer_pattern`, optional `count` (4..10, default 10) and `answer_in_prompt: slots` with a reason. Unknown keys, unknown item ids and unlisted short answers of a `complete` unit FAIL. A `pattern` with `.`, a whitespace class, a negated class or unbounded repetition FAILs.
 4. **`markdown.py`:** the visible text and slot placement (D3.1).
    - Parses `statement_md` with the site's options (`html: false`, tables and strikethrough as the site has them).
    - **Supported tokens only:** paragraph, bullet and ordered list, `text`, `softbreak`, `hardbreak`, `em`, `strong`, `code_inline`. Any other token type, a backslash escape or an entity FAILs with the item and the construct.
    - **Offsets:** each inline block's content lines are located in their source lines (a content line is a suffix of its source line, after the indent or list marker). Child tokens are then located in order. The text between two tokens must consist only of the delimiters of the tokens it separates, or the item FAILs. For the supported tokens this gives the same result as the design's segment lists, and every step is checked.
    - **Independent check of the placement:** after substitution the variant is parsed again. Its token sequence must equal variant 1's with exactly the slot runs replaced (D3.1). A wrong offset cannot pass this.
    - Returns the visible text and each character's provenance (slot name, or fixed).
+   - **`audit_text(md)` is a second, tolerant function, for the audit only.** It returns the text a reader sees in any Markdown of the book, and never fails or skips: headings, lists, tables cell by cell, fences and inline code verbatim, container labels, math as its TeX source, image alt text, with comments and raw `{=latex}` dropped. An unknown token contributes its content. The audit applies it alike to the bundle and to the baseline, so it needs no exact parity with the site.
 5. **`match.py`:** the grader-equivalent matcher (D3.1): every `WORD`-aligned span, any length, base subscripts split from their digits, and in `exact` and `lines` modes every position inside a whitespace run. Each span is normalised on its own with `tools/export/normalise.py`.
+   - For a format in `collapse` mode without aliases (all 37 pilot items), normalisation cannot change the token count, so only spans of the answer's own token count are compared. This is exact, and it keeps the book-wide audit fast. The exhaustive search serves alias, `exact` and `lines` formats. A test asserts that both searches agree on collapse formats.
 6. **`confine.py`** and its child entry point: runs a generator family in a subprocess, in a temporary directory holding only `acsl/variants/*.py`, the sampler and a JSON request, with `sandbox_env()`, a 20 s timeout and the audit hook with the design's exact event list (D10). The request carries the item's `params`, `example`, `statement_md` and the seeds. It never carries an answer. The reply is JSON.
 7. **`build.py`:** the generation loop (D3.1–D3.4), returning for each item its variants `2…K` (values, statement, answer), or findings.
    - Checks before drawing: `check_params`, the binding keys, protected operator spans, the title check, the invariants on `example`, and `answer(example)` equal to the authored canonical text exactly.
    - A draw is retried when it is a duplicate, violates an invariant, has no unique answer or shows its own answer. After 1000 attempts the build FAILs.
    - A value outside its `pattern`, or an answer outside `answer_pattern`, FAILs at once.
-   - At least half the answers must differ from variant 1's.
+   - No drawn slot value may contain a lexicon entry (keywords as `WORD` tokens, symbols and subscripts by character). This is checked on the values, besides the protected source spans.
+   - The K variants must be distinct as **rendered** statements, and at least half the answers must differ from variant 1's.
+   - `boundaries(params)`: per item, a fixture that violates an invariant or has no unique answer is dropped. An item left with none FAILs.
+   - The result records the sequence of rejected attempts and their reasons, so a test can require the export and the audit to reject identically.
    - The seed is as D3.3 states. The parent computes it, so the child cannot choose it.
 8. **`check.py`:** `variants-check` in `tools/checks.py` and `tools/cli.py`.
    - Runs the build for every opted-in unit, then the static independence scans of D10: generator imports and path literals; and solution notebooks and `assets/verify/**` for imports of `acsl/variants`, and for absolute or escaping paths.
    - `--list --prompts` and `--list --answers` write to the gitignored `build/variants/`. The prompts file lists each item's drawn variants and boundary fixtures under opaque row numbers, with no answers.
-   - A `variants.yaml` in a book without `answer_variants` FAILs.
+   - A `variants.yaml`, or a `variants/` generator package, in a book without `answer_variants` FAILs. This presence check is **registry-wide**: it runs once in the registry step of `scripts/ci-local.sh` (step 1), over every book of `books.yaml` whatever its content model or flags. The per-book loop skips aio books and unflagged checks, so it could not see one.
 9. **`books.yaml`:** `answer_variants: true` on `acsl`, and its line in the header comment and in `tools/books.py`. `scripts/ci-local.sh` runs `variants-check` beside `cases-check` for a flagged book.
+10. **Caching:** `tools/export/check.py`'s `cache_key` gains `uv.lock` and `CACHE_VERSION` is bumped, so a `markdown-it-py` update never reuses stale findings.
 
 ## Part 2: export and audit
 
 1. **Schema 3.3.0:** an item's optional `variants`: 3 to 9 rows of exactly `{n, statement_md, hash}`, allowed only when `check.kind` is `answer` and `kind` is `unit` or `try-it`.
 2. **Export:** `export_book` attaches `variants` after `export_item`, from `build.py`. A finding is an `ExportError`. `hash = answers.format_hash(f"{key}#v{n}", answer, format)`.
-3. **Hidden sources:** `tools/publish.py`'s `is_hidden_solution_file` also refuses `variants.yaml` and any path with a `variants` directory part. The generator sources join the audit's hidden code corpus.
+3. **Hidden sources:** `tools/publish.py`'s `is_hidden_solution_file` also refuses `variants.yaml` and any path with a `variants` directory part **below the book root**. An absolute path is made relative to its book first, so a checkout under a directory named `variants` hides nothing. The generator sources join the audit's hidden code corpus.
 4. **Audit (`answer_model.py`), as D3.6:**
    - **Equality:** variant statements become the tie "variant statements" in `TIES`, `tie_of` and `REPEATS`. The audit regenerates every variant itself, and requires each shipped `statement_md` to equal its own reconstruction.
-   - **Counting:** each slot value, and each window that straddles a slot edge, is added as a counted string with a variant-scoped `where`. Check 6 leaves tied statements out of its shipped text.
-   - **Generated answers** are matched with `match.py` in the rendered visible text of every other counted field, against an authored baseline matched the same way. A single short token (`PUBLIC_WORD`) is public vocabulary here, as check 7 already rules for case outputs: a generated `17` proves nothing about a `17` elsewhere.
+   - **Counting (D3.6 step 2):** once equality holds, a variant statement adds no counted text of its own.
+     - A hidden text wholly inside a slot value is allowed in that slot. An operand `01101` that is another item's authored answer is legal.
+     - A hidden text that straddles a slot edge is counted, unless the same span with the example's value occurs in the authored statement.
+     - Check 6 leaves tied statements out of its shipped text.
+   - **Generated answers:** each is matched with `match.py` in `audit_text` of every other counted field and copied file. Its count may not exceed its count in the authored baseline, matched the same way. **No short-token exemption applies:** check 7 needs `PUBLIC_WORD` because it has no baseline count, and this check has one. A false positive found in Phase B is listed in this plan and settled there, never by a blanket exemption.
    - **Hashes:** check 4 recomputes every variant row's hash.
    - **Inventory:** the shipped rows are exactly the registered items' `2…K`.
 5. **Verifier view (D10):** for a book with `answer_variants`, `exec_solutions_findings` runs from a temporary copy of the working tree (`git ls-files -z --cached --others --exclude-standard`, minus deleted paths, `**/variants/**` and `variants.yaml`), through `execute_notebooks`' existing `root`.
@@ -97,6 +108,7 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
    - `bits.py` families: `evaluate` (a parser and evaluator for the statement's own expression, with its operators fixed) and `solve` (all x, by exhaustive search, as a list, a pattern or a count).
    - Each family has `sample`, `answer`, `check_params`, `boundaries` and its named invariants.
 2. **`variants.yaml`** for both units, `complete: true`, by the active session. Each item names a domain invariant, and a teaching-point invariant where its title states one: "Different Lengths", "Round and Round", "Lost Off the Edge", "One Pattern".
+   - **Every variant's answer fits the item's shipped hint.** e-008, e-014 and e-016 say "a number", because their authored answers start with 1; the other bit-string items say to keep the 0s on the left. So these three take the invariant `leading_one_answer` and an `answer_pattern` that starts with `1`. Changing the hint instead would change the item's revision, and so its saved progress.
    - Domain bounds follow what the lesson before the item teaches: no negative difference; e-074 and e-076 keep their digit counts; `solve` items have at least one solution, and at most as many as fit the answer format comfortably (8).
 3. **One statement reworded** (D1): Unit 01 e-054, "The colour `#1E90FF` is a bright sky blue." becomes "A web page uses the colour `#1E90FF`." The description would be false for other values. Its answer, check and revision do not change. The released PDFs keep the old sentence until the next PDF release.
 
@@ -111,17 +123,20 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
 - confinement: a generator that opens a repository file through a path assembled at run time, lists a directory, starts a process, or imports a verifier; and an ordinary generator passes;
 - independence scans in both directions; the operator literal `"/"` passes;
 - the verifier view: generators absent, an uncommitted notebook edit present, a new unignored verifier file present, a deleted file skipped;
-- the audit: a poisoned statement, a generated answer planted in another item's hint (plain, as Unit 04's alias, and split by Markdown), an allowed repeat of fixed text ("in base 10"), an operand equal to another item's authored answer, a wrong and a swapped hash, a missing and an extra row, a shipped generator or `variants.yaml`;
-- the flag gate, and `complete` coverage;
+- the audit: a poisoned statement; a generated answer planted in another item's hint (a **five-bit** answer, one in Unit 04's alias spelling, and one split by Markdown), in a lesson table and in a lesson fence; `audit_text` returning text for every counted field of the exported book; a hidden text straddling a slot edge, allowed and refused; an allowed repeat of fixed text ("in base 10"), an operand equal to another item's authored answer, a wrong and a swapped hash, a missing and an extra row, a shipped generator or `variants.yaml`;
+- a slot value holding a lexicon entry, a negated or unbounded `pattern`, boundary fixtures dropped by an invariant, an item left with none, two variants equal once rendered;
+- the export and the audit reject the same attempts in the same order (a fixture whose first draw renders as its own answer);
+- the flag gate through the registry step, for an unflagged py4kids book and for an aio book; and `complete` coverage;
 - determinism: two ACSL exports in fresh processes under `PYTHONHASHSEED` 0 and 1 are byte-identical.
 
 **vitest:** the salted hash on shared Python vectors; the envelope's exact keys; `version` changes for a renderer-only and a format-only change; variant 1 rendered by the same path equals the page's statement; the store with a changed version; and, on the built `dist`:
-- each variant's HTML has the visible text the export computed (a vector file written by `variants-check`), and equals the rendering of its bundle statement;
+- each variant's HTML has the visible text the export computed (a vector file written by the export beside `site/content`; a missing or stale file FAILs the test, never skips it), and equals the rendering of its bundle statement;
 - the delivered rows, format and version equal those recomputed from the bundle;
 - the authored inventory, the pages' versions, the delivered files and the offline-manifest entries are equal sets;
+- each of those comparisons against an independent expected projection FAILs on a mutated copy: a swapped hash, a dropped alias, a stale extra file, a page naming another version;
 - the poisoned-bundle leak test plants a generator, a `variants.yaml` and sentinel answers.
 
-**Playwright** (`site/e2e/answer-variants.spec.ts`): every item of design 018 §3's list that applies to the pilot, on e-012, e-052, e-054 and the reading view's u01t01, with the locked odd exercise e-040 for the zero answer requests. Controls are absent on a checkpoint question and on a short answer of another unit. The also-check rule is tested on a page with an injected list, since no pilot item has one. Axe runs in light and dark, and one downloaded book works offline.
+**Playwright** (`site/e2e/answer-variants.spec.ts`): every item of design 018 §3's list that applies to the pilot, on e-012, e-052, e-054 and the reading view's u01t01, with the locked odd exercise e-040 for the zero answer requests. Controls are absent on a checkpoint question and on a short answer of another unit. The also-check rule is tested on a page with an injected list, since no pilot item has one. Axe runs in light and dark. The offline test (download ACSL, disconnect, reload, use a variant) goes in `site/e2e-pwa/`, whose configuration runs the service worker; the main suite blocks it.
 
 ## Phases
 
@@ -150,6 +165,23 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
 ## Dispatch record
 
 ## Plan Review
+
+### Round 1 (e4017d32)
+
+- [codex] gpt-6.3-astra: **REJECT** (3 Must Fix, 2 Should Fix). The Survey, the generator families' coverage, the integration points and the isolation of scored progress are confirmed. Folded in v2:
+  1. `[FIXED]` `PUBLIC_WORD` exempted most generated answers from the leak audit → removed; the baseline count decides; a five-bit planted-hint fixture (Part 2.4, Part 5).
+  2. `[FIXED]` The audit needs every Markdown construct of the book → a separate tolerant `audit_text`, applied alike to bundle and baseline; the strict parser only registers statements (Parts 1.4, 2.4).
+  3. `[FIXED]` CI never looked for `variants.yaml` in unflagged or aio books → a registry-wide presence check in step 1 (Part 1.8).
+  4. `[FIXED]` Missing checks → lexicon entries in drawn values, narrow patterns, boundary filtering, distinct rendered statements, slot-edge fixtures, identical rejection sequences (Parts 1.3, 1.7, 5).
+  5. `[FIXED]` The offline test sat where workers are blocked → `site/e2e-pwa/`; delivered-file mutations named (Part 5).
+- [opus] Opus 5.6: **REJECT** (1 Must Fix, 3 Should Fix, 3 Nit). It prototyped the offset method: correct on all 37 statements. The verifier view and the practice boundary are confirmed. Folded in v2:
+  1. `[FIXED]` The audit could not be built from the strict module, and every-length spans cost about 35 million comparisons → as codex 2, with equal-length spans for collapse formats without aliases (Part 1.5).
+  2. `[FIXED]` Counting slot values would fail valid operands → allowed inside their slot; only straddles count (Part 2.4).
+  3. `[FIXED]` `PUBLIC_WORD` → as codex 1.
+  4. `[FIXED]` Three "a number" hints mislead for answers starting with 0 → `leading_one_answer` on e-008, e-014 and e-016 (Part 4.2).
+  5. `[FIXED]` The site-check cache ignored `uv.lock` (Part 1.10).
+  6. `[FIXED]` A checkout under a `variants` directory → matched below the book root (Part 2.3).
+  7. `[FIXED]` A missing vector file FAILs the site test (Part 5).
 
 ## Content Review
 
