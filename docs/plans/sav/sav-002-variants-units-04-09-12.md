@@ -50,6 +50,7 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
    - `choices` also takes `choice_spans`: the option-list spans, by `text` and `at`, in the statement and in the hint. A match wholly inside a span is ignored. The same token anywhere else is refused.
    - The title never has an exception, and the hint has only `choices`.
    - Registered use: `slots` for Unit 09 e-002, e-004 and u09t01 (their answer is always a pushed value); `slots` with `fixed` for Unit 12 e-026; `fixed` for e-024 and e-050; `choices` for e-008 and e-018. Phase C may add one only with a reason, and the gate reviews each.
+   - Added in Phase C, each `fixed` for a small number in the statement's own text: Unit 09 e-020 (`PUSH(X * 2)`) and e-030 ("the root at position 1"); Unit 12 e-028 (length 2), e-038 (`AB4` with weight 4) and e-044 (lengths 2, 3 and 4). [opus] found each justified.
 4. **Lexicon per unit** (`spec.py`, `acsl/variants/lexicon.yaml`): an optional `units:` map from a unit's folder name to extra `keywords` and `symbols`, used together with the book's list. An unknown unit FAILs.
    - Unit 04 adds `*`, `/`, `-`, `↑`, `^`, `(` and `)`. Unit 09 adds the keywords `PUSH`, `POP` and `NIL` and the symbols `-`, `*`, `+` and `=`. Unit 12 adds none.
    - The book-wide list stays as it is, so Units 01 and 05 build byte-identically.
@@ -123,7 +124,8 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
    **Two possible answers only.** e-004 (12 or 14) and e-022 (6 or 7) have seven edges on five vertices, which allows no other count. e-006, e-008 and e-018 also have two. They are guessable, but practice only, and the counting is the exercise. Target weights keep both answers present. The gate confirms each is worth having, or it becomes an exemption with that reason.
    In e-040, the answers `A, B` and `A, C` are always refused, since the text and the hint show them. That is intended.
 4. **No statement, title, hint or answer is changed.** Every revision, check projection and PDF stays as it is.
-5. **Thin practice, accepted knowingly:** a conversion item keeps its operators, so its answer has the same operator pattern in every variant. Moving operators is a non-goal of design 018. The gate is asked to confirm that these variants are still worth having.
+5. **Fixed places, accepted knowingly:** in Unit 09 e-002, e-004 and u09t01 the answer is always the value pushed at the same place, since the order of the commands never varies. A student who has traced one version can see that. The items stay, because the trace is the exercise and nothing is scored.
+6. **Thin practice, accepted knowingly:** a conversion item keeps its operators, so its answer has the same operator pattern in every variant. Moving operators is a non-goal of design 018. The gate is asked to confirm that these variants are still worth having.
 
 ## Part 3: tests
 
@@ -254,7 +256,24 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 
 ## Content Review
 
-### Blind solve (dc67dfe1)
+### Round 1 (0c3c7000)
+
+- [codex] gpt-6.1-terra, six scoped sessions with the material pasted in: Unit 04, Unit 09 and the tooling **APPROVE WITH NITS**; Unit 12, the site tests and the generators **REJECT**.
+  1. `[OPEN]` Unit 12 e-042 ships only 8 and 11 → `weights` over 8, 9, 11 and 12.
+  2. `[OPEN]` Unit 12 e-044's answers are all odd → even targets too.
+  3. `[OPEN]` The browser test compares only commands, cells or edges → the whole displayed statement.
+  4. `[OPEN]` The axe test does not make sure of a wrong answer → derived and asserted.
+  5. `[OPEN]` Generators: seven Must Fix and four Should Fix on inputs that no registered item has (a fixed loop, a fixed matrix cell, `^` in a template, one assigned letter, invalid word lists) → corrected or refused by `check_params`.
+  6. `[FIXED]` Fixed answer places in three command items → accepted in Part 2.5.
+  7. `[WONTFIX]` A pinned copy of Units 01 and 05: Phase A compared every field with main's (one sha256), and Phase E compares the bundle with the deployed one. A pin would block every later improvement of those units.
+- [opus] Opus 5.6: **APPROVE WITH NITS** (5 Should Fix, 7 Nit). Its own solver matches all 238 rows it ran. It judges the two-answer items, the conversions, the exemption and the word lists worth keeping or right.
+  1. `[OPEN]` Three versions of Unit 12 e-010 are printed in the lesson's table → `not_taught`.
+  2. `[OPEN]` e-042, as above; e-020 answers 3 in six of nine → `weights`.
+  3. `[OPEN]` No test sees a repetitive item without weights → a spread test over all 60 items, with the accepted two-answer items named.
+  4. `[FIXED]` Five `fixed` exceptions were not in the plan → listed in Part 1.3.
+  5. `[OPEN]` Nits: `distinct_pushed` in Unit 09 e-020; no negative values in the Elementary conversions; the word `PLAYGROUND`; exponents and divisors of 2 as fixed text; a table that opens a statement with an empty header cell.
+
+### Blind solve (dc67dfe1; the changed items again at 0c3c7000)
 
 - Each reviewer solved a different two drawn variants of every item, and all 120 boundary fixtures, from a folder that held only the questions, their answer formats and the conventions page. The answers were recorded before the listing with answers was written.
 - [opus] Opus 5.6: 240 of 240 rows match. [codex] gpt-6.1-terra: 240 of 240 rows match. Neither found a false question or one with two correct answers.
@@ -262,6 +281,7 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
   1. `[FIXED]` Unit 04 e-010 and e-016 mostly drew the power 1 → always squares of 2 to 9.
   2. `[FIXED]` Unit 04 e-044 could square zero → the letters' ranges keep the base at 1 or more.
   3. `[FIXED]` Unit 12 e-044 drew a graph whose start leads nowhere → target answers 3, 5, 7, 9 and 11.
+  - The four changed items were solved blind again, all 44 rows by each reviewer: 44 of 44 match, twice.
   4. `[WONTFIX]` Easy or repeated boundary fixtures: they test the edges of each generator and never ship.
   5. `[WONTFIX]` "A Queue of Sums" has no addition: an authored title, outside this plan.
 
