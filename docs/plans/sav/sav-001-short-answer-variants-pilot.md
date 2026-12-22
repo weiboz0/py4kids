@@ -1,6 +1,7 @@
 # Plan sav-001 — Short-answer variants: the mechanism, and ACSL Units 01 and 05
 
-**v3** (2026-12-22) folds plan-review round 2 ([codex] REJECT, [opus] APPROVE WITH NITS).
+**v4** (2026-12-22) folds plan-review round 3 ([codex] REJECT, [opus] APPROVE WITH NITS): exact equality with a variant-free projection replaces text matching in the leak audit.
+**v3** (2026-12-22) folded plan-review round 2 ([codex] REJECT, [opus] APPROVE WITH NITS).
 **v2** (2026-12-22) folded plan-review round 1 ([codex] REJECT, [opus] REJECT).
 **v1** (2026-12-22) was the first draft.
 
@@ -34,10 +35,9 @@ The design covers every ACSL unit. This plan builds what the pilot's 37 items us
 | `program.output`, the exported `**Input**` selector and Input-fence slots | Unit 00 |
 | Slots in table cells; `answer_in_prompt: fixed` and `choices` with `choice_spans` | Unit 12 |
 | **Registering** a statement that holds math, fences, images, containers, comments, escapes or entities, with the parity fixtures of the site's custom Markdown rules | the first unit whose statement has one |
-| Aliases in the grader-equivalent matcher beyond the shared fixtures | Unit 04 |
 
-This table limits which statements can be **registered**. It does not limit the leak audit, which reads every field of the book (Part 2.4).
-Aliases, `exact` and `lines` **are** implemented and tested in the matcher here, because the cross-item audit runs over the whole book, and Unit 04 already ships an alias.
+This table limits which statements can be **registered**. It does not limit the leak audit, which covers every field of the book (Part 2.4).
+Aliases, `exact` and `lines` **are** implemented and tested in the matcher here, so later units inherit a complete own-answer guard.
 
 ## Part 1: `tools/variants/` (Python core)
 
@@ -50,9 +50,8 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
    - **Offsets:** each inline block's content lines are located in their source lines (a content line is a suffix of its source line, after the indent or list marker). Child tokens are then located in order. The text between two tokens must consist only of the delimiters of the tokens it separates, or the item FAILs. For the supported tokens this gives the same result as the design's segment lists, and every step is checked.
    - **Independent check of the placement:** after substitution the variant is parsed again. Its token sequence must equal variant 1's with exactly the slot runs replaced (D3.1). A wrong offset cannot pass this.
    - Returns the visible text and each character's provenance (slot name, or fixed).
-   - **`audit_text(md)` is a second, tolerant function, for the audit only.** It returns the text a reader sees in any Markdown of the book, and never fails or skips: headings, lists, tables cell by cell, fences and inline code verbatim, container labels, math as its TeX source, image alt text, with comments and raw `{=latex}` dropped. An unknown token contributes its content. The audit applies it alike to the bundle and to the baseline, so it needs no exact parity with the site.
 5. **`match.py`:** the grader-equivalent matcher (D3.1): every `WORD`-aligned span, any length, base subscripts split from their digits, and in `exact` and `lines` modes every position inside a whitespace run. Each span is normalised on its own with `tools/export/normalise.py`.
-   - For a format in `collapse` mode without aliases (all 37 pilot items), normalisation cannot change the token count, so only spans of the answer's own token count are compared. This is exact, and it keeps the book-wide audit fast. The exhaustive search serves alias, `exact` and `lines` formats. A test asserts that both searches agree on collapse formats.
+   - It serves the own-answer guard on one item's short texts, so the exhaustive search is cheap.
 6. **`confine.py`** and its child entry point: runs a generator family in a subprocess, in a temporary directory holding only `acsl/variants/*.py`, the sampler and a JSON request, with `sandbox_env()`, a 20 s timeout and the audit hook with the design's exact event list (D10). The request carries the item's `params`, `example`, `statement_md` and the seeds. It never carries an answer. The reply is JSON.
 7. **`build.py`:** the generation loop (D3.1–D3.4), returning for each item its variants `2…K` (values, statement, answer), or findings.
    - Checks before drawing: `check_params`, the binding keys, protected operator spans, the title check, the invariants on `example`, and `answer(example)` equal to the authored canonical text exactly.
@@ -81,11 +80,12 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
      - A hidden text wholly inside a slot value is allowed in that slot. An operand `01101` that is another item's authored answer is legal.
      - A hidden text that straddles a slot edge is counted, unless **that hidden text itself** occurs across the same slot edge in the authored statement.
      - Check 6 leaves tied statements out of its shipped text.
-   - **Generated answers: a per-field comparison, not a book-wide count.** The audit rebuilds the variant-free projection from the repository in process (`export_book`'s own item, lesson and back-matter steps, with the probe off, before variants are attached). For every counted field, by its pointer, and every copied file, a generated answer may not occur more often in the shipped field than in the same field of the projection. A field the projection lacks allows none.
-     - The aggregate baseline of check 2 is not used here. It reads whole notebook cells, so a stripped `## Exercise 8` heading leaves an unused `8` that a leaked answer could spend. A per-field comparison has no such slack.
-     - **Each field is read as the page shows it.** Fields the site renders as Markdown go through `audit_text`. Fields it shows literally are matched as raw text: hints, starters, code, outputs, sample inputs and copied files. The two lists are one table in the module, a counted field in neither FAILs, and a vitest case holds the table to the fields `entry.ts` passes to its renderer.
-     - No short-token exemption applies.
-     - A false positive found in Phase C, when the generated answers first exist, is listed in this plan and settled there, never by a blanket exemption.
+   - **Generated answers: exact equality with a variant-free projection.** The audit rebuilds the bundle from the repository in process with variants switched off, through `export_book`'s own steps, so no generated answer exists anywhere in it. It does not run the probe again: each lesson cell's probe result (status, prelude, files) is taken from the shipped bundle and passed in, because prediction cards and file lists are built from those results.
+     - Every field of the shipped bundle, by its pointer, and every copied file must be **identical** to the projection's. The only exceptions are the items' `variants` (held by equality with their reconstruction, above) and the release stamps. A pointer present on one side only FAILs.
+     - The passed-in probe results are held by the existing ties: statuses are enums, preludes are keys, files are tracked paths.
+     - The projection takes about 90 s for ACSL with its other checks, so one projection is built per audit run, cached per test session, and never rebuilt per test.
+     - This implies design 018 D3.6 step 2 and is stronger. Identical text contains a generated answer exactly as often as the authored text does, under **any** spelling, alias, Markdown mode or literal display. So the audit needs no matcher, no table of rendered fields, no short-token rule and no baseline count for generated answers, and it cannot raise a false positive.
+     - Checks 1, 2 and 6 keep their own baselines for the authored hidden material.
    - **Hashes:** check 4 recomputes every variant row's hash.
    - **Inventory:** the shipped rows are exactly the registered items' `2…K`.
 5. **Verifier view (D10):** for a book with `answer_variants`, `exec_solutions_findings` runs from a temporary copy of the working tree (`git ls-files -z --cached --others --exclude-standard`, minus deleted paths, `**/variants/**` and `variants.yaml`), through `execute_notebooks`' existing `root`.
@@ -112,6 +112,7 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
    - `base.py` families: `to_decimal`, `convert` (between bases 2, 8, 16, and base 10 to base 7), `add`, `subtract`, `times_digit`, `largest`, `colour_channel`, `colour_inverse`, `count_ones`, `fraction_to_decimal`, `fraction_to_binary`, `mystery_base`.
    - `bits.py` families: `evaluate` (a parser and evaluator for the statement's own expression, with its operators fixed) and `solve` (all x, by exhaustive search, as a list, a pattern or a count).
    - Each family has `sample`, `answer`, `check_params`, `boundaries` and its named invariants.
+   - The pilot lexicon lists the bit-string keywords and symbols, the base subscripts, and Unit 01's `+`, `×` and `−` (U+2212). It leaves out ASCII `-`, `/` and `.`, which are parts of the pilot's numerals (`-11`, `11/16`, `0.34`). Unit 04 uses `-` and `/` as operators, so its plan scopes them per unit.
 2. **`variants.yaml`** for both units, `complete: true`, by the active session. Each item names a domain invariant, and a teaching-point invariant where its title states one: "Different Lengths", "Round and Round", "Lost Off the Edge", "One Pattern".
    - **Every variant's answer fits the item's shipped hint.** e-008, e-014 and e-016 say "a number", because their authored answers start with 1; the other bit-string items say to keep the 0s on the left. So these three take the invariant `leading_one_answer` and an `answer_pattern` that starts with `1`. Changing the hint instead would change the item's revision, and so its saved progress.
    - **Slots take whole numerals as a reader sees them:** a shift amount with its hyphen (`-11` of `LCIRC-11`), a fraction as one slot (`11/16`), a point numeral as one slot (`0.34`). Otherwise short authored answers such as `-2` and `7/16` would straddle a slot edge and be counted.
@@ -124,12 +125,13 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
 - the sampler's golden vectors;
 - `spec.py`: each rejection in Part 1.3;
 - slots: `LCIRC-11 1011001` with the amount and operand bound; an unmatched `*` beside a slot; a value that turns a line into a list item (`1.`); a value that changes a code span's edge spaces; u01t01's two `1C5`s; an unaccounted occurrence, overlapping slots, a slot over part of an operator, a binding covering `10110₂`, `OR` not found inside `XOR`; a two-line paragraph and a list item; a slot in a link destination, a fence, math, an escape (each FAILs as unsupported);
-- the own-answer guard: a hint example (`00110` for a 5-bit XOR), the title, fixed text, a slot, `3 **2** 7`, a match across a slot edge, a multi-token answer; aliases, overlapping aliases and repeated multi-token aliases; `exact` and `lines` whitespace;
+- the own-answer guard, on the page's own texts (the title and hint read literally, the statement as rendered): a hint example (`00110` for a 5-bit XOR), the title, fixed text, a slot, `3 **2** 7`, a match across a slot edge, a multi-token answer; aliases, overlapping aliases and repeated multi-token aliases; `exact` and `lines` whitespace;
 - the loop: disagreement with an authored answer, an invariant false on the example, a `None` answer retried, exhausted retries, a malformed value or answer failing at once although the next draw is valid, a lowercase hex row, duplicates, half-differ, an unbound key, a changed base (`check_params`);
 - confinement: a generator that opens a repository file through a path assembled at run time, lists a directory, starts a process, or imports a verifier; and an ordinary generator passes;
 - independence scans in both directions; the operator literal `"/"` passes;
 - the verifier view: generators absent, for a `verify` cell and for the subprocess helper it starts; an uncommitted notebook edit present, a new unignored verifier file present, a deleted file skipped;
-- the audit: a poisoned statement; a generated answer planted in another item's hint (a **five-bit** answer, one in Unit 04's alias spelling, and one split by Markdown), in a lesson table and in a lesson fence; `audit_text` returning text for every counted field of the exported book; `<!-- 10101 -->` planted in a hint, which the page shows literally; a generated `8` planted in a hint beside a source heading `## Exercise 8`; a hidden text straddling a slot edge, allowed and refused; `-2` and `7/16` wholly inside a slot, allowed; an allowed repeat of fixed text ("in base 10"), an operand equal to another item's authored answer, a wrong and a swapped hash, a missing and an extra row, a shipped generator or `variants.yaml`;
+- the audit: a poisoned statement; a generated answer planted, one at a time, in another item's hint (plain, and as `<!-- 10101 -->`), in a checklist entry (`[x]: 10**101**`, which only inline rendering shows), in a lesson table, in a lesson fence and in a copied file; a generated `8` planted in a hint beside a source heading `## Exercise 8`; a field on one side only; and the unmodified ACSL bundle passes, its 148 prediction cards included;
+- slot edges: a hidden text straddling one, allowed and refused; `-2` and `7/16` wholly inside a slot, allowed; an allowed repeat of fixed text ("in base 10"), an operand equal to another item's authored answer, a wrong and a swapped hash, a missing and an extra row, a shipped generator or `variants.yaml`;
 - a slot value holding a lexicon entry, a negated or unbounded `pattern`, boundary fixtures dropped by an invariant, an item left with none, two variants equal once rendered;
 - the export and the audit reject the same attempts in the same order (a fixture whose first draw renders as its own answer);
 - the flag gate through the registry step, for an unflagged py4kids book and for an aio book; and `complete` coverage;
@@ -171,6 +173,17 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
 ## Dispatch record
 
 ## Plan Review
+
+### Round 3 (bbd96293)
+
+- [codex] gpt-6.3-astra: **REJECT** (1 Must Fix, 1 Should Fix). Its round-2 finding 2 and 3 and all of [opus] round 2 close; the practice boundary, dispatch and Phase E are sound. Folded in v4:
+  1. `[FIXED]` Checklists render inline Markdown, so `[x]: 10**101**` shows an answer that block parsing loses → no matching at all: every field equals a variant-free projection exactly (Part 2.4). `audit_text` and the field table are gone.
+  2. `[FIXED]` A Markdown-split fixture sat in a hint, which is literal → fixtures restated for equality, where any planted text fails (Part 5).
+- [opus] Opus 5.6: **APPROVE WITH NITS** on v3 (2 Should Fix or lower, 1 Must Fix against the v4 draft it saw in the worktree). It ran the projection: all 2474 counted fields and the copied files match the built bundle. 400 random draws for each of the 37 items gave no straddle. Folded in v4:
+  1. `[FIXED]` With the probe off, the 148 prediction cards vanish and a clean bundle fails → the shipped probe results are passed into the projection (Part 2.4).
+  2. `[FIXED]` A lexicon with ASCII `-`, `/` or `.` would refuse the whole-numeral slots → left out for the pilot (Part 4.1).
+  3. `[FIXED]` The field table's site references → moot, the table is gone.
+  4. `[FIXED]` The projection takes about 91 s → built once per audit run and test session (Part 2.4).
 
 ### Round 2 (66e825a8)
 
