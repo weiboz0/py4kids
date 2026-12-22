@@ -1,6 +1,7 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
-**Status:** DRAFT v13 (2026-12-17).
+**Status:** DRAFT v13.1 (2026-12-22).
+- v13.1 records the author's decision on the verifier threat model (Round 12, codex 1).
 - v13 folds design-gate round 12 ([codex] gpt-6.2-sol REJECT: 1 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 3 Nit).
 - v12 folds design-gate round 11 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 2 Should Fix; [opus] APPROVE WITH NITS: 4 Nit).
 - v11 folds design-gate round 10 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 1 Should Fix, 1 Nit; [opus] APPROVE WITH NITS: 3 Nit).
@@ -338,6 +339,7 @@ Every plan's content gate includes a **blind solve**:
       - The kernels nbclient starts, and every subprocess a `verify` cell launches (`acsl/units/unit-10-wdtpd-arrays/solutions.ipynb`'s helpers), run inside that tree. A relative or repo-anchored path finds nothing.
       - A static scan FAILs any verification source or solution notebook that names an absolute path, or a `..` path that climbs out of the repository.
       - **Threat model:** like the generator-side hook, this guards against accidental reuse by cooperative authors, the authors of both sides being this project's own sessions. It is not a sandbox against a hostile verifier.
+        The author accepted this model on 2026-12-22, and declined an OS-level filesystem sandbox around notebook execution.
     So no answer computation is shared, and authored-point agreement never repeats one computation.
     The `program.output` family runs the item's own block by design. It is outside the pilot, and outside this check.
   - The plan records each dispatch.
@@ -611,7 +613,7 @@ The site is redeployed after each merge (standing OK).
 ### Round 12 (d5bbd08c)
 
 - [codex] gpt-6.2-sol: **REJECT** (1 Must Fix, 3 Should Fix). The other folds close at the design level. Folded in v13:
-  1. **[OPEN, put to the author]** An archived tree does not stop an absolute path into the live checkout; codex asks for a filesystem namespace around kernels and their descendants. v13 adds a working-tree build, a static scan for absolute and escaping paths, and an explicit cooperative-author threat model. A namespace sandbox is a tooling and threat-model decision, put to the author (see below).
+  1. `[WONTFIX]` (author decision, 2026-12-22) An archived tree does not stop an absolute path into the live checkout; codex asks for a filesystem namespace around kernels and their descendants. v13 adds a working-tree build, a static scan for absolute and escaping paths, and an explicit cooperative-author threat model. A namespace sandbox is a tooling and threat-model decision, so it was put to the author, who accepted the cooperative-author model and declined the sandbox.
   2. `[FIXED]` Whitespace spans starting inside a run (`  42` within `   42`) → any position inside a whitespace run under `exact`/`lines`; fixtures for guard and audit (D3.1, §3).
   3. `[FIXED]` Unit 00 has five Input items, not two → all five covered, Exercise 6's multiline stdin included, before `complete: true` (D2, §3).
   4. `[FIXED]` The answer-fetch boundary on a locked odd exercise → design 017's zero-request assertion carried forward, with the authored Check still unlocking (§3).
