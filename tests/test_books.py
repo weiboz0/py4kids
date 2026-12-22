@@ -20,7 +20,7 @@ from tools.books import (
 
 REPO = Path(__file__).resolve().parents[1]
 FLAGS = ("publication", "judge", "patterns", "acsl", "site", "labs", "teaching_markers",
-         "test_cases", "try_its_complete")
+         "test_cases", "try_its_complete", "answer_variants")
 
 
 def load_catalog():
@@ -121,6 +121,7 @@ def test_registry_feature_flags_are_booleans():
         "teaching_markers": ["python-concepts", "acsl"],
         "test_cases": ["python-concepts", "acsl"],
         "try_its_complete": ["python-concepts", "acsl"],
+        "answer_variants": ["acsl"],
     }
 
 
@@ -135,14 +136,14 @@ def test_registry_documents_every_flag():
 def test_ci_local_reads_every_flag():
     text = (REPO / "scripts/ci-local.sh").read_text(encoding="utf-8")
     assert ('for flag in ("publication", "judge", "patterns", "acsl", "site", "labs", '
-            '"teaching_markers", "test_cases", "try_its_complete")') in text
+            '"teaching_markers", "test_cases", "try_its_complete", "answer_variants")') in text
     assert 'has_flag acsl "$flags"' in text and "acsl-check" in text
     assert 'has_flag labs "$flags"' in text and "lab-check" in text
     assert 'has_flag teaching_markers "$flags"' in text and "teaching-check" in text
     assert 'has_flag test_cases "$flags"' in text and "cases-check" in text
     # aio books carry no teaching markers (design 015 D4): step 1 rejects the flag on them.
     assert ('("judge", "patterns", "acsl", "labs", "teaching_markers", "test_cases", '
-            '"try_its_complete") if flag in book') in text
+            '"try_its_complete", "answer_variants") if flag in book') in text
 
 
 def test_acsl_is_covered_by_the_id_guards():
@@ -486,12 +487,12 @@ def test_ci_local_step1_accepts_the_real_registry():
 
 def test_ci_local_step1_accepts_valid_models(tmp_path):
     result = _run_step1(tmp_path, [
-        {"id": "a", "judge": True},
+        {"id": "a", "judge": True, "answer_variants": True},
         {"id": "b", "content_model": "py4kids"},
         {"id": "c", "content_model": "aio", "aio_round": 1, "publication": True},
     ])
     assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines() == ["a judge", "b", "c publication"]
+    assert result.stdout.splitlines() == ["a judge answer_variants", "b", "c publication"]
 
 
 @pytest.mark.parametrize(
@@ -507,6 +508,8 @@ def test_ci_local_step1_accepts_valid_models(tmp_path):
         ({"content_model": "aio", "aio_round": 1, "patterns": True}, "not allowed on an aio book: patterns"),
         ({"content_model": "aio", "aio_round": 1, "acsl": True}, "not allowed on an aio book: acsl"),
         ({"content_model": "aio", "aio_round": 1, "labs": True}, "not allowed on an aio book: labs"),
+        ({"content_model": "aio", "aio_round": 1, "answer_variants": True},
+         "not allowed on an aio book: answer_variants"),
     ],
 )
 def test_ci_local_step1_rejects_bad_aio_entries(tmp_path, entry, message):

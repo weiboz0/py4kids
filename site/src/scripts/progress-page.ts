@@ -113,6 +113,8 @@ function wireChecklists(storeReady: Promise<ProgressStore>, contentHash: string)
   document.addEventListener('change', (event) => {
     const box = event.target;
     if (!(box instanceof HTMLInputElement) || box.type !== 'checkbox' || !box.dataset.itemKey) return;
+    // A variant is practice only (design 018 D5): its item's hidden "also check" boxes record nothing.
+    if (box.closest('section.practice-item[data-on-variant]')) return;
     const key = box.dataset.itemKey;
     touched.add(key);
     const list = checklistOf(document, key);

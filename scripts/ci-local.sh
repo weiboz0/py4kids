@@ -111,7 +111,7 @@ for book in catalog["books"]:
         rnd = book.get("aio_round")
         if not isinstance(rnd, int) or isinstance(rnd, bool) or rnd < 1:
             sys.exit(f"FAIL: book {book['id']!r}: an aio book requires a positive integer aio_round")
-        forbidden = [flag for flag in ("judge", "patterns", "acsl", "labs", "teaching_markers", "test_cases", "try_its_complete") if flag in book]
+        forbidden = [flag for flag in ("judge", "patterns", "acsl", "labs", "teaching_markers", "test_cases", "try_its_complete", "answer_variants") if flag in book]
         if forbidden:
             sys.exit(f"FAIL: book {book['id']!r}: flags not allowed on an aio book: {', '.join(forbidden)}")
     elif "aio_round" in book:
@@ -124,11 +124,14 @@ for book in catalog["books"]:
         if book["try_its_complete"] and not (book.get("test_cases") is True
                                              and book.get("teaching_markers") is True):
             sys.exit(f"FAIL: book {book['id']!r}: try_its_complete requires test_cases and teaching_markers")
-    flags = [flag for flag in ("publication", "judge", "patterns", "acsl", "site", "labs", "teaching_markers", "test_cases", "try_its_complete") if book.get(flag) is True]
+    flags = [flag for flag in ("publication", "judge", "patterns", "acsl", "site", "labs", "teaching_markers", "test_cases", "try_its_complete", "answer_variants") if book.get(flag) is True]
     print(book["id"], *flags)
 PY
 )"
 echo "registry: $(cut -d' ' -f1 <<< "$books" | paste -sd' ')"
+# Variant sources only in a book with `answer_variants` (design 018 D7). It covers every registered
+# book here, because the per-book loop below skips aio books and unflagged checks.
+uv run python -m tools.variants.check
 uv run ruff check tools/ tests/ scripts/ runner/py
 
 # `dependency_group` is a routing VALUE (design 011 §7), read as a SEPARATE line from the boolean
@@ -410,6 +413,11 @@ while read -r book flags <&3; do
   # solution (the eight case rules and completeness); fails on FAIL:.
   if has_flag test_cases "$flags"; then
     book_run "$book" cases-check
+  fi
+  # Short-answer variants (design 018): the build of every unit's variants.yaml and the
+  # independence scans; fails on FAIL:.
+  if has_flag answer_variants "$flags"; then
+    book_run "$book" variants-check
   fi
   # The learning-website export (design 012; plan 101): prints its INFO:/WARN: lines and fails on
   # FAIL:. Its findings are cached by committed tree hashes, so the unit-test run above (which

@@ -10,6 +10,8 @@ Layout under `out_dir`:
   `number` its order among the unit's Try-its, `before: []`, `answer_visibility: none`) names its
   lesson `tryit-panel` block in `block` (`…/lesson/<id>#panel`), and every panel is named by exactly
   one Try-it item of its entry (`tryit_panel_findings`). A glossary concept card sits in the entry of its term's first unit.
+  A registered short answer (design 018; schema 3.3.0) carries `variants`: its generated versions
+  2…K as `{n, statement_md, hash}` rows (`variant_rows`), never an answer.
   `entry.concepts` (schema 2.1.0) is the manifest's `introduces`/`practices` (a checkpoint's or
   project's `practices` only), a foreign id qualified as `<book>:<id>` (`concepts.entry_concepts`).
 - `files/<entry-id>/<path>`: every file a block or item lists, plus a `fixtures` item's pairs as
@@ -62,16 +64,17 @@ from tools.publish import (
     is_hidden_solution_file,
     read_source,
 )
+from tools.variants.build import ItemVariants, book_variants
 
 from . import SCHEMA_VERSION
-from .answers import SINGLE_TOKEN_NOTE, statement_tie_findings
+from .answers import SINGLE_TOKEN_NOTE, format_hash, statement_tie_findings
 from .cards import concept_cards, glossary_records, predict_cards
 from .classify import tag_findings
 from .concepts import QualificationError, book_registry, entry_concepts
 from .ids import duplicate_key_findings, missing_id_findings, panel_key
 from .items import STEM, entry_content, export_item, item_concept_findings
 from .lesson import lesson_export
-from .probe import tracked_files
+from .probe import ProbeResult, tracked_files
 from .timing import TimingCache
 
 SCHEMA_PATH = Path(__file__).parent / "schema" / "bundle.schema.json"
@@ -86,6 +89,19 @@ class ExportResult:
     out_dir: Path
     content_hash: str
     keys: list[str]  # every block, side-block, item and card key, in bundle order
+    report: dict
+    # The learner-visible text of every variant (`variant_text`), or None without variants.
+    variant_text: dict | None = None
+
+
+@dataclass
+class Assembly:
+    """A book's bundle in memory, before its content hash (`assemble_book`)."""
+
+    book_doc: dict
+    documents: dict[str, dict]  # `entries/<id>.json` -> entry
+    files: dict[str, bytes]  # `files/...` -> content
+    keys: list[str]
     report: dict
 
 
@@ -241,6 +257,36 @@ def _note_lists(report: dict, key: str, notes: list[str]) -> None:
         report["notes"][key] = list(notes)
 
 
+def variant_rows(key: str, made: ItemVariants) -> list[dict]:
+    """A registered item's shipped rows (design 018 D4): each hash is salted with the item key and
+    the variant's number, and the answer itself stays here."""
+    return [{"n": variant.n, "statement_md": variant.statement_md,
+             "hash": format_hash(f"{key}#v{variant.n}", variant.answer, made.answer_format)}
+            for variant in made.variants]
+
+
+def variant_text(book: str, content_hash: str, made: dict[str, ItemVariants]) -> dict:
+    """The vectors the site's build test compares its rendered variants with (plan sav-001 Part 5):
+    one row per item and variant, in bundle order, with its learner-visible text (a soft line break
+    is a space; a hard one or a new block is a line break). `content_hash` is the bundle's, so a
+    stale file shows."""
+    return {"book": book, "content_hash": content_hash,
+            "rows": [{"key": key, "n": variant.n, "text": variant.text}
+                     for key, item in made.items() for variant in item.variants]}
+
+
+def write_variant_text(content_dir: Path, book: str, vectors: dict | None) -> Path:
+    """Write the vectors to `variant-text/<book>.json` beside the content directory (`site/content`),
+    or remove the file of a book without variants. It is never part of the bundle."""
+    path = Path(content_dir).parent / "variant-text" / f"{book}.json"
+    if vectors is None:
+        path.unlink(missing_ok=True)
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(dumps(vectors), encoding="utf-8")
+    return path
+
+
 def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
                 measure: bool = False, measure_missing: bool = False) -> ExportResult:
     """Export `book` as a bundle under `out_dir` (replacing its `book.json`, `entries/`, `files/`).
@@ -253,7 +299,26 @@ def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
         raise ValueError(f"{book} is not a site book (books.yaml site: true)")
     if content_model(root, book) == "aio":
         return _export_aio(root, book, out_dir, release)
+    variants, findings = book_variants(root, book)
+    if findings:
+        raise ExportError(findings)
     timings = TimingCache(root, book, measure=measure, measure_missing=measure_missing)
+    made = assemble_book(root, book, release, timings, variants)
+    result = _finish(root, book, out_dir, release, made.book_doc, made.documents, made.files,
+                     made.keys, made.report, before_write=lambda _contents: timings.save())
+    if variants:
+        result.variant_text = variant_text(book, result.content_hash, variants)
+    return result
+
+
+def assemble_book(root: Path, book: str, release: str, timings: TimingCache,
+                  variants: dict[str, ItemVariants],
+                  probes: dict[str, dict[str, ProbeResult]] | None = None) -> Assembly:
+    """The bundle's documents and files, in memory: nothing is written.
+
+    `probes` (entry id -> cell id -> result) stands in for running the lessons' cells. The answer
+    model assembles its variant-free projection this way, with no `variants` and the shipped
+    bundle's probe results (design 018 D3.6; plan sav-001 Part 2.4)."""
     base = book_path(root, book)
     registry = book_registry(root, book)
     entry_list = entries(base, "student")
@@ -313,7 +378,8 @@ def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
         tracked = set(tracked_files(entry_dir))
         lesson = None
         if kind == "unit" and (entry_dir / "lesson.ipynb").is_file():
-            lesson = lesson_export(root, book, entry_dir, registry=registry)
+            lesson = lesson_export(root, book, entry_dir, registry=registry,
+                                   probes=None if probes is None else probes.get(entry_id, {}))
             report["concept_findings"] += lesson.findings
             report["unattributed"]["blocks"] += lesson.unattributed
             for key, result in lesson.probes.items():
@@ -333,6 +399,8 @@ def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
                 report["metadata_findings"] += statement_tie_findings(item, exported.kind)
                 item_data.append(data)
                 key = data["key"]
+                if key in variants:
+                    data["variants"] = variant_rows(key, variants[key])
                 classification["total"] += 1
                 classification["by_kind"][exported.kind] = (
                     classification["by_kind"].get(exported.kind, 0) + 1)
@@ -365,6 +433,8 @@ def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
             exported = export_item(root, book, item, timings)
             data = exported.data
             data["block"] = panel_key(data["key"])
+            if data["key"] in variants:
+                data["variants"] = variant_rows(data["key"], variants[data["key"]])
             report["metadata_findings"] += statement_tie_findings(item, exported.kind)
             report["tryits"][data["key"]] = exported.kind
             item_data.append(data)
@@ -427,8 +497,7 @@ def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
     }
 
     files = {bundle_path: source.read_bytes() for bundle_path, source in copies.items()}
-    return _finish(root, book, out_dir, release, book_doc, documents, files, keys, report,
-                   before_write=lambda _contents: timings.save())
+    return Assembly(book_doc, documents, files, keys, report)
 
 
 def _export_aio(root: Path, book: str, out_dir: Path, release: str) -> ExportResult:

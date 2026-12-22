@@ -110,7 +110,7 @@ describe.skipIf(!built)('site/dist', () => {
     }
   });
 
-  it('ships no JSON carrying an answer_md, source or hash key (plan 103 leak rule; plan 104: hashes only in check projections)', () => {
+  it('ships no JSON carrying an answer_md, source or hash key (plan 103 leak rule; plan 104: hashes only in check projections and, plan sav-001, variants files)', () => {
     const keys = (value: unknown, out: string[] = []): string[] => {
       if (Array.isArray(value)) value.forEach((v) => keys(v, out));
       else if (value && typeof value === 'object') {
@@ -124,8 +124,9 @@ describe.skipIf(!built)('site/dist', () => {
     // Pagefind's manifest names each language index by its own "hash" (a file-name tag); the
     // leak test pins its keys and scans its content.
     // A check projection (`<book>/<entry>/practice/check/<anchor>.json`) carries its item's salted
-    // hash; nothing else carries a hash, and nothing carries answer_md, source or program.
-    const isCheck = (f: string) => /^[a-z0-9-]+\/[^/]+\/practice\/check\/[a-z0-9-]+\.json$/.test(rel(f).split(sep).join('/'));
+    // hash, and a variants file (`.../variants/<anchor>.<version8>.json`) its variants'; nothing
+    // else carries a hash, and nothing carries answer_md, source or program.
+    const isCheck = (f: string) => /^[a-z0-9-]+\/[^/]+\/practice\/(?:check\/[a-z0-9-]+|variants\/[a-z0-9-]+\.[0-9a-f]{8})\.json$/.test(rel(f).split(sep).join('/'));
     for (const file of all.filter((f) => f.endsWith('.json') && rel(f) !== join(PAGEFIND, 'pagefind-entry.json'))) {
       const forbidden = isCheck(file) ? ['answer_md', 'source', 'program', 'check'] : ['answer_md', 'source', 'hash', 'check', 'program'];
       const found = keys(JSON.parse(read(file))).filter((k) => forbidden.includes(k));
@@ -219,8 +220,8 @@ describe.skipIf(!built)('site/dist', () => {
       expect(rest, dir).not.toMatch(/sha256:[0-9a-f]{64}/);
       for (const r of items) {
         const check = r.item.check;
-        // Neither the item's own check hash nor any of its test cases' hashes is in the page.
-        const hashes = [...(r.item.cases ?? []).map((c) => c.hash)];
+        // Neither the item's own check hash nor any of its test cases' or variants' hashes is in the page.
+        const hashes = [...(r.item.cases ?? []).map((c) => c.hash), ...(r.item.variants ?? []).map((v) => v.hash)];
         if (check.kind === 'expected-output' || check.kind === 'answer' || check.kind === 'predict') hashes.push(check.hash);
         for (const h of hashes) expect(html.includes(h.replace(/^sha256:/, '')), `${r.item.key} hash ${h}`).toBe(false);
         // A Try-it's hashes are not on its entry's practice page either, when it has one.

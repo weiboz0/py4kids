@@ -617,7 +617,7 @@ def test_bundle_validates_against_schema_2_3_0(book):
     for path in [book.bundle / "book.json", *sorted((book.bundle / "entries").glob("*.json"))]:
         kind = "book_file" if path.name == "book.json" else "entry_file"
         assert schema_findings(path.name, json.loads(path.read_text()), kind) == []
-    assert json.loads((book.bundle / "book.json").read_text())["schema_version"] == "3.2.0"
+    assert json.loads((book.bundle / "book.json").read_text())["schema_version"] == "3.3.0"
 
 
 def test_converted_item_ships_the_stdin_cases_check_and_hashed_cases(book):

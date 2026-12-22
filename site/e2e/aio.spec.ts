@@ -144,7 +144,7 @@ test('a Set A multiple-choice item: a wrong letter, then the right one, and its 
   const slot = item.locator('[data-answer-slot]');
   await expect(slot).toBeHidden();
   const field = item.locator('textarea[data-answer]');
-  const submit = item.locator('form[data-answer-form] button[type="submit"]');
+  const submit = item.locator('form[data-answer-form] button[type="submit"]:not([hidden])');
   await field.fill(wrong.toLowerCase());
   await submit.click();
   await expect(item.locator('[data-result] .verdict')).toHaveText(/^Not yet/);

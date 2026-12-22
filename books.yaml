@@ -43,6 +43,10 @@ books_version: 2
 #                `introduces:` id has its Try-it, including a unit with no cases.yaml, whatever
 #                a unit's `try-its-complete` key says; enforced by cases-check. Requires
 #                test_cases and teaching_markers. Not allowed on an `aio` book.
+#   answer_variants: generated variants of a unit's short answers (design 018): the unit's
+#                variants.yaml and the book's variants/ generators, enforced by variants-check.
+#                Either one in a book without the flag fails ci-local step 1. Not allowed on an
+#                `aio` book.
 #
 # `dependency_group` (string, not a boolean flag): the name of the `pyproject.toml`
 # [dependency-groups] entry a book's heavy commands must run under (design 011 §7). When set,
@@ -118,6 +122,7 @@ books:
   teaching_markers: true
   test_cases: true
   try_its_complete: true
+  answer_variants: true
 - id: aio-ml
   number: 4
   root: aio-ml

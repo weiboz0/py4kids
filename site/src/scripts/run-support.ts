@@ -56,12 +56,22 @@ export function freshSession(): string {
 
 const cache = new Map<string, Promise<unknown>>();
 
-/** A same-origin JSON projection, fetched once per page. */
+/** The site has no such file, as after a deploy that replaced a versioned one. */
+export class MissingFileError extends Error {}
+
+/**
+ * Is it a missing file? A 404, or a page served in its place: Cloudflare Pages answers a missing
+ * path with the home page and status 200 when the site has no `404.html`.
+ */
+const isMissing = (r: Response): boolean => r.status === 404 || (r.headers.get('content-type') ?? '').startsWith('text/html');
+
+/** A same-origin JSON projection, fetched once per page; rejects with `MissingFileError` when there is none. */
 export function fetchJson<T>(url: string): Promise<T> {
   if (!url.startsWith('/') || url.startsWith('//')) return Promise.reject(new Error(`not a site path: ${url}`));
   let promise = cache.get(url) as Promise<T> | undefined;
   if (!promise) {
     promise = fetch(url, { credentials: 'same-origin' }).then((r) => {
+      if (isMissing(r)) throw new MissingFileError(`${url}: missing (${r.status})`);
       if (!r.ok) throw new Error(`${url}: ${r.status}`);
       return r.json() as Promise<T>;
     });

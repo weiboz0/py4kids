@@ -10,6 +10,10 @@
  *   - every non-sample fixture `.out` file
  *   - every test case's `hash` (plan cases-001; design 015 D3: a case's expected observation
  *     reaches the site only as this hash, so the hash stands for its hidden expected output)
+ *   - every short-answer variant's `hash` (plan sav-001; design 018 D4), as the real salted hash of
+ *     a sentinel answer
+ * — plants a `variants.yaml` and a generator holding those sentinel answers in every bundle with
+ * variants (hidden sources an export would refuse to write)
  * — builds the site from the poisoned copies (`PY4KIDS_SITE_CONTENT`), and searches all of the
  * output (HTML, JS, CSS, JSON, and Pagefind's index and fragments, decompressed) for any
  * sentinel. Zero hits is required, except exactly where plan 104's checks need one, each only in
@@ -17,10 +21,11 @@
  *   - an item's hash and asserts in its check projection (`<book>/<entry>/practice/check/<anchor>.json`);
  *     for an item with test cases, its cases' hashes there instead: its own single check (sample
  *     hash or asserts) is projected nowhere, so its sentinels are allowed nowhere;
+ *   - a variant's hash in its item's variants file (`.../practice/variants/<anchor>.<version8>.json`);
  *   - an odd unit exercise's `answer_md` in its answer projection (`.../practice/answer/<anchor>.json`),
  *     fetched only after a genuine attempt;
  *   - a hidden fixture's `.out` as the served file itself (`<book>/files/<entry>/fixtures/...`).
- * A predict item's hidden `program` is allowed nowhere. Every allowed copy must be found where it
+ * A predict item's hidden `program`, a variant's sentinel answer and the planted sources are allowed nowhere. Every allowed copy must be found where it
  * is allowed (the rule is exact, not a blind spot).
  *
  * The build also injects one page that deliberately renders an `answer_md`
@@ -31,12 +36,15 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { CONTENT_ENV, loadBooks, repoRoot } from '../src/lib/bundle';
+import { variantsFile, version8 } from '../src/lib/answer-variants';
 import { hasCases, itemAnchors, shipsAnswer } from '../src/lib/checks';
+import { answerHash } from '../src/lib/normalise';
+import { variantKey } from '../src/lib/variants';
 import { fileOf, pagefindDir } from '../scripts/offline-manifest';
 import type { EntryFile } from '../src/lib/types';
 import { nodeVersionProblem } from './helpers/node-version';
@@ -80,11 +88,11 @@ interface Poisoned {
 }
 
 /** Write a sentinel into every forbidden field of every bundle under `contentDir`. */
-function poison(contentDir: string): Poisoned {
+async function poison(contentDir: string): Promise<Poisoned> {
   const needles = new Map<string, string>();
   const allowed = new Map<string, string>();
   let shipped = 0;
-  const counts: Record<string, number> = { answer_md: 0, source: 0, hash: 0, program: 0, fixture: 0, case: 0 };
+  const counts: Record<string, number> = { answer_md: 0, source: 0, hash: 0, program: 0, fixture: 0, case: 0, variant: 0, planted: 0 };
   let firstAnswer = '';
   let n = 0;
   // Lower-case letters and digits only: one token to Pagefind's indexer, and never a substring
@@ -94,11 +102,12 @@ function poison(contentDir: string): Poisoned {
   for (const book of readdirSync(contentDir).sort()) {
     const bundle = join(contentDir, book);
     const bookJson = JSON.parse(readFileSync(join(bundle, 'book.json'), 'utf-8')) as { entries: { file: string }[] };
+    const variantAnswers: string[] = [];
     for (const record of bookJson.entries) {
       const path = join(bundle, record.file);
       const entry = JSON.parse(readFileSync(path, 'utf-8')) as EntryFile;
       const anchors = itemAnchors(entry.items);
-      entry.items.forEach((item, i) => {
+      for (const [i, item] of entry.items.entries()) {
         const own = (kind: 'check' | 'answer') => join(book, entry.entry.id, 'practice', kind, `${anchors[i]}.json`);
         if (item.answer_md !== undefined) {
           const s = sentinel('answer');
@@ -151,8 +160,36 @@ function poison(contentDir: string): Poisoned {
             counts.fixture!++;
           }
         }
-      });
+        if (item.variants !== undefined && check.kind === 'answer') {
+          const hashes: string[] = [];
+          for (const row of item.variants) {
+            const s = sentinel('variant');
+            variantAnswers.push(s);
+            needles.set(s, `${item.key} variant ${row.n} answer`);
+            row.hash = await answerHash(variantKey(item.key, row.n), s, check.answer_format);
+            const hex = row.hash.replace(/^sha256:/, '');
+            needles.set(hex, `${item.key} variant ${row.n} hash`);
+            hashes.push(hex);
+            counts.variant!++;
+          }
+          // The file's name follows the poisoned hashes, so it is known only now.
+          const file = join(book, entry.entry.id, 'practice', 'variants', `${anchors[i]}.${version8(variantsFile(item)!.version)}.json`);
+          for (const hex of hashes) allowed.set(hex, file);
+        }
+      }
       writeFileSync(path, JSON.stringify(entry));
+    }
+    if (variantAnswers.length > 0) {
+      const source = sentinel('source');
+      needles.set(source, `${book} planted variant source`);
+      const text = `${source} ${variantAnswers.join(' ')}\n`;
+      // Beside the bundle's own files, where a build that copied folders whole would pick them up.
+      for (const parts of [['variants.yaml'], ['variants', 'base.py'], ['files', bookJson.entries[0]!.file.split('/').at(-1)!.replace(/\.json$/, ''), 'variants.yaml']]) {
+        const planted = join(bundle, ...parts);
+        mkdirSync(dirname(planted), { recursive: true });
+        writeFileSync(planted, `# ${text}`);
+        counts.planted!++;
+      }
     }
   }
   return { needles, counts, firstAnswer, allowed, shipped };
@@ -190,7 +227,7 @@ describe.skipIf(!hasRealBundles)('the poisoned-bundle leak test', () => {
   /** Pagefind's (content-hashed) folder in the poisoned build, relative to it. */
   let pf = 'pagefind';
 
-  beforeAll(() => {
+  beforeAll(async () => {
     // Under node_modules (never committed, and on the site's filesystem: Astro renames its
     // output into outDir, which fails across devices).
     const scratch = join(SITE, 'node_modules', '.cache');
@@ -199,7 +236,7 @@ describe.skipIf(!hasRealBundles)('the poisoned-bundle leak test', () => {
     const content = join(work, 'content');
     out = join(work, 'dist');
     cpSync(CONTENT, content, { recursive: true });
-    poisoned = poison(content);
+    poisoned = await poison(content);
 
     const astro = join(SITE, 'node_modules', '.bin', 'astro');
     const build = spawnSync(astro, ['build', '--config', 'test/leak/astro.config.mjs', '--outDir', out], {
@@ -265,7 +302,7 @@ describe.skipIf(!hasRealBundles)('the poisoned-bundle leak test', () => {
   const deliberate = (h: { file: string; needle: string }) =>
     h.file === REGRESSION || (h.file.startsWith(`pagefind${sep}`) && regressionNeedles().has(h.needle));
 
-  it('renders no sentinel anywhere in the site, except in its own item\'s check, answer or fixture file', () => {
+  it('renders no sentinel anywhere in the site, except in its own item\'s check, answer, variants or fixture file', () => {
     const leaks = hits
       .filter((h) => !deliberate(h) && poisoned.allowed.get(h.needle) !== h.file)
       .map((h) => `${h.file}: ${poisoned.needles.get(h.needle)}`);
@@ -318,8 +355,9 @@ describe.skipIf(!hasRealBundles)('the poisoned-bundle leak test', () => {
         continue;
       }
       const text = readFileSync(file, 'utf-8');
-      // A check projection carries its item's hash (plan 104); nothing carries answer_md or source.
-      const isCheck = /^[a-z0-9-]+\/[^/]+\/practice\/check\/[a-z0-9-]+\.json$/.test(rel.split(sep).join('/'));
+      // A check projection carries its item's hash (plan 104), and a variants file its variants'
+      // (plan sav-001); nothing carries answer_md or source.
+      const isCheck = /^[a-z0-9-]+\/[^/]+\/practice\/(?:check\/[a-z0-9-]+|variants\/[a-z0-9-]+\.[0-9a-f]{8})\.json$/.test(rel.split(sep).join('/'));
       expect(text, rel).not.toMatch(isCheck ? /"(?:answer_md|source|program)"\s*:/ : /"(?:answer_md|source|hash|program)"\s*:/);
     }
   });

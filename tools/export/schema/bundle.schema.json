@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "py4kids/bundle/3.2.0",
+ "$id": "py4kids/bundle/3.3.0",
  "title": "py4kids site content bundle",
  "description": "A file of a site bundle (design 012 D3; plan 101): book.json or an entry file. Validate one kind with $defs/book_file or $defs/entry_file.",
  "oneOf": [
@@ -872,6 +872,31 @@
     }
    ]
   },
+  "variant": {
+   "type": "object",
+   "description": "One generated version of a short answer (schema 3.3.0; design 018 D4): the authored statement with other values, and the hash of its answer salted `<item key>#v<n>`. The answer itself never ships.",
+   "properties": {
+    "n": {
+     "type": "integer",
+     "minimum": 2,
+     "maximum": 10,
+     "description": "Its number; the authored item is variant 1."
+    },
+    "statement_md": {
+     "type": "string",
+     "minLength": 1
+    },
+    "hash": {
+     "$ref": "#/$defs/sha256"
+    }
+   },
+   "required": [
+    "n",
+    "statement_md",
+    "hash"
+   ],
+   "additionalProperties": false
+  },
   "item": {
    "type": "object",
    "description": "An exercise, challenge, checkpoint question, project problem/milestone, or (schema 3.0.0) an in-class Try-it of a unit's lesson.",
@@ -1022,6 +1047,15 @@
     "block": {
      "$ref": "#/$defs/key",
      "description": "A Try-it's lesson panel block (schema 3.0.0): its own key plus `#panel`. Only on a `try-it` item, which requires it."
+    },
+    "variants": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/variant"
+     },
+     "minItems": 3,
+     "maxItems": 9,
+     "description": "A short answer's generated versions 2…K, in order (schema 3.3.0; design 018). Practice only: `check` stays the item's one scored check."
     }
    },
    "required": [
@@ -1057,6 +1091,30 @@
        }
       }
      }
+    },
+    "variants": {
+     "properties": {
+      "kind": {
+       "enum": [
+        "unit",
+        "try-it"
+       ]
+      },
+      "check": {
+       "properties": {
+        "kind": {
+         "const": "answer"
+        }
+       },
+       "required": [
+        "kind"
+       ]
+      }
+     },
+     "required": [
+      "kind",
+      "check"
+     ]
     }
    },
    "allOf": [
@@ -1494,7 +1552,7 @@
    "description": "book.json: the book manifest.",
    "properties": {
     "schema_version": {
-     "const": "3.2.0"
+     "const": "3.3.0"
     },
     "book": {
      "type": "object",
@@ -1751,7 +1809,7 @@
    "description": "entries/<entry-id>.json: one unit, checkpoint or project.",
    "properties": {
     "schema_version": {
-     "const": "3.2.0"
+     "const": "3.3.0"
     },
     "entry": {
      "type": "object",

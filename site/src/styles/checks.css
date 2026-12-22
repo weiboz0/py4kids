@@ -163,6 +163,11 @@
   margin: 0.6rem 0 0;
 }
 
+/* A short answer's variant controls (plan sav-001) are a row, spaced by the row itself. */
+.answer-form .work-actions .button {
+  margin: 0;
+}
+
 .check-result:empty,
 .run-output:empty {
   display: none;

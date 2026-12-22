@@ -23,6 +23,7 @@ from tools.patterns_doc import patterns_doc_findings
 from tools.source_policy import source_policy_findings
 from tools.teaching import teaching_findings
 from tools.turtle_real import turtle_real_findings
+from tools.variants.check import variants_findings
 
 
 def stretch_findings(root, book, unit=None):
@@ -53,8 +54,10 @@ CHECKS = {
     "lab-check": lab_findings,
     "teaching-check": teaching_findings,
     "cases-check": cases_findings,
+    "variants-check": variants_findings,
 }
 
 UNIT_ONLY_CHECKS = {
     "noexec-check", "stretch-check", "exec-lessons", "turtle-check", "turtle-real-check", "lab-check",
+    "variants-check",
 }

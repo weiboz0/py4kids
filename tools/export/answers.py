@@ -1295,6 +1295,14 @@ def solution_asset_files(root: Path, book: str) -> list[HiddenSource]:
     return out
 
 
+def generator_sources(root: Path, book: str) -> list[HiddenSource]:
+    """The variant generators (`<book>/variants/**/*.py`, design 018), which compute answers like a
+    solution does. Never released, and of no one entry."""
+    package = book_path(root, book) / "variants"
+    return [HiddenSource("", None, _rel(root, path), path.read_text(encoding="utf-8"), False)
+            for path in sorted(package.rglob("*.py"))]
+
+
 def released_answers(root: Path, book: str) -> dict[str, str]:
     """item key -> `student_answer_text` for every odd unit exercise of the book."""
     from .items import entry_items

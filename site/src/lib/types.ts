@@ -1,6 +1,6 @@
 /**
  * Types for the plan-101 site bundle, hand-written to
- * `tools/export/schema/bundle.schema.json` (schema_version 3.1.0; design 012 D3, D11).
+ * `tools/export/schema/bundle.schema.json` (schema_version 3.3.0; design 012 D3, D11).
  *
  * The schema is the authority: the loader validates every file against it with Ajv, and
  * `site/test/schema-keys.test.ts` proves every key the site's code reads is declared there.
@@ -234,6 +234,17 @@ export interface Case {
   hash: string;
 }
 
+/**
+ * A short answer's generated variant (design 018 D4; schema 3.3.0): the statement with other values
+ * and its answer's hash, `answer_hash("<item key>#v<n>", answer)`. Never the answer itself.
+ */
+export interface VariantRow {
+  /** 2..K (K = 4..10); variant 1 is the authored statement. */
+  n: number;
+  statement_md: string;
+  hash: string;
+}
+
 export interface Item {
   key: Key;
   kind: ItemKind;
@@ -270,6 +281,8 @@ export interface Item {
   cases?: Case[];
   /** A Try-it's lesson panel block (schema 3.0.0): its key plus `#panel`; only on `try-it`. */
   block?: Key;
+  /** A short answer's variants, 3 to 9 (schema 3.3.0); only on an `answer` `unit` or `try-it` item. */
+  variants?: VariantRow[];
 }
 
 export interface PredictCard {
@@ -320,7 +333,7 @@ export interface GlossaryTerm {
 export type PdfEdition = 'student-print' | 'student' | 'answer-key' | 'teacher';
 
 export interface BookFile {
-  schema_version: '3.2.0';
+  schema_version: '3.3.0';
   book: {
     id: string;
     title: string;
@@ -374,7 +387,7 @@ export interface EntryConcepts {
 }
 
 export interface EntryFile {
-  schema_version: '3.2.0';
+  schema_version: '3.3.0';
   entry: { id: EntryId; kind: EntryKind; title: string; concepts?: EntryConcepts };
   lesson: Lesson | null;
   intro: SideBlock[];

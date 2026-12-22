@@ -148,7 +148,7 @@ async function checkOffline(page: Page, kind: string, found: Found): Promise<str
     case 'answer': {
       const typed = kind === 'predict' ? cpython((found.item.check as { program: string }).program) : 'zq9 not the answer';
       await item.locator('textarea[data-answer]').fill(typed);
-      await item.locator('form[data-answer-form] button[type="submit"]').click();
+      await item.locator('form[data-answer-form] button[type="submit"]:not([hidden])').click();
       const verdict = item.locator('[data-result] .verdict');
       await expect(verdict).toHaveText(kind === 'predict' ? 'Correct.' : /^Not yet/);
       return (await verdict.textContent()) ?? '';

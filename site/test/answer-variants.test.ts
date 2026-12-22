@@ -1,0 +1,363 @@
+/**
+ * Short-answer variants (plan sav-001 Part 5, "vitest"; design 018 D4, D6): the file builder
+ * `src/lib/answer-variants.ts`, the view model's `answerVariants`, the salted hash, and what
+ * `dist/` delivers.
+ *
+ * - the salted hash agrees with Python's `answer_hash` on pinned vectors;
+ * - the envelope's and rows' exact keys; its version follows the rendering and the format;
+ * - `answerVariants` is null on a checkpoint and without variants, and `variants` change no
+ *   revision, check projection or mastery map;
+ * - variant 1 rendered by the variants' own path is the page's statement;
+ * - the feedback store starts again when either half of its revision changes;
+ * - on the built `dist` (after `astro build`): every variant's visible text is the one the export
+ *   computed (`site/variant-text/`), and the delivered rows, format, version, pages and offline
+ *   manifests are the bundle's, each comparison shown to fail on a mutated copy.
+ */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { renderStatement, variantsFile, variantsRoutes, variantsUrl, version8 } from '../src/lib/answer-variants';
+import { bundleValidator, loadBooks, repoRoot } from '../src/lib/bundle';
+import { checkProjection } from '../src/lib/checks';
+import { practiceView, tryitPanels } from '../src/lib/entry';
+import { masteryProjection } from '../src/lib/mastery';
+import { answerHash, type NormaliseOptions } from '../src/lib/normalise';
+import { itemRevision } from '../src/lib/revision';
+import type { AnswerFormat, EntryKind, Item } from '../src/lib/types';
+import { answerVariantsRevision, recordVariantPass, variantKey, variantPasses, type VariantStorage } from '../src/lib/variants';
+import { bundleItems, variantsFindings, visibleText, type BundleItem, type Delivered } from './helpers/answer-variants-dist';
+import { fakeBook, item } from './helpers/fake-book';
+
+const BOOK = 'vb';
+const UNIT = 'unit-01-start';
+const KEY = `${BOOK}/${UNIT}/exercises/e-1`;
+const hex = (c: string) => `sha256:${c.repeat(64)}`;
+
+/** A synthetic short answer with three variants. */
+function shortAnswer(change: Partial<Item> = {}, format: AnswerFormat = { case: 'sensitive', hint: 'a number' }): Item {
+  return {
+    ...item(KEY, []),
+    statement_md: 'What is `10`₂?\nWrite it in **base 10**.\n',
+    check: { kind: 'answer', hash: hex('a'), answer_format: format, turtle: false, confirmed: true },
+    variants: ['b', 'c', 'd'].map((c, i) => ({ n: i + 2, statement_md: `What is \`1${i}1\`₂?\nWrite it in **base 10**.\n`, hash: hex(c) })),
+    ...change,
+  } as Item;
+}
+
+const bookOf = (one: Item, kind: EntryKind = 'unit', id = UNIT) => fakeBook(BOOK, [], [{ id, kind, items: [one] }]);
+
+afterEach(() => {
+  vi.doUnmock('../src/lib/markdown');
+  vi.resetModules();
+});
+
+// ---------------------------------------------------------------------------------------------
+// The salted hash
+
+describe('the salted hash agrees with tools/export/normalise.py answer_hash', () => {
+  // Computed by Python: `answer_hash(variant key, typed, **format)`.
+  const VECTORS: { key: string; n: number; typed: string; format: NormaliseOptions; hash: string }[] = [
+    { key: 'acsl/u/exercises/e-012', n: 2, typed: '1100101', format: { case: 'sensitive' }, hash: 'sha256:9c919bfd5df6512ba4faccff7cbfb757958082c9c9a2ca256ca0207f432fc7f4' },
+    { key: 'acsl/u/exercises/e-012', n: 10, typed: '  1100101 \n', format: { case: 'sensitive' }, hash: 'sha256:31192665a1e9afa6ed40ac649ba7da0dd48b71a97944960b7fa71fd6d5ad7128' },
+    { key: 'acsl/u/exercises/e-046', n: 3, typed: '5E', format: { case: 'insensitive' }, hash: 'sha256:345043884df9f20854d9052db848d0de68480a40359b84a6b25fdd25f927b94c' },
+    { key: 'acsl/u/exercises/e-018', n: 4, typed: '0011, 1011', format: { case: 'sensitive' }, hash: 'sha256:d58c56697d809c4749009bfe88ed001e00a0de3a59a4ef21c0b6fd6c1d7ab6d9' },
+    { key: 'acsl/u/exercises/e-024', n: 5, typed: 'A B ^', format: { case: 'sensitive', aliases: { '^': '↑' } }, hash: 'sha256:add0d6a5ccb3789b3443166b24c662f2d512583382c6c04dd4bb284fb923fb38' },
+    { key: 'acsl/u/exercises/e-026', n: 6, typed: '  a\tb ', format: { case: 'sensitive', whitespace: 'exact' }, hash: 'sha256:9699de8e95f42818e876cf1c7cda3b371cdd7e93ff697390b1ca162b5e85e3de' },
+  ];
+  it.each(VECTORS)('$key variant $n', async ({ key, n, typed, format, hash }) => {
+    expect(await answerHash(variantKey(key, n), typed, format)).toBe(hash);
+    // The salt is the variant's: the same answer to the item, or to another variant, hashes otherwise.
+    expect(await answerHash(key, typed, format)).not.toBe(hash);
+    expect(await answerHash(variantKey(key, n + 1), typed, format)).not.toBe(hash);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The file
+
+describe('variantsFile (D4)', () => {
+  it('has exactly the envelope and row keys, ordered by n, with the hint left out', () => {
+    const file = variantsFile(shortAnswer({}, { case: 'insensitive', hint: 'SECRET-HINT', whitespace: 'exact', aliases: { '^': '↑' } }))!;
+    expect(Object.keys(file).sort()).toEqual(['answer_format', 'variants', 'version']);
+    expect(file.answer_format).toEqual({ case: 'insensitive', whitespace: 'exact', aliases: { '^': '↑' } });
+    for (const row of file.variants) expect(Object.keys(row).sort()).toEqual(['hash', 'n', 'statement_html']);
+    expect(file.variants.map((r) => r.n)).toEqual([2, 3, 4]);
+    expect(file.variants[0]).toEqual({ n: 2, statement_html: '<p>What is <code>101</code>₂?\nWrite it in <strong>base 10</strong>.</p>\n', hash: hex('b') });
+    expect(JSON.stringify(file)).not.toContain('SECRET-HINT');
+    expect(file.version).toMatch(/^[0-9a-f]{64}$/);
+    // Optional format keys absent from the bundle stay absent.
+    expect(variantsFile(shortAnswer())!.answer_format).toEqual({ case: 'sensitive' });
+  });
+
+  it('orders the rows by n whatever the bundle\'s order', () => {
+    const one = shortAnswer();
+    const file = variantsFile({ ...one, variants: [...one.variants!].reverse() })!;
+    expect(file).toEqual(variantsFile(one));
+  });
+
+  it('is null without variants, on another check kind, and on a checkpoint or project item', () => {
+    expect(variantsFile(shortAnswer({ variants: undefined }))).toBeNull();
+    expect(variantsFile({ ...shortAnswer(), check: item(KEY, []).check })).toBeNull();
+    for (const kind of ['checkpoint', 'project'] as const) expect(variantsFile(shortAnswer({ kind }))).toBeNull();
+    expect(variantsFile(shortAnswer({ kind: 'try-it' }))).not.toBeNull();
+  });
+
+  it('changes its version, and so its name, for a format-only change', () => {
+    const base = variantsFile(shortAnswer())!;
+    for (const format of [
+      { case: 'insensitive', hint: 'a number' },
+      { case: 'sensitive', hint: 'a number', whitespace: 'exact' },
+      { case: 'sensitive', hint: 'a number', aliases: { '^': '↑' } },
+    ] as AnswerFormat[]) {
+      const other = variantsFile(shortAnswer({}, format))!;
+      expect(other.variants).toEqual(base.variants);
+      expect(other.version).not.toBe(base.version);
+      expect(variantsUrl(BOOK, UNIT, 'e', other.version)).not.toBe(variantsUrl(BOOK, UNIT, 'e', base.version));
+    }
+    // The hint is not what the browser grades with.
+    expect(variantsFile(shortAnswer({}, { case: 'sensitive', hint: 'another hint' }))!.version).toBe(base.version);
+  });
+
+  it('changes its version for a renderer-only change', async () => {
+    const base = variantsFile(shortAnswer())!;
+    vi.resetModules();
+    vi.doMock('../src/lib/markdown', async (original) => {
+      const real = await original<typeof import('../src/lib/markdown')>();
+      return { ...real, renderMarkdown: (text: string) => real.renderMarkdown(text).replaceAll('<code>', '<code class="new">') };
+    });
+    const changed = (await import('../src/lib/answer-variants')).variantsFile(shortAnswer())!;
+    expect(changed.variants.map((r) => r.hash)).toEqual(base.variants.map((r) => r.hash));
+    expect(changed.answer_format).toEqual(base.answer_format);
+    expect(changed.version).not.toBe(base.version);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The view model
+
+describe('answerVariants on the page (D5)', () => {
+  it('names the item\'s own file, version and count, on an exercise', () => {
+    const one = shortAnswer();
+    const b = bookOf(one);
+    const view = practiceView(b, UNIT).items[0]!;
+    const file = variantsFile(one)!;
+    expect(view.answerVariants).toEqual({ href: `/${BOOK}/${UNIT}/practice/variants/${view.anchor}.${version8(file.version)}.json`, version: file.version, total: 4 });
+    expect(variantsRoutes([b]).map((r) => variantsUrl(r.book, r.entry, r.anchor, r.file.version))).toEqual([view.answerVariants!.href]);
+    // Design 017's case controls stay off a typed item.
+    expect(view.variants).toBe(false);
+  });
+
+  it('is null without variants and on a checkpoint question', () => {
+    expect(practiceView(bookOf(shortAnswer({ variants: undefined })), UNIT).items[0]!.answerVariants).toBeNull();
+    const checkpoint = bookOf(shortAnswer({ kind: 'checkpoint' }), 'checkpoint', 'checkpoint-01');
+    expect(practiceView(checkpoint, 'checkpoint-01').items[0]!.answerVariants).toBeNull();
+    expect(variantsRoutes([checkpoint])).toEqual([]);
+  });
+
+  it('changes nothing else: the revision, the check projection, the mastery map and the rest of the view', () => {
+    const one = shortAnswer();
+    const bare = shortAnswer({ variants: undefined });
+    expect(itemRevision(one)).toBe(itemRevision(bare));
+    expect(checkProjection(BOOK, one)).toEqual(checkProjection(BOOK, bare));
+    expect(JSON.stringify(checkProjection(BOOK, one))).not.toContain('variant');
+    expect(masteryProjection(bookOf(one))).toEqual(masteryProjection(bookOf(bare)));
+    const view = practiceView(bookOf(one), UNIT).items[0]!;
+    expect({ ...view, answerVariants: null }).toEqual(practiceView(bookOf(bare), UNIT).items[0]);
+  });
+
+  it('renders variant 1 by the variants\' own path exactly as the page shows it', () => {
+    const one = shortAnswer();
+    const asVariant = variantsFile({ ...one, variants: [{ n: 2, statement_md: one.statement_md, hash: hex('b') }] })!;
+    expect(asVariant.variants[0]!.statement_html).toBe(practiceView(bookOf(one), UNIT).items[0]!.statement);
+  });
+
+  it('validates against the schema only as exact rows on an answer item of a unit or a Try-it', () => {
+    const { entry } = bundleValidator();
+    const valid = (one: Item) => entry(JSON.parse(JSON.stringify(bookOf(one).entries[0]!.data)));
+    expect(valid(shortAnswer()), JSON.stringify(entry.errors)).toBe(true);
+    const rows = shortAnswer().variants!;
+    expect(valid(shortAnswer({ variants: rows.map((r) => ({ ...r, answer: '5' })) }))).toBe(false);
+    expect(valid({ ...shortAnswer(), check: item(KEY, []).check })).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The feedback store
+
+describe('the feedback store with a joined revision (D6)', () => {
+  const memory = (): VariantStorage => {
+    const data = new Map<string, string>();
+    return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
+  };
+  const [V1, V2] = ['1'.repeat(64), '2'.repeat(64)];
+
+  it('keeps passes at the same revision and version, and drops them when either changes', () => {
+    for (const other of [answerVariantsRevision(hex('a'), V2), answerVariantsRevision(hex('b'), V1)]) {
+      const s = memory();
+      const at = answerVariantsRevision(hex('a'), V1);
+      expect(recordVariantPass(BOOK, KEY, at, 3, s)).toEqual([3]);
+      expect(variantPasses(BOOK, KEY, at, s)).toEqual([3]);
+      expect(variantPasses(BOOK, KEY, other, s)).toEqual([]);
+      expect(variantPasses(BOOK, KEY, at, s)).toEqual([]);
+    }
+  });
+
+  it('has no revision without the item\'s', () => {
+    expect(answerVariantsRevision(undefined, V1)).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The visible text's reader
+
+describe('visibleText', () => {
+  it('reads a soft break as a space, a hard break and a new block as a line break', () => {
+    const text = (md: string) => visibleText(renderStatement(md));
+    expect(text('A card says `1 < 2`.\nWhat **is** it?\n')).toBe('A card says 1 < 2. What is it?');
+    expect(text('one  \ntwo')).toBe('one\ntwo');
+    expect(text('Here:\n\n- 11₂\n- `5` & 6\n\nWhich?\nWrite it.')).toBe('Here:\n11₂\n5 & 6\nWhich? Write it.');
+    expect(() => text('```\ncode\n```')).toThrow(/visibleText/);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The built site
+
+const SITE = join(repoRoot(), 'site');
+const DIST = join(SITE, 'dist');
+const CONTENT = join(SITE, 'content');
+const built = existsSync(join(DIST, 'index.html')) && existsSync(CONTENT);
+
+function filesUnder(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? filesUnder(join(dir, d.name)) : [join(dir, d.name)]));
+}
+
+/** What `dist` delivers for `books`: read from the files, the pages' attributes and the manifests. */
+function deliveredIn(dist: string, books: string[]): Delivered {
+  const files = new Map<string, string>();
+  const pages: Delivered['pages'] = [];
+  for (const book of books) {
+    for (const path of filesUnder(join(dist, book))) {
+      const url = path.slice(dist.length).split('\\').join('/');
+      if (url.includes('/practice/variants/')) files.set(url, readFileSync(path, 'utf-8'));
+      if (!path.endsWith('.html')) continue;
+      for (const [tag] of readFileSync(path, 'utf-8').matchAll(/<section[^>]*\sdata-variant[^>]*>/g)) {
+        const attr = (name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? '(none)';
+        pages.push({ key: attr('data-item-key'), href: attr('data-variants-href'), version: attr('data-variant-version') });
+      }
+    }
+  }
+  const manifest = readdirSync(join(dist, '_offline')).flatMap((name) =>
+    (JSON.parse(readFileSync(join(dist, '_offline', name), 'utf-8')) as { files: { url: string }[] }).files.map((f) => f.url).filter((url) => url.includes('/practice/variants/')),
+  );
+  return { files, pages, manifest };
+}
+
+describe.skipIf(!built)('the variants in site/dist', () => {
+  const books = built ? loadBooks({ contentDir: CONTENT }) : [];
+  const items: BundleItem[] = bundleItems(books.flatMap((b) => b.entries.map((e) => ({ book: b.id, entry: e.record.id, items: e.data.items }))));
+  const withVariants = items.filter((i) => i.item.variants !== undefined);
+  const delivered = built ? deliveredIn(DIST, books.map((b) => b.id)) : { files: new Map<string, string>(), pages: [], manifest: [] };
+  const copy = (): Delivered => ({ files: new Map(delivered.files), pages: delivered.pages.map((p) => ({ ...p })), manifest: [...delivered.manifest] });
+
+  it('delivers exactly the bundle\'s rows, format and version: files, pages and offline manifests agree', () => {
+    expect(withVariants.length).toBeGreaterThan(0);
+    expect(delivered.files.size).toBe(withVariants.length);
+    expect(variantsFindings(items, delivered)).toEqual([]);
+  });
+
+  it('shows each variant\'s visible text as the export computed it (site/variant-text/)', () => {
+    const wanted = new Map<string, string>();
+    for (const book of books) {
+      const mine = withVariants.filter((i) => i.book === book.id);
+      if (mine.length === 0) continue;
+      const path = join(SITE, 'variant-text', `${book.id}.json`);
+      expect(existsSync(path), `${path} is missing: export ${book.id} again`).toBe(true);
+      const vectors = JSON.parse(readFileSync(path, 'utf-8')) as { book: string; content_hash: string; rows: { key: string; n: number; text: string }[] };
+      expect(vectors.content_hash, `${path} is stale: export ${book.id} again`).toBe(book.book.release.content_hash);
+      for (const row of vectors.rows) wanted.set(`${row.key}#v${row.n}`, row.text);
+    }
+    const collapse = (text: string) => text.replace(/\s+/g, ' ').trim();
+    const shown = new Map<string, string>();
+    for (const page of delivered.pages) {
+      const file = JSON.parse(delivered.files.get(page.href)!) as { variants: { n: number; statement_html: string }[] };
+      for (const row of file.variants) shown.set(`${page.key}#v${row.n}`, collapse(visibleText(row.statement_html)));
+    }
+    expect(Object.fromEntries(shown)).toEqual(Object.fromEntries([...wanted].map(([k, text]) => [k, collapse(text)])));
+  });
+
+  it('renders each variant as its bundle statement, and variant 1 the same way as the page', () => {
+    for (const { book, entry, item: one } of withVariants) {
+      const page = delivered.pages.find((p) => p.key === one.key)!;
+      const file = JSON.parse(delivered.files.get(page.href)!) as { variants: { n: number; statement_html: string }[] };
+      expect(file.variants.map((r) => r.statement_html), one.key).toEqual(one.variants!.map((r) => renderStatement(r.statement_md)));
+      const html = readFileSync(join(DIST, book, entry, ...(one.kind === 'try-it' ? [] : ['practice']), 'index.html'), 'utf-8');
+      const section = html.slice(html.indexOf(`data-item-key="${one.key}"`));
+      const from = section.indexOf('<div class="statement">') + '<div class="statement">'.length;
+      expect(section.slice(from, section.indexOf('</div>', from)), one.key).toBe(renderStatement(one.statement_md));
+    }
+  });
+
+  it('gives every Try-it panel the file its practice route has', () => {
+    const tryits = withVariants.filter((i) => i.item.kind === 'try-it');
+    expect(tryits.length).toBeGreaterThan(0);
+    for (const t of tryits) {
+      const panel = tryitPanels(books.find((b) => b.id === t.book)!, t.entry).find((p) => p.key === t.item.key)!;
+      expect(delivered.files.has(panel.item.answerVariants!.href), t.item.key).toBe(true);
+    }
+  });
+
+  describe('each comparison fails on a mutated copy', () => {
+    const first = () => [...delivered.files.keys()][0]!;
+    const edit = (d: Delivered, href: string, change: (file: { version: string; answer_format: Record<string, unknown>; variants: { hash: string }[] }) => void) => {
+      const file = JSON.parse(d.files.get(href)!) as Parameters<typeof change>[0];
+      change(file);
+      d.files.set(href, JSON.stringify(file));
+    };
+
+    it('two swapped hashes', () => {
+      const d = copy();
+      edit(d, first(), ({ variants: [a, b] }) => ([a!.hash, b!.hash] = [b!.hash, a!.hash]));
+      expect(variantsFindings(items, d)).toEqual([`${first()}: not the bundle's rows, format and version`]);
+    });
+
+    it('a dropped alias, on a synthetic item that has one', () => {
+      const one: BundleItem = { book: BOOK, entry: UNIT, anchor: 'e', item: shortAnswer({}, { case: 'sensitive', hint: 'h', aliases: { '^': '↑' } }) };
+      const file = variantsFile(one.item)!;
+      const href = variantsUrl(BOOK, UNIT, 'e', file.version);
+      const d: Delivered = { files: new Map([[href, JSON.stringify(file)]]), pages: [{ key: KEY, href, version: file.version }], manifest: [href] };
+      expect(variantsFindings([one], d)).toEqual([]);
+      edit(d, href, (f) => delete f.answer_format.aliases);
+      expect(variantsFindings([one], d)).toEqual([`${href}: not the bundle's rows, format and version`]);
+    });
+
+    it('a stale extra file, delivered or in the manifest', () => {
+      const stale = first().replace(/\.[0-9a-f]{8}\.json$/, '.00000000.json');
+      const d = copy();
+      d.files.set(stale, d.files.get(first())!);
+      expect(variantsFindings(items, d)).toEqual([`files: unexpected ${stale}`]);
+      const m = copy();
+      m.manifest.push(stale);
+      expect(variantsFindings(items, m)).toEqual([`offline manifest: unexpected ${stale}`]);
+    });
+
+    it('a missing file, and one the manifest leaves out', () => {
+      const d = copy();
+      d.files.delete(first());
+      expect(variantsFindings(items, d)).toEqual([`files: missing ${first()}`]);
+      const m = copy();
+      m.manifest = m.manifest.filter((url) => url !== first());
+      expect(variantsFindings(items, m)).toEqual([`offline manifest: missing ${first()}`]);
+    });
+
+    it('a page naming another version', () => {
+      const d = copy();
+      const page = d.pages[0]!;
+      page.version = '0'.repeat(64);
+      const found = variantsFindings(items, d);
+      expect(found).toHaveLength(2);
+      expect(found[0]).toBe(`pages: unexpected ${page.key} ${page.href} ${page.version}`);
+      expect(found[1]).toMatch(new RegExp(`^pages: missing ${page.key} `));
+    });
+  });
+});
