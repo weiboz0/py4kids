@@ -371,7 +371,7 @@ test('a correct typed answer whose save fails: "checking…" clears, no ✓, the
   await startFailing(page);
   const item = step(page, typedItem.anchor);
   await item.locator('textarea[data-answer]').fill('zq9 pager answer');
-  await item.locator('form[data-answer-form] button[type="submit"]').click();
+  await item.locator('form[data-answer-form] button[type="submit"]:not([hidden])').click();
   await expect(item.locator('[data-result] .verdict')).toHaveText('Correct.');
   await expect(item.locator('[data-result] .not-saved')).toHaveText(NOT_SAVED);
   await expect(status(page, typedItem.anchor)).toHaveAttribute('data-state', 'none');

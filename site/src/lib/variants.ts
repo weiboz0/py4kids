@@ -1,6 +1,7 @@
 /**
  * Question variants (design 017; plan variants-001): a case item's other test cases, worked one
- * at a time as its question. Pure and DOM-free, so vitest tests it and both the practice page and
+ * at a time as its question; and (design 018; plan sav-001) the shapes and the salt of a short
+ * answer's generated ones, which use the same order, labels and feedback line. Pure and DOM-free, so vitest tests it and both the practice page and
  * a reading-view Try-it share it; `scripts/practice.ts` renders what it returns. It never imports
  * `scripts/*`, and no scoring code (progress, progress-io, mastery-score, pager, the TOC) imports
  * it: a variant is practice only (D4).
@@ -11,10 +12,12 @@
  * - A variant Run (D3) sends Check's own `kind: 'case'` request for case n and shows the reply,
  *   never judged (`runReplyView`).
  * - The feedback line (D4): the case numbers whose "Check these values" passed, per item and
- *   revision, in `localStorage` under `py4kids-variants:<book>` (never exported or scored).
+ *   revision, in `localStorage` under `py4kids-variants:<book>` (never exported or scored). A
+ *   short answer's revision is `answerVariantsRevision`.
  */
 
 import { givenBlock, observedText, redefinesMessage, type CaseReply, type ClientTestCase, type Segment } from './check-model';
+import type { NormaliseOptions } from './normalise';
 
 /** Which panel a case item's values go in (`PracticeItem.caseForm`). */
 export type CaseForm = 'given' | 'stdin' | 'expr';
@@ -57,6 +60,38 @@ export function panelText(c: ClientTestCase, form: CaseForm): string {
       return [...lines(c.setup ?? ''), c.expr ?? ''].map((line) => `${line}\n`).join('');
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// A short answer's variants (design 018 D4; built by `answer-variants.ts`)
+
+/** How a variant's typed answer is graded: the item's check format without its hint. */
+export type VariantFormat = NormaliseOptions;
+
+/** One generated question: its rendered statement and its answer's salted hash. */
+export interface AnswerVariant {
+  /** 2..K; variant 1 is the authored question, on the page. */
+  n: number;
+  statement_html: string;
+  hash: string;
+}
+
+/** A short answer's variants file, exactly as it is delivered. */
+export interface VariantsFile {
+  /** SHA-256 (hex) of the canonical JSON of the rest; the page's `data-variant-version`. */
+  version: string;
+  answer_format: VariantFormat;
+  variants: AnswerVariant[];
+}
+
+/** The key variant `n`'s answer is hashed under (`answerHash`). */
+export const variantKey = (key: string, n: number): string => `${key}#v${n}`;
+
+/**
+ * The feedback line's revision for a short answer (design 018 D6): the item's joined to its
+ * variants' version, so a changed authored answer or a changed list of variants starts it again.
+ */
+export const answerVariantsRevision = (revision: string | undefined, version: string): string | undefined =>
+  revision === undefined ? undefined : `${revision}|${version}`;
 
 // ---------------------------------------------------------------------------------------------
 // A variant Run's reply

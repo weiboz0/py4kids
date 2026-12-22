@@ -33,6 +33,10 @@
  *   only: it never calls `checkStarted`, `checkEnded`, `addAttempt` or `recordCheck`; a passing
  *   "Check these values" only adds to the on-device feedback line (src/lib/variants.ts). Full
  *   Check from a variant first returns to the example, then runs every case as before.
+ * - plan sav-001 (design 018): a short answer with generated variants (`data-variants-href`) has the
+ *   same controls in its answer form. A switch replaces the whole statement; the form's one submit
+ *   handler sends a variant's answer to `onAnswerVariant`, which is practice only in the same way,
+ *   and variant 1's to `onAnswer`.
  */
 
 import { answerHash } from '../lib/normalise';
@@ -63,16 +67,20 @@ import { CHECK_EVENT, CHECK_START_EVENT, checklistOf, notify, type CheckEventDet
 import { recordCheck, sharedProgress, type Attempt, type ProgressStore } from '../lib/progress';
 import type { ResultReply, RunCase, RunFile, RunnerClient } from '../lib/runner-client';
 import {
+  answerVariantsRevision,
   nextCase,
   panelText,
   recordVariantPass,
   runLabel,
   runReplyView,
   valuesLabel,
+  variantKey,
   variantPasses,
   variantSummary,
+  type AnswerVariant,
   type CaseForm,
   type RunReplyView,
+  type VariantsFile,
 } from '../lib/variants';
 import { mountEditor, tabInserts, textareaEditor, type CodeEditor } from './editor';
 import {
@@ -83,6 +91,7 @@ import {
   fetchText,
   freshSession,
   isUnavailable,
+  MissingFileError,
   restartNote,
   runner,
   runnerBooted,
@@ -118,10 +127,44 @@ interface ItemContext {
   selected: number;
   /** The variant controls (a case exercise or Try-it), else null. */
   variants: VariantControls | null;
+  /** A short answer's generated variants (design 018 D5), else null. */
+  answerVariants: AnswerVariantControls | null;
 }
 
-/** A case item's variant controls and what they show (design 017 D2). */
-interface VariantControls {
+/** The feedback line and what it counts, the same for both kinds of variant. */
+interface FeedbackLine {
+  feedback: HTMLElement;
+  /** The page's book (`data-book` on `<body>`): the feedback line's store key. */
+  book: string | undefined;
+  /** The item's case or version count, the worked example included. */
+  total: number;
+  /** The revision its passes are stored under. */
+  revision: string | undefined;
+}
+
+/** A short answer's variant controls and what a switch replaces (design 018 D5). */
+interface AnswerVariantControls extends FeedbackLine {
+  href: string;
+  /** The version this page was built with: a file of any other is refused. */
+  version: string;
+  next: HTMLButtonElement;
+  back: HTMLButtonElement;
+  /** "Check these values": the form's submit button on a variant. */
+  check: HTMLButtonElement;
+  /** The item's own Check, the submit button on variant 1. */
+  own: HTMLButtonElement;
+  values: HTMLElement;
+  field: HTMLTextAreaElement;
+  statement: HTMLElement;
+  /** Variant 1's own nodes, put back as they were. */
+  original: Node[];
+}
+
+/**
+ * A case item's variant controls and what they show (design 017 D2). `total` is `data-cases`, then
+ * the projection's; `revision` is `data-revision`, then the projection's (`revisionOf`).
+ */
+interface VariantControls extends FeedbackLine {
   form: CaseForm;
   next: HTMLButtonElement;
   back: HTMLButtonElement;
@@ -130,18 +173,11 @@ interface VariantControls {
   /** Run's own label ("Run", "Run on the sample"), restored on case 1. */
   runText: string;
   values: HTMLElement;
-  feedback: HTMLElement;
   /** The Given panel's `<code>` (a given-values item). */
   given: HTMLElement | null;
   /** The Input or Called-with panel and its `<code>` (a stdin or expression item). */
   panel: HTMLElement | null;
   panelCode: HTMLElement | null;
-  /** The page's book (`data-book` on `<body>`): the feedback line's store key. */
-  book: string | undefined;
-  /** The item's case count: `data-cases`, then the projection's. */
-  total: number;
-  /** The feedback line's revision: `data-revision`, then the projection's (`revisionOf`). */
-  revision: string | undefined;
 }
 
 const contentHash = document.body.dataset.contentHash ?? '';
@@ -222,7 +258,8 @@ async function maybeReveal(ctx: ItemContext): Promise<void> {
       body.append(figure);
     }
     slot.replaceChildren(heading, body);
-    slot.hidden = false;
+    // Design 018 D5: a reveal that lands on a short answer's variant waits for variant 1.
+    slot.hidden = ctx.answerVariants !== null && ctx.selected !== 1;
   } catch (error) {
     ctx.revealed = false;
     warn(error);
@@ -695,8 +732,7 @@ function caseOf(check: CasesCheck, n: number): ClientTestCase {
  * The feedback line, "passed 3 of 9 variants", from this device's store; hidden without a
  * revision, and while fewer than 2 cases are known (no variants to count, e.g. `data-cases` missing).
  */
-function showFeedback(ctx: ItemContext): void {
-  const v = ctx.variants;
+function showFeedback(ctx: ItemContext, v: FeedbackLine | null = ctx.variants): void {
   if (!v) return;
   const passed = v.book === undefined || v.total < 2 ? null : variantPasses(v.book, ctx.key, v.revision);
   v.feedback.hidden = passed === null;
@@ -909,6 +945,137 @@ function variantControls(ctx: ItemContext): VariantControls | null {
   };
 }
 
+// ---------------------------------------------------------------------------------------------
+// A short answer's variants (plan sav-001, design 018 D5-D6): practice only, as above.
+
+const RELOAD_NOTE = 'Reload the page to try other values.';
+
+/** The variants file is of another build than the page. */
+class StaleVariantsError extends Error {}
+
+/** Only a new page can help: its variants file is gone, or is another version. */
+const needsReload = (error: unknown): boolean => error instanceof MissingFileError || error instanceof StaleVariantsError;
+
+/** The item's variants file (fetched once per page); rejects when it is not this page's version. */
+async function loadAnswerVariants(v: AnswerVariantControls): Promise<VariantsFile> {
+  const file = await fetchJson<VariantsFile>(v.href);
+  if (file.version !== v.version) throw new StaleVariantsError(`${v.href}: version ${file.version}, not ${v.version}`);
+  return file;
+}
+
+/**
+ * Shows variant `row`, or the authored question when it is null: the whole statement, the label and
+ * the submit button. Every switch clears the answer box and the verdict, so neither carries over to
+ * another question. On a variant the answer slot and the "also check" list are hidden.
+ */
+function selectAnswerVariant(ctx: ItemContext, v: AnswerVariantControls, row: AnswerVariant | null): void {
+  const n = row?.n ?? 1;
+  ctx.selected = n;
+  ctx.section.toggleAttribute('data-on-variant', row !== null);
+  // Built at build time by the statement's own Markdown pipeline (no inline style or script).
+  if (row) v.statement.innerHTML = row.statement_html;
+  else v.statement.replaceChildren(...v.original);
+  v.field.value = '';
+  ctx.result.replaceChildren();
+  v.values.textContent = valuesLabel(n, v.total);
+  v.own.hidden = row !== null;
+  v.check.hidden = row === null;
+  v.back.hidden = row === null;
+  const slot = ctx.section.querySelector<HTMLElement>('[data-answer-slot]');
+  if (slot) slot.hidden = row !== null || slot.childElementCount === 0;
+  const also = ctx.section.querySelector<HTMLElement>('[data-also-check]');
+  if (also) also.hidden = row !== null;
+}
+
+/** "Try other values": the next version. The item stays busy, so locked, until the file is here. */
+async function onNextAnswerValues(ctx: ItemContext, v: AnswerVariantControls): Promise<void> {
+  if (ctx.busy) return;
+  setBusy(ctx, true);
+  try {
+    const { variants } = await loadAnswerVariants(v);
+    const n = nextCase(ctx.selected, v.total);
+    const row = variants.find((r) => r.n === n) ?? null;
+    if (n !== 1 && row === null) throw new Error(`no variant ${n} for ${ctx.key}`);
+    selectAnswerVariant(ctx, v, row);
+  } catch (error) {
+    warn(error);
+    status(ctx, needsReload(error) ? RELOAD_NOTE : 'Something went wrong while loading the other values. Try again, or reload the page.');
+  } finally {
+    setBusy(ctx, false);
+    refocus(v.next);
+  }
+}
+
+/** "Back to the example" for a short answer (its button hides, so focus goes to "Try other values"). */
+function onBackToAnswerExample(ctx: ItemContext, v: AnswerVariantControls): void {
+  if (ctx.busy) return;
+  selectAnswerVariant(ctx, v, null);
+  v.next.focus();
+}
+
+/**
+ * "Check these values" for a short answer: the typed answer against variant n's salted hash, with
+ * the item's own format. It shows a tick or "Not yet", and only the feedback line remembers a pass.
+ */
+async function onAnswerVariant(ctx: ItemContext, v: AnswerVariantControls): Promise<void> {
+  const n = ctx.selected;
+  if (ctx.busy || n === 1) return;
+  const typed = v.field.value;
+  if (typed.trim() === '') {
+    status(ctx, 'Type your answer first.');
+    return;
+  }
+  setBusy(ctx, true);
+  try {
+    const { variants, answer_format } = await loadAnswerVariants(v);
+    const row = variants.find((r) => r.n === n);
+    if (!row) throw new Error(`no variant ${n} for ${ctx.key}`);
+    const pass = (await answerHash(variantKey(ctx.key, n), typed, answer_format)) === row.hash;
+    ctx.result.replaceChildren(el('p', `verdict verdict-${pass ? 'pass' : 'fail'}`, pass ? '✓' : 'Not yet'));
+    if (pass && v.book !== undefined) {
+      recordVariantPass(v.book, ctx.key, v.revision, n);
+      showFeedback(ctx, v);
+    }
+  } catch (error) {
+    warn(error);
+    status(ctx, 'Something went wrong while checking. Try again, or reload the page.');
+  } finally {
+    setBusy(ctx, false);
+    refocus(v.check);
+  }
+}
+
+/** A short answer's variant controls, when its page has them. */
+function answerVariantControls(ctx: ItemContext, field: HTMLTextAreaElement): AnswerVariantControls | null {
+  const { variantsHref: href, variantVersion: version, variantTotal } = ctx.section.dataset;
+  const total = Number(variantTotal);
+  const q = <T extends HTMLElement>(selector: string) => ctx.section.querySelector<T>(selector);
+  const next = q<HTMLButtonElement>('[data-variant-next]');
+  const back = q<HTMLButtonElement>('[data-variant-back]');
+  const check = q<HTMLButtonElement>('[data-variant-check]');
+  const own = q<HTMLButtonElement>('[data-answer-check]');
+  const values = q<HTMLElement>('[data-variant-values]');
+  const feedback = q<HTMLElement>('[data-variant-feedback]');
+  const statement = q<HTMLElement>('.statement');
+  if (!href || !version || !Number.isInteger(total) || !next || !back || !check || !own || !values || !feedback || !statement) return null;
+  return {
+    href,
+    version,
+    next,
+    back,
+    check,
+    own,
+    values,
+    feedback,
+    field,
+    statement,
+    original: [...statement.childNodes],
+    book: document.body.dataset.book,
+    total,
+    revision: answerVariantsRevision(revisionOf(ctx, {}), version),
+  };
+}
+
 async function onAnswer(ctx: ItemContext, field: HTMLTextAreaElement): Promise<void> {
   if (ctx.busy) return;
   const typed = field.value;
@@ -1014,6 +1181,7 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
     stopped: false,
     selected: 1,
     variants: null,
+    answerVariants: null,
   };
   let attempts: Attempt[] = [];
   try {
@@ -1064,9 +1232,18 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
     if (answer.dataset.exact !== undefined) tabInserts(answer, '\t');
     const last = [...attempts].reverse().find((a) => a.answer !== undefined);
     if (last?.answer !== undefined) answer.value = last.answer;
+    const v = answerVariantControls(ctx, answer);
+    ctx.answerVariants = v;
+    if (v) {
+      showFeedback(ctx, v);
+      v.next.addEventListener('click', () => void onNextAnswerValues(ctx, v));
+      v.back.addEventListener('click', () => onBackToAnswerExample(ctx, v));
+    }
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      void onAnswer(ctx, answer);
+      // A variant's answer never reaches `onAnswer`, the only one that writes progress.
+      if (v && ctx.selected !== 1) void onAnswerVariant(ctx, v);
+      else void onAnswer(ctx, answer);
     });
   }
 

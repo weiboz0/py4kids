@@ -15,6 +15,7 @@ import { pageContext } from '../src/lib/page-context';
 import { unitLinks } from '../src/lib/unit-switcher';
 import { entryPaths, mocktestView, practicePaths, practiceView, readingView, reviewPaths, reviewView, warmPipeline } from '../src/lib/entry';
 import { answerProjection, bundleFiles, checkProjection, itemRoutes, lessonRunProjection } from '../src/lib/checks';
+import { variantsRoutes } from '../src/lib/answer-variants';
 import { bookStructure, lessonToc } from '../src/lib/sections';
 import { distinctReads, makeDeclared, Recorder, undeclaredReads } from './helpers/schema-keys';
 
@@ -64,6 +65,8 @@ const CONSUMERS: ((books: LoadedBook[]) => unknown)[] = [
   (books) => itemRoutes(books).map((r) => answerProjection(r.item)),
   (books) => books.flatMap((b) => b.entries.map((e) => lessonRunProjection(b, e))),
   (books) => books.map(bundleFiles),
+  // Plan sav-001: the short answers' variants files.
+  variantsRoutes,
   // Plan aio-003 F.6: the review, notation and mock-test views.
   (books) => reviewPaths(books).map((p) => reviewView(books.find((b) => b.id === p.book)!, p.entry)),
   (books) => books.map(notationView),

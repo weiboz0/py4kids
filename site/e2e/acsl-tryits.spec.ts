@@ -89,7 +89,7 @@ async function openTryit(page: Page, f: Found): Promise<Locator> {
 
 async function submitAnswer(item: Locator, typed: string): Promise<string> {
   await item.locator('[data-answer]').fill(typed);
-  await item.locator('[data-answer-form] button[type="submit"]').click();
+  await item.locator('[data-answer-form] button[type="submit"]:not([hidden])').click();
   const verdict = item.locator('[data-result] .verdict');
   await verdict.waitFor();
   return (await verdict.textContent()) ?? '';

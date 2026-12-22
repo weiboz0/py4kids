@@ -17,6 +17,8 @@
  * values" and "Back to the example", the values label (a polite live region) and the feedback
  * line, and, for a stdin or expression item, a hidden locked Input or Called-with panel; the
  * check island fills them. Case 1's markup is otherwise unchanged.
+ * A short answer with generated variants (`answerVariants`; design 018 D5) gets the same controls,
+ * label and line in its answer form; without them the form is unchanged.
  * All bundle data comes through the PracticeItem view model (site/src/lib/entry.ts).
  */
 import type { PracticeItem } from '../lib/entry';
@@ -47,6 +49,9 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
   data-event-kind={item.eventKind}
   data-unlock={item.unlock ?? undefined}
   data-sample-run={item.sampleRun ? '' : undefined}
+  data-variants-href={item.answerVariants?.href}
+  data-variant-version={item.answerVariants?.version}
+  data-variant-total={item.answerVariants?.total}
   aria-labelledby={`${item.anchor}-h`}
 >
   {item.group && !item.groupStart && <p class="step-kicker">{item.group}</p>}
@@ -125,6 +130,7 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
   )}
   {item.typed && (
     <form class="answer-form" data-answer-form>
+      {item.answerVariants && <p class="variant-values" data-variant-values aria-live="polite">{valuesLabel(1, item.answerVariants.total)}</p>}
       <label class="work-label" for={`${item.anchor}-answer`}>Your answer</label>
       <textarea
         id={`${item.anchor}-answer`}
@@ -142,7 +148,17 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
           Spaces and tabs count in this answer: Tab types a tab. To leave the box, press Escape, then Tab.
         </p>
       )}
-      <button type="submit" class="button button-primary">Check</button>
+      {item.answerVariants ? (
+        <div class="work-actions">
+          <button type="submit" class="button button-primary" data-answer-check>Check</button>
+          <button type="button" class="button" data-variant-next>Try other values</button>
+          <button type="submit" class="button" data-variant-check hidden>Check these values</button>
+          <button type="button" class="button" data-variant-back hidden>Back to the example</button>
+        </div>
+      ) : (
+        <button type="submit" class="button button-primary">Check</button>
+      )}
+      {item.answerVariants && <p class="variant-feedback" data-variant-feedback hidden></p>}
     </form>
   )}
   <div class="check-result" data-result aria-live="polite"></div>

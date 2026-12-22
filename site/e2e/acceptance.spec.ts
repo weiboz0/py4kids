@@ -62,7 +62,7 @@ test('§3 short-answer hashing and normalisation: every hash_vectors.json vector
     const item = page.locator(`section.practice-item[data-item-key="${vector.item_key}"]`);
     await item.scrollIntoViewIfNeeded();
     const box = item.locator('textarea[data-answer]');
-    const submit = item.locator('form[data-answer-form] button[type="submit"]');
+    const submit = item.locator('form[data-answer-form] button[type="submit"]:not([hidden])');
     const what = `vector ${vector.item_key} ${JSON.stringify(vector.input)}`;
     if (vector.normalised === '') {
       // A blank answer is never checked: the page asks for one (and records nothing).

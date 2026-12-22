@@ -297,7 +297,7 @@ recorded('no network: a Check and a lesson Run contact only the site and the run
   const typed = `zq9typed${Math.random().toString(36).slice(2, 10)}`;
   const answerItem = await open(page, answer);
   await answerItem.locator('textarea[data-answer]').fill(typed);
-  await answerItem.locator('form[data-answer-form] button[type="submit"]').click();
+  await answerItem.locator('form[data-answer-form] button[type="submit"]:not([hidden])').click();
   await expect(answerItem.locator('[data-result] .verdict')).toHaveText(/^Not yet/);
   // A lesson Run.
   await page.goto('/python-projects/unit-03-turtle-art-studio/');

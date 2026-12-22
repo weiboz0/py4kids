@@ -19,6 +19,7 @@ import { deckProjection } from './cards';
 import { bookPage, glossaryView, notationView, referenceView } from './book-page';
 import { slideDecks } from './slide-view';
 import { buildLessonSlides } from './slides';
+import { renderStatement, variantsFile, variantsUrl } from './answer-variants';
 import { answerProjection, answerUrl, checkUrl, fileUrl, hasCases, isRunnable, itemAnchors, itemRoutes, runUrl, shipsAnswer } from './checks';
 import { eventKindOf, type CheckKind, type EventKind } from './check-model';
 import { groupLabels, saysChallenge } from './pager';
@@ -541,6 +542,11 @@ export interface PracticeItem {
    * editor; never a checkpoint or project item.
    */
   variants: boolean;
+  /**
+   * A short answer's generated variants (design 018 D4-D5): the file to fetch, its version and the
+   * number of versions, the authored one included; null without them, and always on a checkpoint.
+   */
+  answerVariants: { href: string; version: string; total: number } | null;
   /** The answer projection's URL: an odd unit exercise only, fetched after a genuine attempt. */
   answerHref: string | null;
   /** The D11 event kind its checks write. */
@@ -658,6 +664,7 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
   // A read-only item has no Run: its starter opens in a scratch editor instead (when it has one).
   const editor = !readOnly && EDITOR_KINDS.has(checkKind);
   const scratch = readOnly && item.starter.trim() !== '';
+  const generated = variantsFile(item);
   const typedFormat = check.kind === 'answer' || check.kind === 'predict' ? check.answer_format : null;
   // Narrow by kind, never with `in`: the schema-key test records every probe.
   const hint =
@@ -675,7 +682,7 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     before: renderBlocks(item.before, item.label, { focusMath: aio }),
     group: null,
     groupStart: false,
-    statement: aio ? focusableMath(renderMarkdown(item.statement_md)) : renderMarkdown(item.statement_md),
+    statement: renderStatement(item.statement_md, aio),
     starter: editor || scratch || item.starter.trim() === '' ? null : highlightCode(item.starter, 'python'),
     checkLine: renderInline(cased ? casesCheckLine(item) : checkLine(check)),
     formatHint: hint || null,
@@ -694,6 +701,11 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     cases: cased ? item.cases!.length : null,
     caseForm: cased ? caseFormOf(item.cases![0]!) : null,
     variants: editor && checkKind === 'cases' && eventKindOf(item.kind) === 'exercise',
+    answerVariants: generated && {
+      href: variantsUrl(book, entry, anchor, generated.version),
+      version: generated.version,
+      total: generated.variants.length + 1,
+    },
     answerHref: shipsAnswer(item) ? answerUrl(book, entry, anchor) : null,
     eventKind: eventKindOf(item.kind),
     reportHref: reportHref(item.key, contentHash),

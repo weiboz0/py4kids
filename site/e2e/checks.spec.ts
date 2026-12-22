@@ -165,10 +165,10 @@ test('predict: the real program\'s output, typed, passes; a wrong prediction fai
   const item = await open(page, found);
   const box = item.locator('textarea[data-answer]');
   await box.fill(output);
-  await item.locator('form[data-answer-form] button[type="submit"]').click();
+  await item.locator('form[data-answer-form] button[type="submit"]:not([hidden])').click();
   await expect(item.locator('[data-result] .verdict')).toHaveText('Correct.');
   await box.fill(`${output.trim()}!!`);
-  await item.locator('form[data-answer-form] button[type="submit"]').click();
+  await item.locator('form[data-answer-form] button[type="submit"]:not([hidden])').click();
   await expect(item.locator('[data-result] .verdict')).toHaveText(/^Not yet/);
   // The typed answers stay in the attempt store; the events carry results only.
   const db = await stores(page);
@@ -195,7 +195,7 @@ test('answer with aliases (acsl unit 4 e-024): `^` typed for `↑` is accepted',
     ['- * + A B ^ C 2 / D - F E', /^Not yet/],
   ] as const) {
     await box.fill(typed);
-    await item.locator('form[data-answer-form] button[type="submit"]').click();
+    await item.locator('form[data-answer-form] button[type="submit"]:not([hidden])').click();
     await expect(item.locator('[data-result] .verdict')).toHaveText(verdict);
   }
 });
@@ -252,11 +252,11 @@ test('answer with whitespace: exact — Tab types a tab, spacing counts, Escape 
   // Escape, then Tab, leaves the box for the Check button.
   await page.keyboard.press('Escape');
   await page.keyboard.press('Tab');
-  await expect(item.locator('form[data-answer-form] button[type="submit"]')).toBeFocused();
+  await expect(item.locator('form[data-answer-form] button[type="submit"]:not([hidden])')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(item.locator('[data-result] .verdict')).toHaveText('Correct.');
   await box.fill('a b\nc');
-  await item.locator('form[data-answer-form] button[type="submit"]').click();
+  await item.locator('form[data-answer-form] button[type="submit"]:not([hidden])').click();
   await expect(item.locator('[data-result] .verdict')).toHaveText(/^Not yet/);
 });
 

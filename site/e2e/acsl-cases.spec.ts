@@ -421,7 +421,7 @@ test('a passing Check and a correct short answer move the concept strip and the 
   const typed = answerText(answer);
   const box = await open(page, answer);
   await box.locator('[data-answer]').fill(typed);
-  await box.locator('[data-answer-form] button[type="submit"]').click();
+  await box.locator('[data-answer-form] button[type="submit"]:not([hidden])').click();
   await expect(box.locator('[data-result] .verdict')).toHaveText('Correct.');
   await openUnit(page);
   await expect(stripRow(page, answerConcept)).toHaveAttribute('data-state', 'percent');

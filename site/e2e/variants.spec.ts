@@ -278,7 +278,8 @@ test.describe('controls', () => {
       if (f === CALL || f === ACSL || f === ACSL_TRYIT) await expect(item.locator('[data-variant-panel]')).toBeHidden();
     }
     const checkpoint = everything.find((f) => f.book === 'acsl' && f.item.kind === 'checkpoint' && f.item.cases !== undefined)!;
-    const typed = everything.find((f) => f.book === 'acsl' && f.item.kind === 'try-it' && f.item.check.kind === 'answer')!;
+    // A short answer with generated variants has its own controls (plan sav-001; e2e/answer-variants.spec.ts).
+    const typed = everything.find((f) => f.book === 'acsl' && f.item.kind === 'try-it' && f.item.check.kind === 'answer' && f.item.variants === undefined)!;
     const fixtures = everything.find((f) => f.book === 'usaco-bronze' && f.item.kind === 'unit' && f.item.check.kind === 'fixtures')!;
     for (const f of [checkpoint, typed, fixtures]) {
       const item = await openItem(page, f);
