@@ -349,6 +349,7 @@ def test_site_check_cache(site_root, monkeypatch):
     (site_root / "tools" / "x.py").write_text("")
     (site_root / "runner" / "py").mkdir(parents=True, exist_ok=True)  # part of the key (cases-001)
     (site_root / "runner" / "py" / "case_norm.py").write_text("")
+    (site_root / "uv.lock").write_text("")  # part of the key (sav-001)
     git(site_root, "add", "-A")
     git(site_root, "commit", "-q", "-m", "fixture")
     first = site_check_findings(site_root, "demo")
@@ -372,16 +373,17 @@ def test_site_check_cache_key_covers_the_case_module(site_root):
     `fake_turtle.py`) gives a new key and the export runs again."""
     from tools.export.check import CACHE_VERSION, cache_key
 
-    assert CACHE_VERSION == 7  # 5: schema 3.0.0 (tryit-001 B); 6: 3.1.0 (acsl-cases-001); 7: 3.2.0 (acsl-cases-002)
+    assert CACHE_VERSION == 8  # 7: 3.2.0 (acsl-cases-002); 8: uv.lock joins the key (sav-001)
     (site_root / ".gitignore").write_text("build/\n")
     runner = site_root / "runner" / "py"
     runner.mkdir(parents=True, exist_ok=True)
     (runner / "case_norm.py").write_text("# v1\n")
     (runner / "fake_turtle.py").write_text("# v1\n")
+    (site_root / "uv.lock").write_text("# v1\n")
     git(site_root, "add", "-A")
     git(site_root, "commit", "-q", "-m", "fixture")
     first = cache_key(site_root, "demo")
-    assert first is not None and first.startswith("v7;") and ";runner/py=" in first
+    assert first is not None and first.startswith("v8;") and ";runner/py=" in first
     (runner / "case_norm.py").write_text("# v2\n")
     assert cache_key(site_root, "demo") is None  # dirty: never read or write the cache
     git(site_root, "commit", "-qam", "case module change")
@@ -389,7 +391,13 @@ def test_site_check_cache_key_covers_the_case_module(site_root):
     assert second is not None and second != first
     (runner / "fake_turtle.py").write_text("# v2\n")
     git(site_root, "commit", "-qam", "fake turtle change")
-    assert cache_key(site_root, "demo") not in (None, first, second)
+    third = cache_key(site_root, "demo")
+    assert third not in (None, first, second)
+    # A markdown-it-py update may change which variants are drawn (plan sav-001 Part 1.10).
+    (site_root / "uv.lock").write_text("# v2\n")
+    assert cache_key(site_root, "demo") is None
+    git(site_root, "commit", "-qam", "lock change")
+    assert cache_key(site_root, "demo") not in (None, first, second, third)
 
 
 def test_report_lists_single_token_outputs():

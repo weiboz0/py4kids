@@ -40,6 +40,14 @@ def _parser() -> argparse.ArgumentParser:
                              "one, keeping every other entry of tools/export/timings/<book>.json")
     parser.add_argument("--apply", action="store_true",
                         help="classify: write each proposed check-* tag to its heading cell")
+    # The content gate's listings (design 018 D3.5), prompts and answers apart.
+    parser.add_argument("--list", action="store_true",
+                        help="variants-check: write a listing to build/variants/")
+    listing = parser.add_mutually_exclusive_group()
+    listing.add_argument("--prompts", dest="listing", action="store_const", const="prompts",
+                         help="variants-check --list: the statements, without answers")
+    listing.add_argument("--answers", dest="listing", action="store_const", const="answers",
+                         help="variants-check --list: the answers, by row number")
     return parser
 
 
@@ -73,6 +81,10 @@ def main(argv=None):
         return int(error.code)
     if arguments.check in SITE_COMMANDS:
         return _site_command(arguments)
+    if (arguments.list or arguments.listing) and not (
+            arguments.list and arguments.listing and arguments.check == "variants-check"):
+        print("usage: variants-check --list takes --prompts or --answers", file=sys.stderr)
+        return 2
     if arguments.unit and arguments.check in BOOK_LEVEL_CHECKS:
         print(f"usage: --unit does not apply to book-level check {arguments.check}",
               file=sys.stderr)
@@ -132,6 +144,13 @@ def main(argv=None):
             return 1
         print(f"fixture-outputs: {sum(line.startswith('wrote:') for line in lines)} written")
         return 0
+    if arguments.list:
+        from tools.variants.check import write_listing
+
+        path, findings = write_listing(arguments.root, arguments.book, arguments.listing,
+                                       arguments.unit)
+        print("\n".join(findings) if path is None else path)
+        return 1 if path is None else 0
     if arguments.check == "fill-outputs":
         findings = fill_outputs_findings(arguments.root, arguments.book, arguments.unit)
     elif arguments.check == "lesson-outputs-check":

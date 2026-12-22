@@ -37,6 +37,7 @@ CHECK_NAMES = (
     "lab-check",
     "teaching-check",
     "cases-check",
+    "variants-check",
 )
 REAL_BOOK_EXEC_CHECKS = {"exec-solutions", "exec-lessons"}
 
@@ -1613,9 +1614,9 @@ def test_ci_local_reads_books_from_registry():
     # The step-1 aio-book forbidden-flag tuple (design 014 D1) names flags, not books.
     unflagged = (
         text.replace('("judge", "patterns", "acsl", "labs", "teaching_markers", "test_cases", '
-                     '"try_its_complete")', "")
-        .replace('"acsl", "site", "labs", "teaching_markers", "test_cases", "try_its_complete")',
-                 ")").replace("has_flag acsl", "").replace("acsl-check", "")
+                     '"try_its_complete", "answer_variants")', "")
+        .replace('"acsl", "site", "labs", "teaching_markers", "test_cases", "try_its_complete", '
+                 '"answer_variants")', ")").replace("has_flag acsl", "").replace("acsl-check", "")
         .replace("recsys/projects/bookrec", "").replace("recsys/data", "")
         .replace("roar/projects/racekit", "").replace("roar/data", "").replace("roar/tests", "")
     )
@@ -1623,12 +1624,13 @@ def test_ci_local_reads_books_from_registry():
         assert book["id"] not in unflagged
     assert 'yaml.safe_load(open("books.yaml"' in text
     assert ('("publication", "judge", "patterns", "acsl", "site", "labs", "teaching_markers", '
-            '"test_cases", "try_its_complete")') in text
+            '"test_cases", "try_its_complete", "answer_variants")') in text
     for flag, gated in (
         ("acsl", ("acsl-check",)),
         ("labs", ("lab-check",)),
         ("teaching_markers", ("teaching-check",)),
         ("test_cases", ("cases-check",)),
+        ("answer_variants", ("variants-check",)),
         ("patterns", ("technique-spiral", "pattern-marker", "patterns-doc-check")),
         ("judge", ("judge-check", "source-policy")),
         ("publication", ("lesson-outputs-check", "build-book.sh", "publish-audit")),

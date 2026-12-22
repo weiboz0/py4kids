@@ -1,0 +1,368 @@
+"""The generation loop: every registered item's variants 2…K, or findings (design 018 D3).
+
+`book_variants` is the one entry point. The export ships its rows, the answer-model audit calls it
+again to rebuild them, and `variants-check` reports its findings. It is a pure function of the
+repository, so two calls reject the same draws in the same order (`ItemVariants.rejected`).
+
+A draw is retried only for a property of the values drawn: an invariant, no unique
+answer, a duplicate, or a prompt that shows an answer the grader would accept. Malformed output (a
+missing key, a value outside its `pattern`, an answer outside `answer_pattern`, a changed Markdown
+shape) is a generator defect and fails at once, so a valid next draw cannot mask it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from tools.books import book_flag, book_path
+from tools.notebooks import unit_dirs
+
+from .confine import run_family
+from .markdown import MarkdownError, Placement, Rendered, Slot, Statement, bind_slots
+from .match import normal_form, shown_answers, tokens
+from .spec import VARIANTS_FILE, Entry, Lexicon, load_lexicon, load_spec
+
+FLAG = "answer_variants"
+PACKAGE = "variants"  # <book>/variants/: the generators and the lexicon
+MAX_ATTEMPTS = 1000
+# How many attempts of one variant each run of the child draws, until MAX_ATTEMPTS.
+FIRST_BATCH, NEXT_BATCH = 8, 128
+
+
+@dataclass(frozen=True)
+class Variant:
+    """One row: `n` is 2…K, and `slots` are the values' spans in `statement_md`. `answer` never
+    ships (only its salted hash does)."""
+
+    n: int
+    values: dict[str, str]
+    statement_md: str
+    slots: tuple[Slot, ...]
+    text: str  # the learner-visible text
+    answer: str
+
+
+@dataclass(frozen=True)
+class Boundary:
+    """A deterministic edge case for the reviewers' blind solve; it never ships (D3.5)."""
+
+    values: dict[str, str]
+    statement_md: str
+    answer: str
+
+
+@dataclass
+class ItemVariants:
+    key: str
+    title: str
+    statement_md: str  # as authored: variant 1
+    slots: tuple[Slot, ...]  # their spans in it
+    answer_format: dict
+    variants: list[Variant] = field(default_factory=list)
+    boundaries: list[Boundary] = field(default_factory=list)
+    rejected: list[tuple[int, int, str]] = field(default_factory=list)  # (n, attempt, reason)
+
+
+class VariantError(ValueError):
+    """The item cannot be built; `problems` say why."""
+
+    def __init__(self, *problems: str):
+        self.problems = problems
+        super().__init__("\n".join(problems))
+
+
+def variant_seed(key: str, generator: str, n: int, attempt: int) -> int:
+    """D3.3. The parent computes it, so the confined child cannot choose its own."""
+    text = f"py4kids/variant/1\n{key}\n{generator}\n{n}\n{attempt}"
+    return int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:8], "big")
+
+
+class _Family:
+    """One item's generator family: its opening reply, and its draws, fetched in batches."""
+
+    def __init__(self, package: Path, key: str, entry: Entry, statement_md: str):
+        self.package, self.key, self.entry = package, key, entry
+        module, family = entry.generator.split(".")
+        self.request = {"module": module, "family": family, "params": entry.params,
+                        "invariants": list(entry.invariants)}
+        if not (package / f"{module}.py").is_file():
+            raise VariantError(f"generator {entry.generator!r}: no {package.name}/{module}.py")
+        numbers = range(2, entry.count + 1)
+        self.opening = self._run([(n, a) for n in numbers for a in range(FIRST_BATCH)],
+                                 example=entry.example, statement_md=statement_md)
+        draws = self.opening["draws"]
+        self.drawn = {n: draws[i * FIRST_BATCH:(i + 1) * FIRST_BATCH]
+                      for i, n in enumerate(numbers)}
+
+    def _run(self, wanted: list[tuple[int, int]], **opening) -> dict:
+        seeds = [variant_seed(self.key, self.entry.generator, n, a) for n, a in wanted]
+        reply, problems = run_family(self.package, {**self.request, **opening, "seeds": seeds})
+        if problems:
+            raise VariantError(*problems)
+        return reply
+
+    def draws(self, n: int) -> Iterator[tuple[int, dict]]:
+        """(attempt, outcome) of variant `n`, up to MAX_ATTEMPTS."""
+        for attempt in range(MAX_ATTEMPTS):
+            if attempt == len(self.drawn[n]):
+                more = range(attempt, min(attempt + NEXT_BATCH, MAX_ATTEMPTS))
+                self.drawn[n] += self._run([(n, a) for a in more])["draws"]
+            yield attempt, self.drawn[n][attempt]
+
+
+def _result(outcome: dict, what: str):
+    """A guarded call's result (`child.guarded`)."""
+    if "error" in outcome:
+        raise VariantError(f"{what}: the generator failed: {outcome['error']}")
+    return outcome["result"]
+
+
+class ItemBuilder:
+    """One registered item's checks, over its authored material."""
+
+    def __init__(self, item, canonical: str, answer_format: dict, entry: Entry, lexicon: Lexicon,
+                 package: Path):
+        self.entry, self.lexicon, self.package = entry, lexicon, package
+        self.canonical, self.format = canonical, answer_format
+        self.key, self.title, self.source = item.key, item.title, item.statement_md
+        self.patterns = {binding.name: binding.pattern for binding in entry.bind}
+
+    # --- before any draw ---------------------------------------------------------------------
+
+    def place(self) -> Placement:
+        """The authored statement's checks: the slots, the operators, the title, the patterns."""
+        slots, problems = bind_slots(self.source, self.entry.bind)
+        for slot in slots:
+            for start, end in self.lexicon.spans(self.source):
+                if slot.start < end and start < slot.end:
+                    problems.append(f"slot {slot.name!r} covers part of the operator "
+                                    f"{self.source[start:end]!r}")
+        fold = str.casefold if self.format.get("case") == "insensitive" else str
+        title = tokens(fold(self.title))
+        for name, value in self.entry.example.items():
+            wanted = tokens(fold(value))
+            if any(title[i:i + len(wanted)] == wanted for i in range(len(title))):
+                problems.append(f"the example value {value!r} of {name!r} is in the title "
+                                f"{self.title!r}")
+            if not re.fullmatch(self.patterns[name], value):
+                problems.append(f"the example value {value!r} of {name!r} does not match its "
+                                f"pattern {self.patterns[name]!r}")
+        if not normal_form(self.canonical, self.format):
+            problems.append("the authored answer is empty once normalised")
+        try:
+            placement = Statement(self.source).place(slots)
+        except MarkdownError as error:
+            problems.append(str(error))
+        if problems:
+            raise VariantError(*problems)
+        if placement.render(self.entry.example).source != self.source:
+            raise VariantError("substituting the example does not reproduce the statement")
+        return placement
+
+    def agree(self, opening: dict) -> None:
+        """The generator's agreement with the authored item (D3.2, D3.4): the params the statement
+        shows, the invariants, and the answer, equal to the authored canonical text exactly."""
+        problems = [f"check_params: {problem}"
+                    for problem in _result(opening["check_params"], "check_params")]
+        if problems:
+            raise VariantError(*problems)
+        example = _result(opening["example"], "the example")
+        if example["failed"]:
+            raise VariantError(*(f"invariant {name} is false on the example"
+                                 for name in example["failed"]))
+        if example["answer"] != self.canonical:
+            raise VariantError(f"the generator answers the example with {example['answer']!r}, "
+                               "not the authored answer")
+        if not re.fullmatch(self.entry.answer_pattern, self.canonical):
+            raise VariantError("the authored answer does not match answer_pattern "
+                               f"{self.entry.answer_pattern!r}")
+
+    # --- one set of values ----------------------------------------------------------------------
+
+    def check_values(self, values: object, where: str) -> None:
+        if not isinstance(values, dict) or set(values) != set(self.patterns):
+            given = sorted(values) if isinstance(values, dict) else values
+            raise VariantError(f"{where}: the generator gives {given!r}, the bindings are "
+                               f"{sorted(self.patterns)}")
+        problems = []
+        for name, value in values.items():
+            if not isinstance(value, str) or not re.fullmatch(self.patterns[name], value):
+                problems.append(f"{where}: the value {value!r} of {name!r} does not match its "
+                                f"pattern {self.patterns[name]!r}")
+            elif self.lexicon.spans(value):
+                problems.append(f"{where}: the value {value!r} of {name!r} holds an operator of "
+                                "the lexicon")
+        if problems:
+            raise VariantError(*problems)
+
+    def check_answer(self, answer: object, where: str) -> None:
+        if (not isinstance(answer, str) or not re.fullmatch(self.entry.answer_pattern, answer)
+                or not normal_form(answer, self.format)):
+            raise VariantError(f"{where}: the answer {answer!r} does not match answer_pattern "
+                               f"{self.entry.answer_pattern!r}")
+
+    def render(self, placement: Placement, values: dict[str, str], where: str) -> Rendered:
+        try:
+            return placement.render(values)
+        except MarkdownError as error:
+            raise VariantError(f"{where}: {error}") from error
+
+    def shows(self, rendered: Rendered, answer: str) -> bool:
+        """Whether the prompt shows an answer the grader would accept (D3.1): the statement as
+        rendered, and the title and the hint as written. Only the statement has an exception,
+        `answer_in_prompt: {slots: …}`, for a match wholly inside one slot."""
+        for start, end in shown_answers(rendered.text, answer, self.format):
+            owners = set(rendered.owners[start:end])
+            if self.entry.slots_reason is None or len(owners) > 1 or None in owners:
+                return True
+        return any(shown_answers(text, answer, self.format)
+                   for text in (self.title, self.format.get("hint", "")))
+
+    # --- the loop -------------------------------------------------------------------------------
+
+    def build(self) -> ItemVariants:
+        placement = self.place()
+        family = _Family(self.package, self.key, self.entry, self.source)
+        self.agree(family.opening)
+        made = ItemVariants(self.key, self.title, self.source, placement.slots, self.format)
+        seen = {_shown(placement.render(self.entry.example).text)}
+        for n in range(2, self.entry.count + 1):
+            made.variants.append(self._draw(n, family, placement, seen, made.rejected))
+        self._half_differ(made.variants)
+        made.boundaries = self._boundaries(family.opening, placement)
+        return made
+
+    def _draw(self, n: int, family: _Family, placement: Placement, seen: set[str],
+              rejected: list[tuple[int, int, str]]) -> Variant:
+        for attempt, outcome in family.draws(n):
+            where = f"variant {n}, attempt {attempt}"
+            drawn = _result(outcome, where)
+            values, answer = drawn["values"], drawn["answer"]
+            self.check_values(values, where)
+            if drawn["failed"]:
+                rejected.append((n, attempt, f"invariant {drawn['failed'][0]}"))
+                continue
+            if answer is None:
+                rejected.append((n, attempt, "no unique answer"))
+                continue
+            self.check_answer(answer, where)
+            rendered = self.render(placement, values, where)
+            if _shown(rendered.text) in seen:
+                rejected.append((n, attempt, "duplicate"))
+                continue
+            if self.shows(rendered, answer):
+                rejected.append((n, attempt, "shows its answer"))
+                continue
+            seen.add(_shown(rendered.text))
+            return Variant(n, values, rendered.source, rendered.slots, rendered.text, answer)
+        last = ", ".join(sorted({reason for number, _, reason in rejected if number == n}))
+        raise VariantError(f"variant {n}: no draw is accepted in {MAX_ATTEMPTS} attempts ({last})")
+
+    def _half_differ(self, variants: list[Variant]) -> None:
+        authored = normal_form(self.canonical, self.format)
+        differ = sum(normal_form(v.answer, self.format) != authored for v in variants)
+        if 2 * differ < len(variants):
+            raise VariantError(f"only {differ} of {len(variants)} variants have another answer "
+                               "than the authored item (at least half must)")
+
+    def _boundaries(self, opening: dict, placement: Placement) -> list[Boundary]:
+        kept = []
+        for number, fixture in enumerate(_result(opening["boundaries"], "boundaries"), start=1):
+            if fixture["answer"] is None:  # an invariant fails, or there is no unique answer
+                continue
+            where = f"boundary {number}"
+            self.check_values(fixture["values"], where)
+            self.check_answer(fixture["answer"], where)
+            rendered = self.render(placement, fixture["values"], where)
+            kept.append(Boundary(fixture["values"], rendered.source, fixture["answer"]))
+        if not kept:
+            raise VariantError("no boundary fixture satisfies the item's invariants")
+        return kept
+
+
+def _shown(text: str) -> str:
+    """A visible text as a page lays it out: runs of whitespace look like one space."""
+    return " ".join(text.split())
+
+
+def short_answers(root: Path, book: str, unit_dir: Path) -> tuple[dict[str, object], set[str]]:
+    """The unit's short answers by item id (exercises, then Try-its; D8), and every item id of the
+    unit. An exercise and a Try-it with one id would be ambiguous, so that raises."""
+    from tools.export.classify import item_kind
+    from tools.export.items import site_items
+
+    found: dict[str, object] = {}
+    ids: set[str] = set()
+    for item in site_items(root, book, unit_dir, "unit"):
+        ident = item.key.rsplit("/", 1)[-1]
+        if ident in ids:
+            raise ValueError(f"FAIL: {item.key}: variants: two items of the unit have this id")
+        ids.add(ident)
+        if item.kind in ("unit", "try-it") and item_kind(root, book, item)[0] == "answer":
+            found[ident] = item
+    return found, ids
+
+
+def _unit_variants(root: Path, book: str, unit_dir: Path, package: Path,
+                   lexicon: Lexicon) -> tuple[dict[str, ItemVariants], list[str]]:
+    from tools.export import answers
+
+    spec, findings = load_spec(unit_dir / VARIANTS_FILE)
+    if spec is None:
+        return {}, findings
+    try:
+        items, ids = short_answers(root, book, unit_dir)
+    except ValueError as error:
+        return {}, str(error).splitlines()
+    scope = f"{unit_dir.name}/{VARIANTS_FILE}"
+    for ident in spec.entries:
+        if ident not in items:
+            why = "is not a short answer" if ident in ids else "is no item of the unit"
+            findings.append(f"FAIL: {scope}: {ident}: {why}")
+    if spec.complete:
+        findings += [f"FAIL: {scope}: {ident}: a short answer of a complete unit is not listed"
+                     for ident in items if ident not in spec.entries]
+    made = {}
+    for ident, item in items.items():
+        entry = spec.entries.get(ident)
+        if entry is None or entry.exempt is not None:
+            continue
+        try:
+            canonical = answers.canonical_text(item, "answer")
+            answer_format, _notes = answers.answer_format(item, canonical)
+        except ValueError as error:
+            findings += str(error).splitlines()
+            continue
+        try:
+            made[item.key] = ItemBuilder(item, canonical, answer_format, entry, lexicon, package).build()
+        except VariantError as error:
+            findings += [f"FAIL: {item.key}: variants: {problem}" for problem in error.problems]
+    return made, findings
+
+
+def book_variants(root: Path, book: str, unit: str | None = None
+                  ) -> tuple[dict[str, ItemVariants], list[str]]:
+    """Every registered item's `ItemVariants` by item key, in unit and lesson order, and the
+    `FAIL:` findings. Nothing may ship with a finding. A book without the `answer_variants` flag
+    has none (`check.presence_findings` refuses its sources)."""
+    root = Path(root)
+    if not book_flag(root, book, FLAG):
+        return {}, []
+    units, findings = unit_dirs(root, book, unit)
+    units = [path for path in units if (path / VARIANTS_FILE).is_file()]
+    if findings or not units:
+        return {}, findings
+    package = book_path(root, book) / PACKAGE
+    lexicon, findings = load_lexicon(package)
+    if lexicon is None:
+        return {}, findings
+    made: dict[str, ItemVariants] = {}
+    for unit_dir in units:
+        items, found = _unit_variants(root, book, unit_dir, package, lexicon)
+        made.update(items)
+        findings += found
+    return made, findings
