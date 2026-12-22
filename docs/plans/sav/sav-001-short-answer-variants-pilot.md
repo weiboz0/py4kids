@@ -317,6 +317,8 @@ Branch `feature/design-018-short-answer-variants`, with main at `daa4dfbe` (expo
 - Phone-width screenshots (390 px, light and dark) of one item of each shape.
 - Blind solve: both reviewers match all 514 listed rows (331 drawn, 183 boundary).
 - `scripts/ci-local.sh --all-books`, first run, at `43d6bba4`: **failed in step 6**. Steps 1–5 passed (pytest 3398 passed with 2 skipped, and 1873 passed), as did vitest (750 and 33) and 358 Playwright tests. The two axe tests of the sectioned reading view (`sections.spec.ts:282`) hit their 120 s limit. This was a timeout under machine load, not an axe finding: at the same commit both passed in 34 s when run alone, and the pages they open match the deployed build in size but for the release stamp.
+- The browser stages the first run did not reach, run separately at the same commit: `site-sw` and Lighthouse 12 passed, the test-hooks build 10 passed, solver parity 5 passed. The offline suite had 25 passed and 1 failed: the ACSL offline test's hang step reported `restart` where it expects `sab`.
+  - This is an intermittent fault that main already has: the runner sometimes loses the stop signal, and restarts Python one second later. In a stress run of short endless loops, main's build lost 22 of 1969 and this branch's 29 of 1900. The two runner builds are byte-identical but for the release stamp.
 - `scripts/ci-local.sh --all-books`, second run: _pending_.
 
 ### Deviations from the plan
@@ -335,4 +337,5 @@ Branch `feature/design-018-short-answer-variants`, with main at `daa4dfbe` (expo
 
 - Clearer answer hints for Unit 05 e-008, e-014 and e-016 and Unit 01 e-048. A hint is part of an item's revision, so this resets saved results for those items.
 - Released PDFs keep e-054's and e-078's old sentences until the next PDF release.
+- The runner loses about 1% of stop signals (pre-existing, above). The student sees Python restart, and a lesson's earlier variables are cleared. It also makes the offline suite's hang step fail now and then.
 - The remaining ACSL units, one plan at a time (design 018 D9). The author decides first about the interpreter-type units (02, 03, 06, 07, 10, 14, 15).
