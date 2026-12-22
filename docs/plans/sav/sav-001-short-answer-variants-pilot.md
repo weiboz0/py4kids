@@ -319,7 +319,7 @@ Branch `feature/design-018-short-answer-variants`, with main at `daa4dfbe` (expo
 - `scripts/ci-local.sh --all-books`, first run, at `43d6bba4`: **failed in step 6**. Steps 1–5 passed (pytest 3398 passed with 2 skipped, and 1873 passed), as did vitest (750 and 33) and 358 Playwright tests. The two axe tests of the sectioned reading view (`sections.spec.ts:282`) hit their 120 s limit. This was a timeout under machine load, not an axe finding: at the same commit both passed in 34 s when run alone, and the pages they open match the deployed build in size but for the release stamp.
 - The browser stages the first run did not reach, run separately at the same commit: `site-sw` and Lighthouse 12 passed, the test-hooks build 10 passed, solver parity 5 passed. The offline suite had 25 passed and 1 failed: the ACSL offline test's hang step reported `restart` where it expects `sab`.
   - This is an intermittent fault that main already has: the runner sometimes loses the stop signal, and restarts Python one second later. In a stress run of short endless loops, main's build lost 22 of 1969 and this branch's 29 of 1900. The two runner builds are byte-identical but for the release stamp.
-- `scripts/ci-local.sh --all-books`, second run: _pending_.
+- `scripts/ci-local.sh --all-books`, second run, at `d983d927` (the later commit only fills in this line): **ALL GREEN**. pytest 3398 passed (2 skipped) and 1873 passed; vitest 750 and 33 passed; Playwright `site`, `site-sw` and Lighthouse 364 passed, offline suite 26 passed, test-hooks build 10 passed, solver parity 5 passed; pre-merge guard OK.
 
 ### Deviations from the plan
 
