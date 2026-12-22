@@ -18,6 +18,12 @@ after all earlier executed cells. A status:
 - `error` / `timeout`: the last run raised or ran out of time. These are site-check FAILs, never
   bundle data. A cell that times out alone is not run again.
 
+Every run seeds `random` with the fixed `SEED`, so a probe's results are a function of the commit
+(plan export-001). A run never matches when, with no explicit `random.seed(x)` in force (from the
+start, or after `seed()` / `seed(None)` or `setstate`), it drew from `random` or read its state with
+`getstate()`; nor when it restored any state with `setstate()`. Its output depends on the probe's
+seed, not on the lesson, so it could only match by luck.
+
 The repo tree is never written: every run happens in a temporary copy.
 """
 
@@ -39,16 +45,50 @@ from tools.publish import is_hidden_solution_file
 
 SENTINEL = "--py4kids-probe-sentinel-5d1c--"
 FILE_NAME = re.compile(r"[\w./-]*\w\.[A-Za-z][A-Za-z0-9]{0,7}")
+# The seed every run's `random` starts from (plan export-001): read at call time, so a test can
+# patch it.
+SEED = 20261215
 # Runs with cwd at the copy and sys.path[0] == "" (as a Jupyter kernel does). Each cell is compiled
 # and executed on its own, in one shared namespace; the sentinel goes out just before the last one.
+# Before the first cell (plan export-001) the shared generator `random._inst` is seeded with SEED and
+# watched: a draw (`random` / `getrandbits`, which every module-level function reaches through
+# `self`), or a `getstate`, while no explicit `seed(x)` is in force sets `drew`; so does any
+# `setstate`. `seed()` / `seed(None)` re-seed with SEED, never the OS, and end the explicit seed.
+# `drew` goes to the flag file (argv[4]), outside the copy; the runner's names stay out of the
+# cells' namespace.
 _RUNNER = (
-    "import json, sys\n"
-    "cells = json.load(open(sys.argv[1], encoding='utf-8'))\n"
-    "namespace = {'__name__': '__main__'}\n"
-    "for index, source in enumerate(cells):\n"
-    "    if index == len(cells) - 1:\n"
-    "        print(sys.argv[2], flush=True)\n"
-    "    exec(compile(source, f'<cell {index}>', 'exec'), namespace)\n"
+    "import json, random, sys\n"
+    "seed_value = int(sys.argv[3])\n"
+    "inst = random._inst\n"
+    "real = {n: getattr(inst, n) for n in ('random', 'getrandbits', 'seed', 'getstate', 'setstate')}\n"
+    "mode = {'seeded': False, 'drew': False}\n"
+    "def drawing(name):\n"
+    "    def wrapped(*args, **kwargs):\n"
+    "        if not mode['seeded']:\n"
+    "            mode['drew'] = True\n"
+    "        return real[name](*args, **kwargs)\n"
+    "    return wrapped\n"
+    "def seed(a=None, *args, **kwargs):\n"
+    "    mode['seeded'] = a is not None\n"
+    "    return real['seed'](seed_value if a is None else a, *args, **kwargs)\n"
+    "def setstate(state):\n"
+    "    mode['seeded'], mode['drew'] = False, True\n"
+    "    return real['setstate'](state)\n"
+    "real['seed'](seed_value)\n"
+    "for name, fn in (('random', drawing('random')), ('getrandbits', drawing('getrandbits')),\n"
+    "                 ('getstate', drawing('getstate')), ('seed', seed), ('setstate', setstate)):\n"
+    "    setattr(inst, name, fn)\n"
+    "    setattr(random, name, fn)\n"
+    "try:\n"
+    "    cells = json.load(open(sys.argv[1], encoding='utf-8'))\n"
+    "    namespace = {'__name__': '__main__'}\n"
+    "    for index, source in enumerate(cells):\n"
+    "        if index == len(cells) - 1:\n"
+    "            print(sys.argv[2], flush=True)\n"
+    "        exec(compile(source, f'<cell {index}>', 'exec'), namespace)\n"
+    "finally:\n"
+    "    with open(sys.argv[4], 'w', encoding='utf-8') as flag:\n"
+    "        flag.write('1' if mode['drew'] else '0')\n"
 )
 
 
@@ -270,28 +310,35 @@ class _Runner:
             shutil.copy2(entry_dir / relative, destination)
         self.env = sandbox_env()
 
-    def run(self, sources: list[str]) -> tuple[str, str, str]:
+    def run(self, sources: list[str]) -> tuple[str, str, str, bool]:
         """Run `sources` in a fresh copy; return (outcome ok|error|timeout, stdout after the
-        sentinel, detail)."""
+        sentinel, detail, unseeded): `unseeded` when the run drew from `random` with no explicit
+        seed in force, or its flag is missing (plan export-001)."""
         scratch = Path(tempfile.mkdtemp(dir=self.work))
         try:
             copy = scratch / "entry"
             shutil.copytree(self.pristine, copy)
             cells = scratch / "cells.json"
             cells.write_text(json.dumps(sources), encoding="utf-8")
+            flag = scratch / "drew.flag"
             try:
-                done = subprocess.run([sys.executable, "-c", _RUNNER, str(cells), SENTINEL],
+                done = subprocess.run([sys.executable, "-c", _RUNNER, str(cells), SENTINEL,
+                                       str(SEED), str(flag)],
                                       cwd=copy, stdin=subprocess.DEVNULL, capture_output=True,
                                       env=self.env, timeout=self.timeout_s, check=False)
             except subprocess.TimeoutExpired:
-                return "timeout", "", f"timed out after {self.timeout_s:g} s"
+                return "timeout", "", f"timed out after {self.timeout_s:g} s", True
             stdout = done.stdout.decode("utf-8", errors="replace")
             marker = SENTINEL + "\n"
             after = stdout.split(marker, 1)[1] if marker in stdout else ""
+            try:
+                unseeded = flag.read_text(encoding="utf-8") != "0"
+            except OSError:
+                unseeded = True
             if done.returncode != 0:
                 lines = done.stderr.decode("utf-8", errors="replace").strip().splitlines()
-                return "error", after, lines[-1] if lines else f"exit {done.returncode}"
-            return "ok", after, ""
+                return "error", after, lines[-1] if lines else f"exit {done.returncode}", unseeded
+            return "ok", after, "", unseeded
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
 
@@ -315,13 +362,18 @@ def probe_cells(entry_dir: Path, cells, timeout_s: float = 20, workers: int | No
                              pool.map(lambda pair: runner.run([pair[1]["source"]]), order),
                              strict=True))
 
+        def matches(outcome: str, stdout: str, unseeded: bool, index: int) -> bool:
+            # A run that drew unseeded numbers never matches: its output is the probe's seed's,
+            # not the lesson's (plan export-001).
+            return outcome == "ok" and not unseeded and clean_output(stdout) == wanted[index]
+
         def files_for(indexes: list[int]) -> list[str]:
             constants = set().union(*(analyses[i].files for i in indexes))
             return named_files(constants, tracked)
 
         for index, cell in order:
-            outcome, stdout, detail = alone[index]
-            if outcome == "ok" and clean_output(stdout) == wanted[index]:
+            outcome, stdout, detail, unseeded = alone[index]
+            if matches(outcome, stdout, unseeded, index):
                 results[index] = ProbeResult("standalone", [], files_for([index]))
                 continue
             usable = [(i, analyses[i]) for i, _ in order
@@ -338,9 +390,9 @@ def probe_cells(entry_dir: Path, cells, timeout_s: float = 20, workers: int | No
                 attempts.append(everything)
             status = None
             for prelude in attempts:
-                outcome, stdout, detail = runner.run(
+                outcome, stdout, detail, unseeded = runner.run(
                     [cells[i]["source"] for i in prelude] + [cell["source"]])
-                if outcome == "ok" and clean_output(stdout) == wanted[index]:
+                if matches(outcome, stdout, unseeded, index):
                     status = ProbeResult("prelude", [cells[i]["id"] for i in prelude],
                                          files_for([*prelude, index]))
                     break
