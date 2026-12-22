@@ -1,5 +1,6 @@
 # Plan sav-002 — Short-answer variants for ACSL Units 04, 09 and 12
 
+**Plan gate CLOSED (consensus, round 6, 2026-12-22).**
 **v6** (2026-12-22) folds plan-review round 5 ([codex] REJECT: two Must Fix, both in the list of existing tests).
 **v5** (2026-12-22) folded plan-review round 4 ([codex] REJECT: one Must Fix, one Should Fix).
 **v4** (2026-12-22) folded plan-review round 3 ([codex] REJECT, [opus] APPROVE WITH NITS).
@@ -176,7 +177,16 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 
 ## Dispatch record
 
+- Phase A (Part 1 and its tests): an Opus 5.6 subagent, 2026-12-22, in this branch's worktree.
+
 ## Plan Review
+
+### Round 6 (803602f5) — CONSENSUS
+
+- [codex] gpt-6.3-astra: **APPROVE**, no findings.
+- [opus] Opus 5.6: **APPROVE WITH NITS** in round 3 (d62ce70d); every nit was folded in v4. The later versions change only the folds and the list of existing tests.
+
+**Plan gate closed:** no `[OPEN]` items. The same gate covers design 018 v14.
 
 ### Round 5 (ce0901cb)
 
