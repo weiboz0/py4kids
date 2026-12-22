@@ -1,6 +1,7 @@
 # Plan sav-002 — Short-answer variants for ACSL Units 04, 09 and 12
 
-**v5** (2026-12-22) folds plan-review round 4 ([codex] REJECT: one Must Fix, one Should Fix).
+**v6** (2026-12-22) folds plan-review round 5 ([codex] REJECT: two Must Fix, both in the list of existing tests).
+**v5** (2026-12-22) folded plan-review round 4 ([codex] REJECT: one Must Fix, one Should Fix).
 **v4** (2026-12-22) folded plan-review round 3 ([codex] REJECT, [opus] APPROVE WITH NITS).
 **v3** (2026-12-22) folded plan-review round 2 ([codex] REJECT, [opus] APPROVE WITH NITS).
 **v2** (2026-12-22) folded plan-review round 1 ([codex] REJECT, [opus] REJECT).
@@ -136,7 +137,10 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 - **Invariants:** each one in the tables has a value it refuses.
 - **Word lists:** no shared, authored or lesson word, but for the authored `ALGORITHM` pair.
 - **Existing tests that assume the pilot,** found by a search of every pytest, vitest and Playwright file:
-  - `tests/test_site_answer_model.py:635` and `tests/test_variants_markdown.py:129` expect 37 registered items. They expect 97, and keep their equality and projection checks.
+  - `tests/test_site_answer_model.py:635` expects 37 registered items. It expects 97, and keeps its equality and projection checks.
+  - `tests/test_variants_markdown.py:121` parses every short answer of the two pilot units. It covers all five units and expects 98: the 97 registered items and the exempt Unit 09 e-006, which parses too.
+  - `tests/test_variants_markdown.py:75` expects the parser to refuse a `text` fence and a table. Those two cases become accepted fixtures. A fence with another info string takes the fence's place there, and the builder's tests refuse an undeclared fence and an invalid command.
+  - `tests/test_variants_spec.py:43` expects `fixed` to be unsupported. It becomes a refused combination (`choices` with another key).
   - `tests/test_variants_acsl.py:19` labels every item outside Unit 05 as Unit 01, so Unit 12's e-048 would overwrite Unit 01's. It is keyed by `(unit, item id)`, and its boundary check still covers every registered item.
   - `site/e2e/checks.spec.ts:186` uses Unit 04 e-024, and `answer-variants.spec.ts` names items without variants. Their selectors and choices are checked against registered items (sav-001 needed the same change for Units 01 and 05).
   - Phase A runs every pytest file that names `variants`, `answer_model` or an ACSL unit, and Phase D runs all of vitest and Playwright, before the content gate.
@@ -173,6 +177,12 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 ## Dispatch record
 
 ## Plan Review
+
+### Round 5 (ce0901cb)
+
+- [codex] gpt-6.3-astra: **REJECT** (2 Must Fix). Both round-4 findings close. Folded in v6:
+  1. `[FIXED]` The Markdown pytest counts short answers, not registrations → all five units, 98.
+  2. `[FIXED]` Two parser tests refuse what this plan supports → turned into accepted fixtures. The author's search found a third, on `fixed`.
 
 ### Round 4 (6a52494a)
 
