@@ -90,7 +90,7 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 
    | Items | Invariants |
    |---|---|
-   | word items | words come from lists in `params`, written by the active session: real, familiar words. The lists share no word with each other, with any authored statement of the unit or with the lesson. The authored examples are exempt from this rule (e-022 and e-040 both use `ALGORITHM`). "The Library Tree" and "Castle Order" use words on their own theme. At least 12 words per item |
+   | word items | words come from lists in `params`, written by the active session: real, familiar words. The lists share no word with each other, with any authored statement of the unit or with a word the lesson works as a tree or heap (`SHELVES`, `POSSIBLE` and `PARALLEL` occur in its prose only as ordinary words). The authored examples are exempt from this rule (e-022 and e-040 both use `ALGORITHM`). "The Library Tree" and "Castle Order" use words on their own theme. At least 12 words per item |
    | e-012 "Three of a Kind" | the word **and** the letter vary; the letter occurs exactly three times; about two thirds of the list, and never less than half, has another depth than the authored word |
    | e-010 | about two thirds of the list, and never less than half, has another number of leaves than the authored word |
    | e-030 | `15` stays fixed (title) and is unique; all numbers distinct |
