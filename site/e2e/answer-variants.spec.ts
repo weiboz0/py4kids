@@ -26,7 +26,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 import { buildExport } from '../src/lib/progress-io';
 import type { StoreRecords } from '../src/lib/progress';
 import { valuesLabel, type VariantsFile } from '../src/lib/variants';
-import { allValues, answerFrom, answerTo, valuesIn, variantItem, versions } from './helpers/answer-variants';
+import { allValues, answerFrom, answerTo, exportedText, valuesIn, variantItem, versions, wrongFor } from './helpers/answer-variants';
 import { allItems, type Found } from './helpers/content';
 import { open, section } from './helpers/practice';
 import { stores } from './helpers/site';
@@ -203,6 +203,13 @@ test('a list stays a list: Which Is Largest? keeps its three bullets in their ow
   await expect(statement(item).locator('p')).toHaveCount(2);
 });
 
+/**
+ * The whole statement as the browser lays it out, in the export's convention: a table's cells are
+ * separated by a space (the browser's tab), and blocks by one line break (the browser leaves a blank
+ * line between two).
+ */
+const wholeText = async (item: Locator) => (await statement(item).innerText()).replaceAll('\t', ' ').replace(/\n{2,}/g, '\n').trim();
+
 /** The values the page shows, read from the element that holds them. */
 const SHAPES: { f: Found; what: string; displayed: (item: Locator) => Promise<string[]> }[] = [
   { f: FENCE, what: 'a command fence', displayed: (item) => statement(item).locator('pre.shiki > code > .line').allTextContents() },
@@ -224,8 +231,10 @@ for (const { f, what, displayed } of SHAPES) {
     const example = await displayed(item);
     expect(example).toEqual(allValues(f, 1));
     const elements = await statement(item).locator('*').count();
-    for (const n of [2, 3]) {
+    for (const { n } of f.item.variants!) {
       await goTo(item, f, n);
+      // All of it, so wrong prose or a wrong table header around the right values fails.
+      expect(await wholeText(item), `variant ${n}`).toBe(exportedText(f, n));
       const now = await displayed(item);
       expect(now).toEqual(allValues(f, n));
       expect(now).not.toEqual(example);
@@ -233,8 +242,7 @@ for (const { f, what, displayed } of SHAPES) {
       expect(now).toHaveLength(example.length);
       expect(await statement(item).locator('*').count()).toBe(elements);
       const right = answerFrom(f, now);
-      const wrong = f === CHOICES ? (right === 'YES' ? 'NO' : 'YES') : String(Number(right) + 1);
-      expect(await submit(item, wrong), `variant ${n}`).toBe('Not yet');
+      expect(await submit(item, wrongFor(right)), `variant ${n}`).toBe('Not yet');
       expect(await submit(item, right), `variant ${n}`).toBe('✓');
     }
     await backBtn(item).click();
@@ -617,8 +625,9 @@ for (const scheme of ['light', 'dark'] as const) {
       test(`${f.item.title} (${f.item.kind === 'try-it' ? 'the reading view' : 'its practice page'}) with each verdict passes WCAG 2.2 AA`, async ({ page }) => {
         const item = await openItem(page, f);
         await goTo(item, f, 2);
-        for (const typed of ['no', answerTo(f, 2)]) {
-          await submit(item, typed);
+        const right = answerTo(f, 2);
+        for (const [typed, expected] of [[wrongFor(right), 'Not yet'], [right, '✓']] as const) {
+          expect(await submit(item, typed), `${f.item.key} ${typed}`).toBe(expected);
           const results = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
           const blocking = results.violations.filter((v) => v.tags.some((t) => WCAG_AA.includes(t)));
           expect(blocking.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length})`), `${f.item.key} ${typed}`).toEqual([]);

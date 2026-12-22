@@ -2,7 +2,10 @@
  * The short answers the variant tests use (plans sav-001 Part 5 and sav-002 Part 3), and their
  * answers, worked out from each statement: the bundle and the site hold only salted hashes.
  */
-import { allItems, type Found } from './content';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { allItems, CONTENT, type Found } from './content';
+import { SITE } from './env';
 
 const found = allItems({ tryits: true }).filter((f) => f.book === 'acsl' && f.item.variants !== undefined);
 
@@ -18,6 +21,24 @@ export const versions = (f: Found): number => f.item.variants!.length + 1;
 
 /** Version `n`'s statement source; 1 is the authored one. */
 const statementOf = (f: Found, n: number): string => (n === 1 ? f.item.statement_md : f.item.variants!.find((v) => v.n === n)!.statement_md);
+
+/**
+ * Every variant's visible text by `<item key>#v<n>`, as the export computed it in Python
+ * (`tools/variants/markdown.py`, site/variant-text/): the site's renderer has no part in it.
+ */
+let exported: Map<string, string> | undefined;
+export function exportedText(f: Found, n: number): string {
+  if (exported === undefined) {
+    const json = <T>(path: string) => JSON.parse(readFileSync(path, 'utf-8')) as T;
+    const texts = json<{ content_hash: string; rows: { key: string; n: number; text: string }[] }>(join(SITE, 'variant-text', 'acsl.json'));
+    const { release } = json<{ release: { content_hash: string } }>(join(CONTENT, 'acsl', 'book.json'));
+    if (texts.content_hash !== release.content_hash) throw new Error('site/variant-text/acsl.json is stale: export acsl again');
+    exported = new Map(texts.rows.map((row) => [`${row.key}#v${row.n}`, row.text]));
+  }
+  const text = exported.get(`${f.item.key}#v${n}`);
+  if (text === undefined) throw new Error(`no exported text for ${f.item.key} variant ${n}`);
+  return text;
+}
 
 const BASES: Record<string, number> = { '₂': 2, '₈': 8, '₁₆': 16 };
 const decimal = (numeral: string): number => {
@@ -117,6 +138,13 @@ export const valuesIn = (f: Found, n: number): string[] => [...new Set(allValues
 
 /** The answer to the values a page shows. */
 export const answerFrom = (f: Found, shown: string[]): string => solver(f).answer(shown);
+
+/** A wrong answer of the right one's kind: the other choice, or the next number. */
+export function wrongFor(right: string): string {
+  if (right === 'YES' || right === 'NO') return right === 'YES' ? 'NO' : 'YES';
+  if (!/^-?\d+$/.test(right)) throw new Error(`no wrong answer for ${right}`);
+  return String(Number(right) + 1);
+}
 
 /** Version `n`'s answer. */
 export const answerTo = (f: Found, n: number): string => answerFrom(f, allValues(f, n));
