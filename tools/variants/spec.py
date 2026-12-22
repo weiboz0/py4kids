@@ -122,24 +122,39 @@ def _regex_problem(pattern: object) -> str | None:
     return None
 
 
+REPEATS = (sre.MAX_REPEAT, sre.MIN_REPEAT, sre.POSSESSIVE_REPEAT)
+MAX_REPEAT = 16  # longer than any numeral or bit string a slot holds
+
+
+def _one_kind(low: int, high: int) -> bool:
+    """A class range stays inside the digits, the capital or the small letters."""
+    return any(first <= chr(low) and chr(high) <= last for first, last in ("09", "AZ", "az"))
+
+
 def pattern_problem(pattern: object) -> str | None:
     """Why a slot's `pattern` is not narrow (D2), or None. A slot's text is not leak-counted, so
-    the pattern may only repeat a bounded number of times and name the characters it takes."""
+    the pattern may only repeat a small number of times and name the characters it takes: no
+    class holds whitespace or a range across digits, capitals and small letters."""
     problem = _regex_problem(pattern)
     if problem:
         return problem
     for operator, argument in _pattern_nodes(sre_parser.parse(pattern)):
         if operator is sre.ANY:
             return "uses `.`"
-        if (operator in (sre.MAX_REPEAT, sre.MIN_REPEAT, sre.POSSESSIVE_REPEAT)
-                and argument[1] is sre.MAXREPEAT):
+        if operator in REPEATS and argument[1] is sre.MAXREPEAT:
             return "repeats without a bound"
+        if operator in REPEATS and argument[1] > MAX_REPEAT:
+            return f"repeats more than {MAX_REPEAT} times"
         if operator is sre.NOT_LITERAL:
             return "uses a negated class"
         if operator is sre.IN:
             if (sre.NEGATE, None) in argument:
                 return "uses a negated class"
             for kind, category in argument:
+                if kind is sre.LITERAL and chr(category).isspace():
+                    return "has whitespace in a class"
+                if kind is sre.RANGE and not _one_kind(*category):
+                    return "has a range across kinds of character"
                 if kind is not sre.CATEGORY or category is sre.CATEGORY_DIGIT:
                     continue
                 if category is sre.CATEGORY_SPACE:

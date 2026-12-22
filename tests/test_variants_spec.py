@@ -87,12 +87,16 @@ def test_file_level_rejections(tmp_path, data, message):
     ("[01]*", "repeats without a bound"),
     ("(?:[01]{2}|[01]{4,})", "repeats without a bound"),
     ("(0[01]+?)?", "repeats without a bound"),
+    ("[01]{1,17}", "repeats more than 16 times"),
+    ("[ 01]{3}", "has whitespace in a class"),
+    ("[ -~]{1,9}", "has a range across kinds of character"),
+    ("[0-z]{2}", "has a range across kinds of character"),
 ])
 def test_a_slot_pattern_must_be_narrow(pattern, problem):
     assert pattern_problem(pattern) == problem
 
 
-@pytest.mark.parametrize("pattern", ["[01]{5}", r"-\d{1,2}", "0[.][0-7]{2}", "(?:1|3)/(?:4|8)"])
+@pytest.mark.parametrize("pattern", ["[01]{5}", r"-\d{1,2}", "0[.][0-7]{2}", "(?:1|3)/(?:4|8)", "[0-9A-F]{6}", "[01]{16}"])
 def test_narrow_patterns_pass(pattern):
     assert pattern_problem(pattern) is None
 

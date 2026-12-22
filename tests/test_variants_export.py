@@ -362,6 +362,13 @@ def test_a_generated_answer_in_a_copied_file_fails(made, spoiled):
     assert has(made.model.findings(spoiled), f"FAIL: {BOOK}: {COPIED}: {NOT_EQUAL}")
 
 
+@pytest.mark.parametrize("name", ["variants.yaml", "variants/base.py", "entries/notes.txt"])
+def test_a_stray_file_in_the_bundle_directory_fails(made, spoiled, name):
+    (spoiled / name).parent.mkdir(exist_ok=True)
+    (spoiled / name).write_text("answer: 1\n", encoding="utf-8")
+    assert has(made.model.findings(spoiled), f"{name}: is not a bundle document or a copied file")
+
+
 def test_a_field_on_one_side_only_fails(made, spoiled):
     def change(document):
         item_of(document, WHICH)["note"] = "x"

@@ -258,6 +258,13 @@ def order_matters(values, params):
     return outcome(values, params) != outcome(values, params, prefix_forward=True)
 
 
+def direction_matters(values, params):
+    """Circulating the other way gives something else."""
+    other = {"LCIRC": "RCIRC", "RCIRC": "LCIRC"}
+    return outcome(values, params) != outcome(
+        values, params, change=lambda t: re.sub("[LR]CIRC", lambda m: other[m[0]], t))
+
+
 def parentheses_matter(values, params):
     """Leaving out the parentheses gives something else."""
     return outcome(values, params) != outcome(
@@ -274,6 +281,7 @@ COMMON = {
     "operands_mixed": lambda v, p: all(is_mixed(bits) for bits in operands(v, p)),
     "moves_do_something": moves_do_something,
     "order_matters": order_matters,
+    "direction_matters": direction_matters,
 }
 
 
@@ -390,6 +398,7 @@ class solve:
         "target_mixed": lambda v, p: is_mixed(v[p["target"]]),
         "solution_count_kept": solution_count_kept,
         "one_pattern": one_pattern,
+        "solutions_mixed": lambda v, p: all(is_mixed(x) for x in solutions(v, p)),
         "end_bit_unused": end_bit_unused,
     }
 
@@ -433,6 +442,7 @@ class solve:
     @staticmethod
     def boundaries(params):
         width = params["width"]
-        return [solve.with_target(values, params, x)
-                for values in edge_slots(params["slots"])
-                for x in ("0" * width, "1" * width, "1" + "0" * (width - 1))]
+        cases = [solve.with_target(values, params, x)
+                 for values in edge_slots(params["slots"])
+                 for x in ("0" * width, "1" * width, "1" + "0" * (width - 1))]
+        return [case for i, case in enumerate(cases) if case not in cases[:i]]

@@ -122,11 +122,11 @@ items:
     answer_pattern: '[1-9A-F][0-9A-F]{5}'
   e-074:  # Octal Fraction
     generator: base.fraction_to_decimal
-    params: {base: 8, places: 2}
+    params: {base: 8, places: 2, taught: ['0.24']}  # the lesson's Example 2
     bind:
     - {text: '0.34', as: 'n', at: [1], pattern: '0\.[1-7][0-7]'}
     example: {n: '0.34'}
-    invariants: [well_formed, no_trailing_zero, needs_reducing]
+    invariants: [well_formed, no_trailing_zero, needs_reducing, not_taught]
     answer_pattern: '[1-9][0-9]?/(16|32)'
   e-076:  # Hex Fraction
     generator: base.fraction_to_decimal

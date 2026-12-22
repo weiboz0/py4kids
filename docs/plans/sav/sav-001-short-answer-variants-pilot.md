@@ -239,4 +239,25 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
 
 ## Content Review
 
+### Round 1 (16123b00)
+
+**Blind solve**, from a directory that holds only the prompts-only listing and the two student lessons.
+Each reviewer answered all 531 rows (331 drawn variants and 200 boundary fixtures) before any comparison; a script then compared them with the answers listing.
+
+- [codex] gpt-6.1-terra: 531 of 531 agree.
+- [opus] Opus 5.6: 531 of 531 agree. No row is ambiguous, lacks a solution or uses anything untaught. Folded:
+  1. `[FIXED]` In e-016, five of the nine drawn versions circulate 6 bits by 3, where the wrong direction gives the right answer; other items had single cases → a `direction_matters` invariant on the six items whose example meets it. e-032 stays: its authored values do not meet it either.
+  2. `[FIXED]` e-024 could have the answer `00000` at sight → `solutions_mixed`.
+  3. `[FIXED]` e-074 could draw 0.24₈, which the lesson works out in full → `taught: ['0.24']` and `not_taught`.
+  4. `[WONTFIX]` e-008, e-014 and e-016 say "Answer format: a number" for a bit string (also [codex]) → the authored items' existing hint, and their answers always start with 1. A new hint changes the item's revision and so its saved results; recorded as a follow-up.
+
+**Code and content review.**
+
+- [codex] gpt-6.1-terra: a first session read only part and gave no verdict (not counted). Two scoped sessions followed. Site: **APPROVE**. Tools: **APPROVE WITH NITS** (1 Should Fix), stating that it had not read every file in full, so round 2 covers the rest and the content rules.
+  1. `[WONTFIX]` Boundary fixtures are not held to the own-answer rule → design 018 D3.5 exempts them: they never ship.
+- [opus] Opus 5.6: **APPROVE WITH NITS** (3 Nit). Its own solver agrees on all 531 rows and on 37,375 further draws; 1,693 planted answers were all caught; the bundles of all six books differ only as planned. Folded:
+  1. `[FIXED]` A slot pattern could take wide ranges, whitespace in a class or huge repeats → refused (at most 16 repeats; a range stays within one kind of character).
+  2. `[FIXED]` `solve.boundaries` listed repeats → removed.
+  3. `[FIXED]` The audit did not see a stray file in the bundle directory → a finding for any file that is neither a document nor a copied file.
+
 ## Post-Execution Report

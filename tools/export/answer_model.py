@@ -800,6 +800,7 @@ class AnswerModel:
         if not problem:
             findings += run("check 6", self._prose_findings, bundle, baseline)
         findings += run("check 9", self._variant_inventory_findings, bundle)
+        findings += run("the file list", self._stray_file_findings, bundle)
         findings += run("the variant-free projection", self._projection_findings, bundle)
         findings += run("the tie checks", self._tie_findings, bundle)
         return findings
@@ -943,6 +944,14 @@ class AnswerModel:
                                                            made.answer_format)]
 
     # -- check 9: the variants (design 018 D3.6; plan sav-001 Part 2.4) --
+
+    def _stray_file_findings(self, bundle: Bundle) -> list[str]:
+        """The bundle directory holds the documents and copied files that were read, nothing else."""
+        known = {*bundle.documents, *bundle.files}
+        return [f"FAIL: {self.book}: {name}: is not a bundle document or a copied file"
+                for name in sorted(path.relative_to(bundle.path).as_posix()
+                                   for path in bundle.path.rglob("*") if path.is_file())
+                if name not in known]
 
     def _variant_inventory_findings(self, bundle: Bundle) -> list[str]:
         """The shipped rows are exactly the registered items' variants 2…K, in order."""

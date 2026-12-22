@@ -53,7 +53,7 @@ items:
     - {text: '-11', as: 's', at: [1], pattern: '-1[0-9]'}
     - {text: '1011001', as: 'a', at: [1], pattern: '[01]{7}'}
     example: {s: '-11', a: '1011001'}
-    invariants: [operands_mixed, moves_do_something, turns_longer, answer_mixed]
+    invariants: [operands_mixed, moves_do_something, turns_longer, answer_mixed, direction_matters]
     answer_pattern: '[01]{7}'
   e-014:  # Which Goes First?
     generator: bits.evaluate
@@ -73,7 +73,7 @@ items:
     - {text: '-1', as: 'r', at: [1], pattern: '-[1-9]'}
     - {text: '101100', as: 'a', at: [1], pattern: '[01]{6}'}
     example: {s: '-2', r: '-1', a: '101100'}
-    invariants: [operands_mixed, moves_do_something, order_matters, leading_one_answer, answer_mixed]
+    invariants: [operands_mixed, moves_do_something, order_matters, leading_one_answer, answer_mixed, direction_matters]
     answer_pattern: '1[01]{5}'
   e-018:  # Lost Off the Edge
     generator: bits.solve
@@ -110,7 +110,7 @@ items:
     - {text: '01101', as: 'a', at: [1], pattern: '[01]{5}'}
     - {text: '11000', as: 't', at: [1], pattern: '[01]{5}'}
     example: {a: '01101', t: '11000'}
-    invariants: [operands_mixed, target_mixed, solution_count_kept]
+    invariants: [operands_mixed, target_mixed, solution_count_kept, solutions_mixed]
     answer_pattern: '[01]{5}'
   e-030:  # Symbols Only
     generator: bits.evaluate
@@ -122,7 +122,7 @@ items:
     - {text: '10110', as: 'b', at: [1], pattern: '[01]{5}'}
     - {text: '11100', as: 'c', at: [1], pattern: '[01]{5}'}
     example: {r: '-3', s: '-1', a: '11001', b: '10110', c: '11100'}
-    invariants: [operands_mixed, operands_differ, moves_do_something, precedence_matters, answer_mixed]
+    invariants: [operands_mixed, operands_differ, moves_do_something, precedence_matters, answer_mixed, direction_matters]
     answer_pattern: '[01]{5}'
   e-032:  # Parentheses First
     generator: bits.evaluate
@@ -144,7 +144,7 @@ items:
     - {text: '-2', as: 'r', at: [1], pattern: '-[1-9]'}
     - {text: '00110', as: 't', at: [1], pattern: '[01]{5}'}
     example: {s: '-1', r: '-2', t: '00110'}
-    invariants: [moves_do_something, target_mixed, solution_count_kept, order_matters]
+    invariants: [moves_do_something, target_mixed, solution_count_kept, order_matters, direction_matters]
     answer_pattern: '[01]{5}(, [01]{5}){1,3}'
   e-036:  # Spin and Mask
     generator: bits.solve
@@ -154,7 +154,7 @@ items:
     - {text: '11011', as: 'a', at: [1], pattern: '[01]{5}'}
     - {text: '01010', as: 't', at: [1], pattern: '[01]{5}'}
     example: {r: '-2', a: '11011', t: '01010'}
-    invariants: [operands_mixed, moves_do_something, target_mixed, solution_count_kept]
+    invariants: [operands_mixed, moves_do_something, target_mixed, solution_count_kept, direction_matters]
     answer_pattern: '[01]{5}(, [01]{5}){1,3}'
   e-040:  # Two Copies of x
     generator: bits.solve
@@ -164,7 +164,7 @@ items:
     - {text: '-1', as: 's', at: [2], pattern: '-[1-9]'}
     - {text: '10100', as: 't', at: [1], pattern: '[01]{5}'}
     example: {r: '-1', s: '-1', t: '10100'}
-    invariants: [moves_do_something, target_mixed, solution_count_kept]
+    invariants: [moves_do_something, target_mixed, solution_count_kept, direction_matters]
     answer_pattern: '[01]{5}(, [01]{5}){0,1}'
   u05t01:  # Mix, Then Mask
     generator: bits.evaluate

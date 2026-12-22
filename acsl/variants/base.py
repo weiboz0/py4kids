@@ -507,7 +507,9 @@ class count_ones:
 
 
 class fraction_to_decimal:
-    """0.xy in `base` -> a base-10 fraction in lowest terms. params: base, places."""
+    """0.xy in `base` -> a base-10 fraction in lowest terms.
+
+    params: base, places, and optionally taught: numbers the lesson works out in full."""
 
     INVARIANTS = {
         "well_formed": lambda v, p: (
@@ -515,6 +517,7 @@ class fraction_to_decimal:
         "no_trailing_zero": lambda v, p: v["n"][-1] != "0",
         # "In lowest terms" has to mean some work.
         "needs_reducing": lambda v, p: to_int(v["n"][-1], p["base"]) % 2 == 0,
+        "not_taught": lambda v, p: v["n"] not in p.get("taught", ()),
         "has_letter": lambda v, p: has_letter(v["n"]),
     }
 
