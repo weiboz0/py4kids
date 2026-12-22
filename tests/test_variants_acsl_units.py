@@ -618,6 +618,18 @@ def test_no_answer_is_a_safe_guess(made, key):
         assert len(answers) >= 3 and 10 * most <= 6 * versions, answers
 
 
+LETTERED = {key: entry for key, entry in ENTRIES.items()
+            if entry.generator == "expressions.evaluate"}
+
+
+@by_item(LETTERED)
+def test_no_evaluation_repeats_its_numbers(made, key):
+    """The build compares displayed texts, so the same sum under other letters would pass it."""
+    numbers = [tuple(values[name] for name in LETTERED[key].params["ranges"])
+               for values in (LETTERED[key].example, *(v.values for v in made[key].variants))]
+    assert len(set(numbers)) == len(numbers), numbers
+
+
 WEIGHTED = {key: entry for key, entry in ENTRIES.items() if "weights" in entry.params}
 
 

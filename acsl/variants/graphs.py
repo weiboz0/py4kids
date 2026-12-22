@@ -502,6 +502,9 @@ class walks:
             return problems
         if source == "cells":
             problems = walks.check_matrix(example, params, statement_md)
+            used = [name for row in params["cells"] for cell in row for name in slots_of(cell)]
+            if len(dict.fromkeys(used)) < len(used):
+                problems.append("each slot fills one cell of the matrix")
         else:
             problems = check_graph(example, params, statement_md, loops=True)
             if "edge_count" in params:

@@ -81,7 +81,8 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
    | e-002 to e-018, u04t01 | Elementary limits: single-digit numbers, division by 1 or 2 only, powers of 1 or 2 |
    | e-002, e-004, e-010, e-016, e-020, e-022, u04t01 | every division is exact and the answer is whole |
    | e-036, e-038, e-044 | every division terminates |
-   | every `evaluate` item | no division by 0; numbers stay small enough to work by hand |
+   | e-006, e-008, e-012, e-014, e-018 | no value along the way is negative |
+   | every `evaluate` item | no division by 0; numbers stay small enough to work by hand; no two versions have the same numbers |
    | e-018 "Left to Right" | the right-to-left reading gives another value |
    | e-020 "Bigger Numbers" | at least one two-digit operand |
    | e-036 "A Non-Whole Answer" | the final answer is not whole, and terminates |
@@ -100,7 +101,7 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
    | e-028 | at least one insertion swaps, and the bottom row has at least two letters |
    | e-038 | removing the root never chooses between equal children. The lesson picks the left one, but ACSL leaves it open, so such draws are avoided |
    | e-002, e-004, u09t01 | pushed values distinct; no pushed letter is a name that the commands use |
-   | e-018, e-020 | no negative value is pushed; numbers stay below 100 |
+   | e-018, e-020 | no negative value is pushed; numbers stay below 100; e-020 pushes distinct numbers |
 
    **Unit 12** (edges are always distinct, and undirected edges keep their letters in order)
 
@@ -108,6 +109,8 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
    |---|---|
    | e-002, e-012, e-048 | one to eight answers in the list |
    | e-006 "The Busiest Corner" | `C` is the only vertex of highest degree; target first: 4 or 5 |
+   | e-010 | no vertex count that the lesson's table prints |
+   | e-020 | target first: 2 to 5 |
    | e-024 | target first: 0, 1 or 2 |
    | u12t01 | target first: 0, 2, 4 or 6 |
    | e-008, e-018 | target first; e-008 weights `NO` above one half, e-018 weights `YES` above one half. Both answers appear among the shipped variants |
@@ -117,7 +120,8 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
    | e-030 | target first: 4, 5 or 6 (5 and 6 need a cycle) |
    | e-038 | `F` is reachable; `AB4` stays; the cheapest path is not the one with the fewest edges, so the weights matter |
    | e-040 | at least two correct labels |
-   | e-042 | the graph is connected |
+   | e-042 | the graph is connected; target first: 8, 9, 11 or 12 |
+   | e-044 | target first: 4, 5, 7, 8 or 10 |
    | e-050 | `AD` and `DA` are not among the drawn edges |
    | cited edges stay fixed | e-004 `AB`, `AC`, `BC`; e-014 `AB`, `BC`; e-022 `AB`, `AE`, `BE`; e-028 `AB`; e-044 `AA` |
 
@@ -256,22 +260,34 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 
 ## Content Review
 
+### Round 2 (108adb20)
+
+- **Blind solve** of the 16 changed items, every drawn and boundary row: 176 of 176 match for [codex] gpt-6.1-terra and for [opus] Opus 5.6.
+- [codex] gpt-6.1-terra: Unit 12 **APPROVE**, Units 04 and 09 **APPROVE**, the site tests **APPROVE**, the generators **REJECT** (1 Must Fix, 2 Should Fix, none reached by a registered item):
+  1. `[FIXED]` One letter could be given two values → each assigned name is one letter, given a value once.
+  2. `[FIXED]` `two_digit_operand` does not need values → left out of that check.
+  3. `[FIXED]` A slot used in two matrix cells breaks the edge count → refused.
+- [opus] Opus 5.6: **APPROVE WITH NITS** (1 Should Fix, 3 Nit). All round-1 findings close.
+  1. `[FIXED]` Unit 04 e-044 shipped one sum twice under other letters → a new range, and a test over every `evaluate` item.
+  2. `[FIXED]` The plan's tables lacked the round-1 rules; the round-1 tags.
+  3. `[WONTFIX]` An unreached target gives empty values, and the build names the bad value, not the target. It fails loudly, and only an author sees it.
+
 ### Round 1 (0c3c7000)
 
 - [codex] gpt-6.1-terra, six scoped sessions with the material pasted in: Unit 04, Unit 09 and the tooling **APPROVE WITH NITS**; Unit 12, the site tests and the generators **REJECT**.
-  1. `[OPEN]` Unit 12 e-042 ships only 8 and 11 → `weights` over 8, 9, 11 and 12.
-  2. `[OPEN]` Unit 12 e-044's answers are all odd → even targets too.
-  3. `[OPEN]` The browser test compares only commands, cells or edges → the whole displayed statement.
-  4. `[OPEN]` The axe test does not make sure of a wrong answer → derived and asserted.
-  5. `[OPEN]` Generators: seven Must Fix and four Should Fix on inputs that no registered item has (a fixed loop, a fixed matrix cell, `^` in a template, one assigned letter, invalid word lists) → corrected or refused by `check_params`.
+  1. `[FIXED]` Unit 12 e-042 ships only 8 and 11 → `weights` over 8, 9, 11 and 12.
+  2. `[FIXED]` Unit 12 e-044's answers are all odd → even targets too.
+  3. `[FIXED]` The browser test compares only commands, cells or edges → the whole displayed statement.
+  4. `[FIXED]` The axe test does not make sure of a wrong answer → derived and asserted.
+  5. `[FIXED]` Generators: seven Must Fix and four Should Fix on inputs that no registered item has (a fixed loop, a fixed matrix cell, `^` in a template, one assigned letter, invalid word lists) → corrected or refused by `check_params`.
   6. `[FIXED]` Fixed answer places in three command items → accepted in Part 2.5.
   7. `[WONTFIX]` A pinned copy of Units 01 and 05: Phase A compared every field with main's (one sha256), and Phase E compares the bundle with the deployed one. A pin would block every later improvement of those units.
 - [opus] Opus 5.6: **APPROVE WITH NITS** (5 Should Fix, 7 Nit). Its own solver matches all 238 rows it ran. It judges the two-answer items, the conversions, the exemption and the word lists worth keeping or right.
-  1. `[OPEN]` Three versions of Unit 12 e-010 are printed in the lesson's table → `not_taught`.
-  2. `[OPEN]` e-042, as above; e-020 answers 3 in six of nine → `weights`.
-  3. `[OPEN]` No test sees a repetitive item without weights → a spread test over all 60 items, with the accepted two-answer items named.
+  1. `[FIXED]` Three versions of Unit 12 e-010 are printed in the lesson's table → `not_taught`.
+  2. `[FIXED]` e-042, as above; e-020 answers 3 in six of nine → `weights`.
+  3. `[FIXED]` No test sees a repetitive item without weights → a spread test over all 60 items, with the accepted two-answer items named.
   4. `[FIXED]` Five `fixed` exceptions were not in the plan → listed in Part 1.3.
-  5. `[OPEN]` Nits: `distinct_pushed` in Unit 09 e-020; no negative values in the Elementary conversions; the word `PLAYGROUND`; exponents and divisors of 2 as fixed text; a table that opens a statement with an empty header cell.
+  5. `[FIXED]` Nits: `distinct_pushed` in Unit 09 e-020; no negative values in the Elementary conversions; the word `PLAYGROUND`; exponents and divisors of 2 as fixed text; a table that opens a statement with an empty header cell.
 
 ### Blind solve (dc67dfe1; the changed items again at 0c3c7000)
 
@@ -280,7 +296,7 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 - Changes that their notes led to (only drawn rows ship; boundary fixtures do not):
   1. `[FIXED]` Unit 04 e-010 and e-016 mostly drew the power 1 → always squares of 2 to 9.
   2. `[FIXED]` Unit 04 e-044 could square zero → the letters' ranges keep the base at 1 or more.
-  3. `[FIXED]` Unit 12 e-044 drew a graph whose start leads nowhere → target answers 3, 5, 7, 9 and 11.
+  3. `[FIXED]` Unit 12 e-044 drew a graph whose start leads nowhere → target answers first (3, 5, 7, 9 and 11; round 1 below replaced them with 4, 5, 7, 8 and 10, odd and even).
   - The four changed items were solved blind again, all 44 rows by each reviewer: 44 of 44 match, twice.
   4. `[WONTFIX]` Easy or repeated boundary fixtures: they test the edges of each generator and never ship.
   5. `[WONTFIX]` "A Queue of Sums" has no addition: an authored title, outside this plan.

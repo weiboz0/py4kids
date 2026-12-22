@@ -396,7 +396,11 @@ def check_values(example, params):
     problems = []
     if len(params.get("letters", [])) > len(free_letters(params)):
         problems.append("there are more letter slots than letters")
-    needs_values = [name for name in params["rules"] if name not in ("in_range", "distinct_letters")]
+    named = [fill(name, example) for name, _ in params.get("assign", [])]
+    if any(name not in LETTERS or len(name) != 1 for name in named) or len(dict.fromkeys(named)) < len(named):
+        problems.append("each assigned name must be one letter, given a value once")
+    needs_values = [name for name in params["rules"]
+                    if name not in ("in_range", "distinct_letters", "two_digit_operand")]
     if needs_values and all_steps(example, params) is None:
         problems.append(f"the expression has no value, so these rules cannot hold: {needs_values}")
     return problems

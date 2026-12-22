@@ -310,13 +310,13 @@ items:
     params:
       notation: prefix
       expression: "- / * {p} {q} {r} ↑ - {s} {p} 2"
-      ranges: {a: [1, 4], b: [1, 9], c: [2, 6], d: [5, 9]}
+      ranges: {a: [1, 4], b: [3, 9], c: [2, 6], d: [5, 9]}
       letters: [p, q, r, s]
       assign: [["{p}", "{a}"], ["{q}", "{b}"], ["{r}", "{c}"], ["{s}", "{d}"]]
       rules: [in_range, defined, small_values, divisions_terminate, short_decimals, distinct_letters]
     bind:
       - {text: "3", as: a, at: [1], pattern: '[1-4]'}
-      - {text: "5", as: b, at: [1], pattern: '[1-9]'}
+      - {text: "5", as: b, at: [1], pattern: '[3-9]'}
       - {text: "2", as: c, at: [2], keep: [1], pattern: '[2-6]'}
       - {text: "7", as: d, at: [1], pattern: '[1-9][0-9]?'}
       - {text: "A", as: p, at: [1, 2, 3], pattern: '[A-HJ-NP-Z]'}
