@@ -1,6 +1,7 @@
 # Plan sav-001 — Short-answer variants: the mechanism, and ACSL Units 01 and 05
 
-**v4** (2026-12-22) folds plan-review round 3 ([codex] REJECT, [opus] APPROVE WITH NITS): exact equality with a variant-free projection replaces text matching in the leak audit.
+**v4.1** (2026-12-22) folds the round-4 nits. **Plan gate CLOSED (consensus, round 4).**
+**v4** (2026-12-22) folded plan-review round 3 ([codex] REJECT, [opus] APPROVE WITH NITS): exact equality with a variant-free projection replaces text matching in the leak audit.
 **v3** (2026-12-22) folded plan-review round 2 ([codex] REJECT, [opus] APPROVE WITH NITS).
 **v2** (2026-12-22) folded plan-review round 1 ([codex] REJECT, [opus] REJECT).
 **v1** (2026-12-22) was the first draft.
@@ -47,6 +48,7 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
 4. **`markdown.py`:** the visible text and slot placement (D3.1).
    - Parses `statement_md` with the site's options (`html: false`, tables and strikethrough as the site has them).
    - **Supported tokens only:** paragraph, bullet and ordered list, `text`, `softbreak`, `hardbreak`, `em`, `strong`, `code_inline`. Any other token type, a backslash escape or an entity FAILs with the item and the construct.
+   - The token list alone cannot see the site's custom syntax, which plain parsing leaves as ordinary text. So a **source-level scan** runs first and FAILs `$` math, `<!--` comments, `:::` containers, raw `{=…}` spans and any `<`.
    - **Offsets:** each inline block's content lines are located in their source lines (a content line is a suffix of its source line, after the indent or list marker). Child tokens are then located in order. The text between two tokens must consist only of the delimiters of the tokens it separates, or the item FAILs. For the supported tokens this gives the same result as the design's segment lists, and every step is checked.
    - **Independent check of the placement:** after substitution the variant is parsed again. Its token sequence must equal variant 1's with exactly the slot runs replaced (D3.1). A wrong offset cannot pass this.
    - Returns the visible text and each character's provenance (slot name, or fixed).
@@ -81,10 +83,12 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
      - A hidden text that straddles a slot edge is counted, unless **that hidden text itself** occurs across the same slot edge in the authored statement.
      - Check 6 leaves tied statements out of its shipped text.
    - **Generated answers: exact equality with a variant-free projection.** The audit rebuilds the bundle from the repository in process with variants switched off, through `export_book`'s own steps, so no generated answer exists anywhere in it. It does not run the probe again: each lesson cell's probe result (status, prelude, files) is taken from the shipped bundle and passed in, because prediction cards and file lists are built from those results.
-     - Every field of the shipped bundle, by its pointer, and every copied file must be **identical** to the projection's. The only exceptions are the items' `variants` (held by equality with their reconstruction, above) and the release stamps. A pointer present on one side only FAILs.
+     - Every field of the shipped bundle, by its pointer, and every copied file must be **identical** to the projection's. The only exceptions are the items' `variants` (held by equality with their reconstruction, above) and `book.json`'s `release` object. The shipped `release.tag` is passed in, so `pdfs` compares equal. A pointer present on one side only FAILs.
      - The passed-in probe results are held by the existing ties: statuses are enums, preludes are keys, files are tracked paths.
      - The projection takes about 90 s for ACSL with its other checks, so one projection is built per audit run, cached per test session, and never rebuilt per test.
-     - This implies design 018 D3.6 step 2 and is stronger. Identical text contains a generated answer exactly as often as the authored text does, under **any** spelling, alias, Markdown mode or literal display. So the audit needs no matcher, no table of rendered fields, no short-token rule and no baseline count for generated answers, and it cannot raise a false positive.
+     - The projection is assembled in memory: the assembly is split from `_finish`, which writes `build/site-report/` and the timings, and only the assembly runs here. It runs only for a book with `answer_variants`.
+     - For every field outside `variants`, this implies design 018 D3.6 step 2 and is stronger. Identical text contains a generated answer exactly as often as the authored text does, under **any** spelling, alias, Markdown mode or literal display. So the audit needs no matcher, no table of rendered fields, no short-token rule and no baseline count for generated answers, and it cannot raise a false positive.
+     - **A deliberate narrowing:** one item's generated answer that happens to straddle a slot edge in another item's variant statement is not counted. That statement equals its reconstruction, so such a match is a coincidence, not a leak. Authored hidden texts that straddle are still counted, as above.
      - Checks 1, 2 and 6 keep their own baselines for the authored hidden material.
    - **Hashes:** check 4 recomputes every variant row's hash.
    - **Inventory:** the shipped rows are exactly the registered items' `2…K`.
@@ -124,13 +128,14 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
 **pytest** (`tests/test_variants_*.py`, on a small fixture book plus the real units):
 - the sampler's golden vectors;
 - `spec.py`: each rejection in Part 1.3;
-- slots: `LCIRC-11 1011001` with the amount and operand bound; an unmatched `*` beside a slot; a value that turns a line into a list item (`1.`); a value that changes a code span's edge spaces; u01t01's two `1C5`s; an unaccounted occurrence, overlapping slots, a slot over part of an operator, a binding covering `10110₂`, `OR` not found inside `XOR`; a two-line paragraph and a list item; a slot in a link destination, a fence, math, an escape (each FAILs as unsupported);
+- slots: `LCIRC-11 1011001` with the amount and operand bound; an unmatched `*` beside a slot; a value that turns a line into a list item (`1.`); a value that changes a code span's edge spaces; u01t01's two `1C5`s; an unaccounted occurrence, overlapping slots, a slot over part of an operator, a binding covering `10110₂`, `OR` not found inside `XOR`; a two-line paragraph and a list item; a slot in a link destination, a fence, math, an escape, a comment, a container, a raw `{=latex}` span (each FAILs as unsupported);
 - the own-answer guard, on the page's own texts (the title and hint read literally, the statement as rendered): a hint example (`00110` for a 5-bit XOR), the title, fixed text, a slot, `3 **2** 7`, a match across a slot edge, a multi-token answer; aliases, overlapping aliases and repeated multi-token aliases; `exact` and `lines` whitespace;
 - the loop: disagreement with an authored answer, an invariant false on the example, a `None` answer retried, exhausted retries, a malformed value or answer failing at once although the next draw is valid, a lowercase hex row, duplicates, half-differ, an unbound key, a changed base (`check_params`);
 - confinement: a generator that opens a repository file through a path assembled at run time, lists a directory, starts a process, or imports a verifier; and an ordinary generator passes;
 - independence scans in both directions; the operator literal `"/"` passes;
 - the verifier view: generators absent, for a `verify` cell and for the subprocess helper it starts; an uncommitted notebook edit present, a new unignored verifier file present, a deleted file skipped;
-- the audit: a poisoned statement; a generated answer planted, one at a time, in another item's hint (plain, and as `<!-- 10101 -->`), in a checklist entry (`[x]: 10**101**`, which only inline rendering shows), in a lesson table, in a lesson fence and in a copied file; a generated `8` planted in a hint beside a source heading `## Exercise 8`; a field on one side only; and the unmodified ACSL bundle passes, its 148 prediction cards included;
+- the audit: a poisoned statement; a generated answer planted, one at a time, in another item's hint (plain, and as `<!-- 10101 -->`), in a checklist entry (`[x]: 10**101**`, which only inline rendering shows), in a lesson table, in a lesson fence and in a copied file (the fixture book supplies one, since ACSL ships none); a generated `8` planted in a hint beside a source heading `## Exercise 8`; a field on one side only; and the unmodified ACSL bundle passes, its 148 prediction cards included;
+- a slot's example value that occurs in the title; a negative octal difference; an answer that reaches the prompts-only listing;
 - slot edges: a hidden text straddling one, allowed and refused; `-2` and `7/16` wholly inside a slot, allowed; an allowed repeat of fixed text ("in base 10"), an operand equal to another item's authored answer, a wrong and a swapped hash, a missing and an extra row, a shipped generator or `variants.yaml`;
 - a slot value holding a lexicon entry, a negated or unbounded `pattern`, boundary fixtures dropped by an invariant, an item left with none, two variants equal once rendered;
 - the export and the audit reject the same attempts in the same order (a fixture whose first draw renders as its own answer);
@@ -172,7 +177,22 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
 
 ## Dispatch record
 
+- Phase A (Part 1): an Opus 5.6 subagent, 2026-12-22, in this branch's worktree.
+- Phase C generators: a separate fresh Opus 5.6 subagent, 2026-12-22, given only a snapshot directory with each item's id, title, statement and answer format, and the interface. No repository path was given to it.
+
 ## Plan Review
+
+### Round 4 (76596018) — CONSENSUS
+
+- [codex] gpt-6.3-astra: **APPROVE WITH NITS** (1 Should Fix, 1 Nit). All round-3 folds close, and equality satisfies D3.6 for the pilot. Folded in v4.1:
+  1. `[FIXED]` The token list cannot see the site's custom syntax → a source-level scan refuses it first (Part 1.4).
+  2. `[FIXED]` Three fixtures named: an example value in the title, a negative octal difference, an answer in the prompts listing (Part 5).
+- [opus] Opus 5.6: **APPROVE WITH NITS** (3 Nit). It rebuilt ACSL with the shipped probe results passed in: all 21 documents byte-identical, the 148 prediction cards and `content_hash` included. The lexicon rule holds on all 37 statements. Folded in v4.1:
+  1. `[FIXED]` The projection must not run `_finish`; the exemption is `release` alone (Part 2.4).
+  2. `[FIXED]` "Implies D3.6" narrowed to fields outside `variants`, with the narrowing recorded (Part 2.4).
+  3. `[FIXED]` The projection runs only for books with `answer_variants` (Part 2.4).
+
+**Plan gate closed:** [codex] APPROVE WITH NITS, [opus] APPROVE WITH NITS; no `[OPEN]` items.
 
 ### Round 3 (bbd96293)
 
