@@ -1,6 +1,6 @@
 /**
- * The pilot short answers the variant tests use (plan sav-001 Part 5), and their answers, worked out
- * from each statement: the bundle and the site hold only salted hashes.
+ * The short answers the variant tests use (plans sav-001 Part 5 and sav-002 Part 3), and their
+ * answers, worked out from each statement: the bundle and the site hold only salted hashes.
  */
 import { allItems, type Found } from './content';
 
@@ -26,9 +26,56 @@ const decimal = (numeral: string): number => {
 };
 const NUMERAL = /[0-9A-F]+(?:₂|₈|₁₆)/g;
 
-/** By item: the values a version shows, and its answer. */
-const SOLVERS: Record<string, { values: RegExp; answer: (values: string[]) => string }> = {
-  'e-012': {
+/** A stack's commands, carried out in order: the last popped value. */
+function lastPopped(commands: string[]): string {
+  const stack: number[] = [];
+  const names: Record<string, number> = {};
+  const value = (term: string) => (/^\d+$/.test(term) ? Number(term) : names[term]!);
+  let last = Number.NaN;
+  for (const command of commands) {
+    const push = /^PUSH\((\w+)(?: ([-+*]) (\w+))?\)$/.exec(command);
+    if (push === null) {
+      last = names[/^([A-Z]) = POP\(\)$/.exec(command)![1]!] = stack.pop()!;
+      continue;
+    }
+    const [a, b] = [value(push[1]!), push[3] === undefined ? 0 : value(push[3])];
+    stack.push(push[2] === '*' ? a * b : push[2] === '-' ? a - b : a + b);
+  }
+  if (!Number.isInteger(last)) throw new Error(`no value from ${commands.join('; ')}`);
+  return String(last);
+}
+
+/** Can every edge be travelled once? All edges connected, and at most two corners of odd degree. */
+function traversable(edges: string[]): string {
+  const reached = new Set(edges[0]);
+  for (let size = 0; size !== reached.size; ) {
+    size = reached.size;
+    for (const edge of edges) if (reached.has(edge[0]!) || reached.has(edge[1]!)) reached.add(edge[0]!).add(edge[1]!);
+  }
+  const odd = [...reached].filter((v) => edges.join('').split(v).length % 2 === 0);
+  return edges.every((e) => reached.has(e[0]!)) && odd.length <= 2 ? 'YES' : 'NO';
+}
+
+/** The number of paths of length 3 from `C` back to `C`, from the matrix's rows `A 0 1 0 1`. */
+function closedWalks(rows: string[]): string {
+  const m = rows.map((row) => row.split(' ').slice(1).map(Number));
+  let count = 0;
+  for (const i of m.keys()) for (const j of m.keys()) count += m[2]![i]! * m[i]![j]! * m[j]![2]!;
+  return String(count);
+}
+
+interface Solver {
+  /** The values in a version's source. */
+  values: RegExp;
+  /** A value as the page shows it, where that differs from its source. */
+  shown?: (value: string) => string;
+  /** The answer, from every value as shown, in order. */
+  answer: (values: string[]) => string;
+}
+
+/** By unit and item id (ids repeat across units): the values a version shows, and its answer. */
+const SOLVERS: Record<string, Solver> = {
+  'unit-05-bit-string-flicking/e-012': {
     values: /LCIRC-\d+ [01]+/g,
     answer: ([expression]) => {
       const [, by, bits] = /^LCIRC-(\d+) ([01]+)$/.exec(expression!)!;
@@ -36,15 +83,40 @@ const SOLVERS: Record<string, { values: RegExp; answer: (values: string[]) => st
       return bits!.slice(at) + bits!.slice(0, at);
     },
   },
-  'e-040': { values: NUMERAL, answer: ([n]) => String(decimal(n!)) },
-  'e-052': { values: NUMERAL, answer: (all) => String(Math.max(...all.map(decimal))) },
-  'e-054': { values: /#[0-9A-F]{6}/g, answer: ([colour]) => String(Number.parseInt(colour!.slice(3, 5), 16)) },
-  u01t01: { values: NUMERAL, answer: ([n]) => String(decimal(n!)) },
+  'unit-01-computer-number-systems/e-040': { values: NUMERAL, answer: ([n]) => String(decimal(n!)) },
+  'unit-01-computer-number-systems/e-052': { values: NUMERAL, answer: (all) => String(Math.max(...all.map(decimal))) },
+  'unit-01-computer-number-systems/e-054': { values: /#[0-9A-F]{6}/g, answer: ([colour]) => String(Number.parseInt(colour!.slice(3, 5), 16)) },
+  'unit-01-computer-number-systems/u01t01': { values: NUMERAL, answer: ([n]) => String(decimal(n!)) },
+  // The lines of the command fence.
+  'unit-09-data-structures/e-018': { values: /^(?:PUSH\(.*\)|[A-Z] = POP\(\))$/gm, answer: lastPopped },
+  // The rows of the matrix.
+  'unit-12-graph-theory/e-026': {
+    values: /^\| \*\*[A-D]\*\* \|.*$/gm,
+    shown: (row) => row.replace(/[|*\s]+/g, ' ').trim(),
+    answer: closedWalks,
+  },
+  // The edges.
+  'unit-12-graph-theory/e-008': { values: /\b[A-E]{2}\b/g, answer: traversable },
 };
-const solver = (f: Found) => SOLVERS[f.item.key.split('/').at(-1)!]!;
+
+function solver(f: Found): Solver {
+  const parts = f.item.key.split('/');
+  const found = SOLVERS[`${parts[1]}/${parts.at(-1)}`];
+  if (!found) throw new Error(`no solver for ${f.item.key}`);
+  return found;
+}
+
+/** Every value version `n` shows, in order, repeats included. */
+export function allValues(f: Found, n: number): string[] {
+  const { values, shown = (v: string) => v } = solver(f);
+  return (statementOf(f, n).match(values) ?? []).map(shown);
+}
 
 /** The values version `n` shows, in order, each once. */
-export const valuesIn = (f: Found, n: number): string[] => [...new Set(statementOf(f, n).match(solver(f).values) ?? [])];
+export const valuesIn = (f: Found, n: number): string[] => [...new Set(allValues(f, n))];
+
+/** The answer to the values a page shows. */
+export const answerFrom = (f: Found, shown: string[]): string => solver(f).answer(shown);
 
 /** Version `n`'s answer. */
-export const answerTo = (f: Found, n: number): string => solver(f).answer(valuesIn(f, n));
+export const answerTo = (f: Found, n: number): string => answerFrom(f, allValues(f, n));

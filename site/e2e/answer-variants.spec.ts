@@ -1,13 +1,15 @@
 /**
  * Short-answer variants in a real browser (plan sav-001 Part 5, design 018 D5-D6 and §3): "Try
  * other values" replaces a short answer's question by a generated one, as practice that never
- * scores.
+ * scores. Plan sav-002 Part 3 adds the statements with a command fence, a table and named choices.
  *
  * Items (picked from the exported ACSL bundle by key): *Round and Round* (e-012, one line of code),
  * *Which Is Largest?* (e-052, a list), *How Much Green?* (e-054, bold text and a colour), the Try-it
  * *A Hex Card* (u01t01, two copies of one value, in the reading view) and *Binary to Decimal*
  * (e-040), an odd exercise whose real answer is locked. Each question's answer is worked out here
- * from its own statement: the bundle holds only hashes.
+ * from its own statement: the bundle holds only hashes. *Popped and Pushed* (Unit 09 e-018, a
+ * `text` fence), *Read the Matrix* (Unit 12 e-026, a table) and *One Stroke* (Unit 12 e-008, `YES`
+ * or `NO`) are answered from what the page shows.
  *
  * - the controls: present on those, absent on a checkpoint question and on another unit's short answer;
  * - the switch: the whole statement, the label, Back, the wrap, and variant 1 exactly as it was;
@@ -15,7 +17,7 @@
  * - locks: the first fetch, a pending check; failures: an error, a missing file, another version;
  * - practice only: stores, exports, events, glyph and contents unchanged; no answer request; the
  *   answer slot and the "also check" list hidden; the authored Check as before;
- * - the feedback line; axe in light and dark.
+ * - the feedback line; axe in light and dark; no sideways page scroll at phone width.
  *
  * Offline use is in e2e-pwa/answer-variants.spec.ts.
  */
@@ -24,7 +26,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 import { buildExport } from '../src/lib/progress-io';
 import type { StoreRecords } from '../src/lib/progress';
 import { valuesLabel, type VariantsFile } from '../src/lib/variants';
-import { answerTo, valuesIn, variantItem, versions } from './helpers/answer-variants';
+import { allValues, answerFrom, answerTo, valuesIn, variantItem, versions } from './helpers/answer-variants';
 import { allItems, type Found } from './helpers/content';
 import { open, section } from './helpers/practice';
 import { stores } from './helpers/site';
@@ -36,6 +38,9 @@ const LIST = variantItem('unit-01-computer-number-systems/exercises/e-052');
 const COLOUR = variantItem('unit-01-computer-number-systems/exercises/e-054');
 const ODD = variantItem('unit-01-computer-number-systems/exercises/e-040');
 const TRYIT = variantItem('unit-01-computer-number-systems/lesson/u01t01');
+const FENCE = variantItem('unit-09-data-structures/exercises/e-018');
+const TABLE = variantItem('unit-12-graph-theory/exercises/e-026');
+const CHOICES = variantItem('unit-12-graph-theory/exercises/e-008');
 
 const RELOAD_NOTE = 'Reload the page to try other values.';
 const FETCH_ERROR = 'Something went wrong while loading the other values. Try again, or reload the page.';
@@ -126,7 +131,7 @@ const NOTHING = { events: [], attempts: [] };
 // The controls and the switch
 
 test('controls: on each shape of short answer and on a Try-it; none on a checkpoint question or another unit\'s short answer', async ({ page }) => {
-  for (const f of [CODE, LIST, COLOUR, ODD, TRYIT]) {
+  for (const f of [CODE, LIST, COLOUR, ODD, TRYIT, FENCE, TABLE, CHOICES]) {
     const item = await openItem(page, f);
     await expect(values(item), f.item.key).toHaveText(EXAMPLE);
     await expect(values(item)).toHaveAttribute('aria-live', 'polite');
@@ -151,7 +156,7 @@ test('controls: on each shape of short answer and on a Try-it; none on a checkpo
   }
 });
 
-for (const f of [CODE, LIST, COLOUR, TRYIT]) {
+for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES]) {
   test(`the switch replaces the whole statement and the wrap restores it: ${f.item.title}`, async ({ page }) => {
     const item = await openItem(page, f);
     const authored = await statement(item).innerHTML();
@@ -198,10 +203,53 @@ test('a list stays a list: Which Is Largest? keeps its three bullets in their ow
   await expect(statement(item).locator('p')).toHaveCount(2);
 });
 
+/** The values the page shows, read from the element that holds them. */
+const SHAPES: { f: Found; what: string; displayed: (item: Locator) => Promise<string[]> }[] = [
+  { f: FENCE, what: 'a command fence', displayed: (item) => statement(item).locator('pre.shiki > code > .line').allTextContents() },
+  {
+    f: TABLE,
+    what: 'a table',
+    displayed: (item) =>
+      statement(item)
+        .locator('.table-wrap tbody tr')
+        .evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => cell.textContent).join(' '))),
+  },
+  { f: CHOICES, what: 'named choices', displayed: async (item) => (await statement(item).locator('p').first().innerText()).match(/\b[A-E]{2}\b/g) ?? [] },
+];
+
+for (const { f, what, displayed } of SHAPES) {
+  test(`${what}, ${f.item.title}: switch, a wrong and a right answer to what is shown, Back`, async ({ page }) => {
+    const item = await openItem(page, f);
+    const authored = await statement(item).innerHTML();
+    const example = await displayed(item);
+    expect(example).toEqual(allValues(f, 1));
+    const elements = await statement(item).locator('*').count();
+    for (const n of [2, 3]) {
+      await goTo(item, f, n);
+      const now = await displayed(item);
+      expect(now).toEqual(allValues(f, n));
+      expect(now).not.toEqual(example);
+      // The same shape: only values changed.
+      expect(now).toHaveLength(example.length);
+      expect(await statement(item).locator('*').count()).toBe(elements);
+      const right = answerFrom(f, now);
+      const wrong = f === CHOICES ? (right === 'YES' ? 'NO' : 'YES') : String(Number(right) + 1);
+      expect(await submit(item, wrong), `variant ${n}`).toBe('Not yet');
+      expect(await submit(item, right), `variant ${n}`).toBe('✓');
+    }
+    await backBtn(item).click();
+    await expect(values(item)).toHaveText(EXAMPLE);
+    expect(await statement(item).innerHTML()).toBe(authored);
+    await expect(box(item)).toHaveValue('');
+    await expect(result(item)).toBeEmpty();
+    expect(await recorded(page, f)).toEqual(NOTHING);
+  });
+}
+
 // ---------------------------------------------------------------------------------------------
 // Checking a variant
 
-for (const f of [CODE, LIST, COLOUR, TRYIT]) {
+for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES]) {
   test(`checking: a wrong and a right answer to every variant, ${f.item.title}`, async ({ page }) => {
     const item = await openItem(page, f);
     for (const { n } of f.item.variants!) {
@@ -500,7 +548,7 @@ test('a reveal that lands while a variant is shown stays hidden until variant 1 
 });
 
 test('the "also check" boxes are hidden and record nothing on a variant, and work on variant 1', async ({ page }) => {
-  // No pilot item has the list: serve the page with one, as `PracticeItem.astro` writes it.
+  // No item used here has the list: serve the page with one, as `PracticeItem.astro` writes it.
   const key = CODE.item.key;
   const list =
     `<fieldset class="self-check also-check" data-also-check data-item-key="${key}"><legend>Also check yourself</legend>` +
@@ -558,15 +606,15 @@ test('the feedback line survives a reload before any fetch, and a new version st
 });
 
 // ---------------------------------------------------------------------------------------------
-// axe
+// axe, and phone width
 
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`axe with a variant shown, ${scheme}`, () => {
     test.use({ colorScheme: scheme });
-    test('a variant with each verdict, on the practice page and in the reading view, passes WCAG 2.2 AA', async ({ page }) => {
-      for (const f of [LIST, TRYIT]) {
+    for (const f of [LIST, TRYIT, FENCE, TABLE, CHOICES]) {
+      test(`${f.item.title} (${f.item.kind === 'try-it' ? 'the reading view' : 'its practice page'}) with each verdict passes WCAG 2.2 AA`, async ({ page }) => {
         const item = await openItem(page, f);
         await goTo(item, f, 2);
         for (const typed of ['no', answerTo(f, 2)]) {
@@ -575,7 +623,23 @@ for (const scheme of ['light', 'dark'] as const) {
           const blocking = results.violations.filter((v) => v.tags.some((t) => WCAG_AA.includes(t)));
           expect(blocking.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length})`), `${f.item.key} ${typed}`).toEqual([]);
         }
-      }
-    });
+      });
+    }
   });
 }
+
+test.describe('at phone width', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  for (const { f, what } of SHAPES) {
+    test(`${what}, ${f.item.title}: no version makes the page scroll sideways`, async ({ page }) => {
+      const item = await openItem(page, f);
+      const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(await sideways(), 'variant 1').toBeLessThanOrEqual(0);
+      for (const { n } of f.item.variants!) {
+        await goTo(item, f, n);
+        await submit(item, answerTo(f, n));
+        expect(await sideways(), `variant ${n}`).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+});
