@@ -181,6 +181,10 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 - Phase B, the snapshot: written by the active session, 2026-12-22, in a scratch directory: `items.json` (id, title, statement, answer format of the 60 items), the sampler, the interface, the conventions page and the neutral specification.
   - The scan before the dispatch compared every canonical answer of the three units with the pages. Longer answers found: `YES` and `NO`, always named together as options, and `NIL`, which is a taught convention. The one-token numbers were read by hand: they are limits, positions and item ids.
 - Phase B, the generators: a separate fresh Opus 5.6 subagent, 2026-12-22, given only that directory and told to read nothing outside it. Like the pilot's author, it also drafts the bindings and params; the active session writes `variants.yaml`, the word lists and the weights. It works while Phase A runs, since the generator interface does not change.
+  - Its answers to all 60 authored questions matched the book's on the first comparison. It reports that it read nothing outside the directory.
+  - After reading every drawn version, the active session asked it for three changes, stated as rules with no authored answer: an even chance of a cycle for each option of Unit 12 e-040, `weights` for e-014, and at least half as many edges as vertices in e-032. The computed answers did not change.
+- Phase C, `variants.yaml`, word lists and weights: the active session. Unit 04 e-044 keeps its exponent at 2, since a drawn cube gave answers such as -511.
+- Phase C tests (the Phase A subagent, resumed) and Phase D (a fresh Opus 5.6 subagent), 2026-12-22, in parallel on separate directories (`tests/`; `site/`).
 
 ## Plan Review
 

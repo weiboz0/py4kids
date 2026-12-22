@@ -1,0 +1,311 @@
+# Short-answer variants (design 018 D2; plan sav-002). Each item's generator is in acsl/variants/;
+# `example` is the authored question, and the build checks its answer against solutions.ipynb.
+# `rules` tells the sampler what to aim for and equals `invariants`, which the build checks.
+complete: true
+items:
+  e-002:  # Off the Top
+    generator: structures.commands
+    params:
+      structure: stack
+      commands:
+        - "PUSH({a})"
+        - "PUSH({b})"
+        - "PUSH({c})"
+        - "X = POP()"
+        - "PUSH({d})"
+        - "PUSH({e})"
+        - "Y = POP()"
+        - "PUSH({f})"
+        - "Z = POP()"
+        - "W = POP()"
+      ask: "W"
+      ranges: {a: [1, 9], b: [1, 9], c: [1, 9], d: [1, 9], e: [1, 9], f: [1, 9]}
+      rules: [in_range, distinct_pushed]
+    bind:
+      - {text: "4", as: a, at: [1], pattern: '[1-9]'}
+      - {text: "7", as: b, at: [1], pattern: '[1-9]'}
+      - {text: "1", as: c, at: [1], pattern: '[1-9]'}
+      - {text: "6", as: d, at: [1], pattern: '[1-9]'}
+      - {text: "3", as: e, at: [1], pattern: '[1-9]'}
+      - {text: "8", as: f, at: [1], pattern: '[1-9]'}
+    example: {a: "4", b: "7", c: "1", d: "6", e: "3", f: "8"}
+    invariants: [in_range, distinct_pushed]
+    answer_pattern: '[1-9]'
+    command_fence: true
+    answer_in_prompt:
+      slots: "the answer is always one of the pushed values"
+  e-004:  # Wait Your Turn
+    generator: structures.commands
+    params:
+      structure: queue
+      commands:
+        - "PUSH({a})"
+        - "PUSH({b})"
+        - "PUSH({c})"
+        - "X = POP()"
+        - "PUSH({d})"
+        - "PUSH({e})"
+        - "Y = POP()"
+        - "PUSH({f})"
+        - "Z = POP()"
+        - "W = POP()"
+      ask: "W"
+      letters: [a, b, c, d, e, f]
+      rules: [distinct_pushed, letters_are_not_names]
+    bind:
+      - {text: "C", as: a, at: [1], pattern: '[A-Z]'}
+      - {text: "A", as: b, at: [1], pattern: '[A-Z]'}
+      - {text: "T", as: c, at: [2], keep: [1], pattern: '[A-Z]'}
+      - {text: "D", as: d, at: [1], pattern: '[A-Z]'}
+      - {text: "O", as: e, at: [2], keep: [1, 3, 4, 5], pattern: '[A-Z]'}
+      - {text: "G", as: f, at: [1], pattern: '[A-Z]'}
+    example: {a: "C", b: "A", c: "T", d: "D", e: "O", f: "G"}
+    invariants: [distinct_pushed, letters_are_not_names]
+    answer_pattern: '[A-Z]'
+    command_fence: true
+    answer_in_prompt:
+      slots: "the answer is always one of the pushed values"
+  e-006:  # Nobody Left
+    exempt: The order of the commands decides the answer, so other values never change it.
+  e-008:  # The Library Tree
+    generator: structures.bst
+    params:
+      words: ["LIBRARY", "READING", "CHAPTER", "STORIES", "NOVELIST", "AUTHOR", "LITERATURE", "BOOKMARK", "ENCYCLOPEDIA", "SHELVES", "CATALOGUE", "POETRY", "MAGAZINE", "BIOGRAPHY"]
+      ask: internal_path
+      rules: [word_in_list]
+    bind:
+      - {text: "LIBRARY", as: word, at: [1], pattern: '[A-Z]{3,12}'}
+    example: {word: "LIBRARY"}
+    invariants: [word_in_list]
+    answer_pattern: '[1-9][0-9]{0,2}'
+  e-010:  # Counting Leaves
+    generator: structures.bst
+    params:
+      words: ["PUMPKIN", "DOLPHIN", "CUPCAKE", "UMBRELLA", "RAINBOW", "WALNUTS", "TADPOLE", "LEOPARD", "WINDMILL", "BACKPACK", "HEDGEHOG", "JOURNEY", "SUITCASE", "XYLOPHONE", "STADIUM", "ICEBERG"]
+      ask: leaves
+      rules: [word_in_list]
+    bind:
+      - {text: "PUMPKIN", as: word, at: [1], pattern: '[A-Z]{3,12}'}
+    example: {word: "PUMPKIN"}
+    invariants: [word_in_list]
+    answer_pattern: '[1-9]'
+  e-012:  # Three of a Kind
+    generator: structures.bst
+    params:
+      words: [["BANANAS", "A"], ["PUPPY", "P"], ["ELEVEN", "E"], ["BUBBLE", "B"], ["LOLLIPOP", "L"], ["EMPLOYEE", "E"], ["ENVELOPE", "E"], ["TOMORROW", "O"], ["CHEESE", "E"], ["SENTENCE", "E"], ["MIRRORS", "R"], ["REINDEER", "E"], ["SEASHELLS", "S"], ["CANADA", "A"], ["PEPPER", "P"], ["NONSENSE", "N"]]
+      ask: letter_depth
+      letter: "{letter}"
+      nth: 3
+      rules: [word_in_list, letter_three_times]
+    bind:
+      - {text: "BANANAS", as: word, at: [1], pattern: '[A-Z]{3,12}'}
+      - {text: "A", as: letter, at: [4], pattern: '[A-Z]'}
+    example: {word: "BANANAS", letter: "A"}
+    invariants: [word_in_list, letter_three_times]
+    answer_pattern: '[1-9]'
+  e-018:  # Popped and Pushed
+    generator: structures.commands
+    params:
+      structure: stack
+      commands:
+        - "PUSH({a})"
+        - "PUSH({b})"
+        - "PUSH({c})"
+        - "X = POP()"
+        - "Y = POP()"
+        - "PUSH(X - Y)"
+        - "PUSH(X * Y)"
+        - "Z = POP()"
+        - "W = POP()"
+        - "PUSH(Z + W)"
+        - "V = POP()"
+      ask: "V"
+      ranges: {a: [1, 12], b: [1, 12], c: [1, 12]}
+      rules: [in_range, no_negative_pushed, below_100]
+    bind:
+      - {text: "5", as: a, at: [1], pattern: '[1-9][0-9]?'}
+      - {text: "3", as: b, at: [1], pattern: '[1-9][0-9]?'}
+      - {text: "9", as: c, at: [1], pattern: '[1-9][0-9]?'}
+    example: {a: "5", b: "3", c: "9"}
+    invariants: [in_range, no_negative_pushed, below_100]
+    answer_pattern: '[0-9]{1,2}'
+    command_fence: true
+  e-020:  # A Queue of Sums
+    generator: structures.commands
+    params:
+      structure: queue
+      commands:
+        - "PUSH({a})"
+        - "PUSH({b})"
+        - "PUSH({c})"
+        - "X = POP()"
+        - "PUSH(X * 2)"
+        - "Y = POP()"
+        - "PUSH(Y - X)"
+        - "Z = POP()"
+        - "W = POP()"
+        - "PUSH(W - Z)"
+        - "V = POP()"
+      ask: "V"
+      ranges: {a: [1, 20], b: [1, 20], c: [1, 20]}
+      rules: [in_range, no_negative_pushed, below_100]
+    bind:
+      - {text: "4", as: a, at: [1], pattern: '[1-9][0-9]?'}
+      - {text: "10", as: b, at: [1], pattern: '[1-9][0-9]?'}
+      - {text: "7", as: c, at: [1], pattern: '[1-9][0-9]?'}
+    example: {a: "4", b: "10", c: "7"}
+    invariants: [in_range, no_negative_pushed, below_100]
+    answer_pattern: '[0-9]{1,2}'
+    command_fence: true
+    answer_in_prompt:
+      fixed: "the command PUSH(X * 2) holds a 2"
+  e-022:  # Root First
+    generator: structures.bst
+    params:
+      words: ["ALGORITHM", "NOTEBOOK", "CHAMPION", "DISCOVER", "MUSHROOM", "PLAYGROUND", "CROCODILE", "SPAGHETTI", "ASTRONAUT", "LEMONADE", "PINEAPPLE", "TELESCOPE", "VEGETABLE"]
+      ask: preorder
+      rules: [word_in_list, answer_not_the_word]
+    bind:
+      - {text: "ALGORITHM", as: word, at: [1], pattern: '[A-Z]{3,12}'}
+    example: {word: "ALGORITHM"}
+    invariants: [word_in_list, answer_not_the_word]
+    answer_pattern: '[A-Z]{3,12}'
+  e-024:  # Root Last
+    generator: structures.bst
+    params:
+      words: ["BIRTHDAY", "MONSTER", "HOLIDAY", "FESTIVAL", "PAINTBRUSH", "ELEPHANT", "BICYCLE", "HARMONY", "SNOWFLAKE", "CARDBOARD", "WATERFALL", "NIGHTMARE", "FOOTBALL"]
+      ask: postorder
+      rules: [word_in_list]
+    bind:
+      - {text: "BIRTHDAY", as: word, at: [1], pattern: '[A-Z]{3,12}'}
+    example: {word: "BIRTHDAY"}
+    invariants: [word_in_list]
+    answer_pattern: '[A-Z]{3,12}'
+  e-026:  # Outside the Tree
+    generator: structures.bst
+    params:
+      words: ["TENNESSEE", "BASEBALL", "COMMITTEE", "SUCCESS", "GOGGLES", "BOOKKEEPER", "RACCOON", "ADDRESS", "SCISSORS", "POSSIBLE", "HAMMOCK", "GRASSHOPPER", "PARALLEL", "ATTITUDE"]
+      ask: external_path
+      rules: [word_in_list]
+    bind:
+      - {text: "TENNESSEE", as: word, at: [1], pattern: '[A-Z]{3,12}'}
+    example: {word: "TENNESSEE"}
+    invariants: [word_in_list]
+    answer_pattern: '[1-9][0-9]{0,2}'
+  e-028:  # The Bottom Row
+    generator: structures.heap
+    params:
+      words: ["SCHOOLBUS", "LIGHTHOUSE", "JELLYFISH", "SUNFLOWER", "BLUEBERRY", "HELICOPTER", "WONDERFUL", "TOURNAMENT", "APARTMENT", "GENERATOR", "HURRICANE", "SCIENTIST", "STRAWBERRY", "FIREPLACE"]
+      order: min
+      remove_root: false
+      ask: bottom_row
+      rules: [word_in_list, some_swap, bottom_row_of_two]
+    bind:
+      - {text: "SCHOOLBUS", as: word, at: [1], pattern: '[A-Z]{3,12}'}
+    example: {word: "SCHOOLBUS"}
+    invariants: [word_in_list, some_swap, bottom_row_of_two]
+    answer_pattern: '[A-Z]{2,8}'
+  e-030:  # Where Did 15 Go?
+    generator: structures.heap
+    params:
+      items: ["15", "{a}", "{b}", "{c}", "{d}", "{e}", "{f}", "{g}", "{h}"]
+      order: max
+      remove_root: false
+      ask: position
+      find: "15"
+      rules: [distinct_numbers]
+    bind:
+      - {text: "40", as: a, at: [1], pattern: '[1-9][0-9]?'}
+      - {text: "22", as: b, at: [1], pattern: '[1-9][0-9]?'}
+      - {text: "8", as: c, at: [1], pattern: '[1-9][0-9]?'}
+      - {text: "31", as: d, at: [1], pattern: '[1-9][0-9]?'}
+      - {text: "50", as: e, at: [1], pattern: '[1-9][0-9]?'}
+      - {text: "27", as: f, at: [1], pattern: '[1-9][0-9]?'}
+      - {text: "12", as: g, at: [1], pattern: '[1-9][0-9]?'}
+      - {text: "45", as: h, at: [1], pattern: '[1-9][0-9]?'}
+    example: {a: "40", b: "22", c: "8", d: "31", e: "50", f: "27", g: "12", h: "45"}
+    invariants: [distinct_numbers]
+    answer_pattern: '[1-9]'
+    answer_in_prompt:
+      fixed: "the statement says that the root is position 1"
+  e-036:  # Pull Out the R
+    generator: structures.bst
+    params:
+      words: ["TRIANGLES", "BRONZE", "CARTONS", "REPUBLIC", "RAINCOAT", "VARIOUS", "TURTLES", "BRIDGES", "ROCKETS", "GARDENS", "DRAGONS", "GRAVITY", "STARFISH", "CURTAINS", "MARATHON"]
+      ask: internal_path
+      delete: "R"
+      rules: [word_in_list, deleted_once, deleted_has_two_children]
+    bind:
+      - {text: "TRIANGLES", as: word, at: [1], pattern: '[A-Z]{3,12}'}
+    example: {word: "TRIANGLES"}
+    invariants: [word_in_list, deleted_once, deleted_has_two_children]
+    answer_pattern: '[1-9][0-9]{0,2}'
+  e-038:  # Next in Line
+    generator: structures.heap
+    params:
+      words: ["HEAPSORT", "COMPUTER", "SAILBOAT", "PLANETS", "SKELETON", "MICROSCOPE", "SQUIRREL", "LANTERN", "BLANKETS", "MONKEYS", "FLAMINGO", "FOUNTAIN", "NECKLACE", "DINOSAUR", "SATURDAY"]
+      order: min
+      remove_root: true
+      ask: bottom_row
+      rules: [word_in_list, no_equal_children, bottom_row_of_two]
+    bind:
+      - {text: "HEAPSORT", as: word, at: [1], pattern: '[A-Z]{3,12}'}
+    example: {word: "HEAPSORT"}
+    invariants: [word_in_list, no_equal_children, bottom_row_of_two]
+    answer_pattern: '[A-Z]{2,8}'
+  e-040:  # A New Branch
+    generator: structures.bst
+    params:
+      words: [["ALGORITHM", "L"], ["SYMPHONY", "M"], ["MOUNTAIN", "O"], ["DAUGHTER", "G"], ["HOSPITAL", "O"], ["MACHINE", "H"], ["PROJECTOR", "J"], ["CHOCOLATE", "H"], ["GEOGRAPHY", "E"], ["NEIGHBOR", "E"], ["VOLUNTEER", "O"], ["SCULPTURE", "L"], ["FRIENDSHIP", "R"], ["CALENDAR", "L"], ["CHEMISTRY", "M"]]
+      ask: preorder
+      delete: "{letter}"
+      rules: [word_in_list, deleted_once, deleted_has_two_children]
+    bind:
+      - {text: "ALGORITHM", as: word, at: [1], pattern: '[A-Z]{3,12}'}
+      - {text: "L", as: letter, at: [2], keep: [3], pattern: '[A-Z]'}
+    example: {word: "ALGORITHM", letter: "L"}
+    invariants: [word_in_list, deleted_once, deleted_has_two_children]
+    answer_pattern: '[A-Z]{3,12}'
+  u09t01:  # Top of the Pile
+    generator: structures.commands
+    params:
+      structure: stack
+      commands:
+        - "PUSH({a})"
+        - "PUSH({b})"
+        - "PUSH({c})"
+        - "X = POP()"
+        - "PUSH({d})"
+        - "PUSH({e})"
+        - "Y = POP()"
+        - "Z = POP()"
+        - "PUSH({f})"
+        - "W = POP()"
+        - "V = POP()"
+      ask: "V"
+      letters: [a, b, c, d, e, f]
+      rules: [distinct_pushed, letters_are_not_names]
+    bind:
+      - {text: "K", as: a, at: [1], pattern: '[A-Z]'}
+      - {text: "E", as: b, at: [1], pattern: '[A-Z]'}
+      - {text: "D", as: c, at: [1], pattern: '[A-Z]'}
+      - {text: "B", as: d, at: [1], pattern: '[A-Z]'}
+      - {text: "O", as: e, at: [2], keep: [1, 3, 4, 5, 6], pattern: '[A-Z]'}
+      - {text: "T", as: f, at: [2], keep: [1], pattern: '[A-Z]'}
+    example: {a: "K", b: "E", c: "D", d: "B", e: "O", f: "T"}
+    invariants: [distinct_pushed, letters_are_not_names]
+    answer_pattern: '[A-Z]'
+    command_fence: true
+    answer_in_prompt:
+      slots: "the answer is always one of the pushed values"
+  u09t02:  # Castle Order
+    generator: structures.bst
+    params:
+      words: ["CASTLES", "KNIGHTS", "DRAWBRIDGE", "FORTRESS", "KINGDOM", "PRINCESS", "DUNGEONS", "TOWERS", "CROWNS", "MOATS", "SHIELDS", "THRONES", "BANNERS", "ARMOUR"]
+      ask: postorder
+      rules: [word_in_list]
+    bind:
+      - {text: "CASTLES", as: word, at: [1], pattern: '[A-Z]{3,12}'}
+    example: {word: "CASTLES"}
+    invariants: [word_in_list]
+    answer_pattern: '[A-Z]{3,12}'
