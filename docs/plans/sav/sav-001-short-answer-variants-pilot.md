@@ -1,6 +1,7 @@
 # Plan sav-001 — Short-answer variants: the mechanism, and ACSL Units 01 and 05
 
-**v2** (2026-12-22) folds plan-review round 1 ([codex] REJECT, [opus] REJECT).
+**v3** (2026-12-22) folds plan-review round 2 ([codex] REJECT, [opus] APPROVE WITH NITS).
+**v2** (2026-12-22) folded plan-review round 1 ([codex] REJECT, [opus] REJECT).
 **v1** (2026-12-22) was the first draft.
 
 **Origin:** the author, 2026-12-15 ("short-answer variants"), with the choices of 2026-12-17: generators, and a pilot before the rollout.
@@ -66,21 +67,25 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
    - Runs the build for every opted-in unit, then the static independence scans of D10: generator imports and path literals; and solution notebooks and `assets/verify/**` for imports of `acsl/variants`, and for absolute or escaping paths.
    - `--list --prompts` and `--list --answers` write to the gitignored `build/variants/`. The prompts file lists each item's drawn variants and boundary fixtures under opaque row numbers, with no answers.
    - A `variants.yaml`, or a `variants/` generator package, in a book without `answer_variants` FAILs. This presence check is **registry-wide**: it runs once in the registry step of `scripts/ci-local.sh` (step 1), over every book of `books.yaml` whatever its content model or flags. The per-book loop skips aio books and unflagged checks, so it could not see one.
-9. **`books.yaml`:** `answer_variants: true` on `acsl`, and its line in the header comment and in `tools/books.py`. `scripts/ci-local.sh` runs `variants-check` beside `cases-check` for a flagged book.
+9. **`books.yaml`:** `answer_variants: true` on `acsl`, and its line in the header comment and in `tools/books.py`. In `scripts/ci-local.sh` step 1 the flag joins both hard-coded lists: the emitted flags (or `has_flag` never sees it) and the flags forbidden to an aio book. `scripts/ci-local.sh` runs `variants-check` beside `cases-check` for a flagged book.
 10. **Caching:** `tools/export/check.py`'s `cache_key` gains `uv.lock` and `CACHE_VERSION` is bumped, so a `markdown-it-py` update never reuses stale findings.
 
 ## Part 2: export and audit
 
 1. **Schema 3.3.0:** an item's optional `variants`: 3 to 9 rows of exactly `{n, statement_md, hash}`, allowed only when `check.kind` is `answer` and `kind` is `unit` or `try-it`.
 2. **Export:** `export_book` attaches `variants` after `export_item`, from `build.py`. A finding is an `ExportError`. `hash = answers.format_hash(f"{key}#v{n}", answer, format)`.
-3. **Hidden sources:** `tools/publish.py`'s `is_hidden_solution_file` also refuses `variants.yaml` and any path with a `variants` directory part **below the book root**. An absolute path is made relative to its book first, so a checkout under a directory named `variants` hides nothing. The generator sources join the audit's hidden code corpus.
+3. **Hidden sources:** `tools/publish.py`'s `is_hidden_solution_file` also refuses `variants.yaml` and any path with a `variants` directory part **below the book root**. An absolute path is made relative to its book first, so a checkout under a directory named `variants` hides nothing. The predicate gets no root, so it takes the nearest ancestor holding `books.yaml`. A relative path is already below its book (`bundle.py:154`, `probe.py:237`). The generator sources join the audit's hidden code corpus.
 4. **Audit (`answer_model.py`), as D3.6:**
    - **Equality:** variant statements become the tie "variant statements" in `TIES`, `tie_of` and `REPEATS`. The audit regenerates every variant itself, and requires each shipped `statement_md` to equal its own reconstruction.
    - **Counting (D3.6 step 2):** once equality holds, a variant statement adds no counted text of its own.
      - A hidden text wholly inside a slot value is allowed in that slot. An operand `01101` that is another item's authored answer is legal.
-     - A hidden text that straddles a slot edge is counted, unless the same span with the example's value occurs in the authored statement.
+     - A hidden text that straddles a slot edge is counted, unless **that hidden text itself** occurs across the same slot edge in the authored statement.
      - Check 6 leaves tied statements out of its shipped text.
-   - **Generated answers:** each is matched with `match.py` in `audit_text` of every other counted field and copied file. Its count may not exceed its count in the authored baseline, matched the same way. **No short-token exemption applies:** check 7 needs `PUBLIC_WORD` because it has no baseline count, and this check has one. A false positive found in Phase B is listed in this plan and settled there, never by a blanket exemption.
+   - **Generated answers: a per-field comparison, not a book-wide count.** The audit rebuilds the variant-free projection from the repository in process (`export_book`'s own item, lesson and back-matter steps, with the probe off, before variants are attached). For every counted field, by its pointer, and every copied file, a generated answer may not occur more often in the shipped field than in the same field of the projection. A field the projection lacks allows none.
+     - The aggregate baseline of check 2 is not used here. It reads whole notebook cells, so a stripped `## Exercise 8` heading leaves an unused `8` that a leaked answer could spend. A per-field comparison has no such slack.
+     - **Each field is read as the page shows it.** Fields the site renders as Markdown go through `audit_text`. Fields it shows literally are matched as raw text: hints, starters, code, outputs, sample inputs and copied files. The two lists are one table in the module, a counted field in neither FAILs, and a vitest case holds the table to the fields `entry.ts` passes to its renderer.
+     - No short-token exemption applies.
+     - A false positive found in Phase C, when the generated answers first exist, is listed in this plan and settled there, never by a blanket exemption.
    - **Hashes:** check 4 recomputes every variant row's hash.
    - **Inventory:** the shipped rows are exactly the registered items' `2…K`.
 5. **Verifier view (D10):** for a book with `answer_variants`, `exec_solutions_findings` runs from a temporary copy of the working tree (`git ls-files -z --cached --others --exclude-standard`, minus deleted paths, `**/variants/**` and `variants.yaml`), through `execute_notebooks`' existing `root`.
@@ -109,6 +114,7 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
    - Each family has `sample`, `answer`, `check_params`, `boundaries` and its named invariants.
 2. **`variants.yaml`** for both units, `complete: true`, by the active session. Each item names a domain invariant, and a teaching-point invariant where its title states one: "Different Lengths", "Round and Round", "Lost Off the Edge", "One Pattern".
    - **Every variant's answer fits the item's shipped hint.** e-008, e-014 and e-016 say "a number", because their authored answers start with 1; the other bit-string items say to keep the 0s on the left. So these three take the invariant `leading_one_answer` and an `answer_pattern` that starts with `1`. Changing the hint instead would change the item's revision, and so its saved progress.
+   - **Slots take whole numerals as a reader sees them:** a shift amount with its hyphen (`-11` of `LCIRC-11`), a fraction as one slot (`11/16`), a point numeral as one slot (`0.34`). Otherwise short authored answers such as `-2` and `7/16` would straddle a slot edge and be counted.
    - Domain bounds follow what the lesson before the item teaches: no negative difference; e-074 and e-076 keep their digit counts; `solve` items have at least one solution, and at most as many as fit the answer format comfortably (8).
 3. **One statement reworded** (D1): Unit 01 e-054, "The colour `#1E90FF` is a bright sky blue." becomes "A web page uses the colour `#1E90FF`." The description would be false for other values. Its answer, check and revision do not change. The released PDFs keep the old sentence until the next PDF release.
 
@@ -117,13 +123,13 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
 **pytest** (`tests/test_variants_*.py`, on a small fixture book plus the real units):
 - the sampler's golden vectors;
 - `spec.py`: each rejection in Part 1.3;
-- slots: `LCIRC-11 1011001` with the amount and operand bound; u01t01's two `1C5`s; an unaccounted occurrence, overlapping slots, a slot over part of an operator, a binding covering `10110₂`, `OR` not found inside `XOR`; a two-line paragraph and a list item; a slot in a link destination, a fence, math, an escape (each FAILs as unsupported);
+- slots: `LCIRC-11 1011001` with the amount and operand bound; an unmatched `*` beside a slot; a value that turns a line into a list item (`1.`); a value that changes a code span's edge spaces; u01t01's two `1C5`s; an unaccounted occurrence, overlapping slots, a slot over part of an operator, a binding covering `10110₂`, `OR` not found inside `XOR`; a two-line paragraph and a list item; a slot in a link destination, a fence, math, an escape (each FAILs as unsupported);
 - the own-answer guard: a hint example (`00110` for a 5-bit XOR), the title, fixed text, a slot, `3 **2** 7`, a match across a slot edge, a multi-token answer; aliases, overlapping aliases and repeated multi-token aliases; `exact` and `lines` whitespace;
 - the loop: disagreement with an authored answer, an invariant false on the example, a `None` answer retried, exhausted retries, a malformed value or answer failing at once although the next draw is valid, a lowercase hex row, duplicates, half-differ, an unbound key, a changed base (`check_params`);
 - confinement: a generator that opens a repository file through a path assembled at run time, lists a directory, starts a process, or imports a verifier; and an ordinary generator passes;
 - independence scans in both directions; the operator literal `"/"` passes;
-- the verifier view: generators absent, an uncommitted notebook edit present, a new unignored verifier file present, a deleted file skipped;
-- the audit: a poisoned statement; a generated answer planted in another item's hint (a **five-bit** answer, one in Unit 04's alias spelling, and one split by Markdown), in a lesson table and in a lesson fence; `audit_text` returning text for every counted field of the exported book; a hidden text straddling a slot edge, allowed and refused; an allowed repeat of fixed text ("in base 10"), an operand equal to another item's authored answer, a wrong and a swapped hash, a missing and an extra row, a shipped generator or `variants.yaml`;
+- the verifier view: generators absent, for a `verify` cell and for the subprocess helper it starts; an uncommitted notebook edit present, a new unignored verifier file present, a deleted file skipped;
+- the audit: a poisoned statement; a generated answer planted in another item's hint (a **five-bit** answer, one in Unit 04's alias spelling, and one split by Markdown), in a lesson table and in a lesson fence; `audit_text` returning text for every counted field of the exported book; `<!-- 10101 -->` planted in a hint, which the page shows literally; a generated `8` planted in a hint beside a source heading `## Exercise 8`; a hidden text straddling a slot edge, allowed and refused; `-2` and `7/16` wholly inside a slot, allowed; an allowed repeat of fixed text ("in base 10"), an operand equal to another item's authored answer, a wrong and a swapped hash, a missing and an extra row, a shipped generator or `variants.yaml`;
 - a slot value holding a lexicon entry, a negated or unbounded `pattern`, boundary fixtures dropped by an invariant, an item left with none, two variants equal once rendered;
 - the export and the audit reject the same attempts in the same order (a fixture whose first draw renders as its own answer);
 - the flag gate through the registry step, for an unflagged py4kids book and for an aio book; and `complete` coverage;
@@ -133,7 +139,7 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
 - each variant's HTML has the visible text the export computed (a vector file written by the export beside `site/content`; a missing or stale file FAILs the test, never skips it), and equals the rendering of its bundle statement;
 - the delivered rows, format and version equal those recomputed from the bundle;
 - the authored inventory, the pages' versions, the delivered files and the offline-manifest entries are equal sets;
-- each of those comparisons against an independent expected projection FAILs on a mutated copy: a swapped hash, a dropped alias, a stale extra file, a page naming another version;
+- each of those comparisons against an independent expected projection FAILs on a mutated copy: a swapped hash, a dropped alias (on a synthetic registered item that has one, since no pilot item does; the unmodified projection must pass first), a stale extra file, a page naming another version;
 - the poisoned-bundle leak test plants a generator, a `variants.yaml` and sentinel answers.
 
 **Playwright** (`site/e2e/answer-variants.spec.ts`): every item of design 018 §3's list that applies to the pilot, on e-012, e-052, e-054 and the reading view's u01t01, with the locked odd exercise e-040 for the zero answer requests. Controls are absent on a checkpoint question and on a short answer of another unit. The also-check rule is tested on a page with an injected list, since no pilot item has one. Axe runs in light and dark. The offline test (download ACSL, disconnect, reload, use a variant) goes in `site/e2e-pwa/`, whose configuration runs the service worker; the main suite blocks it.
@@ -165,6 +171,18 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
 ## Dispatch record
 
 ## Plan Review
+
+### Round 2 (66e825a8)
+
+- [codex] gpt-6.3-astra: **REJECT** (2 Must Fix, 1 Should Fix). Folds 1, 3, 4 and 5 of its own and 2–7 of [opus] close; the families cover all 37 items; confinement, reconstruction and the isolation of progress are sound. Folded in v3:
+  1. `[FIXED]` Parsing a literally shown field as Markdown hides `<!-- 10101 -->` in a hint → each field is read as the page shows it, by one table that a test ties to the site (Part 2.4).
+  2. `[FIXED]` The aggregate baseline leaves slack from stripped headings → a per-field comparison with a fresh variant-free projection (Part 2.4).
+  3. `[FIXED]` Fixtures named: list markers, code-span spaces, an unmatched delimiter, a verifier's subprocess, a synthetic aliased item (Part 5).
+- [opus] Opus 5.6: **APPROVE WITH NITS** (1 Should Fix, 3 Nit). It prototyped `audit_text` over the real bundle: 1.2 s, no false positive for any answer-shaped token. Folded in v3:
+  1. `[FIXED]` The straddle rule had two readings, and the strict one failed pilot content → the strict rule is stated, and slots take whole numerals (`-11`, `11/16`) (Parts 2.4, 4.2).
+  2. `[FIXED]` The flag joins both hard-coded lists of CI step 1 (Part 1.9).
+  3. `[FIXED]` How the hidden-path predicate finds the book root (Part 2.3).
+  4. `[FIXED]` False positives are settled in Phase C, when the answers exist (Part 2.4).
 
 ### Round 1 (e4017d32)
 
