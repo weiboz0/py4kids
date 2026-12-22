@@ -121,7 +121,7 @@ def test_registry_feature_flags_are_booleans():
         "teaching_markers": ["python-concepts", "acsl"],
         "test_cases": ["python-concepts", "acsl"],
         "try_its_complete": ["python-concepts", "acsl"],
-        "answer_variants": [],  # acsl sets it with its first variants.yaml (plan sav-001 Phase C)
+        "answer_variants": ["acsl"],
     }
 
 
