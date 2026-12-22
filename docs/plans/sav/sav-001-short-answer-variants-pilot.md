@@ -297,3 +297,42 @@ Each reviewer answered all 531 rows (331 drawn variants and 200 boundary fixture
   3. `[FIXED]` The audit did not see a stray file in the bundle directory → a finding for any file that is neither a document nor a copied file.
 
 ## Post-Execution Report
+
+Branch `feature/design-018-short-answer-variants`, with main at `daa4dfbe` (export-001) merged in.
+
+### What shipped
+
+- **Phase A** (`294e72cf`): `tools/variants/`, the generator interface, the seeded sampler, the statement parser and the checks.
+- **Phase C** (`dab44793`): generators, params and invariants for all 37 short-answer items of ACSL Units 01 and 05.
+- **Phase D** (`55443530`): the site's "Try other values" for short answers, with one lazily loaded file of variants per item.
+- **Phase B** (`a518f32d`): bundle schema 3.3.0 (`variants` rows of `n`, `statement_md` and `hash`; no plain answer), the answer-model check, the variant-free projection and the verifier view.
+- **Gate folds:** `8f2e1042`, `54f28b6a`, `c037f9ea`; closed in `50f9a072`.
+
+### Verification (Phase E)
+
+- Against the deployed merge-base build:
+  - all 1827 check projections, 643 answer files and 6 `mastery.json` files are byte-identical;
+  - the bundles differ only in the `variants` of 37 items, e-054's and e-078's statements, the schema version, the release stamps, and wall-clock timings printed by three AI Olympiad lessons (aio-ml 01 and 04, aio-dl B2-024), which vary from run to run;
+  - the site gains 37 variant files; the only other added or removed files are fingerprinted assets, offline lists and the search index.
+- Phone-width screenshots (390 px, light and dark) of one item of each shape.
+- Blind solve: both reviewers match all 514 listed rows (331 drawn, 183 boundary).
+- `scripts/ci-local.sh --all-books`, first run, at `43d6bba4`: **failed in step 6**. Steps 1–5 passed (pytest 3398 passed with 2 skipped, and 1873 passed), as did vitest (750 and 33) and 358 Playwright tests. The two axe tests of the sectioned reading view (`sections.spec.ts:282`) hit their 120 s limit. This was a timeout under machine load, not an axe finding: at the same commit both passed in 34 s when run alone, and the pages they open match the deployed build in size but for the release stamp.
+- `scripts/ci-local.sh --all-books`, second run: _pending_.
+
+### Deviations from the plan
+
+1. The content gate (Phase F) ran before the full CI run (Phase E). Later commits only record the gate and merge main.
+2. e-078's statement changed too ("with no extra 0s at the end"): a content-gate finding.
+3. The sampler is imported before the audit hook is installed, and a generator cannot import `tools.variants.draw`.
+4. The statement parser also refuses link reference definitions and carriage returns, slot patterns refuse `\w`, and a soft line break counts as a space.
+5. The site reads the hash vectors from a gitignored file, `site/variant-text/<book>.json`, and pins them in vitest.
+6. The export's `CACHE_VERSION` is 9.
+7. Check 1 skips variant statements, as the plan says; only exec-solutions uses the verifier view.
+8. Variant text uses the plain renderer, and variant files are named by the bare hexadecimal version.
+9. The site treats an HTML reply as a missing file: the live site answers unknown paths with its home page and status 200.
+
+### Follow-ups
+
+- Clearer answer hints for Unit 05 e-008, e-014 and e-016 and Unit 01 e-048. A hint is part of an item's revision, so this resets saved results for those items.
+- Released PDFs keep e-054's and e-078's old sentences until the next PDF release.
+- The remaining ACSL units, one plan at a time (design 018 D9). The author decides first about the interpreter-type units (02, 03, 06, 07, 10, 14, 15).
