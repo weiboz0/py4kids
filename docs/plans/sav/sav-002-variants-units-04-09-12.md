@@ -260,6 +260,15 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 
 ## Content Review
 
+### Rounds 3 and 4 (5e9dc4a5, 9a5d9611) — CONSENSUS
+
+- **Blind solve** of the redrawn Unit 04 e-044, all 11 rows: 11 of 11 match for each reviewer. The final versions and answers are byte-identical to the ones solved.
+- [codex] gpt-6.1-terra on the generators: **REJECT** in round 3 (1 Must Fix), **APPROVE** in round 4.
+  1. `[FIXED]` A drawn letter could equal a fixed assigned name → a letter with two values has no answer, so the build redraws.
+- [opus] Opus 5.6: its round-2 **APPROVE WITH NITS** stands; its Should Fix was folded and solved again.
+
+**Content gate closed:** [codex] APPROVE on every part, [opus] APPROVE WITH NITS; no `[OPEN]` items.
+
 ### Round 2 (108adb20)
 
 - **Blind solve** of the 16 changed items, every drawn and boundary row: 176 of 176 match for [codex] gpt-6.1-terra and for [opus] Opus 5.6.
@@ -302,3 +311,34 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
   5. `[WONTFIX]` "A Queue of Sums" has no addition: an authored title, outside this plan.
 
 ## Post-Execution Report
+
+Branch `feature/sav-002-variants-units-04-09-12`, from `2187c82d`.
+
+### What shipped
+
+- **60 more short answers with variants** in ACSL Units 04 (20), 09 (17) and 12 (23): 536 drawn versions. The book now has 97. One item is exempt, Unit 09 e-006.
+- **Mechanism** (Phase A): command fences, tables, `fixed` and `choices`, lexicon entries per unit; hidden texts that cross a slot edge are no longer counted (design 018 v14).
+- **Generators** (Phase B): `expressions.py`, `structures.py` and `graphs.py`, written from a snapshot without answers. They matched all 60 authored answers on the first comparison.
+- **Tests:** a second method for every family, from the statement text alone, agrees with all 656 drawn and boundary rows and at least 200 more draws per family; a spread test over all 60 items; whole-statement checks in the browser.
+- No statement, title, hint or authored answer changed, and no production site file.
+
+### Verification (Phases E and G)
+
+- `scripts/ci-local.sh --all-books`: _pending_.
+- Comparison with the deployed build: _pending_.
+- Phone-width screenshots (390 px, light and dark) of Unit 09 e-018, Unit 12 e-026 and Unit 12 e-008: read by the active session.
+
+### Deviations from the plan
+
+1. Phases A and B ran at the same time; the generator interface did not change.
+2. The generators' author also drafted the bindings and params, as in the pilot. The active session set the word lists, weights and ranges.
+3. The content gate ran before the full CI run, so that CI covers the reviewed content.
+4. `weights` ended up on more items than Part 2.3 first listed: Unit 12 e-004, e-014, e-020, e-022, e-042 and e-044 too. Five `fixed` exceptions were added (Part 1.3).
+5. The browser test covers all nine variants of its three items.
+
+### Follow-ups
+
+- Hints show their backticks as plain text (Unit 12 e-008: `` `YES` or `NO` ``), on authored questions too.
+- "A Queue of Sums" (Unit 09 e-020) has no addition in its commands: an authored title.
+- Units 08, 11 and 13 come next. Operators in 08 and wiring in 13 need the author's decision.
+- From sav-001: the runner's lost stop signal, and four clearer hints.
