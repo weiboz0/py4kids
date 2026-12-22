@@ -1,7 +1,7 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
 **Status:** APPROVED v13.2 (2026-12-22). Design-gate consensus in round 13: [codex] gpt-6.3-astra APPROVE WITH NITS and [opus] Opus 5.6 APPROVE WITH NITS, with the nits folded into v13.2.
-- **v14 (2026-12-22, in review with plan sav-002)** amends four rules: a hidden text that crosses a slot edge is no longer counted (D3.6 step 2); slots are legal in a designated command fence (D3.1); `slots` and `fixed` may be declared together (D3.1); a table that holds `\|` is refused until an item needs one (D3.1, §3).
+- **v14 (2026-12-22, in review with plan sav-002)** amends six rules: a hidden text that crosses a slot edge is no longer counted (D3.6 step 2); slots are legal in a designated command fence (D3.1); `slots` and `fixed` may be declared together (D3.1); a table that holds `\|` is refused until an item needs one (D3.1, §3); the lexicon may add entries per unit (D3.4); the generator author's snapshot also holds a conventions page and a neutral specification (D10).
 - v13.1 records the author's decision on the verifier threat model (Round 12, codex 1).
 - v13 folds design-gate round 12 ([codex] gpt-6.2-sol REJECT: 1 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 3 Nit).
 - v12 folds design-gate round 11 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 2 Should Fix; [opus] APPROVE WITH NITS: 4 Nit).
@@ -150,6 +150,7 @@ The export generates each registered item's variants and checks them. Any failur
    - Substituting `example` reproduces `statement_md` byte for byte.
    - Every occurrence of each bound `text` is accounted for (in `at`, inside another slot, or in `keep`, D2); slots do not overlap; each slot's example value matches its `pattern`.
    - **Operator spans are protected:** no slot span overlaps a lexicon entry's span in `statement_md`.
+     - (v14) `lexicon.yaml` may add entries for one unit under `units:`, used together with the book's list, because a sign can be an operator in one unit and part of a numeral in another (`-` in Units 04 and 05).
      - Lexicon keywords (`NOT`, `OR`, `LCIRC`) are matched as whole `WORD` tokens, so `OR` is not found inside `XOR`.
      - Lexicon symbols and base subscripts (`⊕`, `&`, `~`, `₂`, `₈`, `₁₆`) are matched by character span, because `WORD` joins a subscript to its digits (`10110₂` is one token).
      - So a slot over the `O` of `OR` FAILs, and a slot that covers `10110₂` and could yield `10110₈` FAILs: bind `10110` and leave `₂` fixed.
@@ -332,6 +333,7 @@ Every plan's content gate includes a **blind solve**:
 
 - **Generators:** they compute answers, like solutions.
   - Each unit's generators are written by a fresh Opus subagent given a **snapshot**: the statements (from `exercises.ipynb` and the Try-it statement cells) and the answer formats, copied out to a scratch directory. It works from the snapshot, not the repository.
+  - (v14) The snapshot also holds a page of ACSL conventions that the statements rely on without stating, and a neutral specification of each invariant's name and rule. Neither states an authored answer, a chosen weight or a reachable-answer list.
   - It never sees `solutions.ipynb`, `lesson-solutions.ipynb`, `assets/verify/**` (Unit 05's `bsf_eval.py`), any solution asset, an `answer_md` or the bundle's answers.
   - **Generators are independent of the verifiers, in both directions.** A CI check enforces it:
     - Generator modules (`acsl/variants/**`) may import only the standard library, the sampler `tools/variants/draw.py` and each other.

@@ -1,11 +1,12 @@
 # Plan sav-002 — Short-answer variants for ACSL Units 04, 09 and 12
 
-**v3** (2026-12-22) folds plan-review round 2 ([codex] REJECT, [opus] APPROVE WITH NITS).
+**v4** (2026-12-22) folds plan-review round 3 ([codex] REJECT, [opus] APPROVE WITH NITS).
+**v3** (2026-12-22) folded plan-review round 2 ([codex] REJECT, [opus] APPROVE WITH NITS).
 **v2** (2026-12-22) folded plan-review round 1 ([codex] REJECT, [opus] REJECT).
 **v1** (2026-12-22) was the first draft.
 
 **Origin:** the author's rollout choice of 2026-12-17 ("pilot, then roll out"). The pilot is sav-001 (PR #199, live).
-**Design:** design 018, D9.2, with the four v14 amendments (Part 1).
+**Design:** design 018, D9.2, with the six v14 amendments (Parts 1 and 2).
 **Autopilot** per AGENTS.md.
 
 ## Goal
@@ -19,7 +20,7 @@ It is practice only, exactly as in the pilot.
 - **54 statements parse today.** Trial bindings of these pass the slot, overlap, `keep` and title checks, once e-040 of Unit 04 keeps its `A` (the title "A Long Conversion" holds that token).
 - **Seven need a new parser construct:** six Unit 09 items hold a `text` fence of PUSH and POP commands, and Unit 12 e-026 holds a table.
 - **Five need an exception to the own-answer guard beyond `slots`:** Unit 12 e-008 and e-018 (`choices`: they answer `YES` or `NO`, which the prompt names), and e-026 (`fixed` with `slots`). e-024 and e-050 parse and could draw, but their fixed text holds their authored answer's number, so they take `fixed` too.
-- **Site:** a variant's statement already goes through the statement's own renderer, fences and tables included. No schema or production site change is expected. The **test helper** that compares visible texts (`site/test/helpers/answer-variants-dist.ts:88`) throws on tables and highlighted fences, so Phase D extends it.
+- **Site:** a variant's statement already goes through the statement's own renderer, fences and tables included. No schema or production site change is expected. The **test helper** that compares visible texts (`site/test/helpers/answer-variants-dist.ts:88`) throws on tables and highlighted fences, and the test that reads variant 1's statement from the page stops at the first `</div>`, which a table's wrapper supplies. Phase D fixes both.
 - **Audit:** `_straddles` (`tools/export/answer_model.py:750`) counts a hidden answer that crosses a slot edge, comparing words and ignoring spacing. [opus] measured it on random draws: Unit 04 e-006, e-008, e-012, e-018, e-036 and e-038 would each fail in at least 96% of builds, because `- 5` reads as another item's `-5`.
 
 ## Exemption (1)
@@ -51,30 +52,32 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
    - The book-wide list stays as it is, so Units 01 and 05 build byte-identically.
 5. **Straddles are no longer counted** (`answer_model.py`; design D3.6 step 2, v14): `_straddles`, `_edge_crossings` and their use in check 2 are removed.
    - Step 1 already proves that each shipped statement is the authored text plus values regenerated from the seed and the reviewed `params`. So a match across a slot edge is a coincidence, and it tells the reader nothing about another item. sav-001 made the same narrowing for generated answers.
-   - What still fails: any text added to a variant statement (equality), and any change in a field outside `variants` (the variant-free projection, and check 2's baselines).
+   - What still fails: any text added to a variant statement (equality), and any change in a field outside `variants`, except `book.json`'s `release` stamp (the variant-free projection, and check 2's baselines).
    - Two narrower rules were considered and refused. Allowing only rows of operands leaves `- 5`. A redraw would tie one item's variants to every other item's answer.
 6. **Small answer spaces.** `_half_differ` needs at least half the variants to answer differently, and it never redraws. A family with few possible answers therefore draws its **target answer first**, from `weights` in `params`, and then a structure that has it. `check_params` requires the weights to name only reachable answers. The active session tunes the weights in Phase C until the build passes. The build is deterministic, so it then always passes.
 
 ## Part 2: content
 
 1. **Snapshot** for the generator author (design D10): each registered item's id, title, statement and answer format; the sampler; the interface; and a page of **ACSL conventions** that the statements rely on without stating. The active session writes that page from the lessons' rules, without any worked answer:
-   - Unit 04: the Elementary limits (single digits, division by 1 or 2 only, powers of 1 or 2), precedence, left-to-right order at one level, that powers are never chained without brackets, and how a non-whole value is written;
+   - Unit 04: the Elementary limits (single digits, division by 1 or 2 only, powers of 1 or 2), precedence, left-to-right order at one level, that powers are never chained without brackets, how a non-whole value is written, and that only the later exercises (e-036, e-038, e-044) may have non-whole values;
    - Unit 09: a duplicate goes left; the root has depth 0; internal and external path length; heap insertion and removal; the tree deletion rule; NIL on an empty structure; a deleted letter appears once in its word; a one-letter name given a value by `= POP()` stands for that value;
    - Unit 12: when a cycle counts once or once per direction, what a simple path is, when a path may repeat vertices, that a vertex with no edges does not matter to traversability, and that spanning trees need a connected graph.
-   The snapshot also carries a **neutral specification**: each invariant's name and rule, and `weights` as a general parameter (answer → weight). It leaves out this plan, the chosen weights, the reachable answers, the two-answer notes and every remark that hints at an authored answer. The active session checks the snapshot for such hints before the dispatch, and sets the weights itself in Phase C.
+   The snapshot also carries a **neutral specification**: each invariant's name and rule, and `weights` as a general parameter (answer → weight). It leaves out this plan, the chosen weights, the reachable answers, the two-answer notes and every remark that states or narrows an authored answer. A rule the generator needs stays, even though the authored example meets it too ("at least two correct labels", "not the path with the fewest edges"). The active session checks the snapshot for such hints before the dispatch, and sets the weights itself in Phase C.
 2. **Generators,** by one fresh Opus subagent that sees only the snapshot:
    - `acsl/variants/expressions.py`: `evaluate` (prefix and postfix) and `convert`, with exact rational arithmetic;
    - `acsl/variants/structures.py`: `bst`, `heap` and `commands`;
    - `acsl/variants/graphs.py`: `paths`, `cycles`, `walks`, `degree`, `traversable`, `components`, `cheapest`, `spanning`, `acyclic` and `formula`, each with its named invariants from the snapshot's specification.
    - Each family has `sample`, `answer`, `check_params`, `boundaries` and named invariants. `boundaries` gives **at most three** fixtures per item, chosen at its edges.
-3. **`variants.yaml`** for the three units, by the active session. Every rule below is a **named invariant**, so it holds for the authored example, every drawn row and every kept boundary fixture.
+3. **`variants.yaml`** for the three units, by the active session. Every rule about one draw is a **named invariant**, so it holds for the authored example, every drawn row and every kept boundary fixture. Rules about a list or a whole item (no shared word, "at least half of the list", both answers present, `count`) are checked by `check_params` or pytest. A comparison with the authored answer is always a pytest, so no authored answer enters `params`.
 
    **Unit 04**
 
    | Items | Invariants |
    |---|---|
    | e-002 to e-018, u04t01 | Elementary limits: single-digit numbers, division by 1 or 2 only, powers of 1 or 2 |
-   | every `evaluate` item | each division is exact, or terminates where the lesson allows it; no division by 0; numbers stay small enough to work by hand |
+   | e-002, e-004, e-010, e-016, e-020, e-022, u04t01 | every division is exact and the answer is whole |
+   | e-036, e-038, e-044 | every division terminates |
+   | every `evaluate` item | no division by 0; numbers stay small enough to work by hand |
    | e-018 "Left to Right" | the right-to-left reading gives another value |
    | e-020 "Bigger Numbers" | at least one two-digit operand |
    | e-036 "A Non-Whole Answer" | the final answer is not whole, and terminates |
@@ -84,9 +87,9 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 
    | Items | Invariants |
    |---|---|
-   | word items | words come from lists in `params`, written by the active session: real, familiar words. The lists share no word with each other, with any authored statement of the unit or with the lesson. The authored examples are exempt from this rule (e-022 and e-040 both use `ALGORITHM`). "The Library Tree" and "Castle Order" use words on their own theme |
-   | e-012 "Three of a Kind" | the word **and** the letter vary; the letter occurs exactly three times; at least half of the list has another depth than the authored word |
-   | e-010 | at least half of the list has another number of leaves than the authored word |
+   | word items | words come from lists in `params`, written by the active session: real, familiar words. The lists share no word with each other, with any authored statement of the unit or with the lesson. The authored examples are exempt from this rule (e-022 and e-040 both use `ALGORITHM`). "The Library Tree" and "Castle Order" use words on their own theme. At least 12 words per item |
+   | e-012 "Three of a Kind" | the word **and** the letter vary; the letter occurs exactly three times; about two thirds of the list, and never less than half, has another depth than the authored word |
+   | e-010 | about two thirds of the list, and never less than half, has another number of leaves than the authored word |
    | e-030 | `15` stays fixed (title) and is unique; all numbers distinct |
    | e-036 "Pull Out the R" | `R` stays fixed (title); every word holds exactly one `R`, and its node has two children |
    | e-040 | the deleted letter varies, occurs exactly once, and its node has two children |
@@ -131,19 +134,18 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 - **Answer spread:** for every item with `weights`, each weighted answer appears among the shipped variants; the reachable answers are listed by exhaustive search where the space allows it.
 - **Invariants:** each one in the tables has a value it refuses.
 - **Word lists:** no shared, authored or lesson word, but for the authored `ALGORITHM` pair.
-- **Snapshot:** a scan of it finds no `solutions` text, no `weights` value and no canonical answer beyond what the statements and hints themselves hold.
 - **Unchanged pilot:** the variants of Units 01 and 05 are byte-identical to `main`'s.
 - **Real units:** all three build with `complete: true`, and the unmodified ACSL bundle passes the audit.
 - **Generators against brute force:** for each family, a second method written in the tests by the tooling subagent, not by the generator author, agrees on at least 200 seeded draws.
 
-**vitest:** `answer-variants-dist.ts` learns the renderer's table wrapper, cells and highlighted code, and keeps line breaks. The dist comparison stops collapsing whitespace for fences and tables, and a mutation that turns a command's line break into a space must FAIL. The test that expects a fence to throw changes to a construct that is still unsupported. sav-001's dist checks then cover the new items, with updated counts.
+**vitest:** `answer-variants-dist.ts` learns the renderer's table wrapper, cells and highlighted code, and keeps line breaks. The dist comparison stops collapsing whitespace for fences and tables, and a mutation that turns a command's line break into a space must FAIL. The test that takes variant 1's statement from the page uses an extractor that counts nested tags and keeps the exact comparison. A regression fixture has a table with a paragraph after it. The test that expects a fence to throw changes to a construct that is still unsupported. sav-001's dist checks then cover the new items, with updated counts.
 
-**Playwright:** in `answer-variants.spec.ts`, one item with a fence (Unit 09 e-018), one with a table (Unit 12 e-026) and one with `choices` (Unit 12 e-008): switch, a wrong answer, a right answer, Back. Axe in light and dark, and no horizontal page scroll at 390 px. Existing specs that use a short answer of these units as their "no variants" example move to another unit.
+**Playwright:** in `answer-variants.spec.ts`, one item with a fence (Unit 09 e-018), one with a table (Unit 12 e-026) and one with `choices` (Unit 12 e-008): switch, a wrong answer, a right answer, Back. The test helper's solvers (`site/e2e/helpers/answer-variants.ts`) are keyed by unit and item id, since ids repeat across units. The three new solvers work the answer out from the displayed version. Axe in light and dark, and no horizontal page scroll at 390 px. Existing specs that use a short answer of these units as their "no variants" example move to another unit.
 
 ## Phases
 
 - **Phase A:** Part 1 with its tests (an Opus subagent), and the design amendment (active session).
-- **Phase B:** the snapshot (active session), then the generators (a separate fresh Opus subagent, from the snapshot only).
+- **Phase B:** the snapshot (active session). Before the dispatch, a one-time scan of it looks for every canonical answer of more than one letter or token and for any weight, and the active session reads it for the small ones. The result goes in the Dispatch record. Then the generators (a separate fresh Opus subagent, from the snapshot only).
 - **Phase C:** `variants.yaml` for the three units and the word lists (active session). The brute-force tests (the Phase A subagent).
 - **Phase D:** the site's visible-text helper and tests (an Opus subagent).
 - **Phase E: verification (the named verification phase).**
@@ -165,6 +167,18 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 ## Dispatch record
 
 ## Plan Review
+
+### Round 3 (d62ce70d)
+
+- [codex] gpt-6.3-astra: **REJECT** (1 Must Fix, 1 Should Fix, 1 Nit). All round-2 findings close, and its enumeration finds no item that cannot meet the build rules. Folded in v4:
+  1. `[FIXED]` A dist test cuts variant 1's statement at a table wrapper's `</div>` → an extractor that counts nested tags, with a regression fixture.
+  2. `[FIXED]` The Playwright solvers are keyed by item id alone → by unit and id, with three new solvers.
+  3. `[FIXED]` The projection's `release` exception is stated.
+- [opus] Opus 5.6: **APPROVE WITH NITS** (3 Should Fix, 3 Nit). All round-2 findings close; words are plentiful under every rule. It did not re-read the site tests this round. Folded in v4:
+  1. `[FIXED]` Whole answers were only implied, and u04t01's hint needs them → named per item, and on the conventions page.
+  2. `[FIXED]` CI cannot scan a scratch snapshot → a one-time check before the dispatch.
+  3. `[FIXED]` The per-unit lexicon and the larger snapshot were missing from the design → D3.4 and D10.
+  4. `[FIXED]` Draw rules and list rules told apart; list sizes; which rules the specification keeps.
 
 ### Round 2 (aff6d0c9)
 
