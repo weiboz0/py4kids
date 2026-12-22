@@ -1,10 +1,14 @@
 """`variants.yaml` and the lexicon: every rejection (design 018 D2; plan sav-001 Part 1.3)."""
 
+from pathlib import Path
+
 import pytest
 import yaml
 from variants_helpers import entry_data, only
 
 from tools.variants.spec import load_lexicon, load_spec, pattern_problem
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def load(tmp_path, data):
@@ -16,6 +20,35 @@ def load(tmp_path, data):
 
 def binding(**changes) -> list[dict]:
     return [{"text": "1011", "as": "x", "at": [1], "pattern": "[01]{4}", **changes}]
+
+
+SPANS = {"statement": [{"text": "`YES` or `NO`", "at": [1]}],
+         "hint": [{"text": "`YES`", "at": [1]}, {"text": "`NO`", "at": [1]}]}
+
+
+def choices(**changes) -> dict:
+    return {"choices": "the prompt names both", "choice_spans": SPANS, **changes}
+
+
+def test_each_exception_to_the_own_answer_guard_loads(tmp_path):
+    allowed = {"none": None, "slots": {"slots": "a"}, "fixed": {"fixed": "b"},
+               "both": {"slots": "a", "fixed": "b"}, "choices": choices()}
+    spec, findings = load(tmp_path, {"complete": False, "items": {
+        name: entry_data(answer_in_prompt=value) for name, value in allowed.items()}})
+    assert findings == []
+    assert {name: (entry.slots_reason, entry.fixed_reason, entry.choices_reason)
+            for name, entry in spec.entries.items()} == {
+        "none": (None, None, None), "slots": ("a", None, None), "fixed": (None, "b", None),
+        "both": ("a", "b", None), "choices": (None, None, "the prompt names both")}
+    assert [(span.where, span.text, span.at) for span in spec.entries["choices"].choice_spans] == [
+        ("hint", "`YES`", (1,)), ("hint", "`NO`", (1,)), ("statement", "`YES` or `NO`", (1,))]
+
+
+def test_command_fence_is_declared(tmp_path):
+    spec, findings = load(tmp_path, {"complete": False, "items": {
+        "e-1": entry_data(command_fence=True), "e-2": entry_data()}})
+    assert findings == []
+    assert [entry.command_fence for entry in spec.entries.values()] == [True, False]
 
 
 def test_a_valid_file(tmp_path):
@@ -39,8 +72,26 @@ def test_a_valid_file(tmp_path):
     ({"count": 11}, "`count` is 4 to 10, not 11"),
     ({"count": True}, "`count` is 4 to 10, not True"),
     ({"answer_in_prompt": "slots"}, "`answer_in_prompt` is {slots: <reason>}"),
-    ({"answer_in_prompt": {"slots": ""}}, "`answer_in_prompt` is {slots: <reason>}"),
-    ({"answer_in_prompt": {"fixed": "why"}}, "`fixed` and `choices` are not supported yet"),
+    ({"answer_in_prompt": {}}, "`answer_in_prompt` is {slots: <reason>}"),
+    ({"answer_in_prompt": {"title": "why"}}, "`answer_in_prompt` is {slots: <reason>}"),
+    ({"answer_in_prompt": {"slots": ""}}, "`answer_in_prompt`: `slots` gives its reason"),
+    ({"answer_in_prompt": {"slots": "why", "fixed": 1}}, "`fixed` gives its reason"),
+    ({"answer_in_prompt": choices(fixed="why")}, "{choices: <reason>, choice_spans: …} alone"),
+    ({"answer_in_prompt": choices(slots="why")}, "{choices: <reason>, choice_spans: …} alone"),
+    ({"answer_in_prompt": {"choices": "why"}}, "{choices: <reason>, choice_spans: …} alone"),
+    ({"answer_in_prompt": {"fixed": "why", "choice_spans": SPANS}}, "choice_spans: …} alone"),
+    ({"answer_in_prompt": choices(choices=" ")}, "`choices` gives its reason"),
+    ({"answer_in_prompt": choices(choice_spans={})}, "`choice_spans` maps `statement`, `hint`"),
+    ({"answer_in_prompt": choices(choice_spans={"title": SPANS["hint"]})},
+     "`choice_spans` maps `statement`, `hint`"),
+    ({"answer_in_prompt": choices(choice_spans={"hint": []})},
+     "`choice_spans` maps `statement`, `hint`"),
+    ({"answer_in_prompt": choices(choice_spans={"hint": [{"text": "YES"}]})},
+     "a choice span is {text, at}"),
+    ({"answer_in_prompt": choices(choice_spans={"hint": [{"text": "YES", "at": [0]}]})},
+     "a choice span is {text, at}"),
+    ({"command_fence": False}, "`command_fence` is true or left out"),
+    ({"command_fence": "text"}, "`command_fence` is true or left out"),
     ({"exempt": "why"}, "`exempt` stands alone and gives its reason"),
     ({"answer_pattern": "["}, "answer_pattern '[' is not a regular expression"),
     ({"bind": []}, "`bind` is a non-empty list of bindings"),
@@ -107,9 +158,54 @@ def test_narrow_patterns_pass(pattern):
 def test_lexicon(tmp_path):
     path = tmp_path / "lexicon.yaml"
     path.write_text("keywords: [NOT, OR]\nsymbols: ['⊕', '₂']\n", encoding="utf-8")
-    lexicon, findings = load_lexicon(tmp_path)
+    lexicon, findings = load_lexicon(tmp_path, [])
     assert findings == []
     text = "NOT 10₂ XOR 1 OR 0"
     assert [text[a:b] for a, b in lexicon.spans(text)] == ["NOT", "₂", "OR"]  # not inside XOR
     path.write_text("keywords: [NOT]\n", encoding="utf-8")
-    assert "holds exactly `keywords` and `symbols`" in only(load_lexicon(tmp_path)[1])
+    assert "holds exactly `keywords` and `symbols`" in only(load_lexicon(tmp_path, [])[1])
+
+
+def lexicon_file(tmp_path, units: str):
+    (tmp_path / "lexicon.yaml").write_text(
+        f"keywords: [NOT]\nsymbols: ['+']\nunits: {units}\n", encoding="utf-8")
+    return load_lexicon(tmp_path, ["unit-04-x", "unit-05-y"])
+
+
+def test_a_units_entries_join_the_books_in_that_unit_alone(tmp_path):
+    lexicon, findings = lexicon_file(tmp_path, "{unit-04-x: {keywords: [PUSH], symbols: ['-']}}")
+    assert findings == []
+    text = "NOT 1 + PUSH - 2"
+
+    def held(unit: str) -> list[str]:
+        return [text[a:b] for a, b in lexicon.for_unit(unit).spans(text)]
+
+    assert held("unit-04-x") == ["NOT", "+", "PUSH", "-"]
+    assert held("unit-05-y") == ["NOT", "+"]
+
+
+@pytest.mark.parametrize(("units", "message"), [
+    ("{unit-06-z: {keywords: [], symbols: ['-']}}", "units: 'unit-06-z' is no unit of the book"),
+    ("[unit-04-x]", "`units` maps a unit's folder name to its entries"),
+    ("{unit-04-x: {symbols: ['-']}}", "units: unit-04-x: holds exactly `keywords` and `symbols`"),
+    ("{unit-04-x: {keywords: [], symbols: '-'}}", "units: unit-04-x: holds exactly `keywords`"),
+    ("{unit-04-x: ['-']}", "units: unit-04-x: holds exactly `keywords` and `symbols`"),
+])
+def test_a_wrong_units_map_fails(tmp_path, units, message):
+    lexicon, findings = lexicon_file(tmp_path, units)
+    assert lexicon is None
+    assert message in only(findings)
+
+
+def test_the_books_lexicon_has_entries_for_units_04_and_09():
+    """`-` is an operator in Unit 04 and part of a numeral in Units 01 and 05."""
+    units = [path.name for path in (ROOT / "acsl/units").iterdir()]
+    lexicon, findings = load_lexicon(ROOT / "acsl/variants", units)
+    assert findings == [] and set(lexicon.units) == {
+        "unit-04-prefix-infix-postfix", "unit-09-data-structures"}
+    for sign in ("*", "/", "-", "↑", "^", "(", ")"):
+        assert lexicon.for_unit("unit-04-prefix-infix-postfix").spans(sign) == [(0, 1)]
+    for word in ("PUSH", "POP", "NIL", "-", "*", "+", "="):
+        assert lexicon.for_unit("unit-09-data-structures").spans(word) == [(0, len(word))]
+    for unit in ("unit-01-computer-number-systems", "unit-05-bit-string-flicking"):
+        assert lexicon.for_unit(unit).spans("-11 11/16") == []

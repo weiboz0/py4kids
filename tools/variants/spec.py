@@ -13,21 +13,34 @@ items:
     invariants: [rotation_exceeds_length, same_length]
     answer_pattern: '^[01]{7}$'
     count: 10                   # optional, 4 to 10, variant 1 included
-    answer_in_prompt: {slots: "the reason"}   # optional: a match wholly inside one slot is allowed
+    command_fence: true         # optional: slots may lie in the statement's PUSH and POP commands
+    answer_in_prompt: {slots: "the reason"}   # optional: where a prompt may show its own answer
   e-020: {exempt: "the reason"}
 ```
 
-`<book>/variants/lexicon.yaml` holds the texts that never vary: `keywords`, matched as whole tokens
-(`OR` is not found inside `XOR`), and `symbols`, base subscripts included, matched by character.
+`answer_in_prompt` (D3.1) allows a match, each with its reason: `slots`, wholly inside one slot;
+`fixed`, wholly in the statement's fixed text; or both. `choices` stands alone, for an answer that
+the prompt offers, and says where, in the statement and in the answer format's hint:
 
-The design's `answer_in_prompt` exceptions `fixed` and `choices` come with the plan that first needs
-them (plan sav-001), so they fail here.
+```yaml
+    answer_in_prompt:
+      choices: "the reason"
+      choice_spans:
+        statement: [{text: "`YES` or `NO`", at: [1]}]
+        hint: [{text: "`YES` or `NO`", at: [1]}]
+```
+
+`<book>/variants/lexicon.yaml` holds the texts that never vary: `keywords`, matched as whole tokens
+(`OR` is not found inside `XOR`), and `symbols`, base subscripts included, matched by character. Its
+optional `units:` maps a unit's folder name to `keywords` and `symbols` of that unit alone, used
+together with the book's.
 """
 
 from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from re import _constants as sre
@@ -42,7 +55,9 @@ LEXICON_FILE = "lexicon.yaml"
 MIN_COUNT, MAX_COUNT = 4, 10
 TOP_KEYS = {"complete", "items"}
 REQUIRED = {"generator", "params", "bind", "example", "invariants", "answer_pattern"}
-OPTIONAL = {"count", "answer_in_prompt"}
+OPTIONAL = {"count", "answer_in_prompt", "command_fence"}
+CHOICE_TEXTS = {"statement", "hint"}
+LEXICON_KEYS = {"keywords", "symbols"}
 BIND_REQUIRED = {"text", "as", "at", "pattern"}
 BIND_KEYS = BIND_REQUIRED | {"keep"}
 GENERATOR = re.compile(r"([a-z][a-z0-9_]*)\.([A-Za-z][A-Za-z0-9_]*)")
@@ -58,6 +73,15 @@ class Binding:
 
 
 @dataclass(frozen=True)
+class ChoiceSpan:
+    """Where the prompt offers the choices: occurrences of `text` in the statement or the hint."""
+
+    where: str  # one of CHOICE_TEXTS
+    text: str
+    at: tuple[int, ...]
+
+
+@dataclass(frozen=True)
 class Entry:
     """One listed item: `exempt` with its reason, or a registration."""
 
@@ -70,7 +94,12 @@ class Entry:
     invariants: tuple[str, ...] = ()
     answer_pattern: str = ""
     count: int = MAX_COUNT
-    slots_reason: str | None = None  # `answer_in_prompt: {slots: …}`
+    command_fence: bool = False
+    # `answer_in_prompt`
+    slots_reason: str | None = None
+    fixed_reason: str | None = None
+    choices_reason: str | None = None
+    choice_spans: tuple[ChoiceSpan, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -83,6 +112,15 @@ class UnitSpec:
 class Lexicon:
     keywords: frozenset[str]
     symbols: tuple[str, ...]
+    units: dict[str, Lexicon] = field(default_factory=dict)  # each unit's additions
+
+    def for_unit(self, unit: str) -> Lexicon:
+        """The book's entries together with those of one unit."""
+        extra = self.units.get(unit)
+        if extra is None:
+            return Lexicon(self.keywords, self.symbols)
+        return Lexicon(self.keywords | extra.keywords,
+                       tuple(dict.fromkeys(self.symbols + extra.symbols)))
 
     def spans(self, text: str) -> list[tuple[int, int]]:
         """Where `text` holds a lexicon entry."""
@@ -188,6 +226,39 @@ def _binding(raw: object) -> tuple[Binding | None, list[str]]:
                    tuple(raw.get("keep", []))), []
 
 
+def _choice_spans(raw: object) -> tuple[tuple[ChoiceSpan, ...], list[str]]:
+    """`choice_spans`: at least one span, in the statement, the hint or both."""
+    if not isinstance(raw, dict) or not raw or not set(raw) <= CHOICE_TEXTS or not all(
+            isinstance(spans, list) and spans for spans in raw.values()):
+        return (), ["`choice_spans` maps `statement`, `hint` or both to a non-empty list of spans"]
+    found, problems = [], []
+    for where, spans in sorted(raw.items()):
+        for span in spans:
+            if (isinstance(span, dict) and set(span) == {"text", "at"} and _text(span["text"])
+                    and _positions(span["at"]) and span["at"]):
+                found.append(ChoiceSpan(where, span["text"], tuple(span["at"])))
+            else:
+                problems.append(f"a choice span is {{text, at}}, its occurrences counted from 1, "
+                                f"not {span!r}")
+    return tuple(found), problems
+
+
+def _answer_in_prompt(raw: object) -> tuple[dict, list[str]]:
+    """The `Entry` fields of `answer_in_prompt`, and the problems."""
+    keys = set(raw) if isinstance(raw, dict) else set()
+    if not keys or not (keys <= {"slots", "fixed"} or keys == {"choices", "choice_spans"}):
+        return {}, [("`answer_in_prompt` is {slots: <reason>}, {fixed: <reason>}, both of them, or "
+                     "{choices: <reason>, choice_spans: …} alone")]
+    reasons = {key: raw[key] for key in keys - {"choice_spans"}}
+    problems = [f"`answer_in_prompt`: `{key}` gives its reason"
+                for key, reason in sorted(reasons.items()) if not _text(reason)]
+    fields: dict = {f"{key}_reason": reason for key, reason in reasons.items()}
+    if "choice_spans" in keys:
+        fields["choice_spans"], found = _choice_spans(raw["choice_spans"])
+        problems += found
+    return fields, problems
+
+
 def _entry(ident: str, raw: object) -> tuple[Entry | None, list[str]]:
     if not isinstance(raw, dict):
         return None, ["an item is a mapping"]
@@ -241,17 +312,18 @@ def _entry(ident: str, raw: object) -> tuple[Entry | None, list[str]]:
     count = raw.get("count", MAX_COUNT)
     if isinstance(count, bool) or not isinstance(count, int) or not MIN_COUNT <= count <= MAX_COUNT:
         problems.append(f"`count` is {MIN_COUNT} to {MAX_COUNT}, not {count!r}")
-    allowed = raw.get("answer_in_prompt")
-    if "answer_in_prompt" in raw and not (
-            isinstance(allowed, dict) and set(allowed) == {"slots"} and _text(allowed["slots"])):
-        problems.append("`answer_in_prompt` is {slots: <reason>} (`fixed` and `choices` are not "
-                        "supported yet)")
+    if raw.get("command_fence", True) is not True:
+        problems.append("`command_fence` is true or left out")
+    allowed: dict = {}
+    if "answer_in_prompt" in raw:
+        allowed, found = _answer_in_prompt(raw["answer_in_prompt"])
+        problems += found
     if problems:
         return None, problems
     return Entry(ident, generator=raw["generator"], params=raw["params"], bind=tuple(bindings),
                  example=dict(example), invariants=tuple(invariants),
                  answer_pattern=raw["answer_pattern"], count=count,
-                 slots_reason=allowed["slots"] if allowed else None), []
+                 command_fence="command_fence" in raw, **allowed), []
 
 
 def _load_yaml(path: Path, scope: str) -> tuple[dict, list[str]]:
@@ -287,14 +359,34 @@ def load_spec(path: Path) -> tuple[UnitSpec | None, list[str]]:
     return (None, findings) if findings else (UnitSpec(data["complete"], entries), [])
 
 
-def load_lexicon(package: Path) -> tuple[Lexicon | None, list[str]]:
-    """The book's operator lexicon, `<book>/variants/lexicon.yaml`."""
+def _lexicon_lists(data: object, keys: set[str]) -> bool:
+    """Whether `data` holds exactly `keys`, with `keywords` and `symbols` as lists of strings."""
+    return isinstance(data, dict) and set(data) == keys and all(
+        isinstance(data[key], list) and all(map(_text, data[key])) for key in LEXICON_KEYS)
+
+
+def load_lexicon(package: Path, units: Iterable[str]) -> tuple[Lexicon | None, list[str]]:
+    """The book's operator lexicon, `<book>/variants/lexicon.yaml`; `units` are the folder names of
+    the book's units, the only ones it may add entries for."""
     scope = f"{package.name}/{LEXICON_FILE}"
     data, findings = _load_yaml(package / LEXICON_FILE, scope)
     if findings:
         return None, findings
-    lists = [data.get("keywords"), data.get("symbols")]
-    if set(data) != {"keywords", "symbols"} or not all(
-            isinstance(part, list) and all(map(_text, part)) for part in lists):
-        return None, [f"FAIL: {scope}: holds exactly `keywords` and `symbols`, lists of strings"]
-    return Lexicon(frozenset(data["keywords"]), tuple(data["symbols"])), []
+    if not _lexicon_lists(data, LEXICON_KEYS | set(data) & {"units"}):
+        return None, [(f"FAIL: {scope}: holds exactly `keywords` and `symbols`, lists of strings, "
+                       "and an optional `units`")]
+    extra = data.get("units", {})
+    if not isinstance(extra, dict):
+        return None, [f"FAIL: {scope}: `units` maps a unit's folder name to its entries"]
+    known = set(units)
+    for unit, lists in extra.items():
+        if unit not in known:
+            findings.append(f"FAIL: {scope}: units: {unit!r} is no unit of the book")
+        if not _lexicon_lists(lists, LEXICON_KEYS):
+            findings.append(f"FAIL: {scope}: units: {unit}: holds exactly `keywords` and "
+                            "`symbols`, lists of strings")
+    if findings:
+        return None, findings
+    return Lexicon(frozenset(data["keywords"]), tuple(data["symbols"]),
+                   {unit: Lexicon(frozenset(lists["keywords"]), tuple(lists["symbols"]))
+                    for unit, lists in extra.items()}), []
