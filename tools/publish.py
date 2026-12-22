@@ -169,12 +169,29 @@ def is_hidden_solution_file(path: Path) -> bool:
     """The shared source-exclusion predicate (plan tryit-001 A.6): a solution notebook
     (`solutions.ipynb`, `lesson-solutions.ipynb`), any `solutions*` asset (`solutions_exN*.py`,
     `solutions_challengeN*.py`, a Try-it's `solutions_tryit_<id>.py`), a solution source
-    (`is_solution_source`) or teacher notes. `allowed_source` (the editions) and
+    (`is_solution_source`), teacher notes, or a variant source (`is_variant_source`). `allowed_source` (the editions) and
     `probe.shippable` / `bundle._shippable_source` (the site) both refuse it."""
     path = Path(path)
     return (path.name in HIDDEN_NOTEBOOKS or path.name.startswith('solutions')
             or 'teacher-notes' in path.name or is_solution_source(path)
-            or bool(SOLUTION_SOURCE.match(path.name)))
+            or bool(SOLUTION_SOURCE.match(path.name)) or is_variant_source(path))
+
+
+def is_variant_source(path: Path) -> bool:
+    """`variants.yaml`, or any file under a `variants` directory below the book (design 018 D3.6: the
+    generators compute answers). A relative path is already below its book. An absolute one is first
+    made relative to it, the repository being the nearest ancestor with a `books.yaml`, so a checkout
+    under a directory named `variants` hides nothing."""
+    path = Path(path)
+    if path.name == 'variants.yaml':
+        return True
+    if 'variants' not in path.parts[:-1]:
+        return False
+    if path.is_absolute():
+        root = next((folder for folder in path.parents if (folder / 'books.yaml').is_file()), None)
+        if root is not None:
+            path = Path(*path.relative_to(root).parts[1:])
+    return 'variants' in path.parts[:-1]
 
 
 def allowed_source(path: Path, edition: str, setup_source: str | None = None) -> bool:

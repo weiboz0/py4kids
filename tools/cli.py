@@ -182,7 +182,7 @@ def _site_command(arguments) -> int:
         print(f"usage: {book} is not a site book (books.yaml site: true)", file=sys.stderr)
         return 2
     if arguments.check == "export":
-        from tools.export.bundle import ExportError, export_book
+        from tools.export.bundle import ExportError, export_book, write_variant_text
         from tools.export.ids import write_ledger
 
         out = arguments.out or root / "site" / "content" / book
@@ -196,6 +196,8 @@ def _site_command(arguments) -> int:
         except ValueError as error:
             print(error)
             return 1
+        if arguments.out is None:
+            write_variant_text(out.parent, book, result.variant_text)
         if arguments.update_ledger:
             write_ledger(root, book, result.keys)
         print(f"export: {book}: {len(result.keys)} keys, {result.content_hash} -> {out}")

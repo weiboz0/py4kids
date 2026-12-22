@@ -1387,6 +1387,17 @@ def exec_milestones_findings(root: Path, book: str) -> list[str]:
 
 
 def exec_solutions_findings(root: Path, book: str, unit: str | None = None) -> list[str]:
+    """Execute the book's solution notebooks. A book with short-answer variants runs them from the
+    verifier view, where no generator exists (design 018 D10)."""
+    from tools.variants.view import verifier_view
+
+    if not book_flag(root, book, "answer_variants"):
+        return _exec_solutions(root, book, unit)
+    with verifier_view(root) as view:
+        return _exec_solutions(view, book, unit)
+
+
+def _exec_solutions(root: Path, book: str, unit: str | None) -> list[str]:
     findings = execute_notebooks(
         root,
         book,

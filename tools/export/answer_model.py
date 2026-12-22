@@ -49,9 +49,21 @@
    stdin Try-it (plan acsl-tryit-001) is a `stdin-cases` item too (`answers.stdin_case_source`):
    the same shape, format and case checks hold for it, and only the fixture-path scan is for
    fixture-backed items alone; its `cpu_ms` is tied to its entry under the Try-it fingerprint.
+9. **Variants** (schema 3.3.0; design 018 D3.6; plan sav-001 Part 2.4). The audit runs the
+   generators again (`tools/variants/build.py`) and holds the bundle to them:
+   - the shipped rows are exactly the registered items' variants 2…K, in order, and an item that
+     registers none ships none; each `statement_md` equals the audit's own reconstruction (the
+     `variant statements` tie), and check 4 recomputes each row's hash;
+   - **no generated answer ships anywhere else.** The book is assembled again without variants
+     (`bundle.assemble_book`, with the shipped lesson probe results), so no generated answer exists
+     in that projection, and every other field and every copied file must equal it. Only
+     `book.json`'s `release` object is left out. This runs for an `answer_variants` book alone.
+   Checks 1, 2 and 6 never count a variant statement, a copy of authored text around its slots. The
+   exception is a hidden canonical text that straddles a slot's edge (`_straddles`): check 2 counts
+   it unless the authored statement holds that text across the same edges.
 6. **Leak, prose.** Every hidden solution Markdown paragraph (`fenced_paragraphs`) of at least 40
    characters (whitespace-normalised), or holding its item's canonical text, is counted like check 2
-   over every bundle string and copied file against the same baseline.
+   over every bundle string (but a variant's statement, check 9) and copied file against the same baseline.
 
 Every string field check 2 does not count is held by a named tie check (`TIES`, `tie_of`): keys
 name cells of mapped notebooks, ids are the syllabus's, paths name copied files, enums and hashes
@@ -94,13 +106,24 @@ from tools.publish import (
 from tools.publish_audit import solution_leak
 from tools.tryits import is_tryit_cell
 from tools.turtle_figure import turtle_segments
+from tools.variants.build import FLAG as VARIANTS_FLAG
+from tools.variants.build import ItemVariants, book_variants
+from tools.variants.markdown import Slot
 
 from . import answers
-from .bundle import UNRELEASED, _settings, dumps, pdf_links, schema_findings
+from .bundle import (
+    UNRELEASED,
+    _settings,
+    assemble_book,
+    dumps,
+    pdf_links,
+    schema_findings,
+)
 from .concepts import QualificationError, Registry, book_registry, entry_concepts, resolves
 from .ids import PANEL
 from .lesson import ROUTE_TYPES
 from .normalise import normalise
+from .probe import ProbeResult
 from .timing import CACHE_DIR, TimingCache
 
 # Every string field of the bundle is either counted by check 2 or held by a named tie check (plan 101
@@ -144,6 +167,8 @@ TIES = {
                    "entry's declared givens (`split_given`)",
     "case inputs": "an item's `cases` inputs (given values, setup, expr, stdin, files, observe) "
                    "are its `cases.yaml` entry's, in order (check 7)",
+    "variant statements": "a variant's `statement_md` is the audit's own reconstruction of it: the "
+                          "authored statement with that variant's regenerated values (check 9)",
     "tryit panel": "a Try-it item's `statement_md` and `starter` repeat its `tryit-panel` block "
                    "(the panel's Markdown below its heading, and its code) exactly",
     "concept lists": "an entry's `entry.concepts` equals its manifest's lists after the exporter's "
@@ -179,7 +204,7 @@ TREE_TIES = {"release": "release", "pdfs": "release", "settings": "settings"}  #
 CARD_TIED = frozenset({"definition_md", "term"})  # a concept card repeats its glossary record
 # Fields that repeat another bundle field by design: check 1 skips them, the tie holds them.
 REPEATS = frozenset({"predict program", "assert functions", "glossary cards", "given split",
-                     "tryit panel"})
+                     "tryit panel", "variant statements"})
 CASE_KEYS = frozenset({"n", "given", "setup", "expr", "stdin", "files", "observe", "hash"})
 CASE_FORMS = ({"given"}, {"expr"}, {"setup", "expr"}, {"stdin"})
 PUBLIC_WORD = 5  # a single word token this short is public vocabulary (`4`, `True`, `Gold`)
@@ -253,6 +278,9 @@ def tie_of(string: BundleString) -> str | None:
         return "schema"  # a sha256 pattern holds no text
     if len(pointer) >= 3 and pointer[0] == "items" and pointer[2] in ("cases", "given"):
         return "case inputs" if pointer[2] == "cases" else "given split"  # schema 2.2.0
+    if (len(pointer) == 5 and pointer[0] == "items" and pointer[2] == "variants"
+            and pointer[4] == "statement_md"):
+        return "variant statements"  # schema 3.3.0
     if (len(pointer) == 3 and pointer[0] == "items" and pointer[2] in ("statement_md", "starter")
             and _is_tryit_key(string.owner)):
         return "tryit panel"  # schema 3.0.0: the item repeats its panel block
@@ -434,6 +462,47 @@ class _TokenCounter:
         return total
 
 
+def _edge_crossings(text: str, slots: tuple[Slot, ...], needle: list[str], folded: bool
+                    ) -> list[frozenset[int]]:
+    """The slot edges each occurrence of `needle` in `text` crosses, for the occurrences that cross
+    any. Edge `2 * i` is slot i's start and `2 * i + 1` its end."""
+    found = [(m.group().casefold() if folded else m.group(), *m.span()) for m in WORD.finditer(text)]
+    needle = [word.casefold() for word in needle] if folded else needle
+    out = []
+    for first in range(len(found) - len(needle) + 1):
+        window = found[first:first + len(needle)]
+        if [word for word, _, _ in window] != needle:
+            continue
+        start, end = window[0][1], window[-1][2]
+        crossed = frozenset(2 * i + side for i, slot in enumerate(slots)
+                            for side, edge in enumerate((slot.start, slot.end))
+                            if start < edge < end)
+        if crossed:
+            out.append(crossed)
+    return out
+
+
+def _differences(shipped, expected, pointer: str = "") -> list[tuple[str, str]]:
+    """(JSON pointer, what is wrong) wherever two JSON values differ. `True` is not `1`."""
+    if isinstance(shipped, dict) and isinstance(expected, dict):
+        out = []
+        for name in sorted(set(shipped) | set(expected)):
+            where = f"{pointer}/{name}" if pointer else name
+            if name not in expected:
+                out.append((where, "is not in the variant-free projection"))
+            elif name not in shipped:
+                out.append((where, "is missing (the variant-free projection has it)"))
+            else:
+                out += _differences(shipped[name], expected[name], where)
+        return out
+    if isinstance(shipped, list) and isinstance(expected, list) and len(shipped) == len(expected):
+        return [difference for index, pair in enumerate(zip(shipped, expected, strict=True))
+                for difference in _differences(*pair, f"{pointer}/{index}" if pointer else str(index))]
+    if type(shipped) is type(expected) and shipped == expected:
+        return []
+    return [(pointer or "(root)", "differs from the variant-free projection")]
+
+
 def _canonical_words(canonical: str) -> list[str]:
     return WORD.findall(canonical)
 
@@ -480,6 +549,7 @@ class AnswerModel:
         self._read_cache: dict[Path, str] = {}
         self._cells_cache: dict[tuple[str, str], list | None] = {}
         self._resolves_cache: dict[str, bool] = {}
+        self._projections: dict[str, dict[str, object]] = {}
 
     counted = staticmethod(counted)
 
@@ -522,10 +592,11 @@ class AnswerModel:
 
     @cached_property
     def hidden_code(self) -> list[answers.HiddenSource]:
-        """Unreleased solution code cells and solution files."""
+        """Unreleased solution code cells and solution files, and the variant generators."""
         cells = answers.solution_code_cells(self.root, self.book)
         files = answers.solution_asset_files(self.root, self.book)
-        return [source for source in [*cells, *files] if not source.released]
+        generators = answers.generator_sources(self.root, self.book)
+        return [source for source in [*cells, *files, *generators] if not source.released]
 
     @cached_property
     def _hidden_streams(self) -> list[tuple[answers.HiddenSource, tuple]]:
@@ -549,6 +620,11 @@ class AnswerModel:
     @cached_property
     def check_texts(self) -> list[tuple[str, str, str]]:
         return answers.check_texts(self.root, self.book)
+
+    @cached_property
+    def variant_build(self) -> tuple[dict[str, ItemVariants], list[str]]:
+        """The book's variants, generated by the audit itself, and the build's findings."""
+        return book_variants(self.root, self.book)
 
     # -- the baseline: source text of exactly what the bundle maps --
 
@@ -655,21 +731,49 @@ class AnswerModel:
 
     def canonical_counts(self, bundle: Bundle, baseline: list[Source] | None = None
                          ) -> list[tuple[str, int, int]]:
-        """(item key, bundle count, baseline count) per hidden canonical text (check 2)."""
+        """(item key, bundle count, baseline count) per hidden canonical text (check 2). A text that
+        straddles a variant's slot edge joins the bundle count (`_straddles`)."""
         baseline = self.baseline(bundle) if baseline is None else baseline
         shipped = _TokenCounter([text for _, text in self._content_texts(bundle)])
         allowed = _TokenCounter([source.text for source in baseline])
+        straddles = self._straddles(bundle)
         out = []
         for key, (_kind, canonical, case) in sorted(self.canonicals.items()):
             words = _canonical_words(canonical)
             if not words:
                 continue
             folded = case == "insensitive"
-            out.append((key, shipped.count(words, folded), allowed.count(words, folded)))
+            out.append((key, shipped.count(words, folded) + len(straddles.get(key, ())),
+                        allowed.count(words, folded)))
+        return out
+
+    def _straddles(self, bundle: Bundle) -> dict[str, list[str]]:
+        """Hidden canonical text's item key -> where it crosses a slot edge in a shipped variant
+        statement (design 018 D3.6 step 2). An occurrence is allowed when the authored statement
+        holds the same text across the same edges; one wholly inside a slot is only an operand."""
+        out: dict[str, list[str]] = defaultdict(list)
+        needles = [(key, _canonical_words(canonical), case == "insensitive")
+                   for key, (_kind, canonical, case) in sorted(self.canonicals.items())]
+        for record, index, item in _items(bundle):
+            made = self.variant_build[0].get(item["key"])
+            if made is None:
+                continue
+            known = {variant.n: variant for variant in made.variants}
+            for row, shipped in enumerate(item.get("variants", [])):
+                variant = known.get(shipped["n"])
+                if variant is None or shipped["statement_md"] != variant.statement_md:
+                    continue  # the equality tie or the inventory reports it
+                for key, words, folded in needles:
+                    crossed = _edge_crossings(variant.statement_md, variant.slots, words, folded)
+                    if not words or not crossed:
+                        continue
+                    authored = _edge_crossings(made.statement_md, made.slots, words, folded)
+                    where = f"{record['file']}:items/{index}/variants/{row}/statement_md"
+                    out[key] += [where for edges in crossed if edges not in authored]
         return out
 
     def findings(self, bundle_dir: Path) -> list[str]:
-        """Checks 1-6 and the tie checks. A check that cannot read a malformed bundle (a field the
+        """Checks 1-9 and the tie checks. A check that cannot read a malformed bundle (a field the
         schema requires is missing or retyped) gives a `FAIL:` instead of crashing."""
         bundle = load_bundle(bundle_dir)
         findings: list[str] = []
@@ -695,6 +799,8 @@ class AnswerModel:
         findings += run("check 8", self._stdin_cases_findings, bundle)
         if not problem:
             findings += run("check 6", self._prose_findings, bundle, baseline)
+        findings += run("check 9", self._variant_inventory_findings, bundle)
+        findings += run("the variant-free projection", self._projection_findings, bundle)
         findings += run("the tie checks", self._tie_findings, bundle)
         return findings
 
@@ -749,15 +855,18 @@ class AnswerModel:
     def _text_findings(self, bundle: Bundle, baseline: list[Source]) -> list[str]:
         counts = self.canonical_counts(bundle, baseline)
         self.stats["canonicals"] = len(counts)
+        straddles = self._straddles(bundle)
         out = []
         for key, shipped, allowed in counts:
             if shipped > allowed:
                 _kind, canonical, case = self.canonicals[key]
                 where = [place for place, text in self._content_texts(bundle)
-                         if _contains_canonical(text, canonical, case)][:3]
+                         if _contains_canonical(text, canonical, case)]
+                # A straddle is what a clean bundle's other places cannot explain: name it first.
+                where = [f"{place} across a slot edge" for place in straddles.get(key, ())] + where
                 out.append(f"FAIL: {self.book}: {key}: hidden answer text leaked into the bundle "
                            f"({shipped} occurrence(s), {allowed} in exported sources; "
-                           f"in {', '.join(where)})")
+                           f"in {', '.join(where[:3])})")
         return out
 
     def _odd_keys(self) -> set[str]:
@@ -818,8 +927,118 @@ class AnswerModel:
                 continue
             if check.get("hash") != answers.format_hash(key, known[1], check.get("answer_format", {})):
                 out.append(f"FAIL: {key}: check.hash does not match its canonical answer")
+            out += self._variant_hash_findings(item)
         out += [f"FAIL: {key}: canonical text for an item the bundle does not hash"
                 for key in sorted(set(self.canonicals) - seen)]
+        return out
+
+    def _variant_hash_findings(self, item: dict) -> list[str]:
+        """Each shipped row's hash is its regenerated answer's, salted `<item key>#v<n>`."""
+        key = item["key"]
+        made = self.variant_build[0].get(key)
+        known = {variant.n: variant.answer for variant in made.variants} if made else {}
+        return [f"FAIL: {key}: variant {row['n']}'s hash does not match its regenerated answer"
+                for row in item.get("variants", []) if row["n"] in known
+                and row.get("hash") != answers.format_hash(f"{key}#v{row['n']}", known[row["n"]],
+                                                           made.answer_format)]
+
+    # -- check 9: the variants (design 018 D3.6; plan sav-001 Part 2.4) --
+
+    def _variant_inventory_findings(self, bundle: Bundle) -> list[str]:
+        """The shipped rows are exactly the registered items' variants 2…K, in order."""
+        made, findings = self.variant_build
+        out = list(findings)
+        seen = set()
+        for _record, _index, item in _items(bundle):
+            key = item["key"]
+            seen.add(key)
+            shipped = [row["n"] for row in item.get("variants", [])]
+            if key not in made:
+                if "variants" in item:
+                    out.append(f"FAIL: {key}: ships variants, but no variants.yaml registers it")
+                continue
+            expected = [variant.n for variant in made[key].variants]
+            if shipped != expected:
+                out.append(f"FAIL: {key}: ships variants {shipped}, its variants.yaml entry gives "
+                           f"{expected}")
+        out += [f"FAIL: {key}: registered in variants.yaml, but missing from the bundle"
+                for key in sorted(set(made) - seen)]
+        return out
+
+    def _tie_variant_statements(self, bundle: Bundle) -> list[str]:
+        """Equality (design 018 D3.6 step 1), against values regenerated here, never read back from
+        the bundle. A row that no variant matches is the inventory's finding."""
+        out = []
+        for _record, _index, item in _items(bundle):
+            made = self.variant_build[0].get(item["key"])
+            known = {variant.n: variant.statement_md for variant in made.variants} if made else {}
+            out += [f"FAIL: {item['key']}: variant {row['n']}'s statement_md is not its "
+                    "reconstruction from the authored statement"
+                    for row in item.get("variants", [])
+                    if row["n"] in known and row["statement_md"] != known[row["n"]]]
+        return out
+
+    @staticmethod
+    def _shipped_probes(bundle: Bundle) -> dict[str, dict[str, ProbeResult]]:
+        """The shipped lesson probe results, as `assemble_book` takes them. Other checks hold them:
+        a status is an enum, a prelude's keys and a file's path have ties."""
+        out: dict[str, dict[str, ProbeResult]] = {}
+        for record, document in _entry_docs(bundle):
+            prefix = f"files/{record['id']}/"
+            out[record["id"]] = {
+                block["key"].rsplit("/", 1)[-1]: ProbeResult(
+                    block["probe"], [key.rsplit("/", 1)[-1] for key in block.get("prelude", [])],
+                    [path.removeprefix(prefix) for path in block.get("files", [])])
+                for block in (document["lesson"] or {}).get("blocks", [])
+                if block.get("probe") is not None}
+        return out
+
+    def projection(self, bundle: Bundle) -> dict[str, object]:
+        """The book assembled again without variants: each document as JSON data and each copied
+        file as bytes, by bundle path. The release tag and the lesson probe results are the shipped
+        ones, so nothing runs a lesson again. Kept for the model's life (ACSL takes a minute or
+        two) and rebuilt only for another tag or other probe results."""
+        tag = bundle.documents["book.json"]["release"]["tag"]
+        probes = self._shipped_probes(bundle)
+        key = repr((tag, probes))
+        if key not in self._projections:
+            made = assemble_book(self.root, self.book, tag, TimingCache(self.root, self.book), {},
+                                 probes)
+            documents = {"book.json": made.book_doc, **made.documents}
+            self._projections[key] = {**{name: json.loads(dumps(document))
+                                         for name, document in documents.items()}, **made.files}
+        return self._projections[key]
+
+    def _projection_findings(self, bundle: Bundle) -> list[str]:
+        """Exact equality with the variant-free projection: every field but the items' `variants`
+        and `book.json`'s `release`, and every copied file."""
+        if not book_flag(self.root, self.book, VARIANTS_FLAG):
+            return []
+        projection = self.projection(bundle)
+        shipped: dict[str, object] = {}
+        for name, document in bundle.documents.items():
+            shipped[name] = document
+            if name == "book.json":
+                shipped[name] = {k: v for k, v in document.items() if k != "release"}
+            elif isinstance(document, dict) and isinstance(document.get("items"), list):
+                items = [{k: v for k, v in item.items() if k != "variants"}
+                         for item in document["items"]]
+                shipped[name] = {**document, "items": items}
+        shipped.update({path: (bundle.path / path).read_bytes() for path in bundle.files})
+        out = []
+        for path in sorted(set(shipped) | set(projection)):
+            if path not in projection:
+                out.append(f"FAIL: {self.book}: {path}: is not in the variant-free projection")
+            elif path not in shipped:
+                out.append(f"FAIL: {self.book}: {path}: is missing (the variant-free projection "
+                           "has it)")
+            elif path in bundle.files:
+                if shipped[path] != projection[path]:
+                    out.append(f"FAIL: {self.book}: {path}: differs from the variant-free "
+                               "projection")
+            else:
+                out += [f"FAIL: {self.book}: {path}:{pointer}: {problem}"
+                        for pointer, problem in _differences(shipped[path], projection[path])]
         return out
 
     # -- check 7: the cases (plan cases-001 B.5) --
@@ -1121,7 +1340,8 @@ class AnswerModel:
                     paragraph.text, canonical[1], canonical[2])):
                 corpus.setdefault(text, paragraph)
         self.stats["hidden_prose"] = len(corpus)
-        places = [(s.where, _squash(s.value)) for s in bundle.strings]
+        places = [(s.where, _squash(s.value)) for s in bundle.strings
+                  if tie_of(s) != "variant statements"]
         places += [(path, _squash(text)) for path, text in bundle.files.items() if text is not None]
         shipped_text = SEPARATOR.join(text for _, text in places)
         allowed_text = SEPARATOR.join(_squash(source.text) for source in baseline)
@@ -1517,6 +1737,6 @@ class AnswerModel:
 
 
 def answer_model_findings(root: Path, book: str, bundle_dir: Path) -> list[str]:
-    """Checks 1-6 of plan 101 Phase F over the bundle written in `bundle_dir`."""
+    """Every check of this module over the bundle written in `bundle_dir`."""
     return AnswerModel(root, book).findings(bundle_dir)
 

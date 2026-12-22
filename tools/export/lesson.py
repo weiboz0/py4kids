@@ -197,8 +197,10 @@ def panel_statement(md: str) -> str:
 
 
 def lesson_export(root: Path, book: str, entry_dir: Path, *, probe: bool = True,
-                  timeout_s: float = 20, registry: Registry | None = None) -> Lesson:
-    """Export `entry_dir/lesson.ipynb` as blocks. `probe=False` skips the probe (`probe: null`)."""
+                  timeout_s: float = 20, registry: Registry | None = None,
+                  probes: dict[str, ProbeResult] | None = None) -> Lesson:
+    """Export `entry_dir/lesson.ipynb` as blocks. `probe=False` skips the probe (`probe: null`), and
+    `probes` (cell id -> result) stands in for running it."""
     from .items import tryit_items
 
     entry_dir = Path(entry_dir)
@@ -215,8 +217,9 @@ def lesson_export(root: Path, book: str, entry_dir: Path, *, probe: bool = True,
     statements = {item.tryit.id: item for item in tryits}
     starters = {item.tryit.starter.get("id") for item in tryits if item.tryit.starter is not None}
     consumed = set(statements) | starters
-    probes = (probe_cells(entry_dir, [cell for cell in cells if cell.id not in starters],
-                          timeout_s=timeout_s) if probe else {})
+    if probes is None:
+        probes = (probe_cells(entry_dir, [cell for cell in cells if cell.id not in starters],
+                              timeout_s=timeout_s) if probe else {})
     tracked = set(tracked_files(entry_dir))
     keys = {cell.id: item_key(book, entry, "lesson", cell.id) for cell in cells}
 

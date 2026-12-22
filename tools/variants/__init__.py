@@ -7,5 +7,6 @@
 - `confine` and `child`: a generator family run in a confined subprocess (D10);
 - `build`: the generation loop, `book_variants` (D3);
 - `check`: `variants-check`, the presence check, the independence scans and the listings (D3.5, D7,
-  D10).
+  D10);
+- `view`: the working tree without the generators, where solution notebooks run (D10).
 """

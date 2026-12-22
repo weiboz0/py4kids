@@ -58,7 +58,7 @@ PY
 )"
 [[ -n "$site_books" ]] || { echo "FAIL: build-site: no book in books.yaml has site: true" >&2; exit 1; }
 books="$(cut -d' ' -f1 <<< "$site_books" | tr '\n' ' ')"
-rm -rf site/content
+rm -rf site/content site/variant-text
 while read -r book group; do
   if [[ "$group" == "-" ]]; then
     uv run py4kids-tools --book "$book" export "${release[@]}"
