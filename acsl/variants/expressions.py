@@ -274,8 +274,11 @@ def notation_of(params):
 
 
 def all_steps(values, params):
-    """The steps of the filled expression, or None when it is undefined."""
-    letters = {fill(name, values): fill(value, values) for name, value in params.get("assign", [])}
+    """The steps of the filled expression, or None when it is undefined or a letter has two values."""
+    given = [(fill(name, values), fill(value, values)) for name, value in params.get("assign", [])]
+    letters = dict(given)
+    if len(letters) < len(given):
+        return None
     try:
         return steps(parse(fill(params["expression"], values), notation_of(params)), letters)
     except Undefined:

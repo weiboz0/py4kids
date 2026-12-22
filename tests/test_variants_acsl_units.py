@@ -167,8 +167,11 @@ def step_rule(function):
 
 @rule
 def defined(statement, _values, _params):
-    """No division by 0. The generator also takes no power of a negative number, no `0 ↑ 0` and no
-    exponent above 20, so a draw never asks for one."""
+    """No division by 0, and no letter with two values. The generator also takes no power of a
+    negative number, no `0 ↑ 0` and no exponent above 20, so a draw never asks for one."""
+    given = re.findall(r"\b([A-Z]) = -?\d", statement)
+    if len(set(given)) < len(given):
+        return False
     try:
         found = steps(statement)
     except ZeroDivisionError:
@@ -628,6 +631,15 @@ def test_no_evaluation_repeats_its_numbers(made, key):
     numbers = [tuple(values[name] for name in LETTERED[key].params["ranges"])
                for values in (LETTERED[key].example, *(v.values for v in made[key].variants))]
     assert len(set(numbers)) == len(numbers), numbers
+
+
+def test_a_letter_with_two_values_has_no_answer(families):
+    """A drawn letter may meet a fixed assigned name; the build redraws a None answer."""
+    params = {"notation": "postfix", "expression": "{x} 4 +", "ranges": {}, "letters": ["x"],
+              "assign": [["{x}", "2"], ["B", "3"]], "rules": []}
+    evaluate = families["expressions.evaluate"]
+    assert evaluate.answer({"x": "C"}, params) == "6"
+    assert evaluate.answer({"x": "B"}, params) is None
 
 
 WEIGHTED = {key: entry for key, entry in ENTRIES.items() if "weights" in entry.params}
