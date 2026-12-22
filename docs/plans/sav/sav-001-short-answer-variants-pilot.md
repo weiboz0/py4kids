@@ -121,7 +121,7 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
    - **Every variant's answer fits the item's shipped hint.** e-008, e-014 and e-016 say "a number", because their authored answers start with 1; the other bit-string items say to keep the 0s on the left. So these three take the invariant `leading_one_answer` and an `answer_pattern` that starts with `1`. Changing the hint instead would change the item's revision, and so its saved progress.
    - **Slots take whole numerals as a reader sees them:** a shift amount with its hyphen (`-11` of `LCIRC-11`), a fraction as one slot (`11/16`), a point numeral as one slot (`0.34`). Otherwise short authored answers such as `-2` and `7/16` would straddle a slot edge and be counted.
    - Domain bounds follow what the lesson before the item teaches: no negative difference; e-074 and e-076 keep their digit counts; `solve` items have at least one solution, and at most as many as fit the answer format comfortably (8).
-3. **One statement reworded** (D1): Unit 01 e-054, "The colour `#1E90FF` is a bright sky blue." becomes "A web page uses the colour `#1E90FF`." The description would be false for other values. Its answer, check and revision do not change. The released PDFs keep the old sentence until the next PDF release.
+3. **Two statements reworded** (D1): Unit 01 e-054, "The colour `#1E90FF` is a bright sky blue." becomes "A web page uses the colour `#1E90FF`." The description would be false for other values. Unit 01 e-078, "Write 11/16 in base 2." gains ", with no extra 0s at the end" (content gate, round 2). Their answers, checks and revisions do not change. The released PDFs keep the old sentences until the next PDF release.
 
 ## Part 5: tests
 
@@ -158,7 +158,7 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
 - **Phase C:** Part 4: the generators (a separate fresh Opus subagent, from the snapshot), then `variants.yaml` and the rewording (active session).
 - **Phase D:** Part 3 with its tests (an Opus subagent).
 - **Phase E: verification (the named verification phase).**
-  - Against a build of the merge base: every item revision, check projection and `mastery.json` is byte-identical. The bundles differ only in the `variants` fields, e-054's statement, the schema version and the release hash.
+  - Against a build of the merge base: every item revision, check projection and `mastery.json` is byte-identical. The bundles differ only in the `variants` fields, e-054's and e-078's statements, the schema version and the release hash.
   - `variants-check --list`: the active session reads every prompt against its lesson.
   - Screenshots at phone width, in light and dark: one item of each shape.
   - `scripts/ci-local.sh --all-books`, alone.
@@ -238,6 +238,20 @@ Aliases, `exact` and `lines` **are** implemented and tested in the matcher here,
   7. `[FIXED]` A missing vector file FAILs the site test (Part 5).
 
 ## Content Review
+
+### Round 3 (c037f9ea) — CONSENSUS
+
+**Blind re-solve** of the two items whose rows changed (e-048, e-078; 25 rows): [codex] gpt-6.1-terra and [opus] Opus 5.6 each agree on all of them.
+Every row of the final listing (514: 331 drawn variants and 183 boundary fixtures) has now been solved blind by both reviewers.
+
+- [codex] gpt-6.1-terra: **APPROVE WITH NITS** (1 Nit). Its four findings close.
+  1. `[WONTFIX]` No test of e-078's wording → `check_params` already refuses the build without that sentence.
+- [opus] Opus 5.6: **APPROVE WITH NITS** (1 Nit). Its solver agrees on every row and on 4,000 seeds each for e-048, e-074, e-076 and e-078.
+  1. `[FIXED]` The plan named only e-054's rewording → e-078 added in Part 4.3 and Phase E.
+
+**Follow-up (not this plan):** the answer hints of Unit 05 e-008, e-014 and e-016 ("a number" for a bit string) and Unit 01 e-048 (whether to write the base subscript). A hint is part of the item's revision, so changing one resets its saved results.
+
+**Content gate closed:** [codex] APPROVE WITH NITS (Unit 05 and site APPROVE), [opus] APPROVE WITH NITS; no `[OPEN]` items.
 
 ### Round 2 (8f2e1042, 54f28b6a)
 
