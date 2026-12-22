@@ -24,6 +24,9 @@ persistent opencode-companion invocation-layer failure. Both gates are now **3-w
 `gpt-6.1-terra` for the content-review gate) and `[opus]` (a fresh, read-only Opus 5.5 subagent).
 Self-review is no longer a gate verdict (the author still self-reviews before dispatch); Fable is dropped.
 The model is always passed explicitly.
+**Models updated 2026-12-22 (user directive):** `[codex]` uses `gpt-6.3-astra` for plan/design review, audits
+and errata diagnosis, and stays on `gpt-6.1-terra` for the content-review gate. `[opus]` is Opus 5.6.
+The gates stay 2-way with full-blocking consensus.
 
 ## D-004 (2026-09-05) — Fresh minimal tooling, usaaio shape
 Gate scripts and tools are written fresh for py4kids rather than ported verbatim;

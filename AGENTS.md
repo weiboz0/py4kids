@@ -114,23 +114,24 @@ that changes aio content; a skip in such a plan is gate-blocking.
 
 | # | Reviewer | Dispatch | Model |
 |---|----------|----------|-------|
-| 1 | Codex | `codex exec -s read-only -m gpt-6.2-sol` (fresh, read-only; Node v20 on `PATH`, see below) | gpt-6.2-sol |
-| 2 | Independent Opus | `Agent` general-purpose, fresh context, read-only, `model: opus` | Opus 5.5 |
+| 1 | Codex | `codex exec -s read-only -m gpt-6.3-astra` (fresh, read-only; Node v20 on `PATH`, see below) | gpt-6.3-astra |
+| 2 | Independent Opus | `Agent` general-purpose, fresh context, read-only, `model: opus` | Opus 5.6 |
 
 Dispatch both in parallel (one message). Design reviews use the same gate.
 Consensus is full blocking: both APPROVE / APPROVE WITH NITS, no open blockers.
 Verdicts use tags `[codex]` / `[opus]`; each verdict line names the model it ran on.
 The author still self-reviews before dispatch and folds what it finds, but that is not a gate verdict.
 
-**GPT model is pinned per job** (user directive, 2026-12-06, adopting the oddslab roster):
-`gpt-6.2-sol` for plan and design review, audits and errata diagnosis; `gpt-6.1-terra` for the
+**GPT model is pinned per job** (user directive, 2026-12-22):
+`gpt-6.3-astra` for plan and design review, audits and errata diagnosis; `gpt-6.1-terra` for the
 content-review gate (this repo's code-review equivalent). Always pass `-m` explicitly: an omitted
 model silently runs on the default, which the verdict text does not reveal.
 The Codex CLI on this machine runs under Node v20: `export PATH=$HOME/.nvm/versions/node/v20.20.1/bin:$PATH`
 before `codex exec`. If the `codex:codex-rescue` subagent is used as the wrapper, its prompt must
 give the same PATH and model.
 (History: GLM removed 2026-10-05; on 2026-12-06 the user moved the gates from 3-way
-[self]/[sol]/[fable] to this 2-way roster.)
+[self]/[sol]/[fable] to this 2-way roster, with the oddslab model pins; on 2026-12-22 the user moved
+plan and design review, audits and errata diagnosis from `gpt-6.2-sol` to `gpt-6.3-astra`, and Opus from 5.5 to 5.6.)
 Reviewers MUST REJECT a plan shipping units/projects/checkpoints without a named
 verification phase (docs-only and tooling-only plans state the exemption in `## Out of scope`).
 
@@ -156,7 +157,7 @@ all `[OPEN]` resolve before merge.
 ## Errata
 
 Post-merge content bugs (wrong answer, broken exercise): 2-way diagnosis
-(Claude inline + Codex `codex exec -s read-only -m gpt-6.2-sol`) → fix plan → gates → merge, plus an
+(Claude inline + Codex `codex exec -s read-only -m gpt-6.3-astra`) → fix plan → gates → merge, plus an
 `ERRATA.md` entry in the affected unit/project/checkpoint directory. Typos skip diagnosis.
 
 ## Session Handoff
