@@ -1,6 +1,7 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
 **Status:** APPROVED v13.2 (2026-12-22). Design-gate consensus in round 13: [codex] gpt-6.3-astra APPROVE WITH NITS and [opus] Opus 5.6 APPROVE WITH NITS, with the nits folded into v13.2.
+- **v14 (2026-12-22, in review with plan sav-002)** amends one rule of D3.6 step 2: a straddle made only of slot values is allowed.
 - v13.1 records the author's decision on the verifier threat model (Round 12, codex 1).
 - v13 folds design-gate round 12 ([codex] gpt-6.2-sol REJECT: 1 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 3 Nit).
 - v12 folds design-gate round 11 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 2 Should Fix; [opus] APPROVE WITH NITS: 4 Nit).
@@ -216,6 +217,7 @@ The export generates each registered item's variants and checks them. Any failur
         - Its unchanged text is a copy of the authored statement, which the baseline already holds, so it adds nothing. Nine copies of "5-bit" never count against e-056's authored answer `5`, and nine copies of "base 10" never count against a `10`.
         - A hidden text inside a slot value is allowed in that slot only, subject to D3.1's own-answer rule.
         - A hidden text that straddles a slot edge is evaluated on the reconstructed statement around that slot: it is allowed only if the same span, with the example's value, occurs in the authored statement. Otherwise it counts, and FAILs if over baseline.
+          **Amended (v14, plan sav-002):** a straddling match whose every word lies inside a slot is also allowed. It is a row of drawn operands (`3 4`) in a statement already proven equal to its reconstruction, so it is a coincidence and tells nothing about another item. A match that holds any fixed word still counts. The draw is never made to avoid other items' answers, because one corrected answer would then change other items' variants.
         - Every other field and string keeps today's rule (shipped count ≤ baseline count).
         - **Generated answers are counted as the grader would accept them.** Each one is matched in rendered visible text with D3.1's grader-equivalent span matcher, provenance included, under the grading normalisation of the item it answers. It is compared against an authored baseline matched the same way. So `A B ^` planted in another item's hint, for a generated `A B ↑` with Unit 04's alias, fails, as does an answer split by Markdown (`A **B** ↑`).
    - **Named in the audit:** variant statements are a new `TIES` entry ("variant statements"), held by step 1's equality, routed by pointer in `tie_of` (`answer_model.py:249`) and listed in `REPEATS`. A tie makes the statement uncounted, so:
@@ -412,7 +414,7 @@ Every plan's content gate includes a **blind solve**:
   - A poisoned-statement test appends a generated answer to an otherwise valid variant statement; the audit must FAIL.
   - A variant operand that equals another item's authored answer (Unit 05: an operand `01101`, e-006's authored answer) passes inside its slot. The same token copied into another item's hint fails.
   - e-056's authored answer `5` against nine variant copies of "5-bit" passes; a `10` answer against nine copies of "base 10" passes.
-  - A canonical that straddles a slot edge: allowed only when the authored statement has the same span.
+  - A canonical that straddles a slot edge: allowed only when the authored statement has the same span, or when every word of it lies inside a slot (v14).
   - A wrong or swapped variant hash fails check 4. A missing registered item, a missing row and a missing delivered file each fail the inventory. An extra stale file and a page pointing to the wrong version fail exact agreement.
   - A generated answer planted in another item's hint, as an accepted alias (`A B ^`) and split by Markdown, fails the count.
   - A malformed generated answer FAILs at once, even when the next draw is valid.
