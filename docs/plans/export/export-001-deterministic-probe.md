@@ -159,6 +159,7 @@ Reading the state (`getstate()`) while unseeded, and restoring any state (`setst
 ## Out of scope
 
 - **Tooling-only exemption:** this plan ships no units, projects or checkpoints and changes no content; its verification phase is Phase C.
+- Draws made after the last cell returns (an `atexit` handler, a non-daemon thread): the flag is already written. They are still deterministic, and no lesson has one.
 - Deliberate bypasses of the module API: class-level calls on the shared instance (`random.Random.random(random._inst)`), and a forked child's at-fork reseed. No lesson does this.
 - Entropy outside the shared generator `random._inst`: separate `random.Random()` instances, numpy's generator, `secrets`, `time`, `os.urandom`. No site book's probed lesson code uses them (checked in round 1).
 - Reproducibility across Python versions or machines: the probe runs under `sys.executable` with wall-clock timeouts. The guarantee is the same results for the same commit on the same toolchain, which is what the export and CI use.
@@ -223,5 +224,20 @@ Reading the state (`getstate()`) while unseeded, and restoring any state (`setst
   5. `[FIXED]` The inline Phase A is justified explicitly.
 
 ## Content Review
+
+The code review of this tooling-only plan, against the plan.
+
+### Round 1 (647647fc) — CONSENSUS
+
+- [codex] gpt-6.1-terra: **APPROVE WITH NITS** (1 Should Fix, 1 Nit). Folded:
+  1. `[FIXED]` Direct-run tests accepted any nonempty output → each asserts its exact stdout, computed from `random.Random`.
+  2. `[FIXED]` The docstring said any `getstate()` disqualifies a run → only while unseeded.
+- [opus] Opus 5.6: **APPROVE WITH NITS** (2 Should Fix, 2 Nit). Every Phase A step present; 3058 blocks, 0 differences; 15 of 18 mutants killed (one survivor is harmless). Folded:
+  1. `[FIXED]` The new docstring paragraph split the status list → moved below it.
+  2. `[FIXED]` Exact stdout → as codex 1.
+  3. `[FIXED]` Two untested rules → tests for a missing flag and for the flag file's place.
+  4. `[FIXED]` Draws after the last cell returns → named in Out of scope.
+
+**Content gate closed:** [codex] APPROVE WITH NITS, [opus] APPROVE WITH NITS; no `[OPEN]` items.
 
 ## Post-Execution Report

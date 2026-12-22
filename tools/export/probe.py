@@ -15,14 +15,14 @@ after all earlier executed cells. A status:
 - `prelude`: it matches after `prelude` (cell ids, in notebook order).
 - `mismatch`: every run finished, but the output differs (unseeded `random`, say). `prelude`
   holds the closure, so a runner can still run the cell.
-
-Every run seeds `random` with the fixed `SEED`, so a probe's results are a function of the commit
-(plan export-001). A run that drew from `random` while no explicit `random.seed(x)` was in force
-(from the start, or after `seed()` / `seed(None)` or `setstate`), or read its state with
-`getstate()`, or restored one with `setstate()`, never matches: its output depends on the probe's
-seed, not on the lesson, so it could only match by luck.
 - `error` / `timeout`: the last run raised or ran out of time. These are site-check FAILs, never
   bundle data. A cell that times out alone is not run again.
+
+Every run seeds `random` with the fixed `SEED`, so a probe's results are a function of the commit
+(plan export-001). A run never matches when, with no explicit `random.seed(x)` in force (from the
+start, or after `seed()` / `seed(None)` or `setstate`), it drew from `random` or read its state with
+`getstate()`; nor when it restored any state with `setstate()`. Its output depends on the probe's
+seed, not on the lesson, so it could only match by luck.
 
 The repo tree is never written: every run happens in a temporary copy.
 """

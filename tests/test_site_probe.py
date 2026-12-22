@@ -156,31 +156,47 @@ def direct(tmp_path, *sources: str) -> tuple[str, str, str, bool]:
     return _Runner(entry, work, 10).run(list(sources))
 
 
-DRAWS = {  # every one draws (or reads, or restores) with no explicit seed in force
-    "randint": "import random\nprint(random.randint(1, 10**9))",
-    "choice": 'from random import choice\nprint(choice("ab"))',
-    "from-import random": "from random import random as r\nprint(r())",
-    "shuffle": "import random\nxs = [1, 2, 3]\nrandom.shuffle(xs)\nprint(xs)",
-    "getstate": "import random\nprint(random.getstate()[1][1])",
-    "save, draw, restore": ("import random\ns = random.getstate()\nx = random.randint(1, 6)\n"
-                            "random.setstate(s)\nprint(x)"),
-    "seed, save, restore, draw": ("import random\ns = random.getstate()\nrandom.seed(5)\n"
+def _shuffled(r: random.Random) -> list[int]:
+    xs = [1, 2, 3]
+    r.shuffle(xs)
+    return xs
+
+
+def _cached_gauss(_r: random.Random) -> float:
+    r = random.Random(5)
+    r.gauss(0, 1)
+    return r.gauss(0, 1)
+
+
+# Every one draws (or reads, or restores) with no explicit seed in force. Each has its exact output,
+# computed from a generator `r` seeded with SEED, as the runner's is.
+DRAWS = {
+    "randint": ("import random\nprint(random.randint(1, 10**9))", lambda r: r.randint(1, BIG)),
+    "choice": ('from random import choice\nprint(choice("ab"))', lambda r: r.choice("ab")),
+    "from-import random": ("from random import random as r\nprint(r())", lambda r: r.random()),
+    "shuffle": ("import random\nxs = [1, 2, 3]\nrandom.shuffle(xs)\nprint(xs)", _shuffled),
+    "getstate": ("import random\nprint(random.getstate()[1][1])", lambda r: r.getstate()[1][1]),
+    "save, draw, restore": (("import random\ns = random.getstate()\nx = random.randint(1, 6)\n"
+                            "random.setstate(s)\nprint(x)"), lambda r: r.randint(1, 6)),
+    "seed, save, restore, draw": (("import random\ns = random.getstate()\nrandom.seed(5)\n"
                                   "random.setstate(s)\nprint(random.randint(1, 6))"),
-    "restored gauss cache": ("import random\nrandom.seed(5)\nrandom.gauss(0, 1)\n"
+                                  lambda r: r.randint(1, 6)),
+    "restored gauss cache": (("import random\nrandom.seed(5)\nrandom.gauss(0, 1)\n"
                              "s = random.getstate()\nrandom.setstate(s)\nprint(random.gauss(0, 1))"),
+                             _cached_gauss),
 }
 
 
 @pytest.mark.parametrize("name", sorted(DRAWS))
 def test_runner_flags_unseeded_draws(tmp_path, name):
-    outcome, stdout, _detail, unseeded = direct(tmp_path, DRAWS[name])
-    assert outcome == "ok" and stdout.strip()
-    assert unseeded is True
+    source, expected = DRAWS[name]
+    outcome, stdout, _detail, unseeded = direct(tmp_path, source)
+    assert (outcome, stdout, unseeded) == ("ok", f"{expected(random.Random(probe.SEED))}\n", True)
 
 
 def test_runner_is_seeded(tmp_path):
     """The injected seed reaches the subprocess: the unseeded draw is SEED's."""
-    outcome, stdout, _detail, unseeded = direct(tmp_path, DRAWS["randint"])
+    outcome, stdout, _detail, unseeded = direct(tmp_path, DRAWS["randint"][0])
     assert (outcome, stdout, unseeded) == ("ok", f"{random.Random(probe.SEED).randint(1, BIG)}\n", True)
 
 
@@ -194,12 +210,24 @@ def test_runner_entropy_reseed_uses_seed(tmp_path, spelling):
     assert (outcome, stdout, unseeded) == ("ok", f"{injected}\n", True)
 
 
-@pytest.mark.parametrize("source", ["import random\nrandom.seed(5)\nprint(random.randint(1, 10**9))",
-                                    "print(1)"])
-def test_runner_seeded_runs_are_clean(tmp_path, source):
+@pytest.mark.parametrize("source, expected", [
+    ("import random\nrandom.seed(5)\nprint(random.randint(1, 10**9))", random.Random(5).randint(1, BIG)),
+    ("print(1)", 1),
+])
+def test_runner_seeded_runs_are_clean(tmp_path, source, expected):
     outcome, stdout, _detail, unseeded = direct(tmp_path, source)
-    assert outcome == "ok" and stdout.strip()
-    assert unseeded is False
+    assert (outcome, stdout, unseeded) == ("ok", f"{expected}\n", False)
+
+
+def test_runner_missing_flag_counts_as_unseeded(tmp_path):
+    """A process that ends before the runner writes its flag never counts as a match."""
+    assert direct(tmp_path, "import os\nprint(1, flush=True)\nos._exit(0)") == ("ok", "1\n", "", True)
+
+
+def test_runner_flag_file_is_outside_the_copy(tmp_path):
+    """A cell that lists its directory sees only the entry's tracked files."""
+    outcome, stdout, *_ = direct(tmp_path, "import os\nprint(sorted(os.listdir()))")
+    assert (outcome, stdout) == ("ok", "['lesson.ipynb']\n")
 
 
 def test_runner_names_stay_out_of_cells(tmp_path):
