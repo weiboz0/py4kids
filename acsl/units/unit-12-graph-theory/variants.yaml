@@ -409,6 +409,7 @@ items:
       start: "A"
       end: "D"
       lengths: [2, 3, 4]
+      weights: {"3": 1, "5": 1, "7": 1, "9": 1, "11": 1}
       rules: [well_formed, distinct_edges]
     bind:
       - {text: "AB", as: e2, at: [1], pattern: '[A-D]{2}'}

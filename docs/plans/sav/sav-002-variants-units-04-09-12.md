@@ -254,4 +254,15 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 
 ## Content Review
 
+### Blind solve (dc67dfe1)
+
+- Each reviewer solved a different two drawn variants of every item, and all 120 boundary fixtures, from a folder that held only the questions, their answer formats and the conventions page. The answers were recorded before the listing with answers was written.
+- [opus] Opus 5.6: 240 of 240 rows match. [codex] gpt-6.1-terra: 240 of 240 rows match. Neither found a false question or one with two correct answers.
+- Changes that their notes led to (only drawn rows ship; boundary fixtures do not):
+  1. `[FIXED]` Unit 04 e-010 and e-016 mostly drew the power 1 → always squares of 2 to 9.
+  2. `[FIXED]` Unit 04 e-044 could square zero → the letters' ranges keep the base at 1 or more.
+  3. `[FIXED]` Unit 12 e-044 drew a graph whose start leads nowhere → target answers 3, 5, 7, 9 and 11.
+  4. `[WONTFIX]` Easy or repeated boundary fixtures: they test the edges of each generator and never ship.
+  5. `[WONTFIX]` "A Queue of Sums" has no addition: an authored title, outside this plan.
+
 ## Post-Execution Report
