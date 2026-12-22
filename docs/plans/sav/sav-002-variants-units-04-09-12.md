@@ -1,6 +1,7 @@
 # Plan sav-002 — Short-answer variants for ACSL Units 04, 09 and 12
 
-**v4** (2026-12-22) folds plan-review round 3 ([codex] REJECT, [opus] APPROVE WITH NITS).
+**v5** (2026-12-22) folds plan-review round 4 ([codex] REJECT: one Must Fix, one Should Fix).
+**v4** (2026-12-22) folded plan-review round 3 ([codex] REJECT, [opus] APPROVE WITH NITS).
 **v3** (2026-12-22) folded plan-review round 2 ([codex] REJECT, [opus] APPROVE WITH NITS).
 **v2** (2026-12-22) folded plan-review round 1 ([codex] REJECT, [opus] REJECT).
 **v1** (2026-12-22) was the first draft.
@@ -134,6 +135,11 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 - **Answer spread:** for every item with `weights`, each weighted answer appears among the shipped variants; the reachable answers are listed by exhaustive search where the space allows it.
 - **Invariants:** each one in the tables has a value it refuses.
 - **Word lists:** no shared, authored or lesson word, but for the authored `ALGORITHM` pair.
+- **Existing tests that assume the pilot,** found by a search of every pytest, vitest and Playwright file:
+  - `tests/test_site_answer_model.py:635` and `tests/test_variants_markdown.py:129` expect 37 registered items. They expect 97, and keep their equality and projection checks.
+  - `tests/test_variants_acsl.py:19` labels every item outside Unit 05 as Unit 01, so Unit 12's e-048 would overwrite Unit 01's. It is keyed by `(unit, item id)`, and its boundary check still covers every registered item.
+  - `site/e2e/checks.spec.ts:186` uses Unit 04 e-024, and `answer-variants.spec.ts` names items without variants. Their selectors and choices are checked against registered items (sav-001 needed the same change for Units 01 and 05).
+  - Phase A runs every pytest file that names `variants`, `answer_model` or an ACSL unit, and Phase D runs all of vitest and Playwright, before the content gate.
 - **Unchanged pilot:** the variants of Units 01 and 05 are byte-identical to `main`'s.
 - **Real units:** all three build with `complete: true`, and the unmodified ACSL bundle passes the audit.
 - **Generators against brute force:** for each family, a second method written in the tests by the tooling subagent, not by the generator author, agrees on at least 200 seeded draws.
@@ -167,6 +173,13 @@ An item that cannot meet a build rule in Phase C is not quietly exempted: it goe
 ## Dispatch record
 
 ## Plan Review
+
+### Round 4 (6a52494a)
+
+- [codex] gpt-6.3-astra: **REJECT** (1 Must Fix, 1 Should Fix). All nine round-3 findings, of both reviewers, close. Folded in v5:
+  1. `[FIXED]` A real-bundle pytest expects exactly 37 items → listed, with a second one that the author's search found.
+  2. `[FIXED]` A pytest fixture overwrites items whose ids repeat across units → keyed by unit and id.
+- [opus]: its round-3 APPROVE WITH NITS stands; its nits were folded in v4.
 
 ### Round 3 (d62ce70d)
 
