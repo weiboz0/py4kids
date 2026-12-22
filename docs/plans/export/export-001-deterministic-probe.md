@@ -241,3 +241,21 @@ The code review of this tooling-only plan, against the plan.
 **Content gate closed:** [codex] APPROVE WITH NITS, [opus] APPROVE WITH NITS; no `[OPEN]` items.
 
 ## Post-Execution Report
+
+Shipped on `feature/export-001-deterministic-probe` from `682ce6a8`.
+
+### What shipped
+
+- **Phases A–B** (`647647fc`): `tools/export/probe.py` seeds every run with `SEED = 20261215`, and a run that drew a random number while no explicit seed was in force never counts as a match. Tests in `tests/test_site_probe.py`.
+- **Content-gate folds** (`4223af13`): exact stdout in every direct-run test, tests for a missing flag and for the flag file's place, docstring order.
+
+### Verification (Phase C)
+
+- `scripts/ci-local.sh` (scoped) at `4223af13`: **ALL GREEN**. pytest 3124 passed (2 skipped) and 1873 passed; vitest 722 and 33 passed; Playwright `site` 338, `site-sw` 25 and offline PWA 10 and 5 passed; pre-merge guard OK. The two aio notebook-execution steps were skipped by change routing (no aio input changed).
+- Three `lesson_export` sweeps over the four py4kids site books are identical: 3058 blocks, 0 differences from the deployed `probe`, `prelude` and `needs_prelude` fields. The allowed unit-02 exception was not needed, and its four random cells are `prelude`.
+- Two exports of python-projects are byte-identical.
+- The four exported py4kids bundles equal the deployed ones apart from the release stamps, so **no redeploy is needed**.
+
+### Deviations from the plan
+
+None. The gate models changed during the plan: rounds 1–5 of the plan gate ran on gpt-6.2-sol and Opus 5.5, the content gate on gpt-6.1-terra and Opus 5.6.
