@@ -157,6 +157,17 @@ def test_a_tables_cells_are_placed_one_by_one():
     assert owned(rendered) == ["9", "7", "9"]
 
 
+@pytest.mark.parametrize("table", ["| | a |\n|---|---|\n| b | 57 |", "|| a |\n|---|---|\n| b | 57 |"])
+def test_an_empty_first_header_cell_may_not_open_the_statement(table):
+    """The site's visible text has one space less there. After other text the two agree."""
+    message = "a table with an empty first header cell at the statement's start"
+    with pytest.raises(MarkdownError, match=message):
+        Statement(table)
+    rendered = place(f"Look:\n\n{table}", ("57", "n", [1])).render({"n": "8"})
+    assert rendered.text == "Look:\n a\nb 8"
+    assert place("| a | |\n|---|---|\n| | 57 |", ("57", "n", [1])).render({"n": "8"}).text == "a \n 8"
+
+
 def test_a_header_cell_may_hold_a_slot():
     rendered = place("| M | 57 |\n|---|---|\n| 1 | 2 |", ("57", "n", [1])).render({"n": "8"})
     assert rendered.text == "M 8\n1 2"

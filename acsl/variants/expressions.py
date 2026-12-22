@@ -57,6 +57,12 @@ def first_valid(candidates, accept, limit=50000):
     return []
 
 
+def valid_fixtures(family, params, slots, fixtures):
+    """The fixtures that fill every slot, keep the item's rules and have an answer."""
+    return [values for values in unique(fixtures)
+            if sorted(values) == sorted(slots) and holds(family, values, params)]
+
+
 def unique(fixtures):
     """The fixtures without repeats, in order."""
     kept = []
@@ -178,12 +184,21 @@ def parse_infix(tokens, rightmost_first=False):
     return tree
 
 
+def read_tokens(text, notation):
+    """The tokens of an expression, with `^` read as `↑`."""
+    text = text.replace("^", "↑")
+    tokens = re.findall(r"[0-9]+|[^ ]", text) if notation == "infix" else text.split(" ")
+    allowed = r"0|[1-9][0-9]*|[A-Z]|[↑*/+()-]" if notation == "infix" else r"0|[1-9][0-9]*|[A-Z]|[↑*/+-]"
+    for token in tokens:
+        if not re.fullmatch(allowed, token):
+            raise Undefined(f"{token!r} is not a number, a letter or an operator")
+    return tokens
+
+
 def parse(text, notation):
     """The tree of an expression written in one of the three notations."""
-    if notation == "infix":
-        tokens = re.findall(r"[0-9]+|[A-Z]|[()↑*/+-]|[^ ]", text)
-        return parse_infix(tokens)
-    return {"prefix": parse_prefix, "postfix": parse_postfix}[notation](text.split(" "))
+    readers = {"infix": parse_infix, "prefix": parse_prefix, "postfix": parse_postfix}
+    return readers[notation](read_tokens(text, notation))
 
 
 def tokens_of(tree, notation):
@@ -232,13 +247,13 @@ def steps(tree, letters):
 
 def places(value):
     """How many decimal places an exact value needs, or None when it never terminates."""
-    count = 0
-    while value.denominator != 1:
-        if count == 12:
-            return None
-        value *= 10
-        count += 1
-    return count
+    left, counts = value.denominator, []
+    for factor in (2, 5):
+        counts.append(0)
+        while left % factor == 0:
+            left //= factor
+            counts[-1] += 1
+    return max(counts) if left == 1 else None
 
 
 def decimal_text(value):
@@ -291,14 +306,16 @@ def in_range(values, params):
 
 
 def two_digit_operand(values, params):
-    """At least one number has two digits."""
-    return any(re.fullmatch(r"[1-9][0-9]", values[name]) for name in params["ranges"])
+    """At least one number, drawn or fixed, has two digits."""
+    fixed = re.findall(r"[0-9]+", SLOT.sub(" ", params["expression"]))
+    numbers = [values[name] for name in params["ranges"]] + fixed
+    return any(re.fullmatch(r"[1-9][0-9]", number) for number in numbers)
 
 
 def order_matters(values, params):
     """Working one level from right to left gives another value."""
-    tokens = fill(params["expression"], values).split(" ")
     try:
+        tokens = read_tokens(fill(params["expression"], values), "infix")
         usual = steps(parse_infix(tokens), {})[-1][3]
         reverse = steps(parse_infix(tokens, rightmost_first=True), {})[-1][3]
     except Undefined:
@@ -335,13 +352,18 @@ RULES = {
 }
 
 
+def free_letters(params):
+    """The letters a slot may hold: those that are not fixed in the template."""
+    fixed = SLOT.sub("", params["expression"])
+    return [letter for letter in LETTERS if letter not in fixed]
+
+
 def draw_values(draw, params):
     """One value for every slot: numbers from their ranges, letters all different."""
     values = {name: str(low + draw.below(high - low + 1))
               for name, (low, high) in params["ranges"].items()}
     names = params.get("letters", [])
-    fixed = SLOT.sub("", params["expression"])
-    letters = draw_distinct(draw, [letter for letter in LETTERS if letter not in fixed], len(names))
+    letters = draw_distinct(draw, free_letters(params), len(names))
     if "assign" in params:
         letters.sort()
     return {**values, **dict(zip(names, letters))}
@@ -357,9 +379,9 @@ def scan_numbers(ranges, downward, extra):
 
 def edge_fixtures(family, params):
     """The first valid choice from the low end and from the high end."""
-    names = params.get("letters", [])
-    fixed = SLOT.sub("", params["expression"])
-    letters = [letter for letter in LETTERS if letter not in fixed]
+    names, letters = params.get("letters", []), free_letters(params)
+    if len(names) > len(letters):
+        return []
     last = letters[-len(names):] if "assign" in params else letters[::-1]
     found = []
     for downward, order in ((False, letters), (True, last)):
@@ -367,6 +389,17 @@ def edge_fixtures(family, params):
         found += first_valid(scan_numbers(params["ranges"], downward, extra),
                              lambda values: holds(family, values, params))
     return unique(found)
+
+
+def check_values(example, params):
+    """Problems with what the slots can hold, and with rules that need values the letters lack."""
+    problems = []
+    if len(params.get("letters", [])) > len(free_letters(params)):
+        problems.append("there are more letter slots than letters")
+    needs_values = [name for name in params["rules"] if name not in ("in_range", "distinct_letters")]
+    if needs_values and all_steps(example, params) is None:
+        problems.append(f"the expression has no value, so these rules cannot hold: {needs_values}")
+    return problems
 
 
 def check_expression(family, example, params, statement_md, required, optional, sentence):
@@ -383,7 +416,8 @@ def check_expression(family, example, params, statement_md, required, optional, 
     try:
         parse(fill(params["expression"], example), notation_of(params))
     except Undefined as error:
-        problems.append(f"the expression cannot be read: {error}")
+        return [*problems, f"the expression cannot be read: {error}"]
+    problems += check_values(example, params)
     expected = sentence(fill(params["expression"], example))
     if statement_md.strip() != expected:
         problems.append(f"the statement is not: {expected}")
@@ -410,10 +444,11 @@ class evaluate:
         def sentence(shown):
             given = [f"{fill(name, example)} = {fill(value, example)}"
                      for name, value in params.get("assign", [])]
-            when = f" when {', '.join(given[:-1])} and {given[-1]}" if len(given) > 1 else ""
+            listed = " and ".join([", ".join(given[:-1]), given[-1]] if len(given) > 1 else given)
+            when = f" when {listed}" if given else ""
             text = f"Evaluate the {params['notation']} expression `{shown}`{when}."
             if "also_written" in params:
-                again = shown.replace("↑", params["also_written"])
+                again = re.sub(r"[↑^]", lambda match: params["also_written"], shown)
                 text += f"\n(On the Elementary test this is written `{again}`.)"
             return text
 

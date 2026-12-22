@@ -148,13 +148,13 @@ items:
         - "V = POP()"
       ask: "V"
       ranges: {a: [1, 20], b: [1, 20], c: [1, 20]}
-      rules: [in_range, no_negative_pushed, below_100]
+      rules: [in_range, no_negative_pushed, below_100, distinct_pushed]
     bind:
       - {text: "4", as: a, at: [1], pattern: '[1-9][0-9]?'}
       - {text: "10", as: b, at: [1], pattern: '[1-9][0-9]?'}
       - {text: "7", as: c, at: [1], pattern: '[1-9][0-9]?'}
     example: {a: "4", b: "10", c: "7"}
-    invariants: [in_range, no_negative_pushed, below_100]
+    invariants: [in_range, no_negative_pushed, below_100, distinct_pushed]
     answer_pattern: '[0-9]{1,2}'
     command_fence: true
     answer_in_prompt:
@@ -162,7 +162,7 @@ items:
   e-022:  # Root First
     generator: structures.bst
     params:
-      words: ["ALGORITHM", "NOTEBOOK", "CHAMPION", "DISCOVER", "MUSHROOM", "PLAYGROUND", "CROCODILE", "SPAGHETTI", "ASTRONAUT", "LEMONADE", "PINEAPPLE", "TELESCOPE", "VEGETABLE"]
+      words: ["ALGORITHM", "NOTEBOOK", "CHAMPION", "DISCOVER", "MUSHROOM", "MOTORBIKE", "CROCODILE", "SPAGHETTI", "ASTRONAUT", "LEMONADE", "PINEAPPLE", "TELESCOPE", "VEGETABLE"]
       ask: preorder
       rules: [word_in_list, answer_not_the_word]
     bind:

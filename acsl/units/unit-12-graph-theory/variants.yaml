@@ -91,11 +91,12 @@ items:
     params:
       ask: complete_edges
       ranges: {vertices: [4, 30]}
-      rules: [in_range]
+      taught: [3, 4, 5, 6, 7, 8, 10]  # the counts printed in the lesson
+      rules: [in_range, not_taught]
     bind:
       - {text: "9", as: vertices, at: [1], pattern: '[1-9][0-9]?'}
     example: {vertices: "9"}
-    invariants: [in_range]
+    invariants: [in_range, not_taught]
     answer_pattern: '[1-9][0-9]{0,2}'
   e-012:  # All Roads to E
     generator: graphs.paths
@@ -188,6 +189,7 @@ items:
       edges: ["{e1}", "{e2}", "{e3}", "{e4}", "{e5}", "{e6}", "{e7}", "{e8}"]
       report: count
       each_direction: false
+      weights: {"2": 1, "3": 1, "4": 1, "5": 1}
       rules: [well_formed, distinct_edges]
     bind:
       - {text: "AB", as: e1, at: [1], pattern: '[A-E]{2}'}
@@ -389,6 +391,7 @@ items:
       directed: false
       vertices: ["A", "B", "C", "D", "E"]
       edges: ["{e1}", "{e2}", "{e3}", "{e4}", "{e5}", "{e6}"]
+      weights: {"8": 2, "9": 1, "11": 2, "12": 1}
       rules: [well_formed, distinct_edges, connected]
     bind:
       - {text: "AB", as: e1, at: [1], pattern: '[A-E]{2}'}
@@ -409,7 +412,7 @@ items:
       start: "A"
       end: "D"
       lengths: [2, 3, 4]
-      weights: {"3": 1, "5": 1, "7": 1, "9": 1, "11": 1}
+      weights: {"4": 1, "5": 1, "7": 1, "8": 1, "10": 1}
       rules: [well_formed, distinct_edges]
     bind:
       - {text: "AB", as: e2, at: [1], pattern: '[A-D]{2}'}

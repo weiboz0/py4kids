@@ -431,6 +431,11 @@ def connected(statement, _values, _params):
 
 
 @rule
+def not_taught(_statement, values, params):
+    return values["vertices"] not in map(str, params["taught"])
+
+
+@rule
 def fewer_edges(_statement, values, _params):
     return int(values["edges"]) < int(values["vertices"])
 
@@ -450,7 +455,13 @@ CANNOT_REFUSE = {
     # `3 4 + 2 *` and `- ↑ + 1 2 3 * 4 - 10 6` hold no division.
     ("unit-04", "e-002"): {"defined", "exact_divisions", "whole_answer"},
     ("unit-04", "e-022"): {"exact_divisions", "whole_answer"},
-    ("unit-04", "e-016"): {"no_negative"},  # `+ ↑ 4 2 * 3 / 6 2` holds no subtraction
+    # The divisor and the exponent are a fixed 2.
+    ("unit-04", "e-004"): {"defined"},
+    ("unit-04", "e-010"): {"defined"},
+    ("unit-04", "u04t01"): {"defined"},
+    # `+ ↑ 4 2 * 3 / 6 2` and `8 2 / 3 1 + *` hold no subtraction either.
+    ("unit-04", "e-016"): {"defined", "no_negative"},
+    ("unit-04", "e-014"): {"no_negative"},
     ("unit-12", "e-026"): {"no_loops"},  # the diagonal is fixed at 0
 }
 
@@ -544,7 +555,68 @@ def test_the_sampler_aims_at_the_rules_the_build_checks(key):
     assert entry.params["rules"] == list(entry.invariants)
 
 
+FIXED_TWOS = {"e-004": "/", "e-010": "/↑", "e-014": "/", "e-016": "/↑", "u04t01": "/", "e-044": "↑"}
+
+
+@pytest.mark.parametrize(("item", "operators"), FIXED_TWOS.items())
+def test_an_authored_divisor_or_exponent_of_2_is_fixed_text(item, operators):
+    """With a 7 in every number slot, the 2 is still there."""
+    key = ("unit-04", item)
+    sevens = {name: "7" if text.isdigit() else text for name, text in ENTRIES[key].example.items()}
+    rights = [right for operator, _left, right, _value in steps(statement_with(key, sevens))
+              if operator in operators]
+    assert rights == [2] * len(operators)
+
+
+def test_the_handshake_counts_of_the_lesson_are_not_drawn(made, families):
+    """`taught` is the vertex row of the lesson's table of complete graphs."""
+    key = ("unit-12", "e-010")
+    entry = ENTRIES[key]
+    lesson = nbformat.read(UNITS["unit-12"] / "lesson.ipynb", as_version=4)
+    rows = [line for cell in lesson.cells for line in cell.source.split("\n")
+            if line.startswith("| Vertices |")]
+    assert len(rows) == 1
+    taught = [int(count) for count in re.findall(r"\d+", rows[0])]
+    assert taught == [3, 4, 5, 6, 7, 8, 10]
+    assert "not_taught" in entry.invariants and entry.params["taught"] == taught
+    check = families[entry.generator].INVARIANTS["not_taught"]
+    assert not check({"vertices": "8"}, entry.params) and check({"vertices": "9"}, entry.params)
+    drawn = {int(variant.values["vertices"]) for variant in made[key].variants}
+    assert not drawn & set(taught)
+
+
+@pytest.mark.parametrize(("name", "items"), [
+    ("no_negative", [("unit-04", item) for item in ("e-006", "e-008", "e-012", "e-014", "e-018")]),
+    ("distinct_pushed", [("unit-09", "e-020")]),
+])
+def test_the_rules_the_content_gate_asked_for(name, items):
+    assert [key for key in items if name not in ENTRIES[key].invariants] == []
+
+
 # --- the spread of the answers ------------------------------------------------------------------------
+
+# Items accepted with two answers only (plan sav-002 Part 2): the counting is the exercise, and it is
+# practice only.
+TWO_ANSWERS = {
+    ("unit-12", "e-004"): "seven edges on five vertices, three of them fixed, make 12 or 14 cycles",
+    ("unit-12", "e-006"): "`C` is the only busiest corner of eight edges with degree 4 or 5 alone",
+    ("unit-12", "e-008"): "the answer is YES or NO",
+    ("unit-12", "e-018"): "the answer is YES or NO",
+    ("unit-12", "e-022"): "seven edges on five vertices, three of them fixed, make 6 or 7 cycles",
+}
+
+
+@by_item()
+def test_no_answer_is_a_safe_guess(made, key):
+    """Over all of an item's versions, the authored one included."""
+    answers = Counter([second.solve(STATEMENTS[key]),
+                       *(variant.answer for variant in made[key].variants)])
+    most, versions = max(answers.values()), answers.total()
+    if key in TWO_ANSWERS:
+        assert len(answers) == 2 and 3 * most <= 2 * versions, answers
+    else:
+        assert len(answers) >= 3 and 10 * most <= 6 * versions, answers
+
 
 WEIGHTED = {key: entry for key, entry in ENTRIES.items() if "weights" in entry.params}
 
@@ -559,11 +631,11 @@ def test_every_weighted_answer_is_shipped(made, key):
     ("e-004", {"12", "14"}), ("e-006", {"4", "5"}), ("e-008", {"YES", "NO"}),
     ("e-014", {"10", "12", "14", "16"}), ("e-018", {"YES", "NO"}), ("e-022", {"6", "7"}),
     ("e-024", {"0", "1", "2"}), ("e-026", {"0", "1", "2", "3", "4"}),
-    ("u12t01", {"0", "2", "4", "6"}),
+    ("e-042", {"8", "9", "11", "12"}), ("u12t01", {"0", "2", "4", "6"}),
 ])
 def test_the_reachable_answers_by_exhaustive_search(item, reachable):
     """Every graph that keeps the item's rules. Two items leave a rare answer out of their weights,
-    and e-030 has too many graphs to try."""
+    and e-020 and e-030 have too many graphs to try."""
     key = ("unit-12", item)
     entry = ENTRIES[key]
     names = [slot.name for slot in SLOTS[key]]
@@ -583,6 +655,22 @@ def test_the_reachable_answers_by_exhaustive_search(item, reachable):
     assert set(graphs) == reachable
     unused = {answer: graphs[answer] for answer in reachable - set(entry.params["weights"])}
     assert unused == {"e-014": {"10": 2}, "e-026": {"4": 6}}.get(item, {})
+    assert set(entry.params["weights"]) <= reachable
+
+
+def test_the_weights_of_one_way_loops():
+    """Unit 12 e-020: every weighted answer ships, by the test above."""
+    assert set(ENTRIES["unit-12", "e-020"].params["weights"]) == {"2", "3", "4", "5"}
+
+
+def test_the_weights_of_around_the_loop_are_reachable():
+    """Unit 12 e-044 has many possible answers, and its weights name some of them."""
+    key = ("unit-12", "e-044")
+    entry = ENTRIES[key]
+    pairs = [a + b for a, b in permutations(entry.params["vertices"], 2)]
+    names = [slot.name for slot in SLOTS[key]]
+    reachable = {second.solve(statement_with(key, dict(zip(names, chosen, strict=True))))
+                 for chosen in combinations(pairs, len(names))}
     assert set(entry.params["weights"]) <= reachable
 
 
@@ -610,14 +698,17 @@ def test_word_lists_are_long_and_share_no_word():
 
 
 def test_no_drawn_word_is_in_the_unit_already():
-    """Neither in an authored statement nor in the lesson, where a tree's or a heap's word is in
-    capitals; but for a list's own authored word. The lesson's prose has "shelves", "possible" and
+    """Neither in an authored statement nor in the lesson nor in a text file of `assets/`, where a
+    tree's or a heap's word is in capitals; but for a list's own authored word. The lesson's prose has "shelves", "possible" and
     "parallel" in their everyday sense, which gives no tree away."""
     shown = set()
     for name in ("lesson.ipynb", "exercises.ipynb"):
         for cell in nbformat.read(UNITS["unit-09"] / name, as_version=4).cells:
-            shown |= set(re.findall(r"[A-Z]+", cell.source))
-    assert {"SHELF", "ALGORITHM", "CASTLES"} <= shown
+            shown |= set(re.findall(r"\b[A-Z]+\b", cell.source))
+    for path in (UNITS["unit-09"] / "assets").rglob("*"):
+        if path.is_file() and path.suffix in (".in", ".out", ".py", ".txt", ".md", ".yaml"):
+            shown |= set(re.findall(r"\b[A-Z]+\b", path.read_text(encoding="utf-8")))
+    assert {"SHELF", "ALGORITHM", "CASTLES", "BOOKSHELF"} <= shown
     assert {name: found for name, words in WORDS.items() if (found := set(words[1:]) & shown)} == {}
 
 

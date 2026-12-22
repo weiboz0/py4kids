@@ -10,7 +10,7 @@ import re
 from fractions import Fraction
 
 from expressions import (check_shape, draw_distinct, fill, first_valid, holds, in_range, retry, slots_of,
-                         unique, whole_number)
+                         unique, valid_fixtures, whole_number)
 
 FREE_TRIES, AIMED_TRIES = 300, 4000
 GRAPH = ("directed", "vertices", "edges")
@@ -165,7 +165,10 @@ def edge_choices(params, backward=False):
 
 
 def aim(family, draw, params, make):
-    """A valid draw; with weights, the answer is picked first and the draw must have it."""
+    """A valid draw; with weights, the answer is picked first and the draw must have it.
+
+    When no draw has the picked answer, every slot is empty, which no graph can be read from.
+    """
     if "weights" not in params:
         return retry(make, lambda values: holds(family, values, params), FREE_TRIES)
     weights = sorted((str(answer), weight) for answer, weight in params["weights"].items())
@@ -174,8 +177,11 @@ def aim(family, draw, params, make):
         if left < weight:
             break
         left -= weight
-    return retry(make, lambda values: family.answer(values, params) == target
-                 and holds(family, values, params), AIMED_TRIES)
+
+    def on_target(values):
+        return family.answer(values, params) == target and holds(family, values, params)
+    values = retry(make, on_target, AIMED_TRIES)
+    return values if on_target(values) else {name: "" for name in values}
 
 
 def check_weights(family, params, choices):
@@ -210,9 +216,21 @@ INTRO = re.compile(r"An? \*{0,2}(undirected|directed)( weighted)?\*{0,2} graph h
                    r"`\{([A-Z, ]+)\}` and edges `\{([A-Z0-9, ]+)\}`\.")
 
 
-def check_graph(example, params, statement_md):
+def check_edges(params, loops):
+    """Problems with the edges themselves: a loop where none may be, or too many slots."""
+    size, problems = len(params["vertices"]), []
+    fixed = fixed_edges(params) + params.get("added", [])
+    if not loops and any(edge[0] == edge[1] for edge in fixed):
+        problems.append("a fixed edge is a loop, which only walks may use")
+    room = size * (size - 1) // (1 if params["directed"] else 2)
+    if len(slots_of(params["edges"])) > room - sum(edge[0] != edge[1] for edge in fixed):
+        problems.append("there are more slots than edges to fill them")
+    return problems
+
+
+def check_graph(example, params, statement_md, loops=False):
     """Problems between the params' graph and the graph in the statement."""
-    problems = []
+    problems = check_edges(params, loops)
     found = INTRO.findall(statement_md)
     if len(found) != 1:
         return ["the statement does not describe exactly one graph"]
@@ -245,7 +263,8 @@ def check_edge_family(family, example, params, statement_md, required, optional,
         if key in params and params[key] not in params["vertices"]:
             problems.append(f"{key} is not a vertex")
     problems += check_wording(statement_md, wording())
-    return problems or check_weights(family, params, edge_choices(params))
+    choices = getattr(family, "choices", edge_choices)
+    return problems or check_weights(family, params, choices(params))
 
 
 EDGE_RULES = {"well_formed": well_formed, "distinct_edges": distinct}
@@ -416,6 +435,13 @@ def edge_count(values, params):
     return low <= len(shown_edges(values, params)) <= high
 
 
+def drawn_ones(params):
+    """How few and how many of the matrix's slots may be 1, the fixed 1s being counted too."""
+    fixed = sum(cell == "1" for row in params["cells"] for cell in row)
+    low, high = params["edge_count"]
+    return max(low - fixed, 0), min(high - fixed, len(slots_of(params["cells"])))
+
+
 def added_not_drawn(values, params):
     """The edges added later are not in the graph yet."""
     return not any(edge in params["added"] for edge in shown_edges(values, params))
@@ -432,7 +458,7 @@ class walks:
         if "cells" not in params:
             return aim(walks, draw, params, lambda: draw_edges(draw, params))
         names = slots_of(params["cells"])
-        low, high = params["edge_count"]
+        low, high = drawn_ones(params)
 
         def make():
             ones = draw_distinct(draw, names, low + draw.below(high - low + 1))
@@ -460,7 +486,7 @@ class walks:
             yield from edge_choices(params, backward)
             return
         names = slots_of(params["cells"])
-        low, high = params["edge_count"]
+        low, high = drawn_ones(params)
         sizes = range(high, low - 1, -1) if backward else range(low, high + 1)
         for size in sizes:
             for ones in itertools.combinations(names[::-1] if backward else names, size):
@@ -477,10 +503,11 @@ class walks:
         if source == "cells":
             problems = walks.check_matrix(example, params, statement_md)
         else:
-            problems = check_graph(example, params, statement_md)
+            problems = check_graph(example, params, statement_md, loops=True)
             if "edge_count" in params:
                 problems.append("edge_count belongs to a matrix")
-        if params["start"] not in params["vertices"] or params.get("end", "A") not in params["vertices"]:
+        ends = [params[key] for key in ("start", "end") if key in params]
+        if any(end not in params["vertices"] for end in ends):
             problems.append("start or end is not a vertex")
         if "added" in params and len(params["added"]) != 2:
             problems.append("the question adds two edges")
@@ -499,6 +526,8 @@ class walks:
             return ["the matrix is not square"]
         if any(row[at] != "0" for at, row in enumerate(params["cells"])):
             return ["the diagonal must be a fixed 0"]
+        if any(not slots_of(cell) and cell not in ("0", "1") for row in params["cells"] for cell in row):
+            return ["a fixed cell must be 0 or 1"]
         rows = [f"| M | {' | '.join(names)} |", "|" + "---|" * (len(names) + 1)]
         rows += [f"| **{name}** | {' | '.join(fill(cell, example) for cell in row)} |"
                  for name, row in zip(names, params["cells"])]
@@ -506,6 +535,8 @@ class walks:
         problems = [] if rows == shown else ["the matrix does not match the statement"]
         if "edge_count" not in params:
             problems.append("a matrix needs edge_count")
+        elif drawn_ones(params)[0] > drawn_ones(params)[1]:
+            problems.append("no choice of cells has a number of edges inside edge_count")
         if params["directed"] is not True or "A **directed** graph has this adjacency matrix" \
                 not in statement_md:
             problems.append("directed or undirected does not match the statement")
@@ -603,15 +634,28 @@ class traversable:
 
     INVARIANTS = {**EDGE_RULES, "two_triangles": two_triangles}
 
+    def triangle_pair(params, first, second):
+        """The slot values for the edges of two triangles."""
+        return place(params, [a + b for three in (first, second)
+                              for a, b in itertools.combinations(sorted(three), 2)])
+
+    def choices(params):
+        """Every graph the sampler can draw."""
+        if "two_triangles" not in params["rules"]:
+            yield from edge_choices(params)
+            return
+        triangles = itertools.combinations(params["vertices"], 3)
+        for first, second in itertools.combinations(triangles, 2):
+            yield traversable.triangle_pair(params, first, second)
+
     def sample(draw, params):
         """Edges for the slots; two triangles with at most one common vertex when the title says so."""
         def make():
             if "two_triangles" not in params["rules"]:
                 return draw_edges(draw, params)
-            first = sorted(draw_distinct(draw, params["vertices"], 3))
-            second = sorted(draw_distinct(draw, params["vertices"], 3))
-            edges = [a + b for three in (first, second) for a, b in itertools.combinations(three, 2)]
-            return place(params, edges)
+            first = draw_distinct(draw, params["vertices"], 3)
+            second = draw_distinct(draw, params["vertices"], 3)
+            return traversable.triangle_pair(params, first, second)
         return aim(traversable, draw, params, make)
 
     def answer(values, params):
@@ -625,6 +669,10 @@ class traversable:
 
     def check_params(example, params, statement_md):
         """Problems between the params and the statement."""
+        if "two_triangles" in params.get("rules", []) and (
+                len(slots_of(params.get("edges", []))) != 6 or fixed_edges(params)
+                or len(params.get("vertices", [])) < 5):
+            return ["two_triangles needs six edge slots, no fixed edge and at least five vertices"]
         return check_edge_family(
             traversable, example, params, statement_md, (), ("weights",),
             lambda: ["(an undirected graph)"] if params["directed"] else
@@ -809,7 +857,7 @@ class spanning:
     def check_params(example, params, statement_md):
         """Problems between the params and the statement."""
         return check_edge_family(
-            spanning, example, params, statement_md, (), (),
+            spanning, example, params, statement_md, (), ("weights",),
             lambda: ["(an undirected graph)"] if params["directed"] else
             ["How many different spanning trees does it have?",
              "Two spanning trees are different when they do not use exactly the same edges."])
@@ -896,6 +944,8 @@ class acyclic:
             problems.append("the options do not match the statement")
         if any(len(slots_of(edges)) != len(edges) for edges in params["options"].values()):
             problems.append("every edge of an option must be a slot")
+        if any(len(edges) > len(acyclic.pool(params)) for edges in params["options"].values()):
+            problems.append("an option has more slots than there are edges")
         used = sorted(dict.fromkeys("".join(example.values())))
         if params["directed"] is not True or used != params["vertices"]:
             problems.append("the options must be directed graphs on the vertices they use")
@@ -908,14 +958,15 @@ class acyclic:
         names = params["vertices"]
         forward = [a + b for a, b in itertools.combinations(names, 2)]
         there_and_back = [names[0] + names[1], names[1] + names[0]]
+        others = [edge for edge in acyclic.pool(params) if edge not in there_and_back]
         every, two = {}, {}
         for at, edges in enumerate(params["options"].values()):
-            safe = list(itertools.islice(itertools.combinations(forward, len(edges)), at, at + 1))[0]
-            others = [edge for edge in acyclic.pool(params) if edge not in there_and_back]
-            looped = there_and_back + others[at:at + len(edges) - 2]
+            safe = next(itertools.islice(itertools.combinations(forward, len(edges)), at, None), ())
+            looped = there_and_back + others[at:at + max(len(edges) - 2, 0)]
             every.update(zip(slots_of(edges), safe))
             two.update(zip(slots_of(edges), safe if at < 2 else sorted(looped)))
-        return [every, two]
+        slots = slots_of(list(params["options"].values()))
+        return valid_fixtures(acyclic, params, slots, [every, two])
 
 
 def forest_sizes(values):
@@ -935,12 +986,35 @@ def half_as_many_edges(values, params):
     return vertices is not None and edges is not None and 2 * edges >= vertices
 
 
+def not_taught(values, params):
+    """The number of vertices is not one the lesson has worked out."""
+    return whole_number(values["vertices"]) not in params.get("taught", [])
+
+
+def check_taught(params):
+    """Problems with `taught`: its form, its question, its rule, or a range it leaves empty."""
+    if "taught" not in params:
+        return ["the rule not_taught needs taught"] if "not_taught" in params["rules"] else []
+    taught, problems = params["taught"], []
+    if not isinstance(taught, list) or not taught or any(type(n) is not int or n < 1 for n in taught):
+        return ["taught must be a list of positive whole numbers"]
+    if params["ask"] != "complete_edges":
+        problems.append("taught belongs to the complete graph")
+    if "not_taught" not in params["rules"]:
+        problems.append("taught needs the rule not_taught")
+    low, high = params["ranges"]["vertices"]
+    if all(number in taught for number in range(low, high + 1)):
+        problems.append("every number of vertices is taught")
+    return problems
+
+
 class formula:
     """The edges of a complete graph, or the trees of a forest."""
 
     INVARIANTS = {
         "in_range": in_range,
         "fewer_edges": fewer_edges,
+        "not_taught": not_taught,
         "half_as_many_edges": half_as_many_edges,
         "two_trees": lambda values, params:
             fewer_edges(values, params) and forest_sizes(values)[0] - forest_sizes(values)[1] >= 2,
@@ -968,9 +1042,12 @@ class formula:
         slots = {"complete_edges": ["vertices"], "forest_trees": ["vertices", "edges"]}
         if params.get("ask") not in slots:
             return ["ask must be complete_edges or forest_trees"]
-        problems = check_shape(formula, example, params, slots[params["ask"]], ("ask", "ranges"))
+        problems = check_shape(formula, example, params, slots[params["ask"]], ("ask", "ranges"),
+                               ("taught",))
         if problems or sorted(params["ranges"]) != sorted(example):
             return problems or ["each slot needs a range"]
+        if problems := check_taught(params):
+            return problems
         if params["ask"] == "complete_edges":
             expected = (f"A complete graph has {example['vertices']} vertices.\n"
                         "How many edges does it have?")

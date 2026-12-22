@@ -148,7 +148,11 @@ class Statement:
             elif token.type not in BLOCKS:
                 _refuse(token.type.removesuffix("_open"))
             elif token.type == "table_open":
-                columns = len(self._cells(token.map[0]))
+                header = self._cells(token.map[0])
+                columns = len(header)
+                if not self.pieces and not header[0][0].strip():
+                    # Nothing stands before the cell's separator, so the site shows one space less.
+                    _refuse("a table with an empty first header cell at the statement's start")
             elif token.type == "tr_open":
                 cells, column = self._cells(token.map[0]), 0
                 if len(cells) != columns:

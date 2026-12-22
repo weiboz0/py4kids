@@ -7,7 +7,7 @@ root first.
 import re
 
 from expressions import (check_shape, draw_distinct, fill, first_valid, holds, in_range, retry,
-                         scan_numbers, slots_of, unique, whole_number)
+                         scan_numbers, slots_of, unique, valid_fixtures, whole_number)
 
 ORDINALS = {1: "first", 2: "second", 3: "third", 4: "fourth"}
 
@@ -19,6 +19,31 @@ def entry_values(entry):
     if isinstance(entry, str):
         return {"word": entry}
     return {"word": entry[0], "letter": entry[1]}
+
+
+def well_shaped(entry, pairs):
+    """True for a word in capitals or, when pairs are due, for [word, one capital letter]."""
+    parts = entry if isinstance(entry, (list, tuple)) else [entry]
+    return (isinstance(entry, str) != pairs and len(parts) == 1 + pairs
+            and all(isinstance(part, str) for part in parts)
+            and re.fullmatch(r"[A-Z]{1,20}", parts[0]) is not None
+            and all(re.fullmatch(r"[A-Z]", part) for part in parts[1:]))
+
+
+def check_words(family, params, pairs):
+    """Problems with the word list: the shape of an entry, or no entry that can be used."""
+    entries = params["words"]
+    if not isinstance(entries, list) or not all(well_shaped(entry, pairs) for entry in entries):
+        shape = "a pair of a word and a letter" if pairs else "a word"
+        return [f"every entry of words must be {shape}, in capital letters"]
+    if not any(holds(family, entry_values(entry), params) for entry in entries):
+        return ["no entry of words keeps the rules and has an answer"]
+    return []
+
+
+def check_answer(family, example, params):
+    """A problem when the example has no answer."""
+    return [] if family.answer(example, params) is not None else ["the example has no answer"]
 
 
 def word_in_list(values, params):
@@ -192,8 +217,6 @@ class bst:
         problems = check_shape(bst, example, params, slots, ("words", "ask"), ("delete", "letter", "nth"))
         if problems:
             return problems
-        if any(sorted(entry_values(entry)) != sorted(slots) for entry in params["words"]):
-            problems.append("an entry of words does not match the slots")
         word = example["word"]
         openings = (
             f"Build a binary search tree by inserting the letters of `{word}`, in order.",
@@ -216,7 +239,8 @@ class bst:
         shown = [line for line in statement_md.strip().split("\n") if line]
         if shown not in [[opening, *middle, question] for opening in openings for question in questions]:
             problems.append("the statement does not ask what the params say")
-        return problems
+        return (problems or check_words(bst, params, "letter" in slots)
+                or check_answer(bst, example, params))
 
     def boundaries(params):
         """The shortest and the longest valid words."""
@@ -303,14 +327,16 @@ class heap:
         "distinct_numbers": distinct_numbers,
     }
 
+    def pool(params):
+        """The numbers a slot may hold, from 1 to 60 without the fixed ones."""
+        return [str(number) for number in range(1, 61) if str(number) not in params["items"]]
+
     def sample(draw, params):
         """A word from the list, or different numbers from 1 to 60."""
         if "words" in params:
             return draw_entry(heap, draw, params)
-        fixed = [item for item in params["items"] if not slots_of(item)]
-        pool = [str(number) for number in range(1, 61) if str(number) not in fixed]
         names = slots_of(params["items"])
-        return dict(zip(names, draw_distinct(draw, pool, len(names))))
+        return dict(zip(names, draw_distinct(draw, heap.pool(params), len(names))))
 
     def answer(values, params):
         """The bottom row run together, or the position of the item asked about."""
@@ -354,16 +380,19 @@ class heap:
         shown = [line for line in statement_md.strip().split("\n") if line]
         if shown not in [[opening, *middle, *asked] for opening in openings]:
             problems.append("the statement does not ask what the params say")
-        return problems
+        if words:
+            problems = problems or check_words(heap, params, False)
+        elif len(slots) > len(heap.pool(params)):
+            problems.append("there are more slots than numbers from 1 to 60")
+        return problems or check_answer(heap, example, params)
 
     def boundaries(params):
         """The shortest and longest words; or numbers rising from 1, and falling from 60."""
         if "words" in params:
             return word_fixtures(heap, params)
-        names = slots_of(params["items"])
-        fixed = [item for item in params["items"] if not slots_of(item)]
-        pool = [str(number) for number in range(1, 61) if str(number) not in fixed]
-        return [dict(zip(names, pool)), dict(zip(names, pool[::-1]))]
+        names, pool = slots_of(params["items"]), heap.pool(params)
+        return valid_fixtures(heap, params, names,
+                              [dict(zip(names, pool)), dict(zip(names, pool[::-1]))])
 
 
 # ---- commands on a stack or a queue
@@ -376,6 +405,35 @@ NIL = "NIL"
 def assigned_names(params):
     """The names the commands give to popped values."""
     return [match.group(1) for line in params["commands"] if (match := POP.fullmatch(line))]
+
+
+def check_commands(params):
+    """Problems with the lines: an unknown form, or a name used before it has a value."""
+    names, known, problems = assigned_names(params), [], []
+    for line in params["commands"]:
+        if match := POP.fullmatch(line):
+            if match.group(1) in known:
+                problems.append(f"the name {match.group(1)} is assigned twice")
+            known.append(match.group(1))
+            continue
+        match = PUSH.fullmatch(line)
+        if match is None:
+            problems.append(f"{line} is not a PUSH or a POP")
+            continue
+        used = re.findall(r"[A-Z]", match.group(1))
+        # A letter alone that no command assigns is pushed as itself; any other letter is a name.
+        if len(match.group(1)) == 1 and match.group(1) not in names:
+            used = []
+        problems += [f"{name} is used before it is assigned" for name in used if name not in known]
+    if params["ask"] not in names:
+        problems.append(f"no command assigns {params['ask']}")
+    return problems
+
+
+def letter_pool(params):
+    """The letters a slot may hold: all but the names."""
+    names = assigned_names(params)
+    return [letter for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if letter not in names]
 
 
 def pushed_value(text, known, names):
@@ -449,8 +507,7 @@ class commands:
 
     def sample(draw, params):
         """Numbers from their ranges, or different letters that are not names."""
-        names = params.get("letters", [])
-        pool = [letter for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if letter not in assigned_names(params)]
+        names, pool = params.get("letters", []), letter_pool(params)
 
         def make():
             numbers = {name: str(low + draw.below(high - low + 1))
@@ -478,20 +535,21 @@ class commands:
             problems.append("each slot must be in exactly one of ranges and letters")
         if params["structure"] not in ("stack", "queue"):
             problems.append("structure must be stack or queue")
-        if len(dict.fromkeys(assigned_names(params))) != len(assigned_names(params)):
-            problems.append("a name is assigned twice")
+        if len(params.get("letters", [])) > len(letter_pool(params)):
+            problems.append("there are more letter slots than letters")
+        problems += check_commands(params)
         block = "\n".join(fill(line, example) for line in params["commands"])
         expected = (f"The following commands are carried out on an empty **{params['structure']}**.\n\n"
                     f"```text\n{block}\n```\n\nWhat is the value of `{params['ask']}`?")
         if statement_md.strip() != expected:
             problems.append("the statement does not show the commands and the question of the params")
-        return problems
+        return problems or check_answer(commands, example, params)
 
     def boundaries(params):
         """The first valid values from the low end and from the high end."""
-        names = params.get("letters", [])
-        pool = [letter for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if letter not in assigned_names(params)]
-        found = []
+        names, pool, found = params.get("letters", []), letter_pool(params), []
+        if len(names) > len(pool):
+            return []
         for downward, order in ((False, pool), (True, pool[::-1])):
             space = scan_numbers(params.get("ranges", {}), downward, dict(zip(names, order)))
             found += first_valid(space, lambda values: holds(commands, values, params))
