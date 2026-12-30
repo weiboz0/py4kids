@@ -133,4 +133,12 @@ Folded, by subject:
   3. `[WONTFIX]` Nit: the answer 4 in three of nine versions of 033f1c90 → other weights give the same or lose a target.
 - From the blind solvers' notes: `[FIXED]` versions of 5f23eb55 in which `abs` does nothing. `[WONTFIX]` the title "Odd, Even and Threes" and the column of an `if`, which are the book's; the longest calls of 8a598b28, which a table shortens.
 
+### Round 2 (dae18939) — CONSENSUS
+
+- **Blind solve 2,** every version of the two changed items (22 rows): [codex] 22 of 22, [opus] 22 of 22. [opus] had seen three of its rows with their answers in round 1.
+- [codex] gpt-6.1-terra: **APPROVE**, no findings.
+- [opus] Opus 5.6: **APPROVE**, no findings; its evaluator agrees with all 103 rows again.
+
+**Content gate closed.** No `[OPEN]` items. The remaining tests and full CI are conditions of merge.
+
 ## Post-Execution Report
