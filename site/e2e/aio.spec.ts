@@ -1,7 +1,7 @@
 /**
  * The aio books on the built site (plan aio-003 Phase F.8), against the REAL exported bundles of
- * aio-ml and aio-dl (every aio block and item read-only until aio-003b):
- * - an aio-ml lesson reads as titled parts, its code read-only (no Run) with the D4 line;
+ * aio-ml and aio-dl (their code running is aio-runs.spec.ts's):
+ * - an aio-ml lesson reads as titled parts, its code with Run where it runs;
  * - the slides step across a part boundary (each part opens with its title slide), and a reload
  *   resumes on the same slide, as does the book page's Continue link;
  * - a Set A multiple-choice item checks a typed letter (wrong, then right) and shows its answer
@@ -25,7 +25,6 @@ import { answerHash, type NormaliseOptions } from '../src/lib/normalise';
 import { lessonParts } from '../src/lib/lesson-blocks';
 import type { Block, EntryFile } from '../src/lib/types';
 
-const READ_ONLY_LINE = "This course's code runs in your own Python (Jupyter); this site can't run or check it yet.";
 const MOCKTEST_LINE = 'Data files and solutions are not provided online.';
 
 const entryOf = (book: string, entry: string): EntryFile =>
@@ -64,7 +63,7 @@ async function noRun(page: Page): Promise<void> {
   await expect(page.locator('[data-lesson-run], [data-run-item], [data-check-item]')).toHaveCount(0);
 }
 
-test('an aio-ml lesson reads as titled parts, its code read-only with its output and the D4 line', async ({ page }) => {
+test('an aio-ml lesson reads as titled parts, its code shown with Run', async ({ page }) => {
   const book = 'aio-ml';
   const unit = AIO_BOOKS[book]!.lesson;
   const parts = lessonParts(entryOf(book, unit).lesson);
@@ -74,19 +73,20 @@ test('an aio-ml lesson reads as titled parts, its code read-only with its output
   await expect(page).toHaveURL(`/${book}/${unit}/`);
   const headings = page.locator('article.lesson h2.lesson-part-title');
   await expect(headings).toHaveText(parts.map((p) => p.title!));
-  await expect(page.locator('[data-read-only]').first()).toHaveText(READ_ONLY_LINE);
+  await expect(page.locator('[data-read-only]')).toHaveCount(0);
   // The second part's first block follows its heading.
   const second = parts[1]!;
   const firstBlock = page.locator(`article.lesson [data-key="${second.blocks[0]!.key}"]`);
   await firstBlock.scrollIntoViewIfNeeded();
   await expect(firstBlock).toBeVisible();
-  // A code block is read-only: shown, highlighted, no Run.
+  // A code block is shown, highlighted, with its Run.
   const code = parts.flatMap((p) => p.blocks).find((b) => b.type === 'code')!;
   const holder = page.locator(`article.lesson [data-key="${code.key}"]`);
-  await expect(holder).toHaveClass(/block-read-only/);
+  expect(code.runnable).toBe(true);
+  await expect(holder).not.toHaveClass(/block-read-only/);
   await expect(holder.locator('pre.shiki')).toBeVisible();
-  await noRun(page);
-  expect(await page.locator('article.lesson[data-run-href]').count()).toBe(0);
+  await expect(holder.locator('[data-lesson-run]')).toBeVisible();
+  await expect(page.locator('article.lesson')).toHaveAttribute('data-runner-packages', 'matplotlib,numpy');
 });
 
 test('the slides step across a part boundary, and a reload resumes on the same slide', async ({ page }) => {
@@ -139,8 +139,8 @@ test('a Set A multiple-choice item: a wrong letter, then the right one, and its 
 
   const item = await open(page, found);
   await expect(item.locator('[data-practice-label]')).toHaveText(practiceLabel(found));
-  await expect(item.locator('[data-read-only]')).toHaveText(READ_ONLY_LINE);
-  await expect(item.locator('[data-run-item], [data-check-item]')).toHaveCount(0);
+  // Nothing here is code to run, so there is nothing to say about running it.
+  await expect(item.locator('[data-read-only], [data-run-item], [data-check-item]')).toHaveCount(0);
   const slot = item.locator('[data-answer-slot]');
   await expect(slot).toBeHidden();
   const field = item.locator('textarea[data-answer]');
@@ -159,8 +159,8 @@ test('a Set A multiple-choice item: a wrong letter, then the right one, and its 
 });
 
 test('a Set A self-check item unlocks its answer on its checklist alone (no Run)', async ({ page }) => {
-  const found = pick('aio-ml', 'Set A self-check item with an answer', (f) =>
-    f.item.kind === 'practice' && f.item.set === 'A' && f.item.check.kind === 'self-check' && f.item.answer_visibility === 'after-attempt');
+  const found = pick('aio-ml', 'Set A read-only self-check item with an answer', (f) =>
+    f.item.runnable === false && f.item.kind === 'practice' && f.item.set === 'A' && f.item.check.kind === 'self-check' && f.item.answer_visibility === 'after-attempt');
   const item = await open(page, found);
   await expect(item).toHaveAttribute('data-unlock', 'checklist');
   await expect(item.locator('[data-practice-label]')).toHaveText(practiceLabel(found));
@@ -194,7 +194,7 @@ test('a Set B item never offers an answer', async ({ page, request }) => {
 test('an aio-dl torch block shows its output with no Run button, and an output image shows where a block has one', async ({ page }) => {
   let torch: { entry: string; block: Block } | null = null;
   for (const entry of bookEntries('aio-dl')) {
-    const block = lessonParts(entry.lesson).flatMap((p) => p.blocks).find((b) => b.type === 'code' && /\btorch\b/.test(b.code ?? '') && (b.output ?? '').trim() !== '');
+    const block = lessonParts(entry.lesson).flatMap((p) => p.blocks).find((b) => b.type === 'code' && b.runnable === false && /\btorch\b/.test(b.code ?? '') && (b.output ?? '').trim() !== '');
     if (block) {
       torch = { entry: entry.entry.id, block };
       break;
@@ -205,9 +205,9 @@ test('an aio-dl torch block shows its output with no Run button, and an output i
   const holder = page.locator(`article.lesson [data-key="${torch!.block.key}"]`);
   await holder.scrollIntoViewIfNeeded();
   await expect(holder).toHaveClass(/block-read-only/);
+  await expect(holder.locator('[data-lesson-run]')).toHaveCount(0);
   const firstLine = torch!.block.output!.split('\n').find((l) => l.trim() !== '')!.trim();
   await expect(holder.locator('.io-output')).toContainText(firstLine);
-  await noRun(page);
 
   let pictured: { book: string; entry: string; block: Block } | null = null;
   for (const book of Object.keys(AIO_BOOKS)) {

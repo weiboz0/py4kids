@@ -4,21 +4,21 @@
  * origin in memory: site/test/offline-workers.test.ts.
  *
  * Releases, all served at the baked-in origins:
- * - **A**: the site under test, with one book whose manifest names packages, and the runner built
- *   with the test points of runner/src/retention.ts (a page holds a lock to hold a worker there);
+ * - **A**: the site under test, whose aio-ml names its packages, and the runner built with the test
+ *   points of runner/src/retention.ts (a page holds a lock to hold a worker there);
  * - **B**: the same site, and a runner whose packages move to another versioned folder;
  * - **deployed**: site and runner as they were before aio-005 (commit DEPLOYED), whose workers
  *   take no lock and clean up while a newer release waits. Built once into build/.
  * After a deploy the server has B's files and still A's (`over`), so that a download under A can run.
- *
- * Until the export names packages (plan aio-005 Phase D), `BOOK` stands in for aio-ml: the fixture
- * writes `packages` into its download manifest, and the code runs through the runner's client.
+ * The code runs on aio-ml's own pages (../e2e/helpers/aio.ts).
  */
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BrowserContext, Frame, Page } from '@playwright/test';
 import { DIST, RUNNER_URL, SITE } from '../e2e/helpers/env';
+import { aioCodeRuns } from '../e2e/helpers/aio';
 import { loadClient, runnerFrame, type Browserside } from '../e2e/helpers/runner';
 import { packageFiles, writeRelease, type RunnerRelease } from '../../deploy/release.mjs';
 import type { PackageName, ResultReply, RunOptions } from '../src/lib/runner-client';
@@ -27,8 +27,9 @@ import { expect, test, type Servers } from './servers';
 
 const ROOT = join(SITE, '..');
 const DEPLOYED = '2187c82d';
-const ALL: PackageName[] = ['matplotlib', 'numpy', 'pandas', 'scikit-learn', 'scipy'];
-const BOOK = 'python-concepts';
+const BOOK = 'aio-ml';
+/** The packages its code uses, from its download manifest. */
+const ALL = (JSON.parse(readFileSync(join(DIST, '_offline', readdirSync(join(DIST, '_offline')).find((f) => f.startsWith(`${BOOK}.`))!), 'utf-8')) as { packages: PackageName[] }).packages;
 const PLAIN = 'usaco-bronze';
 const STATUS = '[data-offline-book] [data-offline-status]';
 const LOCK = 'py4kids-offline';
@@ -54,14 +55,6 @@ function buildRunner(out: string, packagesDir: string): void {
   });
 }
 
-/** The site under test, with `packages` in BOOK's download manifest. */
-function siteWithPackages(out: string, packages: PackageName[] = ALL): void {
-  cpSync(DIST, out, { recursive: true });
-  const name = readdirSync(join(out, '_offline')).find((f) => f.startsWith(`${BOOK}.`))!;
-  const path = join(out, '_offline', name);
-  writeFileSync(path, JSON.stringify({ ...(JSON.parse(readFileSync(path, 'utf-8')) as object), packages }));
-}
-
 let work: string;
 let A: Pair;
 let B: Pair;
@@ -74,9 +67,23 @@ function over(name: string, previous: Pair, next: Pair): Pair {
   return out;
 }
 
-/** The release before aio-005, built from git for this suite's origins (kept in build/). */
+/** The exported bundles as that release's schema (3.3.0) has them: aio code read-only, and none of the new fields. */
+function deployedContent(out: string): void {
+  const gone = new Set(['packages', 'needs', 'cwd', 'session']);
+  for (const book of readdirSync(join(SITE, 'content'))) {
+    cpSync(join(SITE, 'content', book), join(out, book), { recursive: true });
+    const documents = [join(out, book, 'book.json'), ...readdirSync(join(out, book, 'entries')).map((f) => join(out, book, 'entries', f))];
+    for (const path of documents) {
+      const text = JSON.stringify(JSON.parse(readFileSync(path, 'utf-8')), (key, value: unknown) => (gone.has(key) ? undefined : key === 'schema_version' ? '3.3.0' : key === 'runnable' ? false : value));
+      writeFileSync(path, text);
+    }
+  }
+}
+
+/** The release before aio-005, built from git for this suite's origins and content (kept in build/). */
 function deployedRelease(): Pair {
-  const key = Buffer.from(`${process.env.PY4KIDS_SITE_ORIGIN ?? 'local'}|${RUNNER_URL}`).toString('hex').slice(0, 40);
+  const hashes = readdirSync(join(SITE, 'content')).map((b) => (JSON.parse(readFileSync(join(SITE, 'content', b, 'book.json'), 'utf-8')) as { release: { content_hash: string } }).release.content_hash);
+  const key = createHash('sha256').update([process.env.PY4KIDS_SITE_ORIGIN ?? '', RUNNER_URL, ...hashes].join('|')).digest('hex').slice(0, 16);
   const root = join(ROOT, 'build', `deployed-${DEPLOYED}`, key);
   const pair = { site: join(root, 'out-site'), runner: join(root, 'out-runner') };
   if (existsSync(join(pair.runner, 'release.json'))) return pair;
@@ -87,7 +94,7 @@ function deployedRelease(): Pair {
   const tar = spawnSync('bash', ['-c', `git -C "${ROOT}" archive ${DEPLOYED} site runner deploy | tar x -C "${making}"`], { encoding: 'utf-8' });
   expect(tar.status, tar.stderr).toBe(0);
   for (const app of ['site', 'runner']) symlinkSync(join(ROOT, app, 'node_modules'), join(making, app, 'node_modules'));
-  symlinkSync(join(SITE, 'content'), join(making, 'site', 'content'));
+  deployedContent(join(making, 'site', 'content'));
   const site = join(making, 'site');
   const out = join(making, 'out-site');
   command('deployed site', [join(SITE, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'build', '--silent', '--outDir', out], site);
@@ -107,7 +114,7 @@ test.beforeAll(() => {
   A = { site: join(work, 'a-site'), runner: join(work, 'a-runner') };
   B = { site: join(work, 'b-site'), runner: join(work, 'b-runner') };
   for (const [pair, dir] of [[A, '0.27.8'], [B, '0.27.8-b']] as const) {
-    siteWithPackages(pair.site);
+    cpSync(DIST, pair.site, { recursive: true });
     buildRunner(pair.runner, dir);
     writeRelease(pair);
   }
@@ -211,31 +218,6 @@ async function clickDownload(page: Page, book = BOOK): Promise<void> {
 }
 const available = (page: Page) => expect(page.locator(STATUS)).toHaveText('Available offline.', { timeout: 300_000 });
 
-/** A numpy block, a scikit-learn fit, a plot and a file-reading item, on the open page. */
-async function packageCodeRuns(page: Page): Promise<void> {
-  const base = { packages: ALL, budget_ms: 20_000 };
-  const block = await run(page, { ...base, session: 'part-1', code: 'import numpy as np\nnp.arange(6).reshape(2, 3).sum(axis=0)', echo: true });
-  expect(block, block.stderr).toMatchObject({ status: 'ok', stdout: 'array([3, 5, 7])\n' });
-  const fit = await run(page, {
-    ...base,
-    session: 'check-fit',
-    check: { kind: 'output', turtle: false },
-    code: 'import numpy as np\nfrom sklearn.linear_model import LinearRegression\nX = np.arange(8).reshape(-1, 1)\nprint(LinearRegression().fit(X, 3 * X[:, 0] + 1).coef_.round(3))',
-  });
-  expect(fit, fit.stderr).toMatchObject({ status: 'ok', stdout: '[3.]\n' });
-  const plot = await run(page, { ...base, session: 'part-1', code: 'import matplotlib.pyplot as plt\nplt.plot([1, 3, 2])\nplt.show()' });
-  expect(plot.images, plot.stderr).toHaveLength(1);
-  const item = await run(page, {
-    ...base,
-    session: 'check-file',
-    check: { kind: 'output', turtle: false },
-    files: [{ path: 'units/u1/practice/data/beans.csv', data: 'mass\n1\n2.5\n', encoding: 'utf-8' }],
-    cwd: 'units/u1/practice',
-    code: 'import pandas as pd\nprint(pd.read_csv("data/beans.csv").mass.sum())',
-  });
-  expect(item, item.stderr).toMatchObject({ status: 'ok', stdout: '3.5\n' });
-}
-
 /** Close every tab (the browser then activates a waiting worker by itself) and open a new one, offline. */
 async function reopenOffline(context: BrowserContext, servers: Servers, path: string): Promise<Page> {
   await servers.stop();
@@ -281,8 +263,7 @@ test('a book with packages: the size counts them, and offline a numpy block, a f
   const log = new NetLog(context);
   await page.goto(`/${BOOK}/`);
   await available(page);
-  await embed(page);
-  await packageCodeRuns(page);
+  await aioCodeRuns(page);
   await log.settle();
   assertOfflineContract(log);
 });
@@ -344,7 +325,7 @@ for (const how of ['the update is accepted', 'every tab is closed and the site r
     await expect(open.locator('[data-offline-book]')).toBeVisible();
     frame = await embed(open);
     expect(await workerUrl(frame, 'active')).toContain(idB);
-    await packageCodeRuns(open);
+    await aioCodeRuns(open);
   });
 }
 
@@ -481,6 +462,5 @@ test('from the deployed release: its lock-free cleanup spares this one, which th
   expect(await lacking(runnerFrame(open), A)).toEqual([]);
   await expect.poll(async () => [...(await cacheNames(open)), ...(await cacheNames(runnerFrame(open)))].filter((n) => /^(shell|pyodide)-/.test(n)), { timeout: 40_000 }).toEqual([]);
   open = await reopenOffline(context, servers, `/${BOOK}/`);
-  await embed(open);
-  await packageCodeRuns(open);
+  await aioCodeRuns(open);
 });
