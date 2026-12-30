@@ -382,7 +382,7 @@ describe.skipIf(!built)('the variants in site/dist', () => {
     it.each([
       ['a command\'s line break turned into a space', '<span class="line">', /<\/span>\n<span class="line">/, '</span> <span class="line">'],
       ['two table rows run together', '<table>', /<\/tr>\n<tr>\n/, ''],
-      ['a table cell dropped', '<table>', /<td>[01]<\/td>\n/, ''],
+      ['a table cell dropped', '<table>', /<td>[^<]+<\/td>\n/, ''],
     ])('%s', (_what, holds, from, to) => {
       const d = copy();
       const page = d.pages.find((p) => d.files.get(p.href)!.includes(JSON.stringify(holds).slice(1, -1)))!;
