@@ -144,11 +144,12 @@ export async function precache(
   if (!active) return { ok: false, bytes: 0 };
   return new Promise((resolve) => {
     const channel = new MessageChannel();
-    channel.port1.onmessage = (event: MessageEvent<{ type: string; ok?: boolean; bytes?: number; total?: number }>) => {
+    channel.port1.onmessage = (event: MessageEvent<{ type: string; ok?: boolean; bytes?: number; total?: number; error?: string }>) => {
       const data = event.data;
       if (data.type === 'progress') onProgress(data.bytes ?? 0, data.total ?? 0);
       else if (data.type === 'done') {
         channel.port1.close();
+        if (data.ok !== true) console.warn('runner: the download was not confirmed:', data.error);
         resolve({ ok: data.ok === true, bytes: data.bytes ?? 0 });
       }
     };
