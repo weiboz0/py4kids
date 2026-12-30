@@ -127,3 +127,25 @@ The existing browser tests cover the page: `runner.spec.ts` (a hang is stopped b
 ## Content Review
 
 ## Post-Execution Report
+
+Branch `feature/runner-stop-signal`, from `2187c82d`.
+
+### What shipped
+
+- `runner/src/interrupt.ts` (new) and its wiring in `runner/src/worker.ts`, as planned.
+- `runner/test/interrupt.test.ts` (6 tests) and `runner/test/worker.test.ts` (4 tests). Each control was seen to fail: the plain array (3 tests, and the worker's race test before the wiring), `Atomics.exchange` looked up at each poll (1), no `reset()` (1).
+
+### Verification
+
+- Runner tests: 43 passed. `tsc` and the runner build pass.
+- **Browser stress** (Playwright Chromium, four pages, endless loops with 100–109 ms budgets): this build lost **0 of 2,206** stops; main's build, in the same harness, lost 15 of 2,058 (0.7%).
+- **Speed** (the plan's loop, Chromium, alternating builds, while a full CI run was using the machine):
+  - First sample, two rounds of ten runs each: this build was 7.5% and 11.5% slower by round medians (587 to 631 ms, 534 to 596 ms). The second round is over the 10% limit.
+  - Because the rounds disagreed, a second sample took six alternating rounds of five runs each: medians 549 and 558 ms, **1.6% slower**; single rounds ran from 5% faster to 13% slower. The fastest runs were 495 and 531 ms (7% slower).
+  - Read together: a few percent on the worst-case loop, less than the machine's noise, and within the limit over all rounds but not in every one.
+- `scripts/ci-local.sh --all-books`: _pending_.
+
+### Follow-ups
+
+- A Stop pressed while a worker is still booting can be missed ([codex], plan round 2): it was there before this plan, and the time limit still ends the run.
+- If Pyodide makes its own poll atomic, drop this buffer.
