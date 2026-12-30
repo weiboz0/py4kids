@@ -129,10 +129,10 @@ The existing browser tests cover the page: `runner.spec.ts` (a hang is stopped b
 ### Round 1 (303cb8e3)
 
 - [codex] gpt-6.1-terra: **REJECT** (2 Must Fix; no finding on the code or the tests).
-  1. `[OPEN]` Must: the speed limit is not shown to be met → a quiet-machine run in the planned shape.
+  1. `[FIXED]` Must: the speed limit is not shown to be met → a quiet-machine run in the planned shape: 2.7%.
   2. `[OPEN]` Must: the all-books CI run is pending → required before merge.
 - [opus] Opus 5.6: **APPROVE WITH NITS** (1 Should Fix, 3 Nits). Eight mutations of the fix were each caught by the tests.
-  1. `[OPEN]` Should: say that the stop rule was reached (`[FIXED]`, in the report), and settle it with a quiet run.
+  1. `[FIXED]` Should: say that the stop rule was reached, and settle it with a quiet run.
   2. `[FIXED]` Nit: "less than the machine's noise" → removed.
   3. `[WONTFIX]` Nit: the raw output of the browser stress run was not saved; the counts are in this report only.
   4. `[OPEN]` Nit: the CI line, as above.
@@ -155,7 +155,8 @@ Branch `feature/runner-stop-signal`, from `2187c82d`.
   - Because the rounds disagreed, a second sample took six alternating rounds of five runs each: medians 549 and 558 ms, **1.6% slower**; single rounds ran from 5% faster to 13% slower. The fastest runs were 495 and 531 ms (7% slower).
   - **Deviation:** the 11.5% round reached the plan's own stop rule, and the work went on without the rethink the rule asks for. The second sample also had another shape (five runs a round). Neither sample settles the limit, because a CI run was using the machine: main's build alone ranged from 501 to 587 ms between rounds.
   - [opus] measured 3–4% in Node, with paired runs of the two buffers.
-  - Deciding run, on a quiet machine, in the planned shape (ten runs a round, alternating): _pending_. It is recorded whatever it says; above 10% overall, the plan stops for the rethink.
+  - **Deciding run** (2026-12-30, no CI running; the planned shape, ten runs a round, alternating, four rounds each; the machine 6–10% busy before each round): round medians 650, 590, 540 and 557 ms for main's build, 590, 569, 575 and 616 ms for this one. **2.7% slower over all runs**, within the 10% limit. Single rounds: −9.3, −3.6, +6.3 and +10.6%.
+  - A first attempt at that run, minutes earlier, is not counted. A desktop browser started during it: the load went from 0.8 to 8.4, and both builds took twice as long in places (+24.6% overall, single rounds from −18.5 to +129.6%).
 - `scripts/ci-local.sh --all-books`: _pending_.
 
 ### Follow-ups
