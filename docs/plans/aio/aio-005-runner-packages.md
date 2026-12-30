@@ -1,6 +1,6 @@
 # Plan aio-005 — The runner: scientific packages, plots and data files; runnable aio code
 
-**Status:** draft v6, for the plan gate. v2 folded round 1 (both REJECT); v3 folds round 2 ([opus] APPROVE WITH NITS, [codex] REJECT on one MUST).
+**Status:** plan gate CLOSED on v6 (2026-12-30; [codex] APPROVE, [opus] APPROVE WITH NITS). v2 folded round 1 (both REJECT); v3 folds round 2 ([opus] APPROVE WITH NITS, [codex] REJECT on one MUST).
 **Spec:** design 019 v6 D1, D2, D11, and §3 row aio-005 (it replaces design 014's aio-003b).
 **Repository:** py4kids (runner, site, export); the shared `tools/aio/` part is mirrored to py4aio.
 **Autopilot** per AGENTS.md. **Depends on:** aio-004 (the shipping inventory). Rebase on runner-001 (stop signal), which edits `runner/src/worker.ts`.
@@ -153,6 +153,9 @@ The Python books download nothing new and behave as before.
 
 ### Round 5 (e731055a, v5)
 **[codex] gpt-6.3-astra: REJECT.** New-to-new race closed. MUST `[FIXED]`: the deployed worker's lock-free cleanup on the first upgrade. → new cache prefixes it cannot parse; regression test.
+
+### Round 6 (31fa996b, v6): CONSENSUS
+**[codex] gpt-6.3-astra: APPROVE.**
 
 ## Content Review
 
