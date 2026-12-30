@@ -160,3 +160,15 @@ The Python books download nothing new and behave as before.
 ## Content Review
 
 ## Post-Execution Report
+
+**Phases A and B: deviations** (confirmed by the coordinator, 2026-12-30):
+1. The worker checks each package file's SHA-256 itself, over the bytes it streams, instead of leaving it to `fetch`: a browser hands over a response with an `integrity` value only once it is complete, which rules out byte progress.
+   `checkIntegrity: true` stays set, and a browser test proves that one changed byte is refused.
+2. A single `case` check with packages takes a fresh worker (design 019 D11, `isolate: true`).
+3. Stop answers at once during a boot only for a request with packages.
+4. "This exercise does not provide …" appears only when the request carries `packages`, even an empty list.
+5. Case checks return no images; images are cropped to their content; the note about plots not shown goes to stderr.
+6. When the union of a page's sets cannot load, the runner tries once more with the request's own set.
+7. The resets also cover `builtins`, `math`, `random`, the recursion limit and scikit-learn's configuration.
+8. A failed boot is answered with `boot-failed` to every version-4 request, the Python books' included.
+9. The first six commits carry a second trailer line, dropped since.
