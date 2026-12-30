@@ -55,7 +55,7 @@ A student on a short answer in ACSL Unit 07 can press "Try other values", get th
    | 21b29780 "Powers and Negatives" | 1–9; 2–3, 2–4; 6–24; 1–9, 1–9; 2–5 | every step is whole and within ±300; one step is negative; the answer is not 0 | 130 |
    | f4178cbb "Equal or Not?" | 1–9, 1–9; 2–12, −9 to −1 | the two sides differ by at most 2; target answer first, `true` and `NIL` evenly | 210 |
    | 6f6abb00 "Is It Positive?" | 1–9, 1–9; ±1–9, 2–9 | the difference is not 0; target answer first | 600 |
-   | e3da1150 "Is It Negative?" | 2–9; 2–90 | the difference is at most 5 in size; target answer first | 50 |
+   | e3da1150 "Is It Negative?" | 2–9; 2–90 | the difference is at most 5 in size; target answer first, `true` three times as often, since the authored answer is `NIL` | 50 |
    | 3ae21c2c "One Left Over" | the two words of the list, from a list of 12 short words; the letter, any but `N`, `O` and `T` | the words differ; `key` is the answer, which the letter alone decides | 22 |
    | cdfbb60d | five numbers 1–9 | the five differ | 690 |
    | d92ef6da "Stored, Then Worked Out" | 10–40; 2–9, 2–9 | `B` is 1 to 12 | 140 |
@@ -104,7 +104,10 @@ As in sav-004 and sav-005: A mechanism and B generator at the same time; C conte
 - Phase A (Part 1 and its tests): an Opus 5.6 subagent, 2026-12-30, in this branch's worktree.
 - Phase B, the packet: written by the active session, 2026-12-30, outside the repository, as in sav-005, without weights.
 - Phase B, the generator: the Opus 5.6 subagent that wrote the interpreters of sav-004 and sav-005, given only that folder. It has seen no answer of Unit 07.
-- Phase C, the second method: the active session, before the generator arrived.
+- Phase C, the second method: the active session, before the generator arrived. It gives the authored answer for all 18 items, the exempt ones included.
+- The packet scan before the dispatch: the hits were `true` and `NIL`, always named together, and one two-digit number that stands for a range.
+- Phase C, the comparison (2026-12-30): on the first build every answer of the interpreter equalled the authored one, for all 15 items. One item failed the build only because fewer than half its versions had another answer; its weights are now 3 to 1 for `true`, and even for the other two. The second method agrees on all 166 rows and boundary fixtures.
+- Phases C and D, the remaining tests: the Opus 5.6 subagent that wrote the earlier ones, 2026-12-30.
 
 ## Plan Review
 
