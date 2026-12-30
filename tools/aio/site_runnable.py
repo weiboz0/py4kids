@@ -74,6 +74,13 @@ class _Prefixes(Tree):
                                         (self.root / relative).parent)
         return self.facts(name)
 
+    def _relative(self, base: Path, item: str) -> str:
+        """A lesson that looks upwards for the book's root (`next(p for p in [here, *here.parents] …)`)
+        and joins `units/…` to it reads that file, not one below its own folder."""
+        found = super()._relative(base, item)
+        tail = f"units/{found.rsplit('units/', 1)[-1]}"
+        return tail if found not in self.tracked and found.count("units/") > 1 and tail in self.tracked else found
+
     def _own_facts(self, relative: str) -> tuple[Facts, set[str]]:
         if relative not in self._sources or relative in self._own:
             return super()._own_facts(relative)

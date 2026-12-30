@@ -136,6 +136,16 @@ def test_a_block_that_reads_a_shipped_file_runs_and_mounts_the_units_inventory(r
     assert not any("local.csv" in name for name in made.files)
 
 
+def test_a_block_that_looks_for_the_books_root_finds_the_shipped_file(repo):
+    find = ("from pathlib import Path\nhere = Path.cwd().resolve()\n"
+            "root = next(p for p in [here, *here.parents] if (p / 'syllabus.md').is_file())\n"
+            "print(open(root / 'units' / '01-F1-alpha' / 'data' / '{name}').read())")
+    lesson(repo, find.replace("{name}", "rows.csv"), find.replace("{name}", "local.csv"))
+    verify(repo)
+    _made, entry = unit_entry(repo)
+    assert [b["runnable"] for b in part_blocks(entry)] == [True, False]
+
+
 def test_the_review_and_mock_tests_stay_read_only(repo):
     write_notebook(repo / BOOK / UNIT / "review.ipynb", "rv", [
         ("markdown", "# F1-alpha — Unit Review\n\nText"), ("code", "print(1)")])
