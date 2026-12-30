@@ -147,4 +147,12 @@ Folded, by subject:
   3. `[WONTFIX]` Nit: the grammar alone would let a word slot hold a number → each slot's `pattern` prevents it.
 - From the blind solvers' notes: `[FIXED]` versions in which the mistake that the question is about goes unnoticed, in f4178cbb, 6f6abb00, 21b29780, u07t01, a62d6ba9 and 1c562367. `[WONTFIX]` "Rotate Twice" does not show the direction of the rotation, because the book's list has four items.
 
+### Round 2 (96db2beb) — CONSENSUS
+
+- **Blind solve 2,** every version of the seven changed items (77 rows): [codex] 77 of 77, [opus] 77 of 77. [opus] had seen about half of its rows with their answers in round 1.
+- [codex] gpt-6.1-terra: **APPROVE**, no findings.
+- [opus] Opus 5.6: **APPROVE**, no findings; its evaluator agrees with all 155 rows.
+
+**Content gate closed.** No `[OPEN]` items. The remaining tests and full CI are conditions of merge.
+
 ## Post-Execution Report
