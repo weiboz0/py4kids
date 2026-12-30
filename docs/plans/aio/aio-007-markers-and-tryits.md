@@ -1,6 +1,6 @@
-# Plan aio-007 — Teaching markers and in-class Try-its for the AI Olympiad books: the mechanism, and three pilot units
+# Plan aio-007 — Teaching markers and in-class Try-its for the AI Olympiad books: the mechanism, and four pilot units
 
-**Status:** draft v2, for the plan gate. v2 folds round 1 (both REJECT).
+**Status:** plan gate CLOSED on v2 (2026-12-30: [codex] gpt-6.3-astra APPROVE, [opus] Opus 5.6 APPROVE WITH NITS); v3 folds the nits.
 **Spec:** design 019 v6 D7, D8, D11; design 015 D4; the concept rows of plan aio-004's audit (`concept`, `notebook`, `cell`, `shares_cell_with`, `tryit`, `task`).
 **Repositories:** `tools/aio/` and the books start in py4aio and are mirrored; export and site are py4kids only.
 **Needs first:** aio-006 (cases), aio-009 (errata), and the mirrors of both.
@@ -17,7 +17,7 @@ The printed Student Edition has the same box, and the Teacher's Edition adds its
 ## Phase A — markers
 
 - The `teaches: [concept, …]` metadata goes on the cells the audit names; `--write-markers` puts it there from the table, so the two never disagree. The text of the lessons does not change.
-- `teaching_markers` becomes legal on an aio book. The check is `py4kids-tools aio … teaching-check`: every `concepts_taught` id is marked exactly once, on a cell that opens with a heading, in the notebook and cell the table names; ordered over the lesson's parts with the one shared `ordered_lesson`.
+- `teaching_markers` becomes legal on an aio book. The check is `py4kids-tools aio … teaching-check`: every `concepts_taught` id is marked exactly once, on a cell whose first non-blank line is a heading, in the notebook and cell the table names; ordered over the lesson's parts with the one shared `ordered_lesson`.
 - Export: a block's `teaches`, as in the Python books; the strip's links and the chips on part sections.
 
 ## Phase B — the Try-it form
@@ -30,15 +30,16 @@ The notebook form of plans tryit-001 and acsl-tryit-001, over an aio lesson:
 - In the unit's `cases.yaml`, under `try-its:`, one self-contained entry per Try-it: `concept`, `minutes`, and either `check: answer` with its `answer_format`, or the whole grading contract (`form`, `answers` with their parts and flags, `forbid`, sets, rounding).
   For a practice item aio-006 reads that contract from the audit's item row; a Try-it has no such row, so it is written here, in the same schema, and validated by the same code in both repositories.
 - **Placement:** after its concept's marker and before the next marker in reading order, in the same lesson part;
-  and before the part's first answer region, inline collected answers included (`b2s1050`), and before the pitfalls, exam-connection and going-deeper cells that close a part. Best at the end of the section that finishes teaching the concept. Concepts that share a cell have their Try-its one after another, in the table's order, before the next marker.
+  and before the part's first answer region, inline collected answers included (`b2s1050`), and, for each concept, before the first pitfalls, exam-connection, going-deeper or answers cell after its marker. Best at the end of the section that finishes teaching the concept. Concepts that share a cell have their Try-its one after another, in the table's order, before the next marker.
 - **Ordered closure:** a Try-it uses only concepts and library calls taught before it, in earlier units or above it in the ordered lesson, the bridge notebook (`00-…`) included.
   `api-comments-check`'s index knows only the unit, and counts solutions, so a new **position-aware index** is built from the teaching cells before the insertion point, Try-its excluded (a starter never vouches for itself). Starters and solutions are both checked against it.
-- **The lesson's names are safe:** a starter brings its own imports and data, and binds no name that a later lesson cell reads before assigning it (C4 lesson 01 reuses `mini` through six sections). Checked by syntax tree. In the lesson's own run, starters are left out; each runs alone, and clean. There is no `no-exec` exemption.
+- **The lesson's names are safe:** a starter brings its own imports and data, and binds no name that a later lesson cell reads before assigning it (C4 lesson 01 reuses `mini` through six sections). Checked by syntax tree; an import that binds the same name to the same module as the lesson does is allowed. In the lesson's own run, starters are left out; each runs alone, and clean. There is no `no-exec` exemption.
 - **Size:** three to six minutes; at most ten lines of student code; one idea.
 - **A short answer must need the concept** and have one accepted form (several values are one ordered tuple whose order the question states; never a free-text name), stated in its `answer_format` hint without giving the answer away. Shapes are written `(a, b)`; numbers state their rounding.
 - **A new decision.** A Try-it is not a checkpoint: a checkpoint recalls the section, a Try-it applies the idea to a case that needs a different choice. New numbers in the lesson's own example or checkpoint are not enough.
 - **No giveaway.** No Try-it repeats a practice or mock-test problem or hands over the core of one. The corpus overlap scan covers Try-its. Against the unit's Sets B and C, solutions are compared as normalised syntax trees (new code; similar code under other words would pass a text comparison), and reviewers judge what it lists.
-- **The audit's `task` line is a starting point.** Where it breaks a rule above, the author amends it and the row is re-accepted, in both repositories. Known already: `transformer-residual-layernorm` (give the normalised rows: no formula is taught there), `query-key-value-attention` (only the corrected shape), `seaborn-programming` (only the keyword argument), `tabular-feature-engineering` (give the density column), and the near-repeats `numpy-arrays`, `pandas-basics`, `vectorization`, `broadcasting`.
+- **The audit's `task` line is a starting point.** Where it breaks a rule above, the author amends it and the row is re-accepted, in both repositories. Known already: `transformer-residual-layernorm` (give the normalised rows: no formula is taught there), `query-key-value-attention` (only the corrected shape), `seaborn-programming` (only the keyword argument), `tabular-feature-engineering` (give the density column), the near-repeats `numpy-arrays`, `pandas-basics`, `vectorization`, `broadcasting`,
+  and all seven of C7, none of which has one checkable answer yet (`manual-weights`: give the weights, ask for the outputs; `custom-layers`: show the `forward`, ask for the output and the parameter count; `torch-tensors`: the two shapes; `nn-module`: the returned value; `requires-grad`: one tuple; `parameter-counting`: two counts, in order; `python-inheritance`: plain Python, so a program Try-it).
 
 `tools/tryits.py` and `tools/teaching.py` read one `lesson.ipynb` and py4kids headings. The aio readers go in `tools/aio/tryits.py` and reuse their cell-level functions; the Python books' code paths do not change.
 
@@ -93,6 +94,9 @@ Fresh Opus subagents write statements from the audit's `task` lines and the less
 ### Round 1 (9f34bb0b, v1)
 **[codex] gpt-6.3-astra: REJECT.** Six findings, all `[FIXED]`: worked answers would have leaked (the sister books never show them); a position-aware teaching index; the grading contract of a Try-it; unit completeness; minutes (now supplementary); starters outside the lesson's kernel.
 **[opus] Opus 5.6: REJECT** ("I expect to approve once they are folded"), after placing all 27 pilot concepts: 23 fit as written. Eleven findings, all `[FIXED]`: 1 task lines may be amended; 2 the end of a part; 3 pinned tests and generated files; 4 the lesson's names; 5 a new decision; 6 Sets B and C by syntax tree; 7 no `no-exec`; 8 minutes; 9 bridge; 10 publisher; 11 C7 joins the pilot.
+
+### Round 2 (2638088d, v2): CONSENSUS
+**[codex]: APPROVE.** **[opus]: APPROVE WITH NITS:** C7's task lines, imports in starters, blank lines before headings, the closing cells, the title; all `[FIXED]` in v3.
 
 ## Content Review
 
