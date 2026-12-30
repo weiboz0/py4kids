@@ -1,5 +1,5 @@
 /**
- * The short answers the variant tests use (plans sav-001 Part 5, sav-002 to sav-004 Part 3), and their
+ * The short answers the variant tests use (plans sav-001 Part 5, sav-002 to sav-005 Part 3), and their
  * answers, worked out from each statement: the bundle and the site hold only salted hashes.
  */
 import { readFileSync } from 'node:fs';
@@ -153,7 +153,28 @@ function finalNumber([location, ...lines]: string[]): string {
   throw new Error('the program does not end');
 }
 
-/** A table's row as the page shows it, its cells with a space between; or a program's line, its columns closed up. */
+/** The asked value of a function `f(x)` defined by cases: its rows, then the call, such as `f(10)`. */
+function valueByCases(shown: string[]): string {
+  const script = (text: string) => {
+    if (!/^[\dfx ()+*<>!=-]+$/.test(text.replace(/\b(?:mod|and)\b/g, ''))) throw new Error(`not a value or a condition: ${text}`);
+    return text.replace(/\bmod\b/g, '%').replace(/\band\b/g, '&&').replace(/(?<![<>!])=/g, '===').replace(/!=/g, '!==');
+  };
+  const rows = shown.slice(0, -1).map((row) => {
+    const [, value, condition] = /\{ (.*) if (.*)$/.exec(row)!;
+    return { value: new Function('f', 'x', `return ${script(value!)};`), fits: new Function('x', `return ${script(condition!)};`) };
+  });
+  const f = (x: number): number => {
+    const fitting = rows.filter((row) => row.fits(x) as boolean);
+    if (fitting.length !== 1) throw new Error(`${fitting.length} rows fit ${x}`);
+    return fitting[0]!.value(f, x) as number;
+  };
+  return String(f(Number(/^f\((-?\d+)\)$/.exec(shown.at(-1)!)![1])));
+}
+
+/** A fence's line with its columns closed up (`exportedText` keeps them). */
+const closedUp = (line: string) => line.replace(/\s+/g, ' ').trim();
+
+/** A table's row as the page shows it: its cells with a space between. */
 const cells = (row: string) => row.replace(/[|*\s]+/g, ' ').trim();
 
 interface Solver {
@@ -205,11 +226,17 @@ const SOLVERS: Record<string, Solver> = {
     values: /^(?:INPUTS .*|\w+ = [A-Z]+\(.*\))$/gm,
     answer: ([, ...gates]) => trueRows((letters) => output(gates, letters)),
   },
-  // The location, and the program's lines with single spaces (`exportedText` keeps the columns).
+  // The location, and the program's lines.
   'unit-15-assembly-language/987a91ab': {
     values: /(?<=location `)[A-Z]+(?=`)|^(?:[A-Z]+ +| {6})(?:DC|LOAD|STORE|ADD|SUB|MULT|BL|END)\b.*$/gm,
-    shown: cells,
+    shown: closedUp,
     answer: finalNumber,
+  },
+  // The rows of the definition, and the asked call.
+  'unit-02-recursive-functions/0ff04372': {
+    values: /^.*\{ .* if .*$|(?<=^Find `)[^`]+(?=`)/gm,
+    shown: closedUp,
+    answer: valueByCases,
   },
 };
 

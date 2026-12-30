@@ -301,25 +301,30 @@ def test_overlapping_and_missing_occurrences_fail():
 
 
 def test_every_statement_of_the_units_with_variants_is_supported():
-    """Every short answer of the nine units, the exempt ones too, but for three of Unit 08."""
+    """Every short answer of the ten units, the exempt ones too, but for three of Unit 08 and the
+    Python program of Unit 02, which waits for a later plan. A definition holds `<`, so Unit 02's
+    statements are read with their declared fence."""
     seen, refused = 0, {}
-    for unit in ("unit-01-computer-number-systems", "unit-04-prefix-infix-postfix",
-                 "unit-05-bit-string-flicking", "unit-08-boolean-algebra",
-                 "unit-09-data-structures", "unit-11-fsas-regular-expressions",
+    for unit in ("unit-01-computer-number-systems", "unit-02-recursive-functions",
+                 "unit-04-prefix-infix-postfix", "unit-05-bit-string-flicking",
+                 "unit-08-boolean-algebra", "unit-09-data-structures",
+                 "unit-11-fsas-regular-expressions",
                  "unit-12-graph-theory", "unit-13-digital-electronics",
                  "unit-15-assembly-language"):
         items, _ids = short_answers(ROOT, "acsl", ROOT / "acsl/units" / unit)
         for name, item in items.items():
             try:
-                statement = Statement(item.statement_md)
+                statement = Statement(item.statement_md,
+                                      "recursion" if unit.startswith("unit-02") else None)
             except MarkdownError as error:
                 refused[unit[:7], name] = str(error).rsplit(": ", 1)[1]
                 continue
             assert statement.place(()).render({}).source == item.statement_md
             seen += 1
-    assert seen == 98 + 21 + 16 + 18 + 14  # sav-002's five units, then Units 08, 11, 13 and 15
+    assert seen == 98 + 21 + 16 + 18 + 14 + 10  # sav-002's five units, then 08, 11, 13, 15 and 02
     assert refused == {("unit-08", "e-002"): "a `<`", ("unit-08", "e-020"): "`$` math",
-                       ("unit-08", "e-034"): "`$` math"}
+                       ("unit-08", "e-034"): "`$` math",
+                       ("unit-02", "e07cc1a2"): "a fence with the info string 'python'"}
 
 
 def test_every_fence_of_unit_09_holds_commands_alone():

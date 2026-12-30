@@ -250,6 +250,12 @@ describe('visibleText', () => {
     expect(text(`After it runs, what is \`N\`?\n\n\`\`\`text\n${program}\n\`\`\`\n`)).toBe(`After it runs, what is N?\n${program}`);
   });
 
+  // `test_the_visible_text_of_a_recursive_definition` in the same file, its values drawn.
+  it('shows `<`, `<=` and `!=` in a definition as written, columns included, as the export does', () => {
+    const cases = 'f(x) = { f(x - 2) + 3        if x > 6 and x != 7\n       { x * x - 1           if x <= 6\n       { 0                   if x < 9 and x = 7';
+    expect(text(`\`\`\`text\n${cases}\n\`\`\`\n\nFind \`f(-20)\`.\n`)).toBe(`${cases}\nFind f(-20).`);
+  });
+
   it('throws on a construct no variant uses', () => {
     for (const md of ['```python\nprint(1)\n```', '# Title', '> quoted', '[a link](https://example.org)', '$x$', '::: {.notice}\nNote.\n:::', '| A |\n|---|\n| ~~1~~ |']) {
       expect(() => text(md), md).toThrow(/visibleText/);
@@ -314,11 +320,12 @@ describe.skipIf(!built)('the variants in site/dist', () => {
     expect(variantsFindings(items, delivered)).toEqual([]);
   });
 
-  it('covers every registered ACSL item (plans sav-001 to sav-004)', () => {
+  it('covers every registered ACSL item (plans sav-001 to sav-005)', () => {
     const count: Record<string, number> = {};
     for (const i of withVariants) count[`${i.book}/${i.entry}`] = (count[`${i.book}/${i.entry}`] ?? 0) + 1;
     expect(count).toEqual({
       'acsl/unit-01-computer-number-systems': 19,
+      'acsl/unit-02-recursive-functions': 10,
       'acsl/unit-04-prefix-infix-postfix': 20,
       'acsl/unit-05-bit-string-flicking': 18,
       'acsl/unit-08-boolean-algebra': 19,
@@ -328,7 +335,7 @@ describe.skipIf(!built)('the variants in site/dist', () => {
       'acsl/unit-13-digital-electronics': 12,
       'acsl/unit-15-assembly-language': 12,
     });
-    expect(withVariants).toHaveLength(151);
+    expect(withVariants).toHaveLength(161);
   });
 
   /** The export's visible text of every variant, by `<item key>#v<n>`. */
