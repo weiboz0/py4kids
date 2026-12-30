@@ -364,13 +364,14 @@ def request(code, *, session="s1", check=None, files=(), **fields):
     }
 
 
-@pytest.fixture
-def emitted(monkeypatch):
-    """The cases handed to the bound callback."""
+def run_batch(h, code, cases, **fields):
+    """A ``cases`` check: its result, and the cases handed over as they finished."""
     seen = []
-    monkeypatch.setattr(harness, "_case_done", harness._case_done)
-    harness.bind_cases(lambda text: seen.append(json.loads(text)))
-    return seen
+    result = h.run(
+        request(code, check={"kind": "cases"}, cases=cases, **fields),
+        lambda text: seen.append(json.loads(text)),
+    )
+    return result, seen
 
 
 def text_file(path, data):
@@ -484,7 +485,7 @@ def test_a_package_the_exercise_does_not_provide_is_named(h, monkeypatch, code, 
     assert "does not provide" not in run(h, code)["stderr"]
 
 
-def test_run_cases_hands_over_each_case_and_observes_as_a_case_check_does(h, emitted):
+def test_run_cases_hands_over_each_case_and_observes_as_a_case_check_does(h):
     code = "print('n is', n)\ndef double(x):\n    return 2 * x\n"
     cases = [
         {"n": 1, "given_block": "n = 1\n"},
@@ -492,7 +493,7 @@ def test_run_cases_hands_over_each_case_and_observes_as_a_case_check_does(h, emi
         {"n": 3, "given_block": "n = 3\n", "expr": "nope()"},
         {"n": 4, "given_names": ["double"]},
     ]
-    result = h.run(request(code, check={"kind": "cases"}, cases=cases, packages=["numpy"]))
+    result, emitted = run_batch(h, code, cases, packages=["numpy"])
     assert (result["status"], result["stdout"]) == ("ok", "")
     assert [case["index"] for case in emitted] == [0, 1, 2, 3]
     outs = [case["out"] for case in emitted]
@@ -505,16 +506,16 @@ def test_run_cases_hands_over_each_case_and_observes_as_a_case_check_does(h, emi
         assert alone == out
 
 
-def test_an_interrupted_case_ends_the_batch_and_is_not_handed_over(h, emitted):
+def test_an_interrupted_case_ends_the_batch_and_is_not_handed_over(h):
     code = "print('case', n)\nif n == 2:\n    raise KeyboardInterrupt"
     cases = [{"n": n, "given_block": f"n = {n}\n"} for n in (1, 2, 3)]
-    result = h.run(request(code, check={"kind": "cases"}, cases=cases))
+    result, emitted = run_batch(h, code, cases)
     assert result["status"] == "interrupted"
     assert result["stdout"] == "case 2\n"
     assert [case["index"] for case in emitted] == [0]
 
 
-def test_cases_share_no_namespace_folder_module_or_process_state(h, emitted, monkeypatch):
+def test_cases_share_no_namespace_folder_module_or_process_state(h, monkeypatch):
     import math
     import os
 
@@ -532,7 +533,7 @@ def test_cases_share_no_namespace_folder_module_or_process_state(h, emitted, mon
     pi = math.pi
     cases = [{"n": 5, "files": [text_file("aio_case_module.py", f"x = {i}\n")]} for i in (0, 1)]
     with warnings_kept():
-        h.run(request(code, check={"kind": "cases"}, cases=cases))
+        _, emitted = run_batch(h, code, cases)
         first, second = (case["out"] for case in emitted)
         assert first["stderr"] == second["stderr"] == ""
         assert first["stdout"].splitlines()[0] == "False False False False False False 0"

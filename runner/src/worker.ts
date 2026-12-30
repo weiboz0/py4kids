@@ -17,12 +17,13 @@
  */
 /// <reference lib="webworker" />
 import type { loadPyodide as LoadPyodide, PyodideInterface } from 'pyodide';
+import type { BootFailure, PackageName, RunImage } from './envelope';
+import { loadPackages, lockReachable, PackageError, type PackageTable } from './packages';
+import PROCESS_STATE from '../py/process_state.py';
 import HARNESS from '../py/harness.py';
 import FAKE_TURTLE from '../py/fake_turtle.py';
 import CASE_NORM from '../py/case_norm.py';
-import PROCESS_STATE from '../py/process_state.py';
-import type { BootFailure, Check, Observation, PackageName, RunCase, RunFile, RunImage } from './envelope';
-import { loadPackages, lockReachable, PackageError, type PackageTable } from './packages';
+import type { Check, Observation, RunCase, RunFile } from './envelope';
 
 // Build-time constants (scripts/build.ts).
 declare const PYODIDE_INDEX: string;
@@ -33,7 +34,7 @@ declare const self: DedicatedWorkerGlobalScope & { loadPyodide: typeof LoadPyodi
 
 /** The page -> worker messages. */
 export type ToWorker =
-  | { type: 'boot'; interrupt: Int32Array | null; packages: PackageName[] }
+  | { type: 'boot'; interrupt: Int32Array | null; packages?: PackageName[] }
   | { type: 'run'; job: Job };
 
 export interface Job {
@@ -154,8 +155,7 @@ async function boot(interrupt: Int32Array | null, packages: PackageName[]): Prom
     const harness = pyodide.pyimport('harness');
     const fn = harness.handle as (request: string) => string;
     handle = (request) => fn(request);
-    // Bound before the seal: posts each finished case of a `cases` check.
-    harness.bind_cases((text: string) => post({ type: 'case', ...(JSON.parse(text) as { index: number; out: HarnessOut }) }));
+    handleCases = harness.handle_cases as typeof handleCases;
     if (packages.length > 0) {
       await loadPackages(pyodide, PACKAGES, packages, self, (loaded, total) => post({ type: 'boot-progress', loaded, total }));
       try {
@@ -179,13 +179,21 @@ async function boot(interrupt: Int32Array | null, packages: PackageName[]): Prom
   }
 }
 
+/** `handle` for a `cases` check: `done` gets each finished case. */
+let handleCases: ((request: string, done: (outcome: string) => void) => string) | null = null;
+
+/** Posts one finished case of a `cases` check (through `postToPage`, captured before the seal). */
+function caseDone(outcome: string): void {
+  post({ type: 'case', ...(JSON.parse(outcome) as { index: number; out: HarnessOut }) });
+}
+
 function run(job: Job): void {
   if (!handle) {
     post({ type: 'crashed', error: 'Python is not booted' });
     return;
   }
   try {
-    post({ type: 'done', out: JSON.parse(handle(JSON.stringify(job))) as HarnessOut });
+    post({ type: 'done', out: JSON.parse(job.cases ? handleCases!(JSON.stringify(job), caseDone) : handle(JSON.stringify(job))) as HarnessOut });
   } catch (error) {
     // A KeyboardInterrupt that escaped the harness, or an internal error.
     const text = String(error);
@@ -202,6 +210,6 @@ function run(job: Job): void {
 
 self.onmessage = (event: MessageEvent<ToWorker>) => {
   const message = event.data;
-  if (message?.type === 'boot') void boot(message.interrupt, message.packages);
+  if (message?.type === 'boot') void boot(message.interrupt, message.packages ?? []);
   else if (message?.type === 'run') run(message.job);
 };

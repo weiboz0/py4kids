@@ -39,7 +39,7 @@ A run that carries ``packages`` (envelope 4, plan aio-005) may use more:
 - a missing scientific package gets one line saying that this exercise does not provide it;
 - ``run_cases`` runs a ``cases`` check: each case as a ``case`` check would, one after another in
   this process, with ``process_state.ProcessState`` restored between them, each outcome handed to the
-  callback given to ``bind_cases`` as it finishes.
+  worker's callback as it finishes.
 
 Process-state isolation is otherwise the runner page's job (a fresh worker per check and per
 fixture case), not this module's.
@@ -244,11 +244,11 @@ class Harness:
             else:
                 os.environ["AIO_BOOK_ROOT"] = saved
 
-    def run(self, request: dict) -> dict:
+    def run(self, request: dict, case_done=None) -> dict:
         check = request["check"]
         self.packages = request.get("packages")
         if check is not None and check["kind"] == "cases":
-            return self.run_cases(request)
+            return self.run_cases(request, case_done)
         if request.get("isolate"):
             self.restore()
         if check is not None and check["kind"] == "case":
@@ -381,9 +381,9 @@ class Harness:
             return "ok"
         return self._execute(module, source, "<given>", "", cwd, out, err)
 
-    def run_cases(self, request: dict) -> dict:
+    def run_cases(self, request: dict, case_done) -> dict:
         """A ``cases`` check (design 019 D11): each case in a fresh namespace and folder, the
-        process restored between them. Each finished case goes to the bound callback at once; an
+        process restored between them. Each finished case goes to ``case_done`` at once, as JSON; an
         interrupted one ends the batch and is not reported (its output is the reply's)."""
         reply = {
             "stdout": "",
@@ -399,7 +399,7 @@ class Harness:
             out = self._run_case({**request, "session": f"{request['session']}-{index}"}, case)
             if out["status"] == "interrupted":
                 return {**reply, **{key: out[key] for key in ("stdout", "stderr", "status", "truncated")}}
-            _case_done(json.dumps({"index": index, "out": out}))
+            case_done(json.dumps({"index": index, "out": out}))
         return reply
 
     def _run_case(self, request: dict, case: dict) -> dict:
@@ -654,15 +654,6 @@ _HARNESS: Harness | None = None
 _ROOT = "/home/pyodide/sessions"
 
 
-def _case_done(outcome_json: str) -> None:
-    """One finished case of a ``cases`` check, as JSON; ``bind_cases`` replaces it."""
-
-
-def bind_cases(callback) -> None:
-    global _case_done
-    _case_done = callback
-
-
 def prepare(modules_json: str, root: str = _ROOT) -> None:
     """In a worker booted with packages, before it is sealed: import their modules and record the
     process, so a run's own ``import`` costs nothing and ``restore`` can come back to it."""
@@ -681,9 +672,14 @@ def prepare(modules_json: str, root: str = _ROOT) -> None:
     _HARNESS = Harness(root, modules)
 
 
-def handle(request_json: str, root: str = _ROOT) -> str:
+def handle(request_json: str, root: str = _ROOT, case_done=None) -> str:
     """The worker's entry point: one ``run`` request (the envelope fields) in, result fields out."""
     global _HARNESS
     if _HARNESS is None or _HARNESS.root != root:
         _HARNESS = Harness(root)
-    return json.dumps(_HARNESS.run(json.loads(request_json)))
+    return json.dumps(_HARNESS.run(json.loads(request_json), case_done))
+
+
+def handle_cases(request_json: str, case_done) -> str:
+    """``handle`` for a ``cases`` check: each finished case goes to ``case_done`` as JSON."""
+    return handle(request_json, case_done=case_done)

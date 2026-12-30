@@ -31,9 +31,8 @@ beforeAll(async () => {
   for (const file of ['harness.py', 'fake_turtle.py', 'case_norm.py', 'process_state.py']) py.FS.writeFile(`${LIB}/${file}`, readFileSync(join(PY, file), 'utf-8'));
   py.runPython(`import sys\nsys.path.insert(0, "${LIB}")\nimport harness\nsys.path.remove("${LIB}")`);
   const harness = py.pyimport('harness');
-  harness.bind_cases((text: string) => cases.push(JSON.parse(text)));
   harness.prepare(JSON.stringify(PACKAGE_NAMES.flatMap((name) => list[name]!.modules)));
-  handle = (request) => harness.handle(request) as string;
+  handle = (request) => harness.handle_cases(request, (text: string) => cases.push(JSON.parse(text))) as string;
 }, 240_000);
 
 const run = (code: string, extra: object = {}): HarnessOut =>
