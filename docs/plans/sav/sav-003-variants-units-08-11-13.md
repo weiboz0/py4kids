@@ -1,6 +1,7 @@
 # Plan sav-003 — Short-answer variants for ACSL Units 08, 11 and 13
 
-**v2** (2026-12-29) folds plan-review round 1 ([codex] REJECT, [opus] REJECT). Every rule below was run against the authored questions, and the versions were counted by enumeration.
+**v3** (2026-12-30) folds plan-review round 2 ([codex] REJECT, [opus] APPROVE WITH NITS): exact rules, versions recounted with the build's own guard, the `key` contract.
+**v2** (2026-12-29) folded plan-review round 1 ([codex] REJECT, [opus] REJECT). Every rule below was run against the authored questions, and the versions were counted by enumeration.
 **v1** (2026-12-29) was the first draft.
 
 **Origin:** the author's rollout choice of 2026-12-17, and the author's answer of 2026-12-29 that new versions may change the operators of Boolean expressions (Unit 08) and the wiring of circuits (Unit 13).
@@ -42,13 +43,16 @@ An item that cannot meet a build rule in Phase C comes back to this plan as a re
    - A signal is a small letter or `out`, defined once. Each input is a circuit input or an earlier signal. `out` is the last line, and every other signal is used after its line.
    - A slot is one whole gate input. A slot anywhere else in the fence FAILs. `p`, `q` and the input letters also stand on left sides and in the prose, so bindings list those places in `keep`.
    - After substitution the fence is parsed again. The `INPUTS` line, signal names, gate names and input counts must equal the authored ones, and so must the set of circuit inputs in use.
-3. **`key`** (`build.py`, design D2 v15): a family's optional `key(values, params)`. The authored question's key and every accepted draw's go into the `seen` set, beside the displayed text.
+3. **`key`** (`tools/variants/child.py`, `build.py`; design D2 v15): a family's optional `key(values, params) -> str`.
+   - The confined child computes it beside the answer, for the example and for every draw whose invariants hold, and returns it as `key`. A value that is not a string FAILs. A family without `key` returns none, and its items build as before.
+   - The parent keeps the keys in a set of their own, apart from the displayed texts. A draw whose key is there is a duplicate.
+   - The Boolean and circuit keys expand the netlist to an expression, flatten runs of one operator of `*`, `+`, `⊕` or `⊙`, and sort the operands. For Unit 13 e-002 and u13t01 the input values are part of the key.
 4. **Lexicon additions:** Unit 08 adds `*`, `⊙`, `(` and `)`. Unit 13 adds the keywords `NAND`, `NOR`, `XNOR`, `INPUTS` and `GATE`. Unit 11 adds none. The book-wide list stays as it is, so the five earlier units build byte-identically.
 5. No schema, site or runner change.
 
 ## Part 2: content
 
-1. **Who writes what** follows design D10, as in sav-002: a fresh Opus subagent writes the generators from a snapshot with no answers, no weights and no reachable-answer lists. The active session writes `variants.yaml` and the page of ACSL conventions (precedence as Lessons 1 and 2 of Unit 08 state it: brackets, `~`, `*`, then `⊕` and `⊙` on one level from left to right, then `+`; what counts as simplest form; the order of rows and tuples; `λ`; `|` and `U` as union, `U` only outside square brackets; `*`, `+`, `?`, `.`, ranges and negated classes).
+1. **Who writes what** follows design D10, as in sav-002: a fresh Opus subagent writes the generators from a snapshot with no answers, no weights and no reachable-answer lists. The active session writes `variants.yaml` and the page of ACSL conventions (precedence as Lessons 1 and 2 of Unit 08 state it: brackets, `~`, `*`, then `⊕` and `⊙` on one level from left to right, then `+`; what counts as simplest form; the order of rows and tuples; the order of letters and products that every simplify hint states, a plain letter before its `~` form; `λ`; `|` and `U` as union, `U` only outside square brackets; `*`, `+`, `?`, `.`, ranges and negated classes).
 2. **Generators:**
    - `acsl/variants/boolean.py`: `table`, `count`, `tuples` and `simplify`. `simplify` returns the minimal sum of products in the authored order, and `None` when two minimal forms tie. Minimal means the fewest products, then the fewest letters.
    - `acsl/variants/automata.py`: `accepts`, `run`, `count_accepted`, `matches` and `count_matching`. Regular expressions are read by its own small matcher, not by Python's `re`, for the whole notation of the conventions page; `re` is the second method in the tests.
@@ -57,8 +61,9 @@ An item that cannot meet a build rule in Phase C comes back to this plan as a re
 
    | Items | Rules |
    |---|---|
-   | all | the value is not constant; at least as many letters matter as in the authored expression (`letters_that_matter` in `params`: 1 for u08t01, e-006, e-008 and e-018, whose point is that a letter drops out; 1 for e-004 and e-014, to give them enough versions; 2 for e-012 and e-030; 3 or 4 elsewhere); no operator joins two equal operands (`A * A`) |
-   | all but e-004 and e-014 | no operator joins an operand and its opposite (`A * ~A`) |
+   | all | the value is not constant; every letter of the authored statement appears; **`letters_that_matter`** (in `params`) is a minimum: 1 for u08t01, e-004, e-006, e-008, e-014 and e-018; 2 for e-012 and e-030; 4 for e-042 and e-052; 3 elsewhere. The authored question may have more than its minimum (e-004 and e-014) |
+   | all | **no repeats:** in a run of `*`, or a run of `+`, no operand appears twice; no `⊕` or `⊙` joins two equal operands. Operands are equal when their keys are |
+   | all but e-004 and e-014 | **no opposites:** the same, for an operand and its `~` form (double `~` cancelled) |
    | simplify: e-006, e-012, e-024, e-026, e-030, e-040, e-044, e-048, e-052 | one minimal form, with at most one product more than the authored one |
    | counts: e-008, e-032, e-042 | target answer first |
    | tuples: e-014, e-018, e-028, e-046 | one to eight tuples; for e-014 and e-018 one to three |
@@ -69,35 +74,39 @@ An item that cannot meet a build rule in Phase C comes back to this plan as a re
 
    | Items | Rules |
    |---|---|
-   | e2372bb7, 41d2c433, u11t01 (accepted strings) | two or more correct labels and at least one wrong; strings distinct, 2 to 5 symbols, over the FSA's alphabet; `λ` stays |
+   | e2372bb7, 41d2c433, u11t01 (accepted strings) | two or more correct labels and at least one wrong; strings distinct, 2 to 5 symbols, over the FSA's alphabet; the option `λ` is fixed text and outside the length rule; in 41d2c433 "Missing Moves", at least one wrong string fails on a missing move |
    | f86170b6 (state after reading) | 4 to 7 symbols; every state occurs among the versions |
    | f9dc79c0, 3d25e5ee, e886b066, 5326950e, 6663196e (matching strings) | two or more correct labels and at least one wrong; strings distinct; **at least one** wrong string is one edit (a symbol added, removed or changed) from a string that matches |
    | c9c144dc (count by length) | the length varies, 2 to 6, so `count` is 5 |
-   | 4e3d07ae (count containing a pattern) | the length varies, 4 to 6, and the literal `aba` between the two `(a|b)*` becomes one slot of three letters `a` or `b`. No operator of the expression moves |
+   | 4e3d07ae (count containing a pattern) | the length varies, 4 to 6, and the literal `aba` between the two `(a|b)*` becomes one slot of three letters `a` or `b` (24 combinations, `count` 10). No operator of the expression moves |
 5. **Unit 13 (12 registered).** Gate inputs vary; gate names stay.
 
    | Items | Rules |
    |---|---|
-   | all | the output is not constant; at least as many inputs matter as in the authored circuit (2 for e-002, 3 for e-030, all of them elsewhere); no gate has two equal inputs, but for e-032 |
+   | all | the output is not constant; at least as many inputs matter as in the authored circuit (2 for e-002, all of them elsewhere), and in e-030 "Four Inputs, Fewer Letters" **exactly three**; no gate has two equal inputs, but for e-032; the expanded expression has no repeats and no opposites, as in Unit 08 |
    | e-002, u13t01 (one output) | the input values and the wiring vary; target answer first, and both occur |
    | e-004 (column); e-008, e-026 (counts, target first); e-006, e-028, e-034 (tuples, one to eight) | |
    | e-028 "The XNOR Chain" | each gate takes the signal before it, so the chain stays; the circuit inputs move |
    | simplify: e-014, e-030, e-032, e-042 | as in Unit 08 |
    | e-032 "Only NOR Gates" | `p = NOR(x, x)` and `out = NOR(r, r)` stay inverters: the two inputs of `p` are one slot, and `out` has none. The inputs of `q` and `r` vary |
 
-**Versions available,** counted with swapped operands taken as one, before the own-answer guard:
+**Versions available.** Each figure counts keys, the authored question included. Every letter and offered operator has its own slot, and the guard is the build's own `shown_answers` on the statement, title and hint. Spaces above 20,000 were sampled, so those figures are lower bounds.
 
-| Item | Distinct versions | `count` |
-|---|---|---|
-| Unit 08 e-004 | 6 | 5 |
-| Unit 08 e-014 | 7 | 5 |
-| Unit 08 e-030 | 14 | 8 |
-| Unit 08 e-048 | 18 (6 with one operator set; four operators here) | 8 |
-| Unit 13 e-004 | 8 | 6 |
-| Unit 13 e-032 | 9 | 7 |
-| every other Boolean or circuit item | 12 or more | 8 to 10 |
+| Item | Under the rules | After the guard | `count` |
+|---|---|---|---|
+| Unit 08 e-004 | 6 | 6 | 5 |
+| Unit 08 e-006 | 24 | 7 | 6 |
+| Unit 08 e-014 | 15 | 7 | 6 |
+| Unit 08 e-018 | 12 | 10 | 9 |
+| Unit 13 e-004 | 8 | 8 | 7 |
+| Unit 13 e-032 | 9 | 9 | 8 |
+| Unit 08 e-008, e-012, u08t01, e-048 | 12, 22, 16, 18 | 12, 16, 16, 18 | 10 |
+| Unit 13 e-006, e-014, e-028 | 12, 12, 13 | the same | 10 |
+| the other Boolean and circuit items | 24 or more | 22 or more | 10 |
 
-A `count` that the guard makes unreachable goes down to 4 at the lowest. Below that the item is a recorded deviation.
+- A `count` below ten is one less than what exists, so that the last draw never has to hit a single remaining version (design D1 allows fewer than ten where the space is small).
+- In every item at least half the list can differ from the authored answer. e-006 draws its target answer first, because four of its seven versions share one answer.
+- A `count` that Phase C cannot reach goes down, to 4 at the lowest, as a recorded deviation.
 
 **`answer_in_prompt`:** `slots` for Unit 13 e-002 and u13t01 (a digit of the answer is always an input value), and for Unit 11 c9c144dc and 4e3d07ae (a count can equal the length); `choices` for f86170b6, whose spans cover the state names in the table and the hint's `q0`.
 
@@ -111,6 +120,9 @@ A `count` that the guard makes unreachable goes down to 4 at the lowest. Below t
 - **Key:** `A * B` against `B * A`, and `NOR(A, B)` against `NOR(B, A)`, are duplicates, also against the authored question; `A * B` against `A + B` are not. No two shipped versions of an item share a key, by a separate normaliser in the tests.
 - **Netlists:** each FAILs: a slot over a gate name, a left side or the `INPUTS` line; an input used before its line; an unused signal; a missing `out`; `NOT` with two inputs; a second fence; both fence declarations; a change in the set of inputs in use. All the unit's registered fences parse.
 - **Parity with the site** for each new construct: `⊕` and `⊙`, a netlist fence, a table with fixed text and `λ`.
+- **Titles:** the wiring of Unit 13 e-030 with `s = XNOR(A, B)`, where all four inputs matter, is refused.
+- **Rules:** `A ⊕ B + A + A` (a repeat in a run), `A * ~A` where opposites are refused, and a draw that loses a letter are each refused.
+- **The `key` round trip** through the confined child: a family with `key`, one without, and one that returns a list (FAIL).
 - **Second method,** from the statement text alone and importing no generator (`tests/acsl_second_method.py`): Boolean expressions and netlists by a separate evaluator over all rows; minimal forms by exhaustive search over products, with fixtures for a tie, an equivalent but longer form, products in the wrong order and TRUE taken for FALSE; FSAs by direct tracing of the table; regular expressions by Python's `re` over all strings of the length. It must agree with every authored answer, every drawn row, every boundary fixture and at least 200 more draws per family.
 - **Invariants and spread,** as in sav-002: a refused value for each invariant; each weighted answer appears; no item where most versions share one answer.
 - **Existing pinned counts:** 97 registered items become 139, and the list of parsed units grows. A search of all pytest, vitest and Playwright files for the old counts comes first in Phase C.
@@ -154,6 +166,16 @@ Folded, by subject:
 7. `[FIXED]` Swapped operands counted as new → `key`.
 8. `[FIXED]` `answer_in_prompt`, two-answer items, the chain of e-028, the slots of e-032, the division of `⊕` and `⊙`, "minimal", the matcher's notation, a cap on products, the longest length of c9c144dc → stated.
 9. `[FIXED]` Exemption reasons of e-020 and Unit 13 e-016; the precedence risk → corrected.
+
+### Round 2 (v2, b1a51bc4)
+
+- [codex] gpt-6.3-astra: **REJECT** (2 Must Fix, 2 Should Fix, 1 Nit).
+  1. `[FIXED]` Must: a wiring of Unit 13 e-030 keeps all four letters, against its title → exactly three inputs matter; a negative fixture.
+  2. `[FIXED]` Must: the rules and the version table disagreed → exact definitions, and a recount before and after the guard.
+  3. `[FIXED]` Should: `key` crosses the confined child → the contract in Part 1.3, with a round-trip test.
+  4. `[FIXED]` Should: reduced counts → ten wherever twelve or more versions exist, with the reason for the rest.
+  5. `[FIXED]` Nit: `λ` and the length rule → stated.
+- [opus] Opus 5.6: **APPROVE WITH NITS** (3 Should Fix, 4 Nits), all `[FIXED]`: repeats within a run; every letter appears; `key` in `child.py`, a string, with the input values; the table; a missing move in 41d2c433; `count` of 4e3d07ae; flattened runs.
 
 ## Content Review
 
