@@ -1,6 +1,6 @@
 # Design 019 — Feature parity for the AI Olympiad books
 
-**Status:** draft v1 (2026-12-30), for the 2-way design gate.
+**Status:** draft v2 (2026-12-30), for the 2-way design gate. v2 folds round 1 (both REJECT).
 **Author direction (2026-12-30):** "auto pilot all parity features update for this book against the sister books from ../py4kids (acsl & python learning books)".
 **Builds on:** design 014 D7 (the aio site contract), 015 (cases, Try-its, mastery), 017 (question variants), 018 (short-answer variants), and the author's aio-003b decisions of 2026-12-06.
 **Repositories:** the site, runner, exporter and case tools exist only here (py4kids). The books and `tools/aio/` are shared with `weiboz0/py4aio` and are mirrored there (py4aio D-007). This design is kept in both.
@@ -13,21 +13,22 @@ run code on the page, have work checked and scored, practise each concept where 
 | Feature | Sister books | aio books today | Decision |
 |---|---|---|---|
 | Run lesson and practice code | yes | read-only | D1, D2 |
-| Checked, scored exercises | ten or more cases | Set A multiple choice only | D3, D4 |
-| Confirmed check tags | yes | `proposed` | D5 |
-| Concept taught at a named section | `teaches:` markers | unit-level list | D6 |
-| In-class Try-its, one per concept | yes | none | D7 |
-| Try other values (017) | every case item | none | D8 |
-| Generated short-answer variants (018) | ACSL, rolling out | none | D9 |
-| Concept progress and unit status | yes | bars with no scored evidence | follows from D4, D6, D7 |
+| Checked, scored exercises | ten or more cases | Set A multiple choice only | D3–D5 |
+| Confirmed check tags | yes | `proposed` | D6 |
+| Concept taught at a named section | `teaches:` markers | unit-level list | D7 |
+| In-class Try-its, one per concept | yes | none | D8 |
+| Try other values (017) | every case item | none | D9 |
+| Generated short-answer variants (018) | ACSL, rolling out | none | D10 |
+| Concept progress and unit status | yes | bars with no scored evidence | follows from D5, D7, D8 |
 
 ### Measured (2026-12-30, on the books at py4aio `e3d2295`)
 
 - `aio-ml`: 19 units, 149 concepts, 69 lesson parts, 437 practice items. `aio-dl`: 6 units, 37 concepts, 37 parts, 148 items.
-- 418 of the 585 practice solutions import neither torch, torchvision, gensim nor seaborn.
-- **409 of those 418 run unmodified, asserts included, under Pyodide 0.27.8** (numpy 2.0.2, pandas 2.2.3, scipy 1.14.1, scikit-learn 1.6.1, matplotlib 3.8.4), at most 2.4 s each.
-  Six failures read their own source with `inspect`, which the probe's `exec` did not support.
-  Three are wasm32's 32-bit `intp` ("Cannot cast int64 to int32").
+- **Code items a browser can run:** 268 (248 in `aio-ml`, 20 in `aio-dl`): neither multiple choice nor proof, and with a reference solution free of torch, torchvision, gensim and seaborn.
+  In 120 of them the solution defines no function: the answers are top-level variables computed from given data.
+- **Feasibility:** of all 418 solutions free of those packages (every type), 409 run unmodified under Pyodide 0.27.8 (numpy 2.0.2, pandas 2.2.3, scipy 1.14.1, scikit-learn 1.6.1, matplotlib 3.8.4).
+  Six failures read their own source with `inspect`, which the probe did not support; three are wasm32's 32-bit integers.
+- **Start-up cost** (Node, one run): no packages 2.1 s, numpy 2.3 s, all five with their usual imports 13.1 s. A run itself is at most 2.4 s.
 - The 19 wheels total 44.7 MB; the largest (scipy) is 13.5 MB, under the 25 MiB per-file limit.
 
 ## 2. Decisions
@@ -35,85 +36,146 @@ run code on the page, have work checked and scored, practise each concept where 
 - **D1 — Packages in the runner.**
   - The build fetches the Pyodide 0.27.8 wheels of numpy, pandas, scipy, scikit-learn, matplotlib and their dependencies from the official jsDelivr distribution,
     verifies each against the sha256 in the npm-pinned `pyodide-lock.json`, caches them under `build/`, and serves them from the runner origin (author, 2026-12-06). They are never committed.
-  - **Per-run packages.** A `run` request may carry `packages`, a list from that closed set. The worker boots with exactly those, loaded before `seal()`. A page that asks for none boots as today, so the Python books download nothing new.
-    A session's worker boots with the package set of its page, so lesson cells share one namespace.
-  - Offline: the wheels join the offline set of the aio books only.
-  - matplotlib uses the Agg backend. Figures left open at the end of a run are returned as PNG images (count- and size-capped) and shown under the output.
+  - **Their own release section.** Wheels live under `/pyodide-packages/<version>/`, listed in a new `packages` section of the runner's `release.json` with a cache kind of their own.
+    They are in neither the shell set nor the shared Pyodide set, so a Python book's page or offline download never fetches them. An aio book's `precache` names them, and cleanup, sweep and the offline-upgrade path treat them as a third kind.
+  - **Envelope version 4.** A `run`, `reset` or `ping` may carry `packages`, a subset of the closed set. Version 3 is still served (N−1) and means none.
+  - **Workers are chosen by package set.** The page asks for its set with its first `ping`; the spare is booted for the last set asked for, and a spare of another set is retired, still within three workers.
+    Packages load, and their modules are imported, before `seal()` and before any budget starts, so a student's `import` costs nothing.
+    Packages are declared per item (computed from its imports), so a numpy-only item never waits for scikit-learn.
+  - matplotlib uses the Agg backend. Figures open at the end of a run return as PNG images, capped in count and size, and are shown under the output.
 - **D2 — What is runnable.**
-  - A block or item is `runnable: true` when neither it nor any earlier code of its notebook imports a package outside D1's set, reads a file that is not shipped, or launches a process.
-    The rule is computed, never hand-set.
-  - seaborn, gensim, torch and torchvision code stays read-only with its stored output (author, 2026-12-06: seaborn stays read-only).
-  - **Honesty about aio-dl.** Its subject is PyTorch, which no browser Python provides, so most of its code stays read-only. Parity there means checked concepts, Try-its and variants through numpy and short answers, not running torch.
-  - Tracked data files a runnable notebook reads are shipped and mounted. Hidden and local-only files never are; the leak guard refuses them.
-- **D3 — Checks are cases with hashed answers.**
-  - Code practice becomes case items through a per-unit `cases.yaml` beside `practice/`, keyed by practice id, with design 015 D3's **expression** and **given-values** forms, `observe:`, and its CI rules.
-    The client receives inputs and hashes, never an expected value, an assert or a solution. So Sets B and C can be checked while their answers stay unpublished (design 014 D7).
-  - **The aio answer rule is unchanged:** only Set A shows a written solution, after an attempt.
-  - **Ten or more cases**, distinct, for every case item, as in the sister books.
-    - A function task gets ten calls.
-    - A task on given data varies the given data. The authored statement and its case 1 do not change.
-    - A multi-part task observes one part per case, so its percentage says which parts pass.
-  - **Values.** `case_norm.canonical` gains numpy arrays and scalars and pandas objects, as (kind, shape, dtype class, values).
-    The dtype class is `bool`, `int`, `float`, `complex` or `str`, never a bit width, so wasm32's `int32` equals the exporter's `int64`.
-    Python values keep today's text exactly, so no existing hash changes.
-  - **Tolerance.** An entry may declare `digits: n` (3 to 9 significant digits, default 9) for float results.
-    Hashing cannot compare within a tolerance, so CI fails a case whose reference value lies near a rounding boundary at that precision (within 1% of a unit in the last kept place), and authors pick another input.
-  - **Two runtimes must agree.** The exporter runs newer packages than the browser does. A CI step runs every aio reference solution through every case under the same Pyodide and wheels, and requires the same hash. An item that cannot agree is not a case item.
-  - Banned constructs in a statement ("no loops") are checked by an entry's `forbid:` list of closed AST names (`for`, `while`, `comprehension`, named calls), reported in words.
-- **D4 — Which items are checked how.**
-  - Code items that D2 makes runnable: cases (D3).
-  - Multiple choice in every set: `check-answer` on the letter, by hash. Sets B and C show right or wrong and never the solution text.
-  - Proofs, open scenarios, and code bound to torch, gensim or seaborn: `check-self` on the statement's own requirements, as today. An item may instead take cases on a part that is pure numpy.
-  - Mock tests stay read-and-attempt, uncheckable on the page, as checkpoints of an exam should be; design 014 D7's rule that no answer field ships is unchanged.
-- **D5 — Confirmed tags.** Each item's check kind is reviewed once at its unit's rollout, and `site.yaml` becomes `classification: confirmed` when a book is complete (design 014's aio-004 and aio-005).
-- **D6 — Teaching markers.**
-  - Every `concepts_taught` id is marked once, by `teaches:` metadata on the opening cell of the section that teaches it, in the overview or a lesson part.
-  - `teaching_markers` becomes legal on an aio book, with aio readers: `concepts_taught` for `introduces`, and `lesson.ipynb` then `lessons/NN-*.ipynb` as the one ordered lesson.
-  - The concept strip links to that section.
-- **D7 — Try-its.** At least one per taught concept (186), after its marker and before the next, as design 015 D4.
-  - A concept practised in portable code gets a ten-case program Try-it.
-  - A theory concept, or one whose code needs torch, gensim or seaborn, gets a short-answer Try-it (ACSL's rule: match the concept), a small computation or shape question whose answer a verify cell computes.
-  - Solutions go in `lesson-solutions.ipynb`. Answers show as in the sister books.
-  - Editions print each Try-it boxed in the Student Edition, with its solution in the Teacher's Edition.
-  - `try_its_complete` becomes legal on an aio book, enforced when its last unit lands.
-- **D8 — Try other values.** Design 017 needs nothing from a book: every D3 and D7 case item gets it. `MIN` and `MAX` cases are unchanged.
-- **D9 — Short-answer variants.** Design 018's `variants.yaml` and generators, for D7's numeric short-answer Try-its, ten variants each. Multiple-choice items are excluded: a changed value changes which options are true.
-  `answer_variants` becomes legal on an aio book.
-- **D10 — No regression for other books.** Every existing item's revision and hash in the four Python books is byte-identical. The schema step is additive where it can be; `packages`, `images` in a run reply, `digits` and `forbid` are optional.
-- **D11 — Content rules.** Every new statement and solution follows the aio laws: prereq closure at the point of use, original work, seeded data, the overlap scan with `--require-corpus`.
-  Statements and solutions are written by separate fresh Opus sessions, and the gate solves blind.
+  - A block or item is runnable when no code up to it, **and for an item its reference solution too**, imports a package outside D1's set or launches a process, and every file it reads is a tracked, shipped file.
+    The rule is computed, never hand-set. Only the resulting boolean and the package list are exported from a solution.
+  - seaborn, gensim, torch and torchvision code stays read-only with its output (author, 2026-12-06).
+  - **Honesty about aio-dl.** Its subject is PyTorch, which no browser Python provides, so most of its code stays read-only. Parity there means checked concepts, Try-its and variants through numpy and short answers.
+  - **Files.** A session mounts the unit's layout (`data/` beside `practice/`) and runs in `practice/`, so `../data/train.csv` works. Mounted paths keep the envelope's no-dot-segment rule; only the working directory changes. Hidden and local-only files are refused by name and by the leak guard.
+- **D3 — The `program` case form.** Design 015's expression form stays for items whose slot defines functions. The new form covers the rest, and multi-slot items.
+  - **The program** is the statement's code cells in order. Given cells before the first slot are the locked **Given** panel; everything from the first slot on is the editor, with later given cells kept as authored code. The student sees one editor, as today.
+  - **Inputs.** The entry names `inputs:`, top-level names assigned once in the Given panel. Each case maps them to replacement **source expressions** (`"rng.normal(size=(5, 3))"` is allowed). The replaced assignment may be anywhere in the panel and need not be a literal.
+    The same replacement is applied to the reference program: the solution notebook's code cells, less top-level asserts.
+  - **Observation.** Each case has an `observe:` expression, evaluated after the program. A case is (inputs set k, named part p).
+    So an item with five answers and two data sets has ten cases, and its percentage says which parts pass. Parts × sets is at least ten and every (set, part) pair is distinct; a set repeated across parts is run once.
+  - An item that reads only fixed file data, or whose task fixes its data, may have one set and fewer than ten parts. It then declares `single_set: <reason>`, which the content gate accepts or refuses.
+  - Design 015's other rules apply. Its rule that `setup` rebinds what `expr` reads applies to the expression form only.
+  - **Only the observed value is hashed.** Printed output is shown and never hashed, unless the entry declares `stdout: true` because the statement fixes the text.
+  - **`forbid:`** lists banned constructs (`for`, `while`, `comprehension`, calls by dotted name such as `np.histogram`), and its scope: `editor`, or `functions: [names]`. It never scans the Given panel. A violation is reported in words and scores zero, as the statement says.
+- **D4 — Values and tolerance.** aio entries use a new canonical form, `n1`. The Python books keep today's `canonical` text byte for byte, pinned by a golden vector file.
+  - **Scalars.** A numpy scalar equals the Python scalar of the same value (`np.int64(3)`, `np.int32(3)` and `3` are one value), unless the entry says `strict_type: true`. A bool is never a number.
+  - **Arrays** are (shape, class, values). The class is `bool`, `int`, `float`, `complex` or `text`, decided by content for object and string arrays, never a bit width. A 0-d array is its scalar.
+  - **pandas.** A Series is (index labels, name, values); a DataFrame is (index labels, ordered columns, each column's class and values). NaN, None, NaT and NA are one missing value. A categorical is its values; a datetime is its ISO text.
+  - **Refused:** sparse matrices, estimators, and anything over 200 numbers. Observe an attribute, a predicate or a summary.
+  - **Rounding.** `decimals: n` (absolute; default 6) or `digits: n` (significant). `-0.0` becomes `0.0`.
+    CI fails a case when a reference value is within 0.1% of a unit from a rounding boundary, or is nonzero and smaller than half a unit in the last place; a residual is observed through a predicate (`abs(r) < 1e-9`).
+  - **Non-unique answers** (eigenvector and SVD signs, cluster labels, tie order) are observed through an invariant; a reviewer duty.
+  - **Two runtimes must agree.** A CI step runs every reference program through every case under the same Pyodide and wheels and requires the same hash. Inputs keep integers inside 32 bits.
+    The gate also runs an independently written solution, and at least one wrong one, through every case.
+  - An item that cannot satisfy these rules falls back to `check-self`, with the reason recorded in `cases.yaml`.
+- **D5 — Which items are checked how, and what stays hidden.**
+  - Runnable code items in every set: cases (D3), scored.
+  - **Multiple choice: `check-answer` in Set A only, as today.** Sets B and C stay `check-self`. Their letter could be recovered from a published hash in five tries, which would break design 014 D7. (v1 proposed hashing them.)
+  - Proofs, and code bound to torch, gensim or seaborn: `check-self`, as today.
+  - **Mixed items** (prose and code) carry both: the cases score the code, and `also_check` lists the written parts. Both are needed for "done".
+  - **Set B and C cases must not reveal an answer.** For these sets a case may not observe a boolean, a letter, or an integer the statement asks for as a final value; it observes an array, a float, or a value under at least two input sets.
+    Case fields may not contain a line of the reference solution.
+  - Written solutions: unchanged, Set A only, after an attempt.
+  - **The leak boundary is amended, not dropped.** One hash-only opener reads an unselected solution and returns only digests, the runnable boolean and the package list. `LeakGuard` scans the new fields with statement-level signatures, and the bundle ships an allow-listed case projection.
+    A planted sentinel in a Set B and a Set C solution must appear in no bundle, page, projection or error message.
+  - Mock tests are unchanged: read and attempt, with nothing to check on the page.
+- **D6 — Confirmed tags.** Each item's check kind is reviewed once at its unit's rollout; `site.yaml` becomes `classification: confirmed` when a book is complete.
+- **D7 — Teaching markers.**
+  - Every `concepts_taught` id is marked once, by `teaches:` metadata on the opening cell of the section that teaches it.
+  - One shared reader in `tools/aio/` gives the ordered lesson: the overview, then `lessons/NN-*.ipynb`. Markers, Try-it matching, ordered closure, export and overlap all use it.
+- **D8 — Try-its.** At least one per taught concept (186), after its marker and before the next.
+  - A concept practised in portable code gets a ten-case program Try-it. A theory concept, or one whose code needs torch, gensim or seaborn, gets a short-answer Try-it whose answer a verify cell computes (ACSL's rule: match the concept).
+    Expected split, confirmed per unit: about 100 program and 85 short answer, with nearly all of `aio-dl`'s 37 short answer.
+  - **A short-answer Try-it must test the concept.** The content gate rejects one that a student could answer by arithmetic without knowing the concept.
+  - Solutions go in `lesson-solutions.ipynb`, one per unit, which joins solution execution, hygiene, prereq, overlap and the editions. The Student Edition prints the Try-it boxed; the Teacher's Edition adds the solution.
+- **D9 — Try other values.** Design 017's control appears on every item whose cases have at least two input sets, stepping over sets.
+- **D10 — Short-answer variants.** Design 018's `variants.yaml` and generators, for D8's numeric short-answer Try-its. Multiple choice is excluded.
+- **D11 — One worker per Check, for package items.**
+  - Ten fresh workers would take about two minutes with all packages. A package item's cases run in one worker instead: a fresh namespace and directory per case, reseeded `random` and `numpy.random`, `plt.close('all')`, and restored numpy error state, print options and pandas options.
+    After a timeout or an interrupt the worker is replaced and the next case continues.
+  - What is given up: a submission that patches a library sees its own patch in later cases. Every case runs the same submission, so this cannot help or hurt a correct one.
+  - A contamination test runs each reference program's cases in order, in reverse, and alone; all must agree.
+  - The Python books keep one worker per case.
+  - **Target:** on the reference machine, a ten-case Check on a warm page takes under 5 s for numpy items and under 10 s for the full set.
+- **D12 — Revisions.** An item's revision covers every grading field it uses: inputs, parts, `observe`, rounding, `forbid`, `strict_type`, `stdout`. Absent fields are omitted, so no existing item's revision changes.
+- **D13 — Content rules.** Every new statement and solution follows the aio laws. Separate fresh Opus sessions write statements and solutions, and the gate solves blind. No existing statement is rewritten; markers and Try-its are the only lesson edits.
+
+### Amendments to earlier decisions
+
+| Decision | Change |
+|---|---|
+| 014 D7 | An unselected solution may be read by the hash-only opener (D5); `answer_visibility: none` is unchanged |
+| 014 D7 and §4, aio-003b | "Runnable Set A items with `check-asserts`" is replaced by cases (D3). Between aio-003b and an item's cases, a runnable item has Run and its self-check |
+| 014 §4, aio-004/005 | Classification moves into the unit rollout (D6); the plan numbers are reused in §3 |
+| 015 D3 | The `program` form, `n1` values, `forbid`, `single_set`, and D11's worker rule, for aio books only |
+| 015 D4 | Markers and Try-its on aio books, over a multi-part lesson |
+| 017 D6 | "The aio books show nothing new" ends with D9 |
+| 018 D8 | aio books may opt in |
+| `books.yaml` | `test_cases`, `teaching_markers`, `try_its_complete` and `answer_variants` become legal on an aio book, validated in both repositories |
 
 ## 3. Rollout
 
 | Plan | Scope | Done when |
 |---|---|---|
-| **aio-003b** Runner | D1, D2: packages, images, runnable classification, data files, the deferred aio-003 follow-ups | a numpy block and a plot run offline; a torch block stays read-only; Python books' downloads are unchanged |
-| **aio-004** Checks | D3, D4 mechanism and the two-runtime check; pilot on `aio-ml` units 01 (F1) and 06 (C1) | pilot items score by case in the browser; an injected wrong hash fails |
-| **aio-005** Teaching and Try-its | D6, D7 mechanism; the same two pilot units, and `aio-dl` B2-019 | every pilot concept has its marker and Try-it |
-| **aio-006 …** Roll-out | cases, markers and Try-its together, a few units per plan, `aio-ml` then `aio-dl` | each unit `complete: true` |
-| **aio-0NN** Variants | D9, per unit group | numeric short answers have ten variants |
-| **last** | D5: `confirmed`; `try_its_complete: true` on both books | the parity table in §1 holds |
+| **aio-004** Item audit | A computed and reviewed table of all 585 items: check kind, case form, inputs, parts, packages, files, fallback reason; the marker section and Try-it form of all 186 concepts | every item and concept has a row; both reviewers agree on a sample |
+| **aio-005** Runner | D1, D2, D11: packages, version 4, images, files, one-worker checks, runnable classification, offline | a numpy block, an sklearn fit and a plot run online and offline; the latency targets hold; Python books download nothing new |
+| **aio-006** Checks | D3, D4, D5, D12 and the two-runtime check; pilot on F1, C1, C4 (files, pandas, sklearn) and F6 (SVD, proofs) | pilot items score in the browser; wrong solutions and the planted leaks fail |
+| **aio-007** Teaching and Try-its | D7, D8 and editions; pilot on F1, C4 and B2-019 | every pilot concept has its marker and Try-it |
+| **aio-008 …** Roll-out | cases, markers and Try-its together, a few units per plan, `aio-ml` then `aio-dl` | each unit complete |
+| **then** Variants | D9 with aio-006; D10 per unit group | numeric short answers have ten variants |
+| **last** | D6 `confirmed`; `try_its_complete: true` on both books | §1's table holds |
 
-Each plan is mirrored to py4aio, passes both gates and `ci-local.sh --all-books` there, and is deployed.
+**Who runs what.** py4kids runs the runner, site, two-runtime and browser checks, and deploys.
+Everything that validates book content (the ordered-lesson reader, `cases.yaml` shape and rules, markers, Try-it closure, `lesson-solutions` execution, hygiene, overlap) lives in shared `tools/aio/`, so both repositories run it.
+The two-runtime check is py4kids-only, and its result is recorded in the plan. Both pass `ci-local.sh --all-books` for a content plan.
 
 ## 4. Verification
 
-- **Runner:** unit tests for the package list and images; Playwright runs of a numpy cell, a pandas cell, a plot and an sklearn fit, online and offline; a request to a package outside the set is refused; the network stays sealed after packages load.
-- **Cases:** design 015's eight rules on every entry; the two-runtime agreement; the rounding-boundary rule; the leak guard over every new field.
-- **Regression:** the four Python books' bundles are byte-identical to the merge base except the schema version and release stamps.
-- **Books:** the full aio gate, including both overlap scans.
+- **Runner:** package-set worker selection and mixed-session requests; version 3 against version 4; images; a package outside the set is refused; the network stays sealed after packages load; cold download, offline use and an offline upgrade, for an aio and a Python book.
+- **Cases:** design 015's rules as amended; the two-runtime agreement; boundary, near-zero and size rules; the contamination test; alternative correct solutions pass and wrong ones fail, in both runtimes.
+- **Leaks:** D5's sentinels; a Set B or C multiple-choice item ships no hash.
+- **Mastery:** adding a `forbid` or changing a rounding invalidates an old pass; legacy revisions are unchanged.
+- **Regression:** the Python books' bundles are byte-identical to the merge base except the schema version and release stamps, and their golden canonical vectors are unchanged.
+- **Lessons:** failing fixtures for a marker, a Try-it, an overlap hit and a closure breach in a *later* lesson part.
 
 ## 5. Non-goals
 
 - PyTorch, gensim or seaborn in the browser. A server-side runner.
 - Marks or accounts. Checking proofs automatically.
-- Checked or varied mock tests.
-- Rewriting existing lessons or practice statements, beyond markers and Try-its.
+- Checked or varied mock tests. Published answers for Sets B and C.
+- Rewriting existing lessons or practice statements.
 
 ## 6. Risks
 
 - **Version skew** (numpy 2.0 in the browser, 2.5 in the exporter): caught per case by the two-runtime check.
-- **Boot time and size** (44.7 MB): packages load only on pages that need them, and are cached after the first use.
-- **Volume** (about 330 case items and 186 Try-its): pilots first, then a few units per plan; no unit is marked complete early.
+- **First-run wait** (about 13 s, 44.7 MB for the full set): only on pages that need it, started when the page asks for Python, cached afterwards, and shown as progress.
+- **Volume** (268 case candidates, 186 Try-its): the audit fixes the real numbers first; then a few units per plan.
 
 ## Design Review
+
+### Round 1 (73cf55b5, v1)
+**[codex] gpt-6.3-astra: REJECT.**
+1. `[FIXED]` BLOCKER: Set B and C letters recoverable from a public hash. → D5: they stay `check-self`; enumerable observations are banned in those sets.
+2. `[FIXED]` MUST: the case forms cannot represent the pilot. → D3 `program` form.
+3. `[FIXED]` MUST: no numeric correctness contract. → D4.
+4. `[FIXED]` MUST: offline packaging and worker selection. → D1.
+5. `[FIXED]` MUST: stale mastery after a grading change. → D12.
+6. `[FIXED]` MUST: Try-it checks miss lesson parts. → D7's shared reader; §4 later-part fixtures.
+7. `[FIXED]` SHOULD: supersession and CI ownership. → the amendments table; "Who runs what".
+
+**[opus] Opus 5.6: REJECT.**
+1. `[FIXED]` BLOCKER: neither form fits top-level answers. → D3; aio-004 classifies every item first.
+2. `[FIXED]` BLOCKER: hashing stdout fails correct students. → D3: only the observed value.
+3. `[FIXED]` BLOCKER: ten workers per Check. → D11, with latency targets.
+4. `[FIXED]` MUST: near-zero rounding. → D4 `decimals`, `-0.0`, noise floor, predicates.
+5. `[FIXED]` MUST: numpy and pandas canonical form. → D4.
+6. `[FIXED]` MUST: multiple-choice letters. → D5.
+7. `[FIXED]` MUST: the structural leak rule. → D5 hash-only opener, statement-level signatures, sentinels.
+8. `[FIXED]` MUST: runnable rule. → D2 reads the solution's imports.
+9. `[FIXED]` MUST: offline claims. → D1's own section and cache kind.
+10. `[FIXED]` MUST: amendments and flags. → the amendments table.
+11. `[FIXED]` MUST: verification in py4aio. → "Who runs what".
+12. `[FIXED]` SHOULD: volume. → §1. 13. `[FIXED]` mixed items → D5. 14. `[FIXED]` data files → D2. 15. `[FIXED]` wider pilots, audit first → §3. 16. `[FIXED]` Try-it quality → D8.
+17. `[FIXED]` NIT: `forbid` scope → D3. 18. `[FIXED]` NIT: byte-identity wording → D12, §4.
