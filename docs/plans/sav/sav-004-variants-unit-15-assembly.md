@@ -135,4 +135,12 @@ Folded, by subject:
   2. `[FIXED]` Nits: a Countdown that ends on 0; the exemption's wording; the dispatch record.
 - From the blind solvers' notes: `[FIXED]` a division by 1 in 518903aa. `[WONTFIX]` the order of the inputs in 40bc78e9 and the count of inputs in e9a45b95 (the program's structure stays); the six versions of ff71d45c; the title "Subtract and Swap", which is the book's.
 
+### Round 2 (8b6b9072) — CONSENSUS
+
+- **Blind solve 2,** every version of the three changed items (33 rows): [codex] 33 of 33, [opus] 33 of 33. [opus] had seen 12 of its 33 rows with their answers in round 1.
+- [codex] gpt-6.1-terra: **APPROVE**, no findings.
+- [opus] Opus 5.6: **APPROVE**, no findings; its interpreter agrees with all 127 rows again.
+
+**Content gate closed.** No `[OPEN]` items. The remaining tests and full CI are conditions of merge.
+
 ## Post-Execution Report
