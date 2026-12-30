@@ -1,6 +1,7 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
 **Status:** APPROVED v15 (2026-12-30). v13.2: Design-gate consensus in round 13: [codex] gpt-6.3-astra APPROVE WITH NITS and [opus] Opus 5.6 APPROVE WITH NITS, with the nits folded into v13.2.
+- **v16 (2026-12-30, proposed with plan sav-004)** carries out the author's choice of 2026-12-29 for programs in other languages (D9.3, option a): a program fence whose literals are slots (D2), and one small interpreter per language. It covers assembly now; each further language is added by its own plan, with its grammar.
 - **v15 (2026-12-30, approved with plan sav-003: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** follows two decisions of the author (2026-12-29): a two-input operator of a Boolean expression and an input of a gate may be slot values (D2, §5). The author also chose option (a) of D9.3, a small interpreter per language; its design is a later amendment.
 - **v14 (2026-12-22, approved with plan sav-002: [codex] gpt-6.3-astra APPROVE, [opus] Opus 5.6 APPROVE WITH NITS)** amends six rules: a hidden text that crosses a slot edge is no longer counted (D3.6 step 2); slots are legal in a designated command fence (D3.1); `slots` and `fixed` may be declared together (D3.1); a table that holds `\|` is refused until an item needs one (D3.1, §3); the lexicon may add entries per unit (D3.4); the generator author's snapshot also holds a conventions page and a neutral specification (D10).
 - v13.1 records the author's decision on the verifier threat model (Round 12, codex 1).
@@ -127,6 +128,13 @@ items:
   - **(v15) Wiring,** decided by the author on the same day. An entry may declare `netlist_fence: true`: the statement holds one `text` fence, and it is a netlist in the lesson's notation. This is a second legal place for slots in a fence (D3.1), and an entry declares at most one kind of fence.
     - Slots are gate **inputs** only. The `INPUTS` line, the signal names on the left, the gate names and the number of inputs of each gate never vary.
     - The builder parses the substituted netlist: each input is a circuit input or an earlier signal, the last line gives `out`, and every other signal is used later. Which circuit inputs are used equals the authored circuit's.
+  - **(v16) Program fences.** An entry may declare `program_fence: <language>`: the statement holds one `text` fence, and it is a program in that language. It is a further legal place for slots in a fence (D3.1); an entry declares at most one kind of fence.
+    - `tools/variants/programs.py` holds each language's line grammar. A program with a line outside it FAILs, and a language without a grammar cannot be declared.
+    - A slot is one whole literal, its sign included. Labels, opcodes, operand names, the `=` of immediate data, the order of the lines and the spacing never vary. For assembly the literals are the number of a `DC` line and the number after `=`.
+    - After substitution the program is parsed again. With every literal taken out, it must equal the authored program with every literal taken out.
+    - The generator gets the program as a template in `params`, and `check_params` compares it with the statement in full, as the netlist families do.
+    - An **interpreter** in `acsl/variants/` computes the answer. It implements exactly the constructs that the unit's lessons define. Any other construct, and any case the lessons leave open, raises an error and is never guessed. It has a step limit; a run that reaches it has no answer.
+    - It is independent of the interpreters that already check the solutions (D10): its author never sees them, and the tests' second method is neither of them.
   - **(v15) Same question, other order.** A family may define `key(values, params) -> str`, which the confined child computes with the answer. A draw whose key equals the authored question's or an earlier version's is a duplicate and is redrawn. The Boolean and circuit families use it, so swapping the operands of a two-input operator or gate never counts as a new version.
   - Variant 1's substitution with `example` reproduces `statement_md` exactly (D3.1).
 - **`generator`** names a function family in the book's generator package `acsl/variants/` (e.g. `acsl/variants/base.py`):
@@ -331,7 +339,7 @@ As design 017 D4:
    - (a) a book interpreter per language, verified by agreement on every authored item in that language;
    - (b) binding the literals inside Python programs' text (the 14 WDTPD Python programs with written-in values), and exempting the pseudocode;
    - (c) exempting those items, and stating the coverage honestly.
-   (v15) The author chose (a) on 2026-12-29. An amendment to this design comes first; until then those units have no `variants.yaml`.
+   (v15) The author chose (a) on 2026-12-29. (v16) `program_fence` (D2) is that amendment. A unit has no `variants.yaml` until its language has a grammar and an interpreter.
 
 Every plan's content gate includes a **blind solve**:
 - Each reviewer gets the prompts-only listing (D3.5), with the drawn variants and every boundary fixture.
