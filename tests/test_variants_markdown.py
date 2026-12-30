@@ -252,12 +252,13 @@ def test_overlapping_and_missing_occurrences_fail():
 
 
 def test_every_statement_of_the_units_with_variants_is_supported():
-    """Every short answer of the eight units, the exempt ones too, but for three of Unit 08."""
+    """Every short answer of the nine units, the exempt ones too, but for three of Unit 08."""
     seen, refused = 0, {}
     for unit in ("unit-01-computer-number-systems", "unit-04-prefix-infix-postfix",
                  "unit-05-bit-string-flicking", "unit-08-boolean-algebra",
                  "unit-09-data-structures", "unit-11-fsas-regular-expressions",
-                 "unit-12-graph-theory", "unit-13-digital-electronics"):
+                 "unit-12-graph-theory", "unit-13-digital-electronics",
+                 "unit-15-assembly-language"):
         items, _ids = short_answers(ROOT, "acsl", ROOT / "acsl/units" / unit)
         for name, item in items.items():
             try:
@@ -267,7 +268,7 @@ def test_every_statement_of_the_units_with_variants_is_supported():
                 continue
             assert statement.place(()).render({}).source == item.statement_md
             seen += 1
-    assert seen == 98 + 21 + 16 + 18  # sav-002's five units, then Units 08, 11 and 13
+    assert seen == 98 + 21 + 16 + 18 + 14  # sav-002's five units, then Units 08, 11, 13 and 15
     assert refused == {("unit-08", "e-002"): "a `<`", ("unit-08", "e-020"): "`$` math",
                        ("unit-08", "e-034"): "`$` math"}
 

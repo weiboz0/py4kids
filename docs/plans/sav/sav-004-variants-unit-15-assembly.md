@@ -144,3 +144,25 @@ Folded, by subject:
 **Content gate closed.** No `[OPEN]` items. The remaining tests and full CI are conditions of merge.
 
 ## Post-Execution Report
+
+Branch `feature/sav-004-variants-unit-15`, stacked on sav-003. The two are verified and merged together, by one full CI run on this branch.
+
+### What shipped
+
+- **12 more short answers with variants** in ACSL Unit 15. The book now has 151. Two are exempt.
+- **Mechanism:** program fences, whose literals alone are slots, with the assembly grammar (design 018 v16).
+- **Interpreter:** `acsl/variants/assembly.py`, written from a packet without answers. It matched all 12 authored answers on the first build.
+- **Tests:** a second method written before the generator arrived; 183 tests of the unit, with 200 more draws of each item and a second definition of every rule; the two exempt programs over a grid of inputs; one item in the browser test.
+- No statement, title, hint or authored answer changed, and no production site file.
+
+### Verification
+
+- Before full CI: 1,538 tests of `tests/test_variants_*.py`, 183 of the unit after the last rule change, 9 of the answer model, and the vitest file (27 passed; the 13 checks of a built site run in CI).
+- `scripts/ci-local.sh --all-books`: _pending_.
+- Comparison with the deployed build: _pending_.
+
+### Deviations from the plan
+
+1. The content gate changed the ranges of e9a45b95, added a rule to 518903aa and a share of runs that end on 0 to a8bb3f09. They are in Part 2.
+2. The content gate ran before the remaining tests and full CI, as in sav-002 and sav-003.
+

@@ -2,7 +2,8 @@
  * Short-answer variants in a real browser (plan sav-001 Part 5, design 018 D5-D6 and §3): "Try
  * other values" replaces a short answer's question by a generated one, as practice that never
  * scores. Plan sav-002 Part 3 adds the statements with a command fence, a table and named choices,
- * and plan sav-003 Part 3 those with operators, a machine's table and a netlist.
+ * and plan sav-003 Part 3 those with operators, a machine's table and a netlist,
+ * and plan sav-004 Part 3 one with an assembly program.
  *
  * Items (picked from the exported ACSL bundle by key): *Round and Round* (e-012, one line of code),
  * *Which Is Largest?* (e-052, a list), *How Much Green?* (e-054, bold text and a colour), the Try-it
@@ -47,6 +48,7 @@ const CHOICES = variantItem('unit-12-graph-theory/exercises/e-008');
 const OPERATORS = variantItem('unit-08-boolean-algebra/exercises/e-042');
 const MACHINE = variantItem('unit-11-fsas-regular-expressions/exercises/c9c144dc');
 const NETLIST = variantItem('unit-13-digital-electronics/exercises/e-026');
+const PROGRAM = variantItem('unit-15-assembly-language/exercises/987a91ab');
 
 /** The item in a test's name: two of them are called *Sixteen Rows*. */
 const named = (f: Found) => `${f.item.title}, ${f.entry.slice(0, 7)}`;
@@ -140,7 +142,7 @@ const NOTHING = { events: [], attempts: [] };
 // The controls and the switch
 
 test('controls: on each shape of short answer and on a Try-it; none on a checkpoint question or another unit\'s short answer', async ({ page }) => {
-  for (const f of [CODE, LIST, COLOUR, ODD, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST]) {
+  for (const f of [CODE, LIST, COLOUR, ODD, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM]) {
     const item = await openItem(page, f);
     await expect(values(item), f.item.key).toHaveText(EXAMPLE);
     await expect(values(item)).toHaveAttribute('aria-live', 'polite');
@@ -165,7 +167,7 @@ test('controls: on each shape of short answer and on a Try-it; none on a checkpo
   }
 });
 
-for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST]) {
+for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM]) {
   test(`the switch replaces the whole statement and the wrap restores it: ${named(f)}`, async ({ page }) => {
     const item = await openItem(page, f);
     const authored = await statement(item).innerHTML();
@@ -233,6 +235,8 @@ const SHAPES: { f: Found; what: string; displayed: (item: Locator) => Promise<st
   { f: OPERATORS, what: 'an expression', displayed: (item) => statement(item).locator('code').nth(1).allTextContents() },
   { f: MACHINE, what: 'an FSA', displayed: async (item) => [...(await rows(item)), ...(await statement(item).locator('strong').allTextContents())] },
   { f: NETLIST, what: 'a netlist', displayed: lines },
+  // The columns are checked with the whole text.
+  { f: PROGRAM, what: 'a program', displayed: async (item) => [await statement(item).locator('p code').innerText(), ...(await lines(item)).map(flat)] },
 ];
 
 for (const { f, what, displayed } of SHAPES) {
@@ -268,7 +272,7 @@ for (const { f, what, displayed } of SHAPES) {
 // ---------------------------------------------------------------------------------------------
 // Checking a variant
 
-for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST]) {
+for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM]) {
   test(`checking: a wrong and a right answer to every variant, ${named(f)}`, async ({ page }) => {
     const item = await openItem(page, f);
     for (const { n } of f.item.variants!) {
@@ -632,7 +636,7 @@ const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`axe with a variant shown, ${scheme}`, () => {
     test.use({ colorScheme: scheme });
-    for (const f of [LIST, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST]) {
+    for (const f of [LIST, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM]) {
       test(`${named(f)} (${f.item.kind === 'try-it' ? 'the reading view' : 'its practice page'}) with each verdict passes WCAG 2.2 AA`, async ({ page }) => {
         const item = await openItem(page, f);
         await goTo(item, f, 2);
