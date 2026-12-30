@@ -1,6 +1,6 @@
 # Design 019 — Feature parity for the AI Olympiad books
 
-**Status:** draft v4 (2026-12-30), for the 2-way design gate. v2 folded round 1 (both REJECT); v3 folded round 2 (both REJECT); v4 folds round 3 ([opus] APPROVE WITH NITS, [codex] REJECT on one MUST).
+**Status:** draft v5 (2026-12-30), for the 2-way design gate. v2 folded round 1 (both REJECT); v3 folded round 2 (both REJECT); v4 folds round 3 ([opus] APPROVE WITH NITS, [codex] REJECT on one MUST); v5 folds round 4.
 **Author direction (2026-12-30):** "auto pilot all parity features update for this book against the sister books from ../py4kids (acsl & python learning books)".
 **Builds on:** design 014 D7 (the aio site contract), 015 (cases, Try-its, mastery), 017 (question variants), 018 (short-answer variants), and the author's aio-003b decisions of 2026-12-06.
 **Repositories:** the site, runner, exporter and case tools exist only here (py4kids). The books and `tools/aio/` are shared with `weiboz0/py4aio` and are mirrored there (py4aio D-007). This design is kept in both.
@@ -100,12 +100,14 @@ run code on the page, have work checked and scored, practise each concept where 
     The checklist text is part of the revision. The pager, concept strip, map, unit status and progress export all read this one rule.
   - **Set B and C cases must not reveal an answer to the printed problem.** The hashes are public and each can be guessed on its own, so the rule is about what is hashed, not how it is encoded:
     - **Never observed under the printed inputs, in any form:** a part with few plausible values, such as a choice, label, verdict, line number, name or count, alone or in an array. The audit marks these `enumerable`.
-      It may be observed under substituted inputs, and only if its reference value there differs from the printed one in most sets. So a function returning counts is checked on other data (C1 p10), and a fixed verdict never is.
+      In the `program` form such a part is never observed under substituted inputs either.
+      In the expression form, a function's returned count or label may be observed on other data (C1 p10): the printed problem asks for the function, not for that value.
+      Substituted inputs are chosen without reference to the printed answer, and no published rule relates the two, so nothing can be inferred from one to the other.
       For the expression form, a call on the statement's own data counts as the printed inputs.
     - **A scalar final answer is hashed only under substituted inputs**, never under the printed ones. Recovering it then says nothing about the printed problem.
     - **Under the printed inputs** (so in every `single_set` item) only two things are hashed: an array with at least eight non-integer numbers, or a predicate whose reference value is `True`, such as an invariant or a residual bound. A constant `True` reveals nothing.
     - **No required part may drop out.** Every answer the statement asks for is a scored part, or a line of the item's required checklist (`also_check`, revision-bound, so "done" needs it), or the whole item is `check-self`.
-      C4 p14 (Set C) is the example: its predictions and accuracies are checklist lines under the printed data, or scored parts under other seeds; the item is never complete while they are `...`. The audit records where each required answer goes, and CI fails an unplaced one.
+      C4 p14 (Set C) is the example: its predictions are checklist lines, its accuracies are scored under other seeds, and its intermediate arrays are scored; the item is never complete while they are `...`. The audit records where each required answer goes, and CI fails an unplaced one.
     - An item left with no part is `check-self` (C4 p23, which asks for line numbers and names).
     - Case fields may not contain an expected value, or a statement of the reference solution that the shipped statement does not already contain, or an equivalent expression. CI compares normalised syntax trees and literals; reviewers check equivalence. Each rule has a failing fixture.
     - As in design 015 D3, a hash deters casual reading; it is not secrecy. These rules keep what it could reveal harmless.
@@ -240,3 +242,7 @@ The two-runtime check is py4kids-only, and its result is recorded in the plan. B
 **[opus] Opus 5.6: APPROVE WITH NITS.** A to N resolved.
 1. `[FIXED]` SHOULD: the enumerable ban was too broad. → D5, scoped to the printed inputs.
 2. `[FIXED]` NIT slots → D3. 3. `[FIXED]` NIT integer widths → D4. 4. `[FIXED]` NIT undeclared imports → D1. 5. `[FIXED]` NIT two thresholds → D5. 6. `[FIXED]` NIT status.
+
+### Round 4 (7f2beef8, v4)
+**[codex] gpt-6.3-astra: REJECT.** Round-3 item closed.
+1. `[FIXED]` MUST: a "must differ from the printed answer" rule lets a binary answer be inverted. → D5: the rule is gone; enumerable program parts are never observed, and only a function's value on other data may be.
