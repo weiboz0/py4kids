@@ -81,7 +81,7 @@ def as_text(value: Fraction) -> str:
 
 def data(value: str) -> str:
     """A value's own text, without the quote; the empty list is `NIL`."""
-    return value[1:] if value.startswith("'") else value
+    return value.removeprefix("'")
 
 
 def quoted(text: str) -> str:
