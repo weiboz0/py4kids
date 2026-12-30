@@ -14,7 +14,7 @@ items:
       letters_that_matter: 2
       given: [['A', '{va}'], ['B', '{vb}'], ['C', '{vc}']]
       weights: {"0": 1, "1": 1}
-      rules: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'given_bits']
+      rules: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'given_bits', 'last_gate_open']
     bind:
       - {text: 'A', as: 'p1', at: [3], pattern: '[ABC]', keep: [1, 2, 4]}
       - {text: 'C', as: 'p2', at: [3], pattern: '[ABC]', keep: [1, 2]}
@@ -26,7 +26,7 @@ items:
       - {text: '0', as: 'vb', at: [1], pattern: '[01]'}
       - {text: '1', as: 'vc', at: [2], pattern: '[01]'}
     example: {p1: 'A', p2: 'C', q1: 'B', q2: 'p', z1: 'q', z2: 'C', va: '1', vb: '0', vc: '1'}
-    invariants: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'given_bits']
+    invariants: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'given_bits', 'last_gate_open']
     answer_pattern: '[01]'
     netlist_fence: true
     answer_in_prompt:

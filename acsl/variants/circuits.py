@@ -102,6 +102,16 @@ def given_bits(values, params):
     return all(fill(value, values) in ("0", "1") for _, value in params["given"])
 
 
+def last_gate_open(values, params):
+    """No circuit input that goes straight into the last gate settles its output by its value."""
+    gates = gates_of(values, params)
+    if None in gates:
+        return False
+    settles = {"AND": "0", "NAND": "0", "OR": "1", "NOR": "1"}.get(gates[-1][1])
+    given = {name: fill(value, values) for name, value in params["given"]}
+    return all(given.get(wire) != settles for wire in gates[-1][2] if wire in given)
+
+
 TREE_RULES = tree_rules(circuit_tree)
 RULES = {
     "legal_wiring": legal_wiring,
@@ -204,7 +214,7 @@ def check_circuit(family, example, params, statement_md, extra, sentence, option
 class evaluate:
     """The output of a circuit for given input values."""
 
-    INVARIANTS = RULES
+    INVARIANTS = {**RULES, "last_gate_open": last_gate_open}
 
     def sample(draw, params):
         """Wires and input values that pass the item's rules."""

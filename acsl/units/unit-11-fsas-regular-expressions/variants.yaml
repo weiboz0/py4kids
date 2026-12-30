@@ -79,11 +79,12 @@ items:
     generator: automata.matches
     params:
       regex: 'a|bc*'
+      misreading: '(a|b)c*'
       verb: 'are described by'
       characters: 'abc'
       lengths: [1, 6]
       options: ['{s1}', '{s2}', '{s3}', '{s4}', '{s5}']
-      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss']
+      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss', 'tells_readings_apart']
     bind:
       - {text: 'a', as: 's1', at: [4], pattern: '[abc]{1,6}', keep: [1, 2, 3]}
       - {text: 'bccc', as: 's2', at: [1], pattern: '[abc]{1,6}'}
@@ -91,7 +92,7 @@ items:
       - {text: 'bcbc', as: 's4', at: [1], pattern: '[abc]{1,6}'}
       - {text: 'b', as: 's5', at: [7], pattern: '[abc]{1,6}', keep: [1, 2, 3]}
     example: {s1: 'a', s2: 'bccc', s3: 'acc', s4: 'bcbc', s5: 'b'}
-    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss']
+    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss', 'tells_readings_apart']
     answer_pattern: '[A-E](, [A-E]){1,3}'
   3d25e5ee:  # Union Last
     generator: automata.matches

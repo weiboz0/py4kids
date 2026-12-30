@@ -297,6 +297,12 @@ def no_rude_words(values, params):
     return not any(word in string.lower() for word in RUDE for string in shown_options(values, params))
 
 
+def tells_readings_apart(values, params):
+    """At least one option is described by exactly one of the expression and its misreading."""
+    return any(matches_whole(params["regex"], string) != matches_whole(params["misreading"], string)
+               for string in shown_options(values, params))
+
+
 OPTION_RULES = {
     "plain_strings": plain_strings,
     "distinct_strings": distinct_strings,
@@ -370,6 +376,19 @@ def check_item(family, example, params, statement_md, slots, required, sentence,
     if statement_md.strip() != expected:
         problems.append(f"the statement is not: {expected}")
     return problems
+
+
+def check_misreading(params):
+    """Problems with the misreading: it goes with its rule, can be read, and is not the expression."""
+    if ("misreading" in params) != ("tells_readings_apart" in params.get("rules", [])):
+        return ["misreading and the rule tells_readings_apart go together"]
+    if "misreading" not in params:
+        return []
+    try:
+        misread = parse_regex(params["misreading"])
+        return ["the misreading is the expression itself"] if misread == parse_regex(params["regex"]) else []
+    except Unreadable as error:
+        return [f"the misreading cannot be read: {error}"]
 
 
 class accepts:
@@ -505,15 +524,20 @@ class matches:
     """The labels of the strings a regular expression describes."""
 
     INVARIANTS = {**OPTION_RULES, "one_dot": one_dot, "no_rude_words": no_rude_words,
-                  "near_miss": near_miss}
+                  "near_miss": near_miss, "tells_readings_apart": tells_readings_apart}
 
     def sample(draw, params):
-        """A pattern of right and wrong options, then strings grown from the expression or edited."""
+        """A pattern of right and wrong options, then strings grown from the expression or edited.
+
+        With a misreading in the params, every other string is grown from that instead.
+        """
         low, high = params["lengths"]
         regex, characters = params["regex"], params["characters"]
         patterns = patterns_of_right(params, len(params["options"]))
 
         def string_for(wanted):
+            if "misreading" in params and draw.below(2) == 0:
+                return grow(parse_regex(params["misreading"]), draw, characters)
             string = grow(parse_regex(regex), draw, characters)
             if not wanted:
                 string = edit(string, draw, characters)
@@ -542,7 +566,8 @@ class matches:
             matches, example, params, statement_md, slots_of(params.get("options", [])),
             ("regex", "options", "characters", "lengths", "verb"),
             lambda: f"Which of these strings {params['verb']} the regular expression "
-                    f"`{params['regex']}`?\n\n{options_text(example, params)}")
+                    f"`{params['regex']}`?\n\n{options_text(example, params)}", ("misreading",))
+        problems += check_misreading(params)
         if params.get("verb") not in ("match", "are described by"):
             problems.append("the verb must be: match, or: are described by")
         characters = params.get("characters", "")
