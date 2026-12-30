@@ -80,13 +80,13 @@ items:
       ranges: {"a": [2, 9], "start": [6, 20]}
       sizes: {"times": [2, 9]}
       acc_limit: 200
-      rules: [runs_cleanly, in_range, small_acc]
+      rules: [runs_cleanly, in_range, small_acc, divisor_not_one]
     bind:
       - {text: "6", as: "a", at: [1], pattern: '[2-9]'}
       - {text: "10", as: "start", at: [1], pattern: '[6-9]|1[0-9]|20'}
       - {text: "-5", as: "times", at: [1], pattern: '-?[2-9]'}
     example: {"a": "6", "start": "10", "times": "-5"}
-    invariants: [runs_cleanly, in_range, small_acc]
+    invariants: [runs_cleanly, in_range, small_acc, divisor_not_one]
     answer_pattern: '(0|-?[1-9][0-9]{0,2}) (0|-?[1-9][0-9]?)'
   "40bc78e9":  # Which Way?
     generator: assembly.printed
@@ -166,6 +166,7 @@ items:
               END
       ranges: {"n": [10, 40], "step": [3, 9]}
       prints: [4, 7]
+      zero_share: [1, 4]
       rules: [runs_cleanly, in_range, print_count]
     bind:
       - {text: "20", as: "n", at: [1], pattern: '[1-3][0-9]|40'}
@@ -196,13 +197,13 @@ items:
               PRINT A
               END
       inputs: ["{a}", "-{b}", "{c}", "-{d}", "0", "{after}"]
-      ranges: {"a": [1, 20], "b": [1, 20], "c": [1, 20], "d": [1, 20], "after": [1, 20]}
+      ranges: {"a": [1, 10], "b": [6, 20], "c": [1, 10], "d": [6, 20], "after": [1, 20]}
       rules: [runs_cleanly, in_range, divisions_leave_remainder, negative_quotient, quotient_not_zero]
     bind:
-      - {text: "8", as: "a", at: [1], pattern: '[1-9]|1[0-9]|20'}
-      - {text: "15", as: "b", at: [1], pattern: '[1-9]|1[0-9]|20'}
-      - {text: "3", as: "c", at: [1], pattern: '[1-9]|1[0-9]|20'}
-      - {text: "7", as: "d", at: [1], pattern: '[1-9]|1[0-9]|20'}
+      - {text: "8", as: "a", at: [1], pattern: '[1-9]|10'}
+      - {text: "15", as: "b", at: [1], pattern: '[6-9]|1[0-9]|20'}
+      - {text: "3", as: "c", at: [1], pattern: '[1-9]|10'}
+      - {text: "7", as: "d", at: [1], pattern: '[6-9]|1[0-9]|20'}
       - {text: "9", as: "after", at: [1], pattern: '[1-9]|1[0-9]|20'}
     example: {"a": "8", "b": "15", "c": "3", "d": "7", "after": "9"}
     invariants: [runs_cleanly, in_range, divisions_leave_remainder, negative_quotient, quotient_not_zero]
@@ -371,6 +372,6 @@ items:
     invariants: [runs_cleanly, in_range, divisions_leave_remainder, negative_quotient, answer_not_zero]
     answer_pattern: '-[1-9][0-9]{0,2}'
   "7b738935":
-    exempt: "The question is which descriptions fit one fixed program for every input; its few numbers are what the descriptions are about."
+    exempt: "The question is which descriptions fit one fixed program for every input."
   "9c30192d":
-    exempt: "The question is which descriptions fit one fixed program for every input; its few numbers are what the descriptions are about."
+    exempt: "The question is which descriptions fit one fixed program for every input."

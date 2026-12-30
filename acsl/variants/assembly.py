@@ -8,6 +8,9 @@ What a slot may hold is given in one of three places:
 - `params["sizes"]`: the lowest and the highest size of a number with either sign;
 - `params["choices"]`: the numbers themselves, in order.
 
+With `params["zero_share"]`, such as [1, 4], `printed` draws that share of its samples with 0 as the
+last printed number, and the others with another last number.
+
 `location` asks for the number in a named location at the end, `printed` for the printed line.
 """
 
@@ -249,7 +252,9 @@ RULES = {
     "divisions_leave_remainder": rule(lambda run, values, params:
                                       all(left % right != 0 for left, right, _ in run["divisions"])),
     "negative_quotient": rule(lambda run, values, params:
-                              any(left * right < 0 for left, right, _ in run["divisions"])),
+                              any(quotient < 0 for _, _, quotient in run["divisions"])),
+    "divisor_not_one": rule(lambda run, values, params:
+                            all(abs(right) != 1 for _, right, _ in run["divisions"])),
     "quotient_not_zero": rule(lambda run, values, params:
                               all(quotient != 0 for _, _, quotient in run["divisions"])),
     "rounding_matters": rule(rounding_matters),
@@ -286,14 +291,37 @@ def sample_values(family, draw, params):
                  lambda values: holds(family, values, params), 500)
 
 
+def scan(params, step=1):
+    """Every choice of numbers, from the low end (step 1) or from the high end (step -1)."""
+    names, choices = zip(*((name, pool[::step]) for name, pool in pools(params).items()))
+    for numbers in itertools.product(*choices):
+        yield dict(zip(names, map(str, numbers)))
+
+
 def edge_fixtures(family, params):
     """The first valid choice from the low end and from the high end."""
     found = []
     for step in (1, -1):
-        names, choices = zip(*((name, pool[::step]) for name, pool in pools(params).items()))
-        candidates = (dict(zip(names, map(str, numbers))) for numbers in itertools.product(*choices))
-        found += first_valid(candidates, lambda values: holds(family, values, params))
+        found += first_valid(scan(params, step), lambda values: holds(family, values, params))
     return unique(found)
+
+
+def ends_on_zero(values, params):
+    """True when the last printed number is 0."""
+    run = run_of(values, params)
+    return run is not None and run["printed"][-1:] == [0]
+
+
+def check_zero_share(family, params):
+    """Problems with `zero_share`: its two numbers, and whether both kinds of draw exist."""
+    share = params["zero_share"]
+    if not (isinstance(share, list) and len(share) == 2 and all(type(part) is int for part in share)
+            and 0 < share[0] < share[1]):
+        return ["zero_share must be two whole numbers, such as [1, 4], for a share between 0 and 1"]
+    return [f"no valid draw has a last printed number that is {'0' if wanted else 'not 0'}"
+            for wanted in (True, False)
+            if not first_valid(scan(params), lambda values: holds(family, values, params)
+                               and ends_on_zero(values, params) == wanted)]
 
 
 def key_of(family, values, params):
@@ -376,10 +404,10 @@ def check_statement(example, params, statement_md, question):
     return problems
 
 
-def check_item(family, example, params, statement_md, required, question):
+def check_item(family, example, params, statement_md, required, question, extra=()):
     """The problems both families can have."""
     slots = slots_of([params.get("program", ""), params.get("inputs", [])])
-    optional = ("inputs", "ranges", "sizes", "choices", "key", *RULE_PARAMS.values())
+    optional = ("inputs", "ranges", "sizes", "choices", "key", *RULE_PARAMS.values(), *extra)
     problems = check_shape(family, example, params, slots, ("program", *required), optional)
     problems = problems or check_domains(params, slots)
     problems = problems or check_slot_places(params)
@@ -434,8 +462,14 @@ class printed:
     INVARIANTS = RULES
 
     def sample(draw, params):
-        """Numbers for every slot that pass the item's rules."""
-        return sample_values(printed, draw, params)
+        """Numbers for every slot that pass the item's rules, with the item's share of zeros."""
+        if "zero_share" not in params:
+            return sample_values(printed, draw, params)
+        part, whole = params["zero_share"]
+        wanted = draw.below(whole) < part
+        return retry(lambda: draw_values(draw, params),
+                     lambda values: holds(printed, values, params)
+                     and ends_on_zero(values, params) == wanted, 500)
 
     def answer(values, params):
         """The printed line; None when nothing is printed."""
@@ -446,7 +480,11 @@ class printed:
 
     def check_params(example, params, statement_md):
         """Problems between the params and the statement."""
-        return check_item(printed, example, params, statement_md, (), "What does this program print?")
+        problems = check_item(printed, example, params, statement_md, (),
+                              "What does this program print?", ("zero_share",))
+        if not problems and "zero_share" in params:
+            problems = check_zero_share(printed, params)
+        return problems
 
     def boundaries(params):
         """The first valid numbers from the low end and from the high end."""

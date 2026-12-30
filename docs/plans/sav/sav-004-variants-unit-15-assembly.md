@@ -23,7 +23,7 @@ The later plans take, in this order: Unit 02 (recursive definitions), Unit 07 (L
 
 | Exempt | Reason |
 |---|---|
-| 7b738935, 9c30192d | The question is which descriptions fit a fixed program that works for every input. Its few numbers are what the descriptions are about. |
+| 7b738935, 9c30192d | The question is which descriptions fit one fixed program for every input. |
 
 ## Part 1: mechanism
 
@@ -51,18 +51,18 @@ The later plans take, in this order: Unit 02 (recursive definitions), Unit 07 (L
    | 83de04e8 | `X`, `Y` ±2 to 12; `Z` ±2 to 9 | no value of `ACC` beyond ±200; the answer is not 0 | 2,300 |
    | 891dbd65 "Rounding Toward Zero" | `P` ±11 to 60; `Q` ±2 to 9; `W` ±2 to 6; `ADD =` 1 to 9; `DIV =` 2 to 5 | both divisions leave a remainder, and one has a negative quotient; rounding down instead gives another answer; the answer is not 0 | 900 |
    | u15t01 "Toward Zero" | `M` 5 to 15; `N` ±2 to 9; `LOAD =` 1 to 9; `DIV =` ±2 to 9 | the division has a negative quotient and leaves a remainder; the answer is not 0 | 900 |
-   | 518903aa | `A` 2 to 9; `LOAD =` 6 to 20; `MULT =` ±2 to 9 | no value of `ACC` beyond ±200 | 1,400 |
+   | 518903aa | `A` 2 to 9; `LOAD =` 6 to 20; `MULT =` ±2 to 9 | no value of `ACC` beyond ±200; the number divided by is not ±1 | 1,300 |
    | 40bc78e9 "Which Way?" | first and last input, sizes 2 to 15; `MULT =2` 2 to 6; `MULT =-3` −6 to −2; `LOAD =100` 1 to 200 | three different numbers are printed | 2,800 |
    | 987a91ab "Odd Squares" | `I` 1, 3, 5 or 7; `SUB =9` 6 to 20 | the line `TOP` runs 3 to 6 times | 16 |
-   | a8bb3f09 "Countdown" | `N` 10 to 40; `SUB =6` 3 to 9 | 4 to 7 numbers are printed | 140 |
-   | e9a45b95 "Read Until Zero" | every input but the 0, sizes 1 to 20 | the average is negative, not whole, and does not round to 0 | 800 |
+   | a8bb3f09 "Countdown" | `N` 10 to 40; `SUB =6` 3 to 9 | 4 to 7 numbers are printed; about one draw in four ends exactly on 0, where `BG` does not jump | 140 |
+   | e9a45b95 "Read Until Zero" | first and third input 1 to 10; second and fourth, sizes 6 to 20; the last 1 to 20 | the average is negative, not whole, and does not round to 0 | 800 |
    | 06930b7c "Subtract and Swap" | `A` 20 to 99; `B` 10 to 60 | the line `LOOP` runs 3 to 7 times, the last time included; the line `SWAP` runs at least once; the final `A` is above 1 | 280 |
    | 31700519 "Halving" | the input, 16 to 63 | both digits are printed | 46 |
    | ff71d45c "Loop Inside a Loop" | `SUB =5` 3 to 8 | — | 6 |
    | c5ddc410 "Trial by Division" | `N` 4 to 24; `LIM` 15 to 40 | 3 to 6 numbers are printed | 25 |
 
    - `count` is 10, but 5 for ff71d45c.
-   - 987a91ab and c5ddc410 have a `key` that is their answer, because neighbouring limits give the same run. Their counts above are counts of answers.
+   - 987a91ab and c5ddc410 have a `key` that is their answer, because many settings give the same answer, often by the same run. Their counts above are counts of answers.
    The numbers that end a loop by 1 (`SUB =1`, `ADD =1`), the zeros of counters, and the 2 of "Halving" and of the trial divisor stay, because they are the program's idea.
 4. **`answer_in_prompt`:** none planned. A location's answer that equals a number in the program is redrawn. If Phase C needs an exception, it is recorded with its reason.
 5. **No statement, title, hint or answer is changed.**
@@ -97,6 +97,8 @@ The later plans take, in this order: Unit 02 (recursive definitions), Unit 07 (L
 - Phase A (Part 1 and its tests): an Opus 5.6 subagent, 2026-12-30, in this branch's worktree.
 - Phase B, the packet: written by the active session, 2026-12-30, outside the repository: `items.json` (title, statement and answer format of the 12 items), the sampler, the interface, the language page and the neutral rules, with `expressions.py` as a model of style. The scan of every canonical answer against the pages found one two-digit number, the end of an unrelated range; no page states an answer.
 - Phase B, the generator: a separate fresh Opus 5.6 subagent, 2026-12-30, given only that folder.
+- Phase C, the comparison (2026-12-30): on the first build every answer of the interpreter equalled the authored one, for all 12 items, with no change to its settings. The second method, written before the generator arrived, gives the authored answer for all 12 and agrees on all 127 rows and boundary fixtures.
+- Phases C and D, the remaining tests: the Opus 5.6 subagent that wrote sav-003's, 2026-12-30.
 
 ## Plan Review
 
@@ -121,5 +123,16 @@ Folded, by subject:
 - [opus] Opus 5.6: its round-1 **APPROVE WITH NITS** stands; its findings were folded in v2.
 
 ## Content Review
+
+### Round 1 (744fdd7a..3338acff)
+
+- **Blind solve 1,** every version and boundary fixture (127 rows): [codex] 127 of 127, [opus] 127 of 127.
+- [codex] gpt-6.1-terra: **APPROVE WITH NITS**.
+  1. `[FIXED]` Should: `negative_quotient` accepts a quotient that truncates to 0 → it tests the integer quotient.
+  2. `[FIXED]` Nit: the reason for the answer keys → reworded.
+- [opus] Opus 5.6: **APPROVE WITH NITS**, on condition that the first item is fixed and its rows are solved again. Its own interpreter agrees with all 127 rows and with every legal setting of seven items and thousands of the others.
+  1. `[FIXED]` Should: five of the nine versions of e9a45b95 share an answer → new ranges.
+  2. `[FIXED]` Nits: a Countdown that ends on 0; the exemption's wording; the dispatch record.
+- From the blind solvers' notes: `[FIXED]` a division by 1 in 518903aa. `[WONTFIX]` the order of the inputs in 40bc78e9 and the count of inputs in e9a45b95 (the program's structure stays); the six versions of ff71d45c; the title "Subtract and Swap", which is the book's.
 
 ## Post-Execution Report
