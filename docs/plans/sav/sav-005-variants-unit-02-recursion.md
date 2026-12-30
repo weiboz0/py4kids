@@ -142,3 +142,25 @@ Folded, by subject:
 **Content gate closed.** No `[OPEN]` items. The remaining tests and full CI are conditions of merge.
 
 ## Post-Execution Report
+
+Branch `feature/sav-005-variants-unit-02`, stacked on sav-004. Plans sav-003, sav-004 and sav-005 are verified and merged together, by one full CI run on this branch.
+
+### What shipped
+
+- **10 more short answers with variants** in ACSL Unit 02. The book now has 161. e07cc1a2 waits for the Python fence, so the unit has `complete: false`.
+- **Mechanism:** the cases notation as a program fence, and `<` inside a declared program fence (design 018 v17).
+- **Interpreter:** `acsl/variants/recursion.py`, written from a packet without answers.
+- **Tests:** a second method that fills tables and never recurses; 198 tests of the unit, with 200 more draws of each item or every setting; every shipped program and question of Units 02 and 15 compared with its filled template; one item in the browser test.
+- No statement, title, hint or authored answer changed, and no production site file.
+
+### Verification
+
+- Before full CI: 1,919 tests of `tests/test_variants_*.py`, 198 of the unit, 9 of the answer model, and the vitest file (28 passed; the 13 checks of a built site run in CI). In a one-off check the site and Python showed the same text for all 1,568 statements of the 161 items.
+- `scripts/ci-local.sh --all-books`: _pending_.
+- Comparison with the deployed build: _pending_.
+
+### Deviations from the plan
+
+1. The content gate made u02t01 lighter and kept 5f23eb55 to negative arguments. They are in Part 2.
+2. 033f1c90 has 151 versions within its target answers, fewer than 200, so its test compares all 216 settings that keep the rules.
+

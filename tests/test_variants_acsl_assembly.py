@@ -9,6 +9,7 @@ interpreter itself, and the two exempt programs, are at the end.
 import ast
 import importlib
 import random
+import re
 import shutil
 import sys
 from collections import Counter
@@ -202,6 +203,30 @@ def test_the_second_method_agrees_on_200_more_draws(assembly, name):
     for values in judged:
         statement = statement_with(name, values)
         assert family.answer(values, entry.params) == second.solve(statement), statement
+
+
+def filled(name: str, values: dict[str, str]) -> str:
+    """The whole statement, from the template in `params` and the question as this file knows it."""
+    params = ENTRIES[name].params
+    listed = [text.replace("-", "\N{MINUS SIGN}") for text in params.get("inputs", [])]
+    prose = f"After this program runs, what number is in the location `{params.get('location')}`?"
+    if "location" not in params:
+        prose = "What does this program print?"
+    if len(listed) == 1:
+        prose = f"The input number is {listed[0]}. {prose}"
+    elif listed:
+        prose = f"The input numbers are {', '.join(listed[:-1])} and {listed[-1]}, in that order. {prose}"
+    text = f"{prose}\n\n```text\n{params['program'].rstrip()}\n```"
+    return re.sub(r"\{(\w+)\}", lambda slot: values[slot[1]], text)
+
+
+@by_item()
+def test_every_statement_is_its_template_filled(made, name):
+    """So a number that a binding misses or puts elsewhere is seen (plan sav-005 Part 3)."""
+    item = made[name]
+    assert STATEMENTS[name].strip() == filled(name, ENTRIES[name].example)
+    for row in [*item.variants, *item.boundaries]:
+        assert row.statement_md.strip() == filled(name, row.values)
 
 
 # --- the rules --------------------------------------------------------------------------------------------
