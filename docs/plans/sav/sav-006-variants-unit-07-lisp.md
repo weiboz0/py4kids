@@ -14,11 +14,12 @@ A student on a short answer in ACSL Unit 07 can press "Try other values", get th
 
 ## Survey
 
-18 short answers, the Try-it included. **15 are registered and 3 are exempt**; the unit gets `complete: true`.
+18 short answers, the Try-it included. **14 are registered and 4 are exempt**; the unit gets `complete: true`.
 
 | Exempt | Reason |
 |---|---|
 | fdbb272d "Moon and Stars", a390adc3 "The Third Item" | The answer is a list that stands in the question, so every version would show its own answer. |
+| 3ae21c2c "One Left Over" | The answer is always the quoted letter in brackets, whatever the words (content gate: such versions practise nothing). |
 | 01430bfd "Atom or List?" | Only the shape of the list decides the answer, and the shape does not vary. |
 
 ## Part 1: mechanism
@@ -44,7 +45,8 @@ A student on a short answer in ACSL Unit 07 can press "Try other values", get th
 2. **Generator:** `acsl/variants/lisp.py`: the interpreter and one family, `value` (the value of the last statement, written as the book writes it).
    - Arithmetic is exact, with fractions. A number is written whole, or as a decimal that ends. A list has single spaces and no quote; the empty list is `NIL`; yes and no are `true` and `NIL`.
    - `runs_cleanly` is false for each case that the lessons leave open, and for a fault of the values: a division by 0; an answer whose decimals never end; `EXP` with an exponent below 0 or not whole, or `(EXP 0 0)`; arithmetic, `EQ`, `POS` or `NEG` on anything but numbers; `ATOM` of `NIL`, which the lesson calls both an atom and a list; `CAR` or `CDR` of an atom or of `NIL`; `CONS` onto anything but a list, `NIL` included as the empty one; `REVERSE` of an atom; `EVAL` of a word without a value or of a list that is no statement; a value beyond ±9,999; more than 1,000 steps. The other rules are false on such a run.
-   - Text outside the grammar raises.
+   - Text outside the grammar raises, in the interpreter too: a name set twice, a definition or an assignment inside a statement, a use before its line.
+   - `()` is refused in the fence: the book writes the empty list as `NIL`.
    - The language page of the packet lists the same cases as "not defined, so never used".
 3. **Items.** Every rule was run against the authored questions, and the versions were counted by a program of the planner's own from 700 draws, after the own-answer guard; they are lower bounds. "Every step" means the value of every arithmetic statement along the way. Numbers are listed in the order of the text.
 
@@ -52,29 +54,28 @@ A student on a short answer in ACSL Unit 07 can press "Try other values", get th
    |---|---|---|---|
    | 1547cc11 | 2–9, 2–9; 5–15, 1–9; 2–9 | every step within ±150 | 680 |
    | 4cb4ccdd "Symbols and Decimals" | 1–9; 2–9, 2–9; 1–9; 5–15, 1–9 | the answer is not whole and has at most three decimals; the divisor is above 1 | 180 |
-   | 21b29780 "Powers and Negatives" | 1–9; 2–3, 2–4; 6–24; 1–9, 1–9; 2–5 | every step is whole and within ±300; one step is negative; the answer is not 0 | 130 |
-   | f4178cbb "Equal or Not?" | 1–9, 1–9; 2–12, −9 to −1 | the two sides differ by at most 2; target answer first, `true` and `NIL` evenly | 210 |
-   | 6f6abb00 "Is It Positive?" | 1–9, 1–9; ±1–9, 2–9 | the difference is not 0; target answer first | 600 |
+   | 21b29780 "Powers and Negatives" | 1–9; 2–3, 2–4; 6–24; 1–9, 1–9; 2–5 | every step is whole and within ±300; one step is negative; the answer is not 0; for each `(EXP a n)`, a to the n differs from n to the a; the quotient has size 2 or more | 290 |
+   | f4178cbb "Equal or Not?" | 1–9, 1–9; 2–12, −9 to −1 | reading `(SUB a -b)` as a − b gives the opposite verdict; target answer first, `true` and `NIL` evenly | 240 |
+   | 6f6abb00 "Is It Positive?" | 1–9, 1–9; ±1–9, 2–9 | the difference is not 0; the number above or the number below in the division is negative; target answer first | 280 |
    | e3da1150 "Is It Negative?" | 2–9; 2–90 | the difference is at most 5 in size; target answer first, `true` three times as often, since the authored answer is `NIL` | 50 |
-   | 3ae21c2c "One Left Over" | the two words of the list, from a list of 12 short words; the letter, any but `N`, `O` and `T` | the words differ; `key` is the answer, which the letter alone decides | 22 |
    | cdfbb60d | five numbers 1–9 | the five differ | 690 |
    | d92ef6da "Stored, Then Worked Out" | 10–40; 2–9, 2–9 | `B` is 1 to 12 | 140 |
-   | a62d6ba9 | 1–9, 1–9; 1–9 | every step within ±100; the answer is not 0 | 390 |
+   | a62d6ba9 | 1–9, 1–9; 1–9 | every step within ±100; the answer is not 0; the first two arguments differ | 230 |
    | 5e1d6d7b "Resolved Twice" | 2–9; 2–9; 2–5 | the first two differ | 190 |
    | 68c7b70a "Rotate Twice" | four numbers 1–9 | the four differ | 650 |
-   | 1c562367 "Four Shortcuts" | six numbers 1–9 | the numbers the four shortcuts pick differ from the two they skip | 690 |
-   | d2c16617 "Sum of Squares, Halved" | the 2 stays; 1–9, 1–9; 2–9 | — | 640 |
-   | u07t01 "Inside Out" | 2–6; three numbers 1–9; 2–3 | every step within ±150; the answer is not 0 | 630 |
+   | 1c562367 "Four Shortcuts" | six numbers 1–9 | all six differ | 290 |
+   | d2c16617 "Sum of Squares, Halved" | the 2 stays; 1–9, 1–9; 3–9 | the two inner numbers differ | 500 |
+   | u07t01 "Inside Out" | 2–6; three numbers 1–9 | every step within ±150; the answer is not 0 | 280 |
 
    `count` is 10 for all.
-   The 2 of `TWICE` (its name), the 2 that halves in d2c16617 (its title) and the 2 of `(SQUARE 2)` in u07t01 (a larger exponent gives numbers no one works by hand) stay.
+   The 2 of `TWICE` (its name), the 2 that halves in d2c16617 (its title) and the `(EXP 3 (SQUARE 2))` of u07t01 stay. There a larger exponent gives numbers no one works by hand, and with base 2 a student who swaps base and exponent is still right.
    A boundary fixture of e3da1150 has the difference 0, because 0 is not negative.
 4. **`answer_in_prompt`:** `choices` for the three `true`/`NIL` items, with the hint's words as its spans. Each word stands twice in the hint, so each span lists both places (`at: [1, 2]`).
 5. **No statement, title, hint or answer is changed.**
 
 ## Part 3: tests
 
-- **Grammar:** each refusal of Part 1.1; a slot over a function, a variable, a parameter, a quote, a bracket or half a number; a `lisp` fence without a declaration, a `lisp` declaration on a `text` fence and the reverse. a name set twice; a definition inside a statement; a use before its line; a quote inside data. All 18 programs of the unit parse (the test passes `lisp` for the three exempt ones, which declare nothing), and those of the lesson that stay inside the grammar.
+- **Grammar:** each refusal of Part 1.1; a slot over a function, a variable, a parameter, a quote, a bracket or half a number; a `lisp` fence without a declaration, a `lisp` declaration on a `text` fence and the reverse. a name set twice; a definition inside a statement; a use before its line; a quote inside data. All 18 programs of the unit parse (the test passes `lisp` for the four exempt ones, which declare nothing), and those of the lesson that stay inside the grammar.
 - **Parity with the site** for a `lisp` fence with a quote, a list and a negative number, and a test of the changed helper on a line of several tokens.
 - **Second method** (`tests/acsl_second_method_lisp.py`), from the statement alone, written by the active session before the generator arrives, with only the standard library: it rewrites the text of a line, step by step, by these rules:
   - It reduces the innermost call that stands outside every quote. Nothing inside a quote is reduced or replaced.
@@ -83,11 +84,11 @@ A student on a short answer in ACSL Unit 07 can press "Try other values", get th
   - `DEF` lines are stored as text. A call of the function becomes its body, with all parameters replaced at once, outside quotes only.
   - `EVAL` takes one quote off its argument, and the result is reduced further with the values that the variables have **then**.
   - Fixtures of its own: a quoted statement stored before the variable it names has a value, and evaluated after; an argument that holds another parameter's name; a list value that begins with a function's name.
-  - It imports neither the generator nor `assets/verify/lisp_eval.py`. It must agree with every authored answer (the three exempt items included), every row and boundary fixture, and 200 more draws of each item.
-- **The interpreter** (D9.3 a): the three exempt items; each function; each open case and fault of `runs_cleanly` makes every rule false and raises nothing; `CONS` and `REVERSE` with a list as an item; `EVAL` of a stored name and of a stored statement.
+  - It imports neither the generator nor `assets/verify/lisp_eval.py`. It must agree with every authored answer (the four exempt items included), every row and boundary fixture, and 200 more draws of each item.
+- **The interpreter** (D9.3 a): the four exempt items; each function; each open case and fault of `runs_cleanly` makes every rule false and raises nothing; `CONS` and `REVERSE` with a list as an item; `EVAL` of a stored name and of a stored statement.
 - **Rules:** a second definition of each, a refused value for each, no safe guess (the three two-answer items in `TWO_ANSWERS`, at most two thirds for one answer), every weighted answer present, the tied-template test of sav-005.
 - **Independence:** the import scan covers the new module and `lisp_eval.py`.
-- **Pinned counts:** 161 registered items become 176.
+- **Pinned counts:** 161 registered items become 175.
 - **Browser:** one item, at 390 px too.
 
 ## Phases
@@ -132,5 +133,18 @@ Folded, by subject:
 - [opus] Opus 5.6: its round-1 **APPROVE WITH NITS** stands; its findings were folded in v2.
 
 ## Content Review
+
+### Round 1 (e2eeb8f2~1..9a9e27c2)
+
+- **Blind solve 1,** every version and boundary fixture (166 rows): [codex] 166 of 166, [opus] 166 of 166.
+- [codex] gpt-6.1-terra: **REJECT** (3 Must Fix).
+  1. `[WONTFIX]` The tooling refuses the name `TWICE` because it contains a digit → it contains none; the item builds, and all 18 programs of the unit parse in the tests.
+  2. `[FIXED]` The interpreter accepts a name set twice, an assignment inside a call, a use before its line → it raises. The build's own grammar refused them already.
+  3. `[WONTFIX]` `'()` is refused → intended, and stated in Part 2.
+- [opus] Opus 5.6: **APPROVE WITH NITS**, on condition that the first item is fixed and its rows are solved again. Its own evaluator agrees with all 166 rows and with thousands of further draws, and 56 bad programs were refused.
+  1. `[FIXED]` Should: three versions of d2c16617 do not catch the usual mistakes → its rule.
+  2. `[FIXED]` Nit: 3ae21c2c gives little new practice → exempt.
+  3. `[WONTFIX]` Nit: the grammar alone would let a word slot hold a number → each slot's `pattern` prevents it.
+- From the blind solvers' notes: `[FIXED]` versions in which the mistake that the question is about goes unnoticed, in f4178cbb, 6f6abb00, 21b29780, u07t01, a62d6ba9 and 1c562367. `[WONTFIX]` "Rotate Twice" does not show the direction of the rotation, because the book's list has four items.
 
 ## Post-Execution Report

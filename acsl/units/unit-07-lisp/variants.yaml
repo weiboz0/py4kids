@@ -48,7 +48,7 @@ items:
         (MULT (SUB {a} (EXP {b} {c})) (DIV {d} (SUB {e} {f})) {g})
       ranges: {"a": [1, 9], "b": [2, 3], "c": [2, 4], "d": [6, 24], "e": [1, 9], "f": [1, 9], "g": [2, 5]}
       step_limit: 300
-      rules: [runs_cleanly, in_range, whole_steps, small_steps, negative_step, answer_not_zero]
+      rules: [runs_cleanly, in_range, whole_steps, small_steps, negative_step, answer_not_zero, exp_order_matters, division_does_something]
     bind:
       - {text: "3", as: "a", at: [1], pattern: '[1-9]'}
       - {text: "2", as: "b", at: [1], pattern: '[23]'}
@@ -58,7 +58,7 @@ items:
       - {text: "5", as: "f", at: [1], pattern: '[1-9]'}
       - {text: "2", as: "g", at: [3], pattern: '[2-5]'}
     example: {"a": "3", "b": "2", "c": "3", "d": "12", "e": "1", "f": "5", "g": "2"}
-    invariants: [runs_cleanly, in_range, whole_steps, small_steps, negative_step, answer_not_zero]
+    invariants: [runs_cleanly, in_range, whole_steps, small_steps, negative_step, answer_not_zero, exp_order_matters, division_does_something]
     answer_pattern: '-?[1-9][0-9]{0,2}'
   f4178cbb:  # Equal or Not?
     generator: lisp.value
@@ -67,16 +67,15 @@ items:
       program: |
         (EQ (ADD {a} {b}) (SUB {c} {d}))
       ranges: {"a": [1, 9], "b": [1, 9], "c": [2, 12], "d": [-9, -1]}
-      side_gap: 2
       weights: {"true": 1, "NIL": 1}
-      rules: [runs_cleanly, in_range, sides_close]
+      rules: [runs_cleanly, in_range, sign_trap]
     bind:
       - {text: "4", as: "a", at: [1], pattern: '[1-9]'}
       - {text: "7", as: "b", at: [1], pattern: '[1-9]'}
       - {text: "9", as: "c", at: [1], pattern: '[2-9]|1[0-2]'}
       - {text: "-2", as: "d", at: [1], pattern: '-[1-9]'}
     example: {"a": "4", "b": "7", "c": "9", "d": "-2"}
-    invariants: [runs_cleanly, in_range, sides_close]
+    invariants: [runs_cleanly, in_range, sign_trap]
     answer_pattern: 'true|NIL'
     answer_in_prompt:
       choices: "the hint names the two possible answers"
@@ -90,14 +89,14 @@ items:
       ranges: {"a": [1, 9], "b": [1, 9], "d": [2, 9]}
       sizes: {"c": [1, 9]}
       weights: {"true": 1, "NIL": 1}
-      rules: [runs_cleanly, in_range, difference_not_zero]
+      rules: [runs_cleanly, in_range, difference_not_zero, negative_in_division]
     bind:
       - {text: "3", as: "a", at: [1], pattern: '[1-9]'}
       - {text: "8", as: "b", at: [1], pattern: '[1-9]'}
       - {text: "-2", as: "c", at: [1], pattern: '-?[1-9]'}
       - {text: "5", as: "d", at: [1], pattern: '[2-9]'}
     example: {"a": "3", "b": "8", "c": "-2", "d": "5"}
-    invariants: [runs_cleanly, in_range, difference_not_zero]
+    invariants: [runs_cleanly, in_range, difference_not_zero, negative_in_division]
     answer_pattern: 'true|NIL'
     answer_in_prompt:
       choices: "the hint names the two possible answers"
@@ -122,25 +121,6 @@ items:
     answer_in_prompt:
       choices: "the hint names the two possible answers"
       choice_spans: {hint: [{text: "true", at: [1, 2]}, {text: "NIL", at: [1, 2]}]}
-  "3ae21c2c":  # One Left Over
-    generator: lisp.value
-    program_fence: lisp
-    params:
-      program: |
-        (CONS '{x} (CDR (CAR '(({first}) {second}))))
-      letters: {"x": "ABCDEFGHIJKLMPQRSUVWXYZ"}
-      word_slots: ["first", "second"]
-      words: ["LEFT", "RIGHT", "CAT", "DOG", "SUN", "MOON", "TREE", "BIRD", "FISH", "LAKE", "STAR", "APPLE"]
-      all_different: ["first", "second"]
-      key: answer
-      rules: [runs_cleanly, in_range, different]
-    bind:
-      - {text: "X", as: "x", at: [1], pattern: '[A-MP-SU-Z]'}
-      - {text: "LEFT", as: "first", at: [1], pattern: 'LEFT|RIGHT|CAT|DOG|SUN|MOON|TREE|BIRD|FISH|LAKE|STAR|APPLE'}
-      - {text: "RIGHT", as: "second", at: [1], pattern: 'LEFT|RIGHT|CAT|DOG|SUN|MOON|TREE|BIRD|FISH|LAKE|STAR|APPLE'}
-    example: {"x": "X", "first": "LEFT", "second": "RIGHT"}
-    invariants: [runs_cleanly, in_range, different]
-    answer_pattern: '\([A-MP-SU-Z]\)'
   cdfbb60d:  # Build, Then Turn Around
     generator: lisp.value
     program_fence: lisp
@@ -187,13 +167,14 @@ items:
         (F (F {a} {b}) {c})
       ranges: {"a": [1, 9], "b": [1, 9], "c": [1, 9]}
       step_limit: 100
-      rules: [runs_cleanly, in_range, small_steps, answer_not_zero]
+      all_different: ["a", "b"]
+      rules: [runs_cleanly, in_range, small_steps, answer_not_zero, different]
     bind:
       - {text: "5", as: "a", at: [1], pattern: '[1-9]'}
       - {text: "3", as: "b", at: [1], pattern: '[1-9]'}
       - {text: "4", as: "c", at: [1], pattern: '[1-9]'}
     example: {"a": "5", "b": "3", "c": "4"}
-    invariants: [runs_cleanly, in_range, small_steps, answer_not_zero]
+    invariants: [runs_cleanly, in_range, small_steps, answer_not_zero, different]
     answer_pattern: '-?[1-9][0-9]?'
   "5e1d6d7b":  # Resolved Twice
     generator: lisp.value
@@ -240,8 +221,8 @@ items:
         (SETQ M '(({a} {b} {c}) ({d} {e}) {f}))
         (ADD (CAAR M) (CADR (CADR M)) (CAR (CDDAR M)) (CAR (CDAR M)))
       ranges: {"a": [1, 9], "b": [1, 9], "c": [1, 9], "d": [1, 9], "e": [1, 9], "f": [1, 9]}
-      apart: {"picked": ["a", "b", "c", "e"], "skipped": ["d", "f"]}
-      rules: [runs_cleanly, in_range, picked_apart]
+      all_different: ["a", "b", "c", "d", "e", "f"]
+      rules: [runs_cleanly, in_range, different]
     bind:
       - {text: "1", as: "a", at: [1], pattern: '[1-9]'}
       - {text: "2", as: "b", at: [1], pattern: '[1-9]'}
@@ -250,7 +231,7 @@ items:
       - {text: "5", as: "e", at: [1], pattern: '[1-9]'}
       - {text: "6", as: "f", at: [1], pattern: '[1-9]'}
     example: {"a": "1", "b": "2", "c": "3", "d": "4", "e": "5", "f": "6"}
-    invariants: [runs_cleanly, in_range, picked_apart]
+    invariants: [runs_cleanly, in_range, different]
     answer_pattern: '[1-9][0-9]?'
   d2c16617:  # Sum of Squares, Halved
     generator: lisp.value
@@ -260,33 +241,35 @@ items:
         (DEFUN SUMSQ (A B) (+ (SQUARE A) (SQUARE B)))
         (SETQ P (REVERSE '(2 ({a} {b}) {c})))
         (DIV (SUMSQ (CAR P) (CADR (CADR P))) (CADDR P))
-      ranges: {"a": [1, 9], "b": [1, 9], "c": [2, 9]}
-      rules: [runs_cleanly, in_range]
+      ranges: {"a": [1, 9], "b": [1, 9], "c": [3, 9]}
+      all_different: ["a", "b"]
+      rules: [runs_cleanly, in_range, different]
     bind:
       - {text: "1", as: "a", at: [1], pattern: '[1-9]'}
       - {text: "3", as: "b", at: [1], pattern: '[1-9]'}
-      - {text: "4", as: "c", at: [1], pattern: '[2-9]'}
+      - {text: "4", as: "c", at: [1], pattern: '[3-9]'}
     example: {"a": "1", "b": "3", "c": "4"}
-    invariants: [runs_cleanly, in_range]
+    invariants: [runs_cleanly, in_range, different]
     answer_pattern: '[1-9][0-9]?(\.5)?'
   u07t01:  # Inside Out
     generator: lisp.value
     program_fence: lisp
     params:
       program: |
-        (SUB (MULT {a} (ADD {b} {c} {d})) (EXP {e} (SQUARE 2)))
-      ranges: {"a": [2, 6], "b": [1, 9], "c": [1, 9], "d": [1, 9], "e": [2, 3]}
+        (SUB (MULT {a} (ADD {b} {c} {d})) (EXP 3 (SQUARE 2)))
+      ranges: {"a": [2, 6], "b": [1, 9], "c": [1, 9], "d": [1, 9]}
       step_limit: 150
-      rules: [runs_cleanly, in_range, small_steps, answer_not_zero]
+      rules: [runs_cleanly, in_range, small_steps, answer_not_zero, exp_order_matters]
     bind:
       - {text: "2", as: "a", at: [1], pattern: '[2-6]', keep: [2]}
-      - {text: "3", as: "b", at: [1], pattern: '[1-9]'}
+      - {text: "3", as: "b", at: [1], pattern: '[1-9]', keep: [2]}
       - {text: "1", as: "c", at: [1], pattern: '[1-9]'}
       - {text: "4", as: "d", at: [1], pattern: '[1-9]'}
-      - {text: "3", as: "e", at: [2], pattern: '[23]'}
-    example: {"a": "2", "b": "3", "c": "1", "d": "4", "e": "3"}
-    invariants: [runs_cleanly, in_range, small_steps, answer_not_zero]
+    example: {"a": "2", "b": "3", "c": "1", "d": "4"}
+    invariants: [runs_cleanly, in_range, small_steps, answer_not_zero, exp_order_matters]
     answer_pattern: '-?[1-9][0-9]{0,2}'
+  "3ae21c2c":
+    exempt: "The answer is always the quoted letter in brackets, whatever the words, so versions would practise nothing."
   "fdbb272d":
     exempt: "The answer is a list that stands in the question, so every version would show its own answer."
   "a390adc3":

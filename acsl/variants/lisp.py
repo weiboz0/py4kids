@@ -1,12 +1,10 @@
 """Programs in ACSL LISP: the interpreter, and the family `value`.
 
 The program is a template in `params["program"]`, one statement on a line, with a slot such as "{a}"
-for a whole number or for one word of quoted data. What a slot may hold is in one of four places:
+for a whole number. What a slot may hold is in one of two places:
 
 - `params["ranges"]`: the lowest and the highest number;
-- `params["sizes"]`: the lowest and the highest size of a number with either sign;
-- `params["letters"]`: a string of the capital letters it may be;
-- `params["word_slots"]`: the slots that hold a word of the list `params["words"]`.
+- `params["sizes"]`: the lowest and the highest size of a number with either sign.
 
 `value` asks for the value of the last statement. With `params["weights"]` (answer -> whole number)
 `sample` picks its answer first. With `params["zero_fixture"]` one fixture has a difference of 0.
@@ -15,13 +13,11 @@ Inside the interpreter a number is a Fraction, a word a string, a list a tuple, 
 tuple. The answer yes is the word `true`, which no program can contain.
 """
 
-import itertools
 import re
 from fractions import Fraction
 from functools import lru_cache
 
-from assembly import is_number, within
-from assembly import pools as number_pools
+from assembly import draw_values, is_number, pools, scan, within
 from expressions import (SLOT, check_shape, decimal_text, fill, first_valid, holds, places, retry,
                          slots_of, unique)
 from recursion import pick_weighted
@@ -117,68 +113,86 @@ def is_new_name(tree):
     return isinstance(tree, str) and NAME.fullmatch(tree) is not None and tree not in KNOWN
 
 
-def check_statement(tree, sizes):
-    """Raise LispError unless the tree is a statement; `sizes` has the parameters of each function."""
-    if isinstance(tree, (Fraction, Quote)) or tree == NIL or is_new_name(tree):
+def check_statement(tree, sizes, names):
+    """Raise LispError unless the tree is a statement that can stand inside a line.
+
+    `sizes` has the number of parameters of each function so far, `names` the names with a value.
+    """
+    if isinstance(tree, Quote):
+        if any(word in DEFINERS + SETTERS for word in words_of(tree.data)):
+            raise LispError("SETQ, SET, DEF and DEFUN stand at the start of a line only")
         return
-    if isinstance(tree, str) or not isinstance(tree[0], str):
+    if isinstance(tree, Fraction) or tree == NIL:
+        return
+    if isinstance(tree, str):
+        if tree not in names:
+            raise LispError(f"{tree} has no value yet")
+        return
+    if not isinstance(tree[0], str):
         raise LispError(f"not a statement: {tree!r}")
     name, given = SIGNS.get(tree[0], tree[0]), tree[1:]
-    if name in SETTERS:
-        target = given[0] if given else NIL
-        if name == "SET":
-            target = target.data if isinstance(target, Quote) else NIL
-        if len(given) != 2 or not is_new_name(target):
-            raise LispError(f"{name} needs a name and a value")
-        given = given[1:]
-    elif name in ARGUMENTS or name in sizes:
-        low, high = ARGUMENTS.get(name) or (sizes[name], sizes[name])
-        if not low <= len(given) <= high:
-            raise LispError(f"{name} has {len(given)} arguments")
-    else:
-        raise LispError(f"no function has the name {name}")
+    if name in DEFINERS + SETTERS:
+        raise LispError(f"{name} stands at the start of a line only")
+    if name not in ARGUMENTS and name not in sizes:
+        raise LispError(f"no function so far has the name {name}")
+    low, high = ARGUMENTS.get(name) or (sizes[name], sizes[name])
+    if not low <= len(given) <= high:
+        raise LispError(f"{name} has {len(given)} arguments")
     for argument in given:
-        check_statement(argument, sizes)
+        check_statement(argument, sizes, names)
 
 
-def is_definition(tree):
-    """True for a line that defines a function."""
-    return isinstance(tree, tuple) and tree[:1] in (("DEF",), ("DEFUN",))
+def words_of(tree):
+    """Every word of a tree, in its data too."""
+    if isinstance(tree, Quote):
+        return words_of(tree.data)
+    if isinstance(tree, tuple):
+        return [word for part in tree for word in words_of(part)]
+    return [tree] if isinstance(tree, str) else []
 
 
-def names_set(tree):
-    """The names that `SETQ` and `SET` give a value in a tree, quoted data left out."""
-    if not isinstance(tree, tuple) or tree == NIL:
-        return []
-    own = []
-    if tree[0] in SETTERS:
-        own = [tree[1].data if isinstance(tree[1], Quote) else tree[1]]
-    return own + [name for part in tree for name in names_set(part)]
+def read_line(tree):
+    """A line as (kind, name, parameters, statement); the kind is "define", "set" or "work out"."""
+    head = tree[0] if isinstance(tree, tuple) and tree != NIL else None
+    if head in DEFINERS:
+        if len(tree) != 4 or not is_new_name(tree[1]) or not isinstance(tree[2], tuple):
+            raise LispError("a definition needs a name, its parameters and a body")
+        own = tree[2]
+        if own == NIL or not all(map(is_new_name, own)) or len(dict.fromkeys(own)) < len(own):
+            raise LispError(f"the parameters of {tree[1]} are not different names")
+        return "define", tree[1], own, tree[3]
+    if head in SETTERS:
+        target = tree[1] if len(tree) == 3 else NIL
+        if head == "SET":
+            target = target.data if isinstance(target, Quote) else NIL
+        if not is_new_name(target):
+            raise LispError(f"{head} needs a name and a value")
+        return "set", target, (), tree[2]
+    return "work out", None, (), tree
 
 
 @lru_cache(maxsize=256)
 def parse_program(text):
-    """The trees of the lines, checked. Raises LispError, or Undefined for a clash of names."""
-    trees = [parse_line(line) for line in text.split("\n")]
-    sizes, parameters = {}, []
-    for tree in trees:
-        if is_definition(tree):
-            if len(tree) != 4 or not is_new_name(tree[1]) or not isinstance(tree[2], tuple):
-                raise LispError("a definition needs a name, its parameters and a body")
-            own = tree[2]
-            if own == NIL or not all(map(is_new_name, own)) or len(dict.fromkeys(own)) < len(own):
-                raise LispError(f"the parameters of {tree[1]} are not different names")
-            if tree[1] in sizes:
-                raise LispError(f"{tree[1]} is defined twice")
-            sizes[tree[1]] = len(own)
+    """The lines, read and checked in order: a name can be used only below the line that brings it in.
+
+    Raises LispError, or Undefined for a parameter or a function with the name of a variable.
+    """
+    lines = [read_line(parse_line(line)) for line in text.split("\n")]
+    sizes, names, parameters = {}, [], []
+    for kind, name, own, statement in lines:
+        check_statement(statement, sizes, [*names, *own])
+        if (kind == "define" and name in sizes) or (kind == "set" and name in names):
+            raise LispError(f"{name} is brought in twice")
+        if kind == "define":
+            sizes[name] = len(own)
             parameters += own
+        elif kind == "set":
+            names.append(name)
     if any(name in sizes for name in parameters):
         raise LispError("a parameter has the name of a function")
-    for tree in trees:
-        check_statement(tree[3] if is_definition(tree) else tree, sizes)
-    if any(name in sizes or name in parameters for tree in trees for name in names_set(tree)):
+    if any(name in sizes or name in parameters for name in names):
         raise Undefined("a parameter or a function has the name of a variable")
-    return trees
+    return lines
 
 
 # ---- working out values
@@ -276,7 +290,7 @@ def written(value):
     return text
 
 
-def execute(trees):
+def execute(lines):
     """Run a parsed program. The result is a dict:
 
     `value` and `text` (the last value, as it is and as it is written), `calls` (every call of a
@@ -285,12 +299,6 @@ def execute(trees):
     """
     functions, variables, calls = {}, {}, []
     steps = 0
-
-    def store(name, value):
-        if name in functions or any(name in names for names, _ in functions.values()):
-            raise Undefined("a variable has the name of a parameter or a function")
-        variables[name] = value
-        return value
 
     def evaluate(tree, given, depth):
         """The value of a statement; `given` holds the values of the parameters."""
@@ -303,13 +311,8 @@ def execute(trees):
         if isinstance(tree, Fraction) or tree == NIL:
             return checked(tree)
         if isinstance(tree, str):
-            if tree not in given and tree not in variables:
-                raise Undefined(f"{tree} has no value")
             return given[tree] if tree in given else variables[tree]
         name = SIGNS.get(tree[0], tree[0])
-        if name in SETTERS:
-            target = tree[1].data if name == "SET" else tree[1]
-            return store(target, evaluate(tree[2], given, depth + 1))
         values = [evaluate(argument, given, depth + 1) for argument in tree[1:]]
         if name == "EVAL":
             return evaluate_again(values[0], depth)
@@ -317,40 +320,31 @@ def execute(trees):
             value = checked(built_in(name, values))
             calls.append((name, values, value))
             return value
-        if name not in functions:
-            raise Undefined(f"{name} is not defined yet")
         names, body = functions[name]
         return evaluate(body, dict(zip(names, values)), depth + 1)
 
     def evaluate_again(data, depth):
         """The value of data as a statement: it stands outside every function, without parameters."""
         try:
-            check_statement(data, {name: len(names) for name, (names, _) in functions.items()})
+            sizes = {name: len(names) for name, (names, _) in functions.items()}
+            check_statement(data, sizes, variables)
         except LispError as error:
             raise Undefined(f"EVAL of what is no statement: {error}") from error
         return evaluate(data, {}, depth + 1)
 
     value = None
-    for tree in trees:
-        if is_definition(tree):
-            value = None
-            functions[tree[1]] = (tree[2], tree[3])
-        else:
-            value = evaluate(tree, {}, 1)
+    for kind, name, own, statement in lines:
+        value = None if kind == "define" else evaluate(statement, {}, 1)
+        if kind == "define":
+            functions[name] = (own, statement)
+        elif kind == "set":
+            variables[name] = value
     if value is None:
         raise Undefined("the last line has no value")
     return {"value": value, "text": written(value), "calls": calls, "variables": variables}
 
 
 # ---- reading an item
-
-def pools(params):
-    """Slot name -> what it may hold, as strings, in order."""
-    found = {name: list(map(str, numbers)) for name, numbers in number_pools(params).items()}
-    found.update({name: list(letters) for name, letters in params.get("letters", {}).items()})
-    found.update({name: list(params["words"]) for name in params.get("word_slots", [])})
-    return found
-
 
 @lru_cache(maxsize=64)
 def run_text(text):
@@ -363,11 +357,8 @@ def run_text(text):
 
 def run_of(values, params):
     """The run of the filled program, or None when it is not clean."""
-    words = [*params.get("letters", {}), *params.get("word_slots", [])]
-    for name in slots_of(params["program"]):
-        good = NAME.fullmatch(values[name]) if name in words else is_number(values[name])
-        if not good:
-            return None
+    if not all(is_number(values[name]) for name in slots_of(params["program"])):
+        return None
     return run_text(fill(params["program"], values).rstrip("\n"))
 
 
@@ -415,16 +406,44 @@ def different(run, values, params):
     return len(dict.fromkeys(held)) == len(held)
 
 
-def picked_apart(run, values, params):
-    """No number that the program picks is equal to one that it skips."""
-    skipped = [values[name] for name in params["apart"]["skipped"]]
-    return all(values[name] not in skipped for name in params["apart"]["picked"])
+def signs_lost(tree):
+    """The tree with every `(SUB a -b)` misread as a - b."""
+    if not isinstance(tree, tuple):
+        return tree
+    parts = tuple(map(signs_lost, tree))
+    if parts[:1] in (("SUB",), ("-",)) and isinstance(parts[-1], Fraction):
+        return (*parts[:-1], abs(parts[-1]))
+    return parts
+
+
+def sign_trap(run, values, params):
+    """Misreading `(SUB a -b)` as a - b turns `true` into `NIL`, or `NIL` into `true`."""
+    lines = parse_program(fill(params["program"], values).rstrip("\n"))
+    try:
+        other = execute([(*line[:-1], signs_lost(line[-1])) for line in lines])
+    except Undefined:
+        return False
+    return sorted([run["text"], other["text"]]) == ["NIL", TRUE]
+
+
+def order_matters(base, exponent):
+    """True when the base to the exponent is not the exponent to the base."""
+    try:
+        return power(base, exponent) != power(exponent, base)
+    except Undefined:
+        return True
+
+
+def every_call(name, good):
+    """A rule: each call of one function passes `good(argument values, value)`."""
+    return rule(lambda run, values, params:
+                all(good(given, value) for one, given, value in run["calls"] if one == name))
 
 
 RULES = {
     "runs_cleanly": rule(lambda run, values, params: True),
     "in_range": rule(lambda run, values, params:
-                     all(values[name] in pool for name, pool in pools(params).items())),
+                     all(int(values[name]) in pool for name, pool in pools(params).items())),
     "small_steps": every_step(lambda value, params: abs(value) <= params["step_limit"]),
     "whole_steps": every_step(lambda value, params: value.denominator == 1),
     "negative_step": rule(lambda run, values, params:
@@ -432,44 +451,33 @@ RULES = {
     "answer_not_zero": rule(lambda run, values, params: run["value"] != 0),
     "answer_not_whole": rule(not_whole),
     "short_decimals": rule(short_decimals),
-    "divisor_above_one": rule(lambda run, values, params:
-                              all(given[1] > 1 for name, given, _ in run["calls"] if name == "DIV")),
-    "sides_close": rule(lambda run, values, params:
-                        all(abs(given[0] - given[1]) <= params["side_gap"]
-                            for name, given, _ in run["calls"] if name == "EQ")),
+    "divisor_above_one": every_call("DIV", lambda given, value: given[1] > 1),
+    "negative_in_division": every_call("DIV", lambda given, value: min(given) < 0),
+    "division_does_something": every_call("DIV", lambda given, value: abs(value) >= 2),
+    "exp_order_matters": every_call("EXP", lambda given, value: order_matters(*given)),
+    "sign_trap": rule(sign_trap),
     "difference_not_zero": rule(lambda run, values, params: 0 not in results(run, "SUB")),
     "small_difference": rule(lambda run, values, params:
                              all(abs(value) <= params["difference_limit"]
                                  for value in results(run, "SUB"))),
     "stored_within": rule(stored_within),
     "different": rule(different),
-    "picked_apart": rule(picked_apart),
 }
 
 # The parameter that a rule reads, for the rules that have one.
-RULE_PARAMS = {"small_steps": "step_limit", "short_decimals": "places", "sides_close": "side_gap",
+RULE_PARAMS = {"small_steps": "step_limit", "short_decimals": "places",
                "small_difference": "difference_limit", "stored_within": "stored",
-               "different": "all_different", "picked_apart": "apart"}
+               "different": "all_different"}
 
 # The functions of which a rule needs at least one in the program.
-RULE_NEEDS = {"divisor_above_one": ("DIV",), "sides_close": ("EQ",), "difference_not_zero": ("SUB",),
+RULE_NEEDS = {"divisor_above_one": ("DIV",), "negative_in_division": ("DIV",),
+              "division_does_something": ("DIV",), "exp_order_matters": ("EXP",),
+              "sign_trap": ("SUB",), "difference_not_zero": ("SUB",),
               "small_difference": ("SUB",), "small_steps": ARITHMETIC, "whole_steps": ARITHMETIC,
               "negative_step": ARITHMETIC}
 
 
-# ---- drawing
-
-def draw_values(draw, params):
-    """One value for every slot."""
-    return {name: draw.pick(pool) for name, pool in pools(params).items()}
-
-
-def scan(params, step=1):
-    """Every choice of values, from the low end (step 1) or from the high end (step -1)."""
-    names, choices = zip(*((name, pool[::step]) for name, pool in pools(params).items()))
-    for held in itertools.product(*choices):
-        yield dict(zip(names, held))
-
+# ---- the fixture with a difference of 0
 
 def has_zero_difference(values, params):
     """True when a `SUB` of the program gives 0."""
@@ -481,78 +489,34 @@ def has_zero_difference(values, params):
 
 def check_domains(params, slots):
     """Problems with the kinds of the slots and with what they may hold."""
-    kinds = [name for kind in ("ranges", "sizes", "letters", "word_slots") for name in params.get(kind, [])]
+    kinds = [name for kind in ("ranges", "sizes") for name in params.get(kind, {})]
     if sorted(kinds) != sorted(slots):
-        return ["each slot must be in exactly one of ranges, sizes, letters and word_slots"]
-    if ("words" in params) != ("word_slots" in params):
-        return ["words and word_slots go together"]
-    problems = [f"nothing fits in the slot {name}, or something twice"
-                for name, pool in pools(params).items() if not pool or len(dict.fromkeys(pool)) < len(pool)]
-    problems += [f"not a word of three to five capital letters: {word}"
-                 for word in params.get("words", []) if not re.fullmatch("[A-Z]{3,5}", word)]
-    problems += [f"not a capital letter: {letter}"
-                 for letters in params.get("letters", {}).values() for letter in letters
-                 if not re.fullmatch("[A-Z]", letter)]
-    return problems
+        return ["each slot must be in exactly one of ranges and sizes"]
+    return [f"nothing fits in the slot {name}, or something twice"
+            for name, pool in pools(params).items() if not pool or len(dict.fromkeys(pool)) < len(pool)]
 
 
-def words_in_code(tree):
-    """The words of a tree that stand outside quoted data, and the names that `SET` sets."""
-    if isinstance(tree, str):
-        return [tree]
-    if isinstance(tree, tuple):
-        return names_set(tree) + [word for part in tree for word in words_in_code(part)]
-    return []
+def check_slots(params):
+    """Problems with where the slots stand: each is a whole number."""
+    return [f"a slot must be a whole number: {match.group()}"
+            for match in re.finditer(r"[^ ()'\n]*\{[a-z][a-z0-9_]*\}[^ ()'\n]*", params["program"])
+            if not SLOT.fullmatch(match.group())]
 
 
-def check_slots(params, trees):
-    """Problems with where the slots stand: whole tokens, and words only in quoted data."""
-    problems = [f"a slot must be a whole number or a whole word: {match.group()}"
-                for match in re.finditer(r"[^ ()'\n]*\{[a-z][a-z0-9_]*\}[^ ()'\n]*", params["program"])
-                if not SLOT.fullmatch(match.group())]
-    code = [*KNOWN, *(word for tree in trees for word in words_in_code(tree))]
-    words = [*params.get("words", []), *(one for some in params.get("letters", {}).values() for one in some)]
-    return problems + [f"{word} is a name of the program or the language, not free data"
-                       for word in dict.fromkeys(words) if word in code]
-
-
-def called(tree):
-    """The functions of the language that a tree names, in its data too."""
-    if isinstance(tree, Quote):
-        return called(tree.data)
-    if isinstance(tree, tuple):
-        return [name for part in tree for name in called(part)]
-    return [SIGNS.get(tree, tree)] if isinstance(tree, str) else []
-
-
-def check_rules(example, params, trees):
+def check_rules(example, params, lines):
     """Problems between the rules, their parameters and the program."""
     problems = [f"the rule {name} is missing" for name in ("runs_cleanly", "in_range")
                 if name not in params["rules"]]
     for name, key in RULE_PARAMS.items():
         if (name in params["rules"]) != (key in params):
             problems.append(f"the rule {name} and the parameter {key} go together")
-    used = [name for tree in trees for name in called(tree)]
+    used = [SIGNS.get(word, word) for line in lines for word in words_of(line[-1])]
     problems += [f"the rule {name} needs {' or '.join(needed)} in the program"
                  for name, needed in RULE_NEEDS.items()
                  if name in params["rules"] and not any(one in used for one in needed)]
-    apart = params.get("apart", {"picked": [], "skipped": []})
-    if sorted(apart) != ["picked", "skipped"]:
-        return [*problems, "apart must have the lists picked and skipped"]
-    listed = [*params.get("all_different", []), *apart["picked"], *apart["skipped"]]
-    problems += [f"there is no slot {name}" for name in listed if name not in example]
-    if params.get("key", "answer") != "answer":
-        problems.append("the key can only be the answer")
-    if not problems:
-        problems += [f"{name} is not {kind}" for kind in ("picked", "skipped") for name in apart[kind]
-                     if is_read(name, example, params) != (kind == "picked")]
+    problems += [f"there is no slot {name}" for name in params.get("all_different", [])
+                 if name not in example]
     return problems
-
-
-def is_read(name, example, params):
-    """True when another value in a slot can change the answer."""
-    answers = [value.answer({**example, name: held}, params) for held in pools(params)[name]]
-    return len(dict.fromkeys(answers)) > 1
 
 
 def check_statement_text(example, params, statement_md):
@@ -609,16 +573,15 @@ class value:
         """Problems between the params and the statement."""
         slots = slots_of(params.get("program", ""))
         problems = check_shape(value, example, params, slots, ("program",),
-                               ("ranges", "sizes", "letters", "words", "word_slots", "key", "weights",
-                                "zero_fixture", *RULE_PARAMS.values()))
+                               ("ranges", "sizes", "weights", "zero_fixture", *RULE_PARAMS.values()))
         problems = problems or check_domains(params, slots)
         if problems:
             return problems
         try:
-            trees = parse_program(fill(params["program"], example).rstrip("\n"))
+            lines = parse_program(fill(params["program"], example).rstrip("\n"))
         except (LispError, Undefined) as error:
             return [f"the program cannot be read: {error}"]
-        problems = check_slots(params, trees) + check_rules(example, params, trees)
+        problems = check_slots(params) + check_rules(example, params, lines)
         problems += check_statement_text(example, params, statement_md)
         if value.answer(example, params) is None:
             problems.append("the example has no answer")
@@ -639,9 +602,3 @@ class value:
             found += first_valid(scan(params), lambda values:
                                  has_zero_difference(values, params) and valid(values))
         return unique(found)
-
-    def key(values, params):
-        """The answer when the params say so; otherwise the values themselves, in slot order."""
-        if params.get("key") == "answer":
-            return str(value.answer(values, params))
-        return " ".join(f"{name}={values[name]}" for name in sorted(values))
