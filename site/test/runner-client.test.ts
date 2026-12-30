@@ -321,6 +321,22 @@ describe('RunnerClient: packages, streamed cases and failed boots (plan aio-005)
     await failed;
   });
 
+  it("precaches a book's packages, and waits while its download makes progress", async () => {
+    vi.useFakeTimers();
+    const { client, frame, posted } = harness();
+    const options = { book: 'aio-ml', content_hash: '0'.repeat(64), release_id: 'f'.repeat(64) };
+    const done = client.precache({ ...options, packages: ['pandas', 'numpy'] }, undefined, 1000);
+    void client.precache(options, undefined, 1000).catch(() => {});
+    await vi.advanceTimersByTimeAsync(900);
+    expect(posted[0]!.message).toMatchObject({ v: 4, type: 'precache', packages: ['numpy', 'pandas'] });
+    expect(posted[1]!.message).not.toHaveProperty('packages');
+    client.receive(from(frame)({ v: 4, type: 'precache-progress', id: 'id-1', bytes: 1, total: 2 }));
+    await vi.advanceTimersByTimeAsync(900);
+    expect([client.isPending('id-1'), client.isPending('id-2')]).toEqual([true, false]);
+    client.receive(from(frame)({ v: 4, type: 'precached', id: 'id-1', ok: true, bytes: 2, persisted: false }));
+    await expect(done).resolves.toMatchObject({ ok: true });
+  });
+
   it('keeps the fixed limit for a request without packages', async () => {
     vi.useFakeTimers();
     const { client, frame } = harness({ bootMs: 1000, runSlackMs: 1000 });

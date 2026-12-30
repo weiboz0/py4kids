@@ -19,6 +19,9 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { packageFiles } from './package-sets.mjs';
+
+export { packageFiles };
 
 export const RELEASE_FILE = 'release.json';
 /** Cloudflare Pages' per-file limit. */
@@ -156,21 +159,9 @@ function describePackages(dir, files) {
   return { dir: version, cache: `packages2-${version}`, sets };
 }
 
-/** The files of the package sets `names`, each once: `{ files, bytes }`. */
-export function packageFiles(packages, names) {
-  const byUrl = new Map();
-  for (const name of names) {
-    const set = packages && Object.hasOwn(packages.sets, name) ? packages.sets[name] : undefined;
-    if (!set) throw new Error(`release: the runner has no package ${name}`);
-    for (const file of set.files) byUrl.set(file.url, file);
-  }
-  const files = [...byUrl.values()];
-  return { files, bytes: files.reduce((n, f) => n + f.bytes, 0) };
-}
-
 /**
  * The runner's release description: the shell (the page and its content-hashed assets) and the
- * Pyodide runtime under its versioned directory `pyodide/<dir>/`, cached as `pyodide-<dir>`, and
+ * Pyodide runtime under its versioned directory `pyodide/<dir>/`, cached as `pyodide2-<dir>`, and
  * the scientific packages (`packages`, plan aio-005), in neither.
  */
 export function describeRunner(dir) {
@@ -184,7 +175,7 @@ export function describeRunner(dir) {
   return {
     app: 'runner',
     shell: urlSet(dir, shell),
-    pyodide: { dir: version, cache: `pyodide-${version}`, ...urlSet(dir, pyodide) },
+    pyodide: { dir: version, cache: `pyodide2-${version}`, ...urlSet(dir, pyodide) },
     ...(packages ? { packages } : {}),
   };
 }

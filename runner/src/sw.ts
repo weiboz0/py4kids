@@ -3,14 +3,17 @@
  * no CDN. Registered by the runner page as `/sw.js?r=<release_id>` (its own release, from
  * `/release.json`); the script is byte-identical across releases unless this code changes.
  *
- * - **Caches** (runner/src/offline.ts): `shell-<release_id>` (the page and its content-hashed
- *   assets, `worker-<hash>.js` included), `pyodide-<dir>` (the versioned Pyodide runtime, shared by
- *   every book) and `book-<book>-<content_hash>` (a book's runner-origin files; none today).
- * - **First use:** shell and Pyodide responses are cached as the runner fetches them (no request
- *   of its own); `precache` fetches whatever is still missing, then the book's files, and writes
- *   the confirmed record last. With a confirmed book on this origin, a newly installing release
- *   also completes its shell and Pyodide before it can activate, so an update never strands a
- *   downloaded book.
+ * - **Caches** (runner/src/offline.ts): `shell2-<release_id>` (the page and its content-hashed
+ *   assets, `worker-<hash>.js` included), `pyodide2-<dir>` (the versioned Pyodide runtime, shared by
+ *   every book), `packages2-<dir>` (the scientific packages, plan aio-005) and
+ *   `book-<book>-<content_hash>` (a book's runner-origin files; none today).
+ * - **First use:** shell, Pyodide and package responses are cached as the runner fetches them (no
+ *   request of its own); `precache` fetches whatever is still missing, then the book's files, and
+ *   writes the confirmed record last. Packages are fetched only for a book that names some.
+ * - **Never half a download** (retention.ts): every installing, waiting or active worker holds
+ *   the complete shell, Pyodide and package sets of every confirmed record, so any of them can be
+ *   the one that serves the next offline visit. An install completes what the records name; a
+ *   download has the installing or waiting worker complete its own files before it confirms.
  * - **Serving:** an exact URL from any retained cache (every asset URL is release-specific, so an
  *   exact match is the right file whoever asks, the Python workers included), cloned with the
  *   COOP/COEP/CORP headers set, so `crossOriginIsolated` holds offline. The page itself (a
@@ -18,19 +21,23 @@
  *   intercepted (network only), and the stored release description is never served.
  * - **Activation is page-mediated:** no `skipWaiting` on install; the page sends `skip-waiting`
  *   during the update handshake. `activate` deletes nothing; `cleanup` (from a page of this
- *   release) deletes other releases' shell and Pyodide caches once no client runs another release.
+ *   release) deletes other releases' shell, Pyodide and package caches once no client runs another
+ *   release and no worker is installing or waiting.
  *   On start, the active worker sweeps `book-*` caches without a confirmed record.
  * - **Privacy:** it requests nothing but this origin's own release files and the files a precache
  *   names; no push, sync or analytics.
  */
 /// <reference lib="webworker" />
+import { packageFiles } from '../../deploy/package-sets.mjs';
+import type { PackageSets } from '../../deploy/release.mjs';
 import { allRecords, putRecord } from './offline-store';
 import {
   bookCacheName,
-  chunks,
   cleanupAllowed,
   cleanupPlan,
   normaliseNavigation,
+  oldPyodideCacheName,
+  packagesCacheName,
   parseCacheName,
   pyodideCacheName,
   RELEASE_KEY,
@@ -42,22 +49,26 @@ import {
   withIsolation,
   type OfflineRecord,
 } from './offline';
+import { adopt, answerOther, cleanUp, completeInstall, completeOther, confirm, fill, filled, locked, measureOthers, sizeOf, type FileSet } from './retention';
 
 declare const self: ServiceWorkerGlobalScope;
 
 /** This worker's release (its script URL's `?r=`). */
 const RELEASE = releaseOfScript(self.location.href) ?? '';
-const CONCURRENCY = 6;
 const ASK_TIMEOUT_MS = 2000;
 
 interface RunnerReleaseInfo {
   release_id: string;
   shell: { files: { url: string; bytes: number }[]; bytes: number };
   pyodide: { dir: string; cache: string; files: { url: string; bytes: number }[]; bytes: number };
+  packages?: PackageSets;
 }
 
+/** While this worker installs: its release's description, once its first cache write is allowed. */
+let described: Promise<RunnerReleaseInfo> | null = null;
 let info: Promise<RunnerReleaseInfo> | null = null;
 function releaseInfo(): Promise<RunnerReleaseInfo> {
+  if (described) return described;
   info ??= (async () => {
     const stored = await (await caches.open(shellCacheName(RELEASE))).match(RELEASE_KEY);
     if (!stored) throw new Error('runner service worker: release description missing');
@@ -93,53 +104,50 @@ async function sweep(): Promise<void> {
 }
 const started = sweep().catch(() => {});
 
-// --- caching helpers ---------------------------------------------------------------------------
+// --- the files a download needs ------------------------------------------------------------------
 
-/** Fetch every missing URL into `cacheName`, `CONCURRENCY` at a time; `onBytes` counts each file. */
-async function ensure(cacheName: string, files: { url: string; bytes: number }[], onBytes: (n: number) => void): Promise<void> {
-  const cache = await caches.open(cacheName);
-  for (const group of chunks(files, CONCURRENCY)) {
-    await Promise.all(
-      group.map(async ({ url, bytes }) => {
-        if (await cache.match(url)) {
-          onBytes(bytes);
-          return;
-        }
-        const response = await fetch(url, { cache: 'no-cache', credentials: 'same-origin' });
-        if (!response.ok || response.redirected) throw new Error(`${url}: HTTP ${response.status}`);
-        await cache.put(url, response);
-        onBytes(bytes);
-      }),
-    );
-  }
-}
+/** The shell and Pyodide: what every download needs. */
+const coreSets = (release: RunnerReleaseInfo): FileSet[] => [
+  { cache: shellCacheName(RELEASE), files: release.shell.files },
+  { cache: release.pyodide.cache, files: release.pyodide.files, from: [oldPyodideCacheName(release.pyodide.dir)] },
+];
 
-async function complete(cacheName: string, files: { url: string }[]): Promise<boolean> {
-  if (!(await caches.has(cacheName))) return files.length === 0;
-  const cache = await caches.open(cacheName);
-  for (const { url } of files) if (!(await cache.match(url))) return false;
-  return true;
+/** The files of the package sets `names`; throws on a name this release does not serve. */
+const packageSets = (release: RunnerReleaseInfo, names: string[]): FileSet[] =>
+  names.length === 0 ? [] : [{ cache: release.packages?.cache ?? '', files: packageFiles(release.packages, names).files }];
+
+/** Everything the confirmed `records` need. A package this release no longer serves needs nothing. */
+function setsOf(release: RunnerReleaseInfo, records: OfflineRecord[]): FileSet[] {
+  if (records.length === 0) return [];
+  const served = release.packages?.sets ?? {};
+  const names = new Set(records.flatMap((r) => r.packages ?? []).filter((name) => Object.hasOwn(served, name)));
+  return [...coreSets(release), ...packageSets(release, [...names])];
 }
 
 // --- lifecycle ---------------------------------------------------------------------------------
 
+async function describe(): Promise<RunnerReleaseInfo> {
+  if (!RELEASE) throw new Error('runner service worker: registered without ?r=<release_id>');
+  // The release's own description (network only, never cached for serving).
+  const response = await fetch('/release.json', { cache: 'no-store' });
+  if (!response.ok) throw new Error(`release.json: HTTP ${response.status}`);
+  const release = (await response.json()) as RunnerReleaseInfo;
+  // The server moved on since this page registered: refuse; the next page load registers the newer one.
+  if (release.release_id !== RELEASE) throw new Error('release.json names another release');
+  // A cleanup already running finishes before this worker's first cache write; a later one sees it.
+  await locked(async () => {});
+  const cache = await caches.open(shellCacheName(RELEASE));
+  await cache.put(RELEASE_KEY, new Response(JSON.stringify(release), { headers: { 'Content-Type': 'application/json' } }));
+  return release;
+}
+
 self.addEventListener('install', (event) => {
+  described = describe();
   event.waitUntil(
     (async () => {
-      if (!RELEASE) throw new Error('runner service worker: registered without ?r=<release_id>');
-      // The release's own description (network only, never cached for serving).
-      const response = await fetch('/release.json', { cache: 'no-store' });
-      if (!response.ok) throw new Error(`release.json: HTTP ${response.status}`);
-      const described = (await response.json()) as RunnerReleaseInfo;
-      // The server moved on since this page registered: refuse; the next page load registers the newer one.
-      if (described.release_id !== RELEASE) throw new Error('release.json names another release');
-      const cache = await caches.open(shellCacheName(RELEASE));
-      await cache.put(RELEASE_KEY, new Response(JSON.stringify(described), { headers: { 'Content-Type': 'application/json' } }));
+      const release = await described!;
       // A downloaded book must survive the update: complete this release's files before it can activate.
-      if ((await loadRecords()).length > 0) {
-        await ensure(shellCacheName(RELEASE), described.shell.files, () => {});
-        await ensure(described.pyodide.cache, described.pyodide.files, () => {});
-      }
+      await completeInstall((records) => setsOf(release, records));
       // No skipWaiting: activation is page-mediated (the update handshake).
     })(),
   );
@@ -155,8 +163,8 @@ self.addEventListener('activate', (event) => {
 // --- fetch -------------------------------------------------------------------------------------
 
 /**
- * Exact-URL lookup across the retained caches: current shell, other shells, Pyodide, confirmed
- * books. The release description each shell keeps (`RELEASE_KEY`) is never served.
+ * Exact-URL lookup across the retained caches: current shell, other shells, Pyodide, packages,
+ * confirmed books (older releases' names included). The release description each shell keeps (`RELEASE_KEY`) is never served.
  */
 async function lookup(request: Request | string): Promise<Response | undefined> {
   if (new URL(typeof request === 'string' ? request : request.url, self.location.origin).pathname === RELEASE_KEY) return undefined;
@@ -166,6 +174,7 @@ async function lookup(request: Request | string): Promise<Response | undefined> 
     shellCacheName(RELEASE),
     ...names.filter((n) => n !== shellCacheName(RELEASE) && parseCacheName(n)?.kind === 'shell'),
     ...names.filter((n) => parseCacheName(n)?.kind === 'pyodide'),
+    ...names.filter((n) => parseCacheName(n)?.kind === 'packages'),
     ...names.filter((n) => confirmed.has(n)),
   ];
   for (const name of ordered) {
@@ -176,13 +185,14 @@ async function lookup(request: Request | string): Promise<Response | undefined> 
   return undefined;
 }
 
-/** The cache a fetched URL belongs to on first use, if any: this release's shell or a Pyodide folder. */
+/** The cache a fetched URL belongs to on first use, if any: this release's shell, a Pyodide or a package folder. */
 async function homeOf(path: string): Promise<string | null> {
   const pyodide = /^\/pyodide\/([^/]+)\//.exec(path);
   if (pyodide) return pyodideCacheName(pyodide[1]!);
+  const packages = /^\/pyodide-packages\/([^/]+)\//.exec(path);
+  if (packages) return packagesCacheName(packages[1]!);
   try {
-    const described = await releaseInfo();
-    if (described.shell.files.some((f) => f.url === path)) return shellCacheName(RELEASE);
+    if ((await releaseInfo()).shell.files.some((f) => f.url === path)) return shellCacheName(RELEASE);
   } catch {
     // Not installed yet: cache nothing.
   }
@@ -250,6 +260,8 @@ interface PrecacheMessage {
   content_hash: string;
   files: string[];
   release_id: string;
+  /** The book's scientific packages (absent: none). */
+  packages?: string[];
 }
 
 async function precache(message: PrecacheMessage, port: MessagePort): Promise<void> {
@@ -259,23 +271,27 @@ async function precache(message: PrecacheMessage, port: MessagePort): Promise<vo
       port.postMessage({ type: 'done', ok: false, bytes: 0, error: 'release' });
       return;
     }
-    const described = await releaseInfo();
+    const release = await releaseInfo();
+    const packages = message.packages ?? [];
+    const bookCache = bookCacheName(message.book, message.content_hash);
     const bookFiles = message.files.map((url) => ({ url, bytes: 0 }));
-    const total = described.shell.bytes + described.pyodide.bytes;
+    const sets = [...coreSets(release), ...packageSets(release, packages), ...(bookFiles.length > 0 ? [{ cache: bookCache, files: bookFiles }] : [])];
+    const mine = sizeOf(sets);
+    // What another release that is installing or waiting must fetch counts too.
+    let theirs = await measureOthers(self.registration, { packages });
     let done = 0;
     let last = 0;
-    const onBytes = (n: number) => {
-      done += n;
+    const report = (bytes: number) => {
       const now = Date.now();
-      if (now - last > 200) {
-        last = now;
-        port.postMessage({ type: 'progress', bytes: done, total });
-      }
+      if (now - last < 200) return;
+      last = now;
+      port.postMessage({ type: 'progress', bytes, total: mine + theirs });
     };
-    await ensure(shellCacheName(RELEASE), described.shell.files, onBytes);
-    await ensure(described.pyodide.cache, described.pyodide.files, onBytes);
-    const bookCache = bookCacheName(message.book, message.content_hash);
-    if (bookFiles.length > 0) await ensure(bookCache, bookFiles, onBytes);
+    await fill(sets, (file) => {
+      done += file.bytes;
+      report(done);
+    });
+    let othersDone = 0;
     // The record is written last: confirmation, not cache existence.
     const record: OfflineRecord = {
       book: message.book,
@@ -283,8 +299,21 @@ async function precache(message: PrecacheMessage, port: MessagePort): Promise<vo
       release_id: RELEASE,
       bytes: done,
       confirmed_at: new Date().toISOString(),
+      ...(packages.length > 0 ? { packages } : {}),
     };
-    await putRecord(record);
+    await confirm({
+      registration: self.registration,
+      isActive,
+      completeOther: async (worker) => {
+        const before = othersDone;
+        await completeOther(worker, { packages }, (bytes, total) => {
+          othersDone = before + bytes;
+          theirs = Math.max(theirs, before + total);
+          report(done + othersDone);
+        });
+      },
+      write: () => putRecord(record),
+    });
     await loadRecords();
     for (const name of replacedBookCaches(await caches.keys(), record)) await caches.delete(name);
     port.postMessage({ type: 'done', ok: true, bytes: done });
@@ -311,26 +340,66 @@ async function cleanup(port: MessagePort | undefined): Promise<void> {
   await started;
   let deleted: string[] = [];
   try {
-    const described = await releaseInfo();
+    const release = await releaseInfo();
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const releases = await Promise.all(clients.map(askRelease));
-    const shellComplete =
-      (await complete(shellCacheName(RELEASE), described.shell.files)) && (await complete(described.pyodide.cache, described.pyodide.files));
-    // Gated on a complete shell only when this origin holds a confirmed book (offline.ts `cleanupAllowed`).
-    const allowed = cleanupAllowed(shellComplete, (await loadRecords()).length);
-    deleted = cleanupPlan(await caches.keys(), { release_id: RELEASE, pyodideCache: described.pyodide.cache }, releases, allowed);
-    for (const name of deleted) await caches.delete(name);
+    deleted = await cleanUp({
+      registration: self.registration,
+      isActive,
+      plan: async () => {
+        // (Records that cannot be read stop the cleanup: they may name anything.)
+        const confirmed = await allRecords();
+        const complete = await filled([...coreSets(release), ...setsOf(release, confirmed)]);
+        // Gated on complete files only when this origin holds a confirmed book (offline.ts `cleanupAllowed`).
+        const allowed = cleanupAllowed(complete, confirmed.length);
+        const plan = cleanupPlan(await caches.keys(), { release_id: RELEASE, pyodideCache: release.pyodide.cache, packagesCache: release.packages?.cache }, releases, allowed);
+        // A Pyodide this device already has is kept under its new name.
+        if (plan.includes(oldPyodideCacheName(release.pyodide.dir))) await adopt(coreSets(release));
+        return plan;
+      },
+    });
   } catch {
     deleted = [];
   }
   port?.postMessage({ type: 'cleaned', deleted });
 }
 
+/**
+ * Does this waiting worker hold everything the records need? It does (retention.ts), but for a book
+ * a release before aio-005 confirmed while this one waited: then it completes its files now, in
+ * the background, and the page asks again.
+ */
+let completing: Promise<void> | null = null;
+async function ready(port: MessagePort): Promise<void> {
+  try {
+    const sets = setsOf(await releaseInfo(), await allRecords());
+    const complete = await filled(sets);
+    port.postMessage({ type: 'ready', ready: complete });
+    if (!complete) await (completing ??= fill(sets).finally(() => (completing = null)));
+  } catch {
+    port.postMessage({ type: 'ready', ready: false });
+  }
+}
+
 self.addEventListener('message', (event) => {
-  const data = event.data as { type?: unknown } | null;
-  if (!data || typeof data !== 'object' || !(event.source instanceof Client)) return;
+  const data = event.data as { type?: unknown; packages?: unknown } | null;
+  if (!data || typeof data !== 'object') return;
   const port = event.ports[0];
+  // From the active worker of this origin, while this one is installing or waiting.
+  if (data.type === 'measure' || data.type === 'complete') {
+    const names = Array.isArray(data.packages) ? (data.packages as string[]) : [];
+    const sets = async () => {
+      const release = await releaseInfo();
+      return [...coreSets(release), ...packageSets(release, names)];
+    };
+    if (port) event.waitUntil(answerOther(data.type, sets, port));
+    return;
+  }
+  if (!(event.source instanceof Client)) return;
   switch (data.type) {
+    case 'ready':
+      if (port) event.waitUntil(ready(port));
+      return;
     case 'skip-waiting':
       // The update handshake (the page decides; plan 105): only a waiting worker acts on it.
       event.waitUntil(self.skipWaiting());

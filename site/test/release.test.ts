@@ -118,7 +118,7 @@ describe('the release descriptions', () => {
     const a = fakeDists('j');
     const runner = describeRunner(a.runner);
     expect(runner.shell.files.map((f) => f.url).sort()).toEqual(['/', '/assets/worker-0123456789ab.js']);
-    expect(runner.pyodide).toMatchObject({ dir: '0.27.8', cache: 'pyodide-0.27.8', files: [{ url: '/pyodide/0.27.8/pyodide.asm.wasm', bytes: 4 }], bytes: 4 });
+    expect(runner.pyodide).toMatchObject({ dir: '0.27.8', cache: 'pyodide2-0.27.8', files: [{ url: '/pyodide/0.27.8/pyodide.asm.wasm', bytes: 4 }], bytes: 4 });
   });
 });
 

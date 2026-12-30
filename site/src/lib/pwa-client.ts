@@ -28,15 +28,18 @@
  *   PY4KIDS_TEST_HOOKS=1 (`import.meta.env.PY4KIDS_TEST_HOOKS`, false otherwise, so the minifier
  *   drops them from production builds; scripts/build-release.sh refuses a test build).
  */
-import { RunnerUnavailableError, type RunnerClient } from './runner-client';
+import { RunnerUnavailableError, type PackageName, type RunnerClient } from './runner-client';
 import { putRecord, getRecord } from '../../../runner/src/offline-store';
-import { bookStatus, releaseOfScript, STEP_TIMEOUT_MS, workerScriptUrl, type BookStatus, type OfflineRecord } from '../../../runner/src/offline';
+import { bookStatus, lacksPackages, releaseOfScript, STEP_TIMEOUT_MS, workerScriptUrl, type BookStatus, type OfflineRecord } from '../../../runner/src/offline';
 
 export interface BookSummary {
   content_hash: string;
   bytes: number;
   count: number;
   manifest: string;
+  /** The scientific packages the book uses, and their size on the runner's origin (plan aio-005). */
+  packages?: PackageName[];
+  package_bytes?: number;
 }
 export interface WorkerStatus {
   release_id: string;
@@ -324,9 +327,11 @@ export async function windowCount(): Promise<number> {
  * - `runner-missing`: the runner answered without a matching record (its storage was cleared,
  *   while the site's was kept): Python cannot run offline; download again;
  * - `unverified`: the runner could not be asked (it did not load or answer), so "available" cannot
- *   be confirmed.
+ *   be confirmed;
+ * - `packages-missing`: downloaded before the book's scientific packages could be (plan aio-005),
+ *   so its pages open offline but its code does not run: download again.
  */
-export type OfflineStatus = BookStatus | 'runner-missing' | 'unverified';
+export type OfflineStatus = BookStatus | 'runner-missing' | 'unverified' | 'packages-missing';
 
 export interface BookState {
   status: OfflineStatus;
@@ -334,6 +339,8 @@ export interface BookState {
   summary: BookSummary | null;
   /** The runner's share (shell and Pyodide), downloaded once for every book. */
   runnerBytes: number;
+  /** The book's scientific packages, downloaded once for every book that uses them (0: none). */
+  packageBytes: number;
   activeRelease: string | null;
 }
 
@@ -350,8 +357,10 @@ export async function bookState(book: string, verifyRunner?: () => Promise<Runne
     record,
     summary: own(status?.books, book) ?? null,
     runnerBytes: status?.runner.bytes ?? 0,
+    packageBytes: own(status?.books, book)?.package_bytes ?? 0,
     activeRelease: active,
   };
+  if (record && lacksPackages(record, state.summary?.packages)) state.status = 'packages-missing';
   if (state.status === 'available' && record && verifyRunner) state.status = await runnerConfirms(book, record, verifyRunner);
   return state;
 }
@@ -411,7 +420,7 @@ export async function downloadBook(
   const status = await workerStatus();
   const summary = own(status?.books, book);
   if (!status || !summary) return { ok: false, runnerPersisted: null, error: 'This book is not in this version of the site.' };
-  const progress: DownloadProgress = { siteBytes: 0, siteTotal: summary.bytes, runnerBytes: 0, runnerTotal: status.runner.bytes };
+  const progress: DownloadProgress = { siteBytes: 0, siteTotal: summary.bytes, runnerBytes: 0, runnerTotal: status.runner.bytes + (summary.package_bytes ?? 0) };
   const delay = testHooks()?.api.downloadDelayMs ?? 0;
   // No overall limit (a book can take long on a slow link), but a stall fails it: no progress
   // message from the site's worker for `stallTimeout()` (a new download aborts the stalled one).
@@ -428,7 +437,9 @@ export async function downloadBook(
   const runner = (async () => {
     try {
       const client = await connect();
-      return await client.precache({ book, content_hash: summary.content_hash, release_id: status.release_id }, (bytes, total) => {
+      // Only a book that uses packages names any.
+      const packages = summary.packages?.length ? { packages: summary.packages } : {};
+      return await client.precache({ book, content_hash: summary.content_hash, release_id: status.release_id, ...packages }, (bytes, total) => {
         progress.runnerBytes = bytes;
         progress.runnerTotal = total || progress.runnerTotal;
         onProgress({ ...progress });
@@ -447,7 +458,7 @@ export async function downloadBook(
   // Written after the site worker's own record (which it wrote last in its download).
   const record = await getRecord(book);
   if (!record || record.release_id !== status.release_id) return { ok: false, runnerPersisted, error: 'The download was not confirmed.' };
-  await putRecord({ ...record, runner_release_id: status.release_id });
+  await putRecord({ ...record, runner_release_id: status.release_id, ...(summary.packages?.length ? { packages: summary.packages } : {}) });
   onProgress({ ...progress, siteBytes: progress.siteTotal, runnerBytes: progress.runnerTotal });
   requestCleanup();
   return { ok: true, runnerPersisted };
@@ -498,7 +509,8 @@ async function runnerInstalled(client: RunnerClient, target: string, say: (messa
     } catch {
       return true; // no state: let step 1 decide within its own timeout
     }
-    if (state.active === target || state.waiting === target || !state.installing) return true;
+    // (`installing` also while the waiting release completes a download's files.)
+    if (state.active === target || !state.installing) return true;
     if (Date.now() >= deadline) return false;
     setState('preparing');
     say('Preparing the update…');

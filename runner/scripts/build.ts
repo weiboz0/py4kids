@@ -101,7 +101,7 @@ async function main(): Promise<void> {
   writeFileSync(join(DIST, pageName), page);
 
   // The service worker: a classic script (every browser runs a classic service worker).
-  writeFileSync(join(DIST, 'sw.js'), await bundle('src/sw.ts', 'iife', {}));
+  writeFileSync(join(DIST, 'sw.js'), await bundle('src/sw.ts', 'iife', { __PY4KIDS_TEST_HOOKS__: TEST_HOOKS }));
 
   const html = readFileSync(join(ROOT, 'index.html'), 'utf-8')
     .replace('./src/main.ts', `/${pageName}`)

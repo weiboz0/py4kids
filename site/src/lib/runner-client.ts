@@ -226,6 +226,7 @@ export class RunnerClient {
     }
     if (reply.type === 'precache-progress') {
       if (pending.type !== 'precached') return 'unknown-id';
+      pending.restart();
       pending.on.onProgress?.(reply);
       return 'accepted';
     }
@@ -352,10 +353,11 @@ export class RunnerClient {
 
   /**
    * Ask the runner to cache its shell, Pyodide and this book's runner files, and confirm the book
-   * for `release_id` (plan 105). `ok: false` when the runner refuses (another release) or fails.
+   * for `release_id` (plan 105), with its scientific packages if it has any. `timeoutMs` counts from the
+   * last progress. `ok: false` when the runner refuses (another release) or fails.
    */
   precache(
-    options: { book: string; content_hash: string; files?: string[]; release_id: string },
+    options: { book: string; content_hash: string; files?: string[]; release_id: string; packages?: PackageName[] },
     onProgress?: (bytes: number, total: number) => void,
     timeoutMs = 600_000,
   ): Promise<PrecachedReply> {
@@ -366,6 +368,7 @@ export class RunnerClient {
       content_hash: options.content_hash,
       files: options.files ?? [],
       release_id: options.release_id,
+      ...packagesOf(options),
     };
     return this.request<PrecachedReply>(request, 'precached', timeoutMs, undefined, { onProgress: (p) => onProgress?.(p.bytes, p.total) });
   }

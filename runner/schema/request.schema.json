@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://py4kids.local/runner/request.schema.json",
   "title": "Runner request (site -> runner)",
-  "description": "Design 012 D7, plans 104, 105, cases-001 and aio-005: the only messages the runner page accepts. Validated on both sides (runner/src/envelope.ts is the hand-written twin; runner/test/envelope.test.ts proves they agree). Every message carries its envelope version \"v\": 4 (aio-005) or 3 (cases-001; N-1); versions 1 and 2 are no longer accepted. Version 4 adds optional \"packages\" to run, reset and ping, and \"cwd\", \"echo\", \"figures\" and \"cases\" (with the check {\"kind\": \"cases\"}) to run; a version-3 message carries none of them.",
+  "description": "Design 012 D7, plans 104, 105, cases-001 and aio-005: the only messages the runner page accepts. Validated on both sides (runner/src/envelope.ts is the hand-written twin; runner/test/envelope.test.ts proves they agree). Every message carries its envelope version \"v\": 4 (aio-005) or 3 (cases-001; N-1); versions 1 and 2 are no longer accepted. Version 4 adds optional \"packages\" to run, reset, ping and precache, and \"cwd\", \"echo\", \"figures\" and \"cases\" (with the check {\"kind\": \"cases\"}) to run; a version-3 message carries none of them.",
   "oneOf": [
     {
       "$ref": "#/$defs/run_v3"
@@ -26,7 +26,10 @@
       "$ref": "#/$defs/interrupt"
     },
     {
-      "$ref": "#/$defs/precache"
+      "$ref": "#/$defs/precache_v3"
+    },
+    {
+      "$ref": "#/$defs/precache_v4"
     },
     {
       "$ref": "#/$defs/prepare_activate"
@@ -273,12 +276,12 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
-    "precache": {
+    "precache_v3": {
       "type": "object",
       "description": "cache the runner shell, Pyodide and this book's runner-origin files, and confirm the book for release_id (refused when release_id is not the runner's own).",
       "properties": {
         "v": {
-          "$ref": "#/$defs/v"
+          "const": 3
         },
         "type": {
           "const": "precache"
@@ -305,6 +308,54 @@
         },
         "release_id": {
           "$ref": "#/$defs/hex64"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "book",
+        "content_hash",
+        "files",
+        "release_id"
+      ],
+      "additionalProperties": false
+    },
+    "precache_v4": {
+      "type": "object",
+      "description": "cache the runner shell, Pyodide and this book's runner-origin files, and confirm the book for release_id (refused when release_id is not the runner's own). packages: the scientific packages the book uses, cached and confirmed with it.",
+      "properties": {
+        "v": {
+          "const": 4
+        },
+        "type": {
+          "const": "precache"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "book": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "content_hash": {
+          "$ref": "#/$defs/hex64"
+        },
+        "files": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "^/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*)?$"
+          },
+          "description": "Runner-origin paths of the book's own runner files (none today: fixtures and assets travel inside run)."
+        },
+        "release_id": {
+          "$ref": "#/$defs/hex64"
+        },
+        "packages": {
+          "$ref": "#/$defs/packages"
         }
       },
       "required": [

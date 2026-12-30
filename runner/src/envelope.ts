@@ -24,7 +24,7 @@
  * `student_stdout` (an expression case) and `redefines` (the givens the student's code sets
  * itself).
  * Version 4 (plan aio-005, design 019 D1, D11) adds the scientific packages: `packages` on `run`,
- * `reset` and `ping`; `cwd`, `echo`, `figures` and `cases` (with the check `{kind: 'cases'}`) on
+ * `reset`, `ping` and `precache`; `cwd`, `echo`, `figures` and `cases` (with the check `{kind: 'cases'}`) on
  * `run`; `images` and `ran` on `result`; and the replies `case-result`, `boot-progress` and
  * `boot-failed`. A version-3 message never carries them.
  */
@@ -148,6 +148,8 @@ export interface PrecacheRequest {
   content_hash: string;
   files: string[];
   release_id: string;
+  /** Version 4: the book's scientific packages, cached and confirmed with it. */
+  packages?: PackageName[];
 }
 /** The update handshake's step 1 (activate the runner's waiting worker for `release_id`). */
 export interface PrepareActivateRequest {
@@ -537,8 +539,10 @@ export function parseRequest(data: unknown): Request | null {
     }
     case 'interrupt':
       return exact(data, k(['type', 'id'])) && id(data.id) ? (data as unknown as InterruptRequest) : null;
-    case 'precache':
-      return exact(data, ['v', 'type', 'id', 'book', 'content_hash', 'files', 'release_id']) &&
+    case 'precache': {
+      const has = present(data, v === 4 ? ['packages'] : []);
+      return exact(data, k(['type', 'id', 'book', 'content_hash', 'files', 'release_id', ...has])) &&
+        (has.length === 0 || isPackages(data.packages)) &&
         id(data.id) &&
         typeof data.book === 'string' &&
         BOOK.test(data.book) &&
@@ -549,6 +553,7 @@ export function parseRequest(data: unknown): Request | null {
         HEX64.test(data.release_id)
         ? (data as unknown as PrecacheRequest)
         : null;
+    }
     case 'prepare-activate':
       return exact(data, ['v', 'type', 'id', 'release_id']) &&
         id(data.id) &&

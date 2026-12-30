@@ -4,46 +4,62 @@
  * decisions, the release a worker script URL names, and navigation normalisation. Pure functions,
  * unit tested in runner/test/offline.test.ts; the site imports this file as it imports envelope.ts.
  *
- * - **Cache names**, three kinds per origin: `shell-<release_id>` (the app shell),
- *   `pyodide-<versioned dir>` (the runtime, shared by every book and release that uses that
- *   folder) and `book-<book>-<content_hash>` (a downloaded book).
+ * - **Cache names**, four kinds per origin: `shell2-<release_id>` (the app shell),
+ *   `pyodide2-<versioned dir>` (the runtime, shared by every book and release that uses that
+ *   folder), `packages2-<versioned dir>` (the scientific packages, plan aio-005) and
+ *   `book-<book>-<content_hash>` (a downloaded book). The `2`: releases before aio-005 used
+ *   `shell-` and `pyodide-`, and their workers clean up without the lock of retention.ts; they
+ *   delete only names they know, so they leave these alone. The old names are still read, and
+ *   deleted by our own cleanup.
  * - **Confirmation is a record, not cache existence.** Each origin stores one
  *   `{book, content_hash, release_id}` record per book, written only after every file of the book
  *   is in `book-<book>-<content_hash>`. On worker start, a `book-*` cache that no record names is
  *   deleted (`sweepPlan`): an interrupted download leaves nothing behind, and a confirmed one is
  *   never deleted before its replacement is confirmed.
- * - **No cache is deleted in `activate`.** `cleanupPlan` is the only path that deletes `shell-*`
- *   and `pyodide-*` caches: from a page of the current release, and only when no client still runs
+ * - **No cache is deleted in `activate`.** `cleanupPlan` is the only path that deletes shell,
+ *   Pyodide and package caches: from a page of the current release, and only when no client still runs
  *   another release (every window client reports its release; one that does not answer blocks).
  * - **Immutable URLs** (every asset URL is content-hashed or versioned) are served by exact match
  *   from any retained cache, whoever asks (dedicated workers included).
  */
 
-export const SHELL = 'shell-';
-export const PYODIDE = 'pyodide-';
+export const SHELL = 'shell2-';
+export const PYODIDE = 'pyodide2-';
+export const PACKAGES = 'packages2-';
 export const BOOK = 'book-';
+/** The prefixes of releases before aio-005: read and cleaned up, never written. */
+const OLD_SHELL = 'shell-';
+const OLD_PYODIDE = 'pyodide-';
 
 const HEX64 = /^[0-9a-f]{64}$/;
+const DIR = /^[0-9A-Za-z._-]+$/;
 
 export const shellCacheName = (releaseId: string): string => `${SHELL}${releaseId}`;
 export const pyodideCacheName = (dir: string): string => `${PYODIDE}${dir}`;
+export const packagesCacheName = (dir: string): string => `${PACKAGES}${dir}`;
+/** Where a release before aio-005 kept the same Pyodide folder. */
+export const oldPyodideCacheName = (dir: string): string => `${OLD_PYODIDE}${dir}`;
 export const bookCacheName = (book: string, contentHash: string): string => `${BOOK}${book}-${contentHash}`;
 
 export type CacheKind =
-  | { kind: 'shell'; release_id: string }
-  | { kind: 'pyodide'; dir: string }
+  | { kind: 'shell'; release_id: string; old?: true }
+  | { kind: 'pyodide'; dir: string; old?: true }
+  | { kind: 'packages'; dir: string }
   | { kind: 'book'; book: string; content_hash: string };
 
 /** What a cache name is, or null for a cache these rules do not own. */
 export function parseCacheName(name: string): CacheKind | null {
-  if (name.startsWith(SHELL)) {
-    const id = name.slice(SHELL.length);
-    return HEX64.test(id) ? { kind: 'shell', release_id: id } : null;
+  const rest = (prefix: string) => (name.startsWith(prefix) ? name.slice(prefix.length) : null);
+  for (const [prefix, old] of [[SHELL, {}], [OLD_SHELL, { old: true }]] as const) {
+    const id = rest(prefix);
+    if (id !== null) return HEX64.test(id) ? { kind: 'shell', release_id: id, ...old } : null;
   }
-  if (name.startsWith(PYODIDE)) {
-    const dir = name.slice(PYODIDE.length);
-    return /^[0-9A-Za-z._-]+$/.test(dir) ? { kind: 'pyodide', dir } : null;
+  for (const [prefix, old] of [[PYODIDE, {}], [OLD_PYODIDE, { old: true }]] as const) {
+    const dir = rest(prefix);
+    if (dir !== null) return DIR.test(dir) ? { kind: 'pyodide', dir, ...old } : null;
   }
+  const packages = rest(PACKAGES);
+  if (packages !== null) return DIR.test(packages) ? { kind: 'packages', dir: packages } : null;
   const book = /^book-([a-z0-9][a-z0-9-]*)-([0-9a-f]{64})$/.exec(name);
   return book ? { kind: 'book', book: book[1]!, content_hash: book[2]! } : null;
 }
@@ -59,6 +75,11 @@ export interface OfflineRecord {
   confirmed_at: string;
   /** Site only: the release the runner confirmed the same book for (its `precached` reply). */
   runner_release_id?: string;
+  /**
+   * The scientific packages confirmed with the book (plan aio-005): the runner's record names what
+   * its caches hold, the site's what the runner confirmed. Absent: none.
+   */
+  packages?: string[];
 }
 
 /** True when `value` is a well-formed record. */
@@ -73,7 +94,8 @@ export function isRecord(value: unknown): value is OfflineRecord {
     HEX64.test(r.release_id) &&
     typeof r.bytes === 'number' &&
     typeof r.confirmed_at === 'string' &&
-    (r.runner_release_id === undefined || (typeof r.runner_release_id === 'string' && HEX64.test(r.runner_release_id)))
+    (r.runner_release_id === undefined || (typeof r.runner_release_id === 'string' && HEX64.test(r.runner_release_id))) &&
+    (r.packages === undefined || (Array.isArray(r.packages) && r.packages.every((p) => typeof p === 'string')))
   );
 }
 
@@ -93,14 +115,14 @@ export function replacedBookCaches(cacheNames: string[], record: Pick<OfflineRec
 }
 
 /**
- * Cleanup (run on request from a page of the current release): the `shell-*` and `pyodide-*`
- * caches of other releases, but only when every client reported the current release
+ * Cleanup (run on request from a page of the current release): the shell, Pyodide and package
+ * caches of other releases, and every one with an old name, but only when every client reported the current release
  * (`null`: a client that did not answer, which blocks cleanup), and the current shell is
  * complete (so nothing still needed is deleted). `book-*` caches follow the record rule instead.
  */
 export function cleanupPlan(
   cacheNames: string[],
-  current: { release_id: string; pyodideCache?: string | undefined },
+  current: { release_id: string; pyodideCache?: string | undefined; packagesCache?: string | undefined },
   clientReleases: (string | null)[],
   currentShellComplete: boolean,
 ): string[] {
@@ -108,14 +130,16 @@ export function cleanupPlan(
   if (clientReleases.some((r) => r !== current.release_id)) return [];
   return cacheNames.filter((name) => {
     const c = parseCacheName(name);
-    if (c?.kind === 'shell') return c.release_id !== current.release_id;
+    if (c?.kind === 'shell') return name !== shellCacheName(current.release_id);
     if (c?.kind === 'pyodide') return current.pyodideCache !== undefined && name !== current.pyodideCache;
+    if (c?.kind === 'packages') return current.packagesCache !== undefined && name !== current.packagesCache;
     return false;
   });
 }
 
 /**
- * May cleanup delete old releases' caches now? Only once this release's shell is complete, so
+ * May cleanup delete old releases' caches now? Only once this release's files are complete (the shell,
+ * Pyodide and every package set a record names), so
  * nothing a downloaded book still needs is lost; **or when this origin holds no confirmed book**.
  * With no download, nothing on this device is promised offline: an old shell (and Pyodide) serves
  * only pages of the old release, and `cleanupPlan`'s client check already proves none is open.
@@ -177,6 +201,12 @@ export function bookStatus(record: OfflineRecord | null | undefined, activeRelea
   if (!activeRelease && record.runner_release_id === record.release_id) return 'available';
   return 'updating';
 }
+
+/**
+ * Was `record` confirmed without some of the `packages` its book now uses? (A download made before
+ * plan aio-005 names none.) Its pages open offline, but their code cannot run.
+ */
+export const lacksPackages = (record: OfflineRecord, packages: string[] = []): boolean => packages.some((name) => !record.packages?.includes(name));
 
 /** Isolation headers each origin re-asserts on a response served from its caches. */
 export const SITE_ISOLATION: Record<string, string> = {

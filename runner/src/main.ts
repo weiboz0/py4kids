@@ -511,7 +511,7 @@ async function handleOther(req: Request, reply: Send): Promise<void> {
       const persisted = persist();
       let lastSent = 0;
       const done = await precache(
-        { book: req.book, content_hash: req.content_hash, files: req.files, release_id: req.release_id },
+        { book: req.book, content_hash: req.content_hash, files: req.files, release_id: req.release_id, ...(req.packages ? { packages: req.packages } : {}) },
         (bytes, total) => {
           const now = performance.now();
           if (now - lastSent < 250) return;

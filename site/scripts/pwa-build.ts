@@ -23,14 +23,14 @@ import { encodePng, ICONS, parseIconSvg, renderIcon } from './pwa-icons.ts';
 
 const SITE = resolve(import.meta.dirname, '..');
 
-export async function pwaBuild(dist: string): Promise<void> {
+export async function pwaBuild(dist: string, content = join(SITE, 'content')): Promise<void> {
   const design = parseIconSvg(readFileSync(join(dist, 'favicon.svg'), 'utf-8'));
   for (const icon of ICONS) {
     mkdirSync(dirname(join(dist, icon.path)), { recursive: true });
     writeFileSync(join(dist, icon.path), encodePng(renderIcon(design, icon.size, { maskable: icon.maskable }), icon.size, icon.size));
   }
   fingerprint(dist, ICONS.map((i) => i.path));
-  const manifests = writeBookManifests(dist);
+  const manifests = writeBookManifests(dist, content);
   const sw = await build({
     entryPoints: [join(SITE, 'src', 'sw.ts')],
     bundle: true,

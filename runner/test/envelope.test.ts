@@ -83,6 +83,7 @@ const VALID_REQUESTS: unknown[] = [
   // Version 4 (plan aio-005): packages, the working folder, echo, figures and a cases check.
   { v: 4, type: 'ping', id: 'p-pk', packages: ['numpy'] },
   { v: 4, type: 'ping', id: 'p-none', packages: [] },
+  { v: 4, type: 'precache', id: 'pc-pk', book: 'aio-ml', content_hash: HASH, files: [], release_id: RID, packages: ['numpy', 'pandas'] },
   { v: 4, type: 'reset', id: 'r-pk', session: 'u01', packages: ['matplotlib', 'numpy', 'pandas', 'scikit-learn', 'scipy'] },
   {
     v: 4,
@@ -376,7 +377,7 @@ describe('envelope versions (plans 105, cases-001, aio-005)', () => {
     const { packages: _, ...bare } = batch;
     expect(parseRequest(bare)).not.toBeNull();
     expect(parseRequest({ ...bare, v: 3 })).toBeNull();
-    for (const base of [{ type: 'ping', id: 'p' }, { type: 'reset', id: 'r', session: 's' }]) {
+    for (const base of [{ type: 'ping', id: 'p' }, { type: 'reset', id: 'r', session: 's' }, { type: 'precache', id: 'c', book: 'b', content_hash: HASH, files: [], release_id: RID }]) {
       expect(parseRequest({ ...base, v: 3, packages: [] })).toBeNull();
       expect(requestSchema({ ...base, v: 3, packages: [] })).toBe(false);
     }
