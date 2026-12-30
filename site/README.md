@@ -96,6 +96,9 @@ Student code never runs on the site's origin. `runner/` (a sibling app: Node 24,
 - **Packages (plan aio-005):** numpy, pandas, scipy, scikit-learn and matplotlib (`runner/packages.json`) are served from `pyodide-packages/0.27.8/` with a lockfile of their own.
   `runner/scripts/packages.ts` downloads them once to the git-ignored `build/pyodide-packages/`, checked against the pinned `pyodide-lock.json`; run it by hand to fill the cache.
   A worker is booted with the packages a page asks for (`runner/src/pool.ts`), and a page that asks for none downloads none. `e2e/packages.spec.ts` proves what only a browser can, and prints the warm latencies.
+- **aio code (plan aio-005 Phases D and E):** the export says what runs (`tools/aio/site_runnable.py`): code whose imports, files and processes a browser can serve, and that ran in the runner's own Python (`tools/aio/browser_runs.json`).
+  After a change to such code, `site-check` names the stale rows; write them again with the two commands in that module's docstring, and read the report they leave in `build/browser-runs/`.
+  A lesson part is a session of its own; `e2e/aio-runs.spec.ts` runs the real pages.
 - **Envelopes:** `runner/schema/request.schema.json` and `reply.schema.json`; `runner/src/envelope.ts` is their hand-written twin used on both sides (`pnpm -C runner test` proves they agree with Ajv).
 - **Client:** `src/lib/runner-client.ts` (`connectRunner`, `RunnerClient`: `ping`, `run`, `interrupt`, `reset`) binds replies by origin, iframe window and pending id, and times out as "runner unavailable".
 - **Serve both:** `node scripts/serve-both.mjs` (the e2e config starts both servers itself). `e2e/runner.spec.ts` drives the real client, iframe and workers.

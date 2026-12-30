@@ -172,3 +172,47 @@ The Python books download nothing new and behave as before.
 7. The resets also cover `builtins`, `math`, `random`, the recursion limit and scikit-learn's configuration.
 8. A failed boot is answered with `boot-failed` to every version-4 request, the Python books' included.
 9. The first six commits carry a second trailer line, dropped since.
+
+**Phase C: decisions beyond the text** (confirmed by the coordinator, 2026-12-30):
+1. The site's own worker keeps the same rules for its shell.
+2. A release that waits while an older one confirms a book it knows nothing of reports itself as still installing, completes its files in the background, and only then takes part in the handshake. A worker that never answers (a rollback) is let through after 5 s.
+3. Cleanup copies a matching old Pyodide to its new name before it deletes the old cache.
+4. An install skips a package that its release no longer serves.
+5. Records that cannot be read make an install fail and a cleanup do nothing.
+6. A package file whose hash does not match is fetched once more, past the cache.
+7. The download's ten-minute limit counts from its last progress.
+
+**Phase D: what runs** (rows of `tools/aio/browser_runs.json`, 2026-12-30). The items that the rule passes are exactly the parity audit's `code` items.
+
+| | Candidates | Run in the browser |
+|---|---|---|
+| `aio-ml` lesson blocks | 506 | 501 |
+| `aio-ml` items | 241 | 239 |
+| `aio-dl` lesson blocks | 12 | 12 |
+| `aio-dl` items | 8 | 8 |
+
+**Read-only although they import nothing missing:** seven in C12.
+Two lesson blocks fail because `np.bincount` refuses the `int64` array they pass where the browser's integers have 32 bits (`04-decision-trees/1bef66a4`, `06-kmeans-and-model-comparison/2b294a4c`); three more need what those define (`04-decision-trees/810f7fae`, `b3ccf394`, `06-kmeans-and-model-comparison/5908c51d`).
+Items p13 and p30 fail too; an item's row says no more than that.
+
+**Output that differs from the stored one:** 56 of the 501 `aio-ml` blocks, none of the 12 in `aio-dl`. The number of plots is the same everywhere. None changes what a lesson says, except where noted:
+- **Last digits** (35): residuals near 1e-15 and seventeenth digits, by unit C12 (1), C8 (1), C9 (2), F4 (2), F5 (7), F6 (22).
+  In `F6/02-spectral-decomposition/dd910211` the "raw eigenvector gap" is 1.89 stored and 3e-16 here: here the two routes choose the same signs, so the block no longer shows the sign flip that it is there to show. The author may want a fixed example.
+- **Library versions** (11): the overviews print them (numpy 2.0.2, pandas 2.2.3, scikit-learn 1.6.1 and matplotlib 3.8.4 here).
+- **`int32` for `int64`** (4): `F1/01-arrays-and-indexing/43d92e38`, `C4/03-pipelines-and-validation/03pipelinesa-c23`, `C11/01-the-contract/01contract-c27`, `C11/02-metric-driven-iteration/02metric-c03`.
+- **`object` for `str`** as a pandas text dtype (3): `C4/01-pandas-and-data-loading/01pandasandd-c03`, `C4/01-pandas-and-data-loading/01pandasandd-c06`, `C11/01-the-contract/01contract-c09`.
+- **A real array for a complex one** (1): `F6/01-eigenvalues-and-eigenvectors/ae2a32ce`.
+- **Timings** (2): `F1/01-arrays-and-indexing/b6014f56`, `F4/02-multiplication-and-gram-matrices/3b745faf`.
+
+**Contamination** (design 019 D11): the 32 runnable solutions of units 01 and 09 give the same observations through `run_cases` in order, in reverse and alone, and again after all the others.
+
+**Phases D and E: decisions beyond the text**
+1. Multiple-choice, proof and prose items get no Run, whatever their code: there is no program to run. They no longer say that their code cannot run.
+2. A read-only block or item exports `needs`: what its own shipped text imports. An item whose reason lies in its solution gets the general sentence.
+3. A row's digest for an item covers every cell of both notebooks, as the audit's published fingerprint does, so that a short solution cannot be guessed from it.
+4. Where the runner is absent (py4aio), the exporter makes nothing runnable and reads no solution.
+5. aio-dl's opening provenance paragraph goes, but its links to the units it builds on stay, as "Before you start".
+6. The leak guard compares maths in the dollar form on both sides; otherwise a hidden sentence with maths could have passed.
+7. A `## Task` with multiple-choice options keeps the generic checklist line.
+8. Standard error from a program that finished is labelled "Warnings" on aio pages.
+9. A page's first Run shows a bar and the seconds, and Stop ends the wait at once while Python goes on loading.
