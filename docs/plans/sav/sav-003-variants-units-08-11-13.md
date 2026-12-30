@@ -236,3 +236,31 @@ Folded, by subject:
 **Content gate closed.** No `[OPEN]` items. Full CI and the remaining tests are conditions of merge.
 
 ## Post-Execution Report
+
+Branch `feature/sav-003-variants-units-08-11-13`, stacked on sav-002.
+
+### What shipped
+
+- **42 more short answers with variants** in ACSL Units 08 (19), 11 (11) and 13 (12). The book now has 139. Sixteen are exempt, each with its reason.
+- **Mechanism:** operator slots, netlist fences, and a family's `key`, by which the same question in another order is a duplicate (design 018 v15).
+- **Generators:** `boolean.py`, `automata.py` and `circuits.py`, written from a packet without answers. They matched all 42 authored answers on the first comparison.
+- **Tests:** a second method (`tests/acsl_second_method_logic.py`) that agrees with all 437 drawn and boundary rows and at least 200 more draws per family; a second definition of every rule; three items in the browser test.
+- No statement, title, hint or authored answer changed, and no production site file.
+
+### Verification
+
+- Before full CI, on this branch: 365 tests of the new units, 879 of the mechanism at Phase A, 318 of the build, check and export modules, 761 site tests, and `answer-variants.spec.ts` with 64 passed.
+- Bundle compared with the deployed one: only `variants` (on the 60 items of sav-002 and these 42) and release stamps differ.
+- `scripts/ci-local.sh --all-books`: _pending_.
+
+### Deviations from the plan
+
+1. The packet for the generators' author described how occurrences are counted wrongly. The positions were converted by script, and the build checks every one.
+2. The content gate changed rules: the operators of four Unit 08 items, misreadings in four Unit 11 items, the middle letter of 5326950e, and the wiring of Unit 13 e-002. They are in Part 2.
+3. The content gate ran before full CI, as in sav-002.
+
+### Follow-ups
+
+- The answer format of the authored truth-table items (Unit 08 e-004 and e-022, Unit 13 e-004) says only "a number". A leading 0 counts, and u08t01 already says so better. A hint is part of an item's revision, so the change resets saved results.
+- Unit 08 e-006 has few versions, and three of its six share an answer.
+
