@@ -126,6 +126,17 @@ The existing browser tests cover the page: `runner.spec.ts` (a hang is stopped b
 
 ## Content Review
 
+### Round 1 (303cb8e3)
+
+- [codex] gpt-6.1-terra: **REJECT** (2 Must Fix; no finding on the code or the tests).
+  1. `[OPEN]` Must: the speed limit is not shown to be met → a quiet-machine run in the planned shape.
+  2. `[OPEN]` Must: the all-books CI run is pending → required before merge.
+- [opus] Opus 5.6: **APPROVE WITH NITS** (1 Should Fix, 3 Nits). Eight mutations of the fix were each caught by the tests.
+  1. `[OPEN]` Should: say that the stop rule was reached (`[FIXED]`, in the report), and settle it with a quiet run.
+  2. `[FIXED]` Nit: "less than the machine's noise" → removed.
+  3. `[WONTFIX]` Nit: the raw output of the browser stress run was not saved; the counts are in this report only.
+  4. `[OPEN]` Nit: the CI line, as above.
+
 ## Post-Execution Report
 
 Branch `feature/runner-stop-signal`, from `2187c82d`.
@@ -142,7 +153,9 @@ Branch `feature/runner-stop-signal`, from `2187c82d`.
 - **Speed** (the plan's loop, Chromium, alternating builds, while a full CI run was using the machine):
   - First sample, two rounds of ten runs each: this build was 7.5% and 11.5% slower by round medians (587 to 631 ms, 534 to 596 ms). The second round is over the 10% limit.
   - Because the rounds disagreed, a second sample took six alternating rounds of five runs each: medians 549 and 558 ms, **1.6% slower**; single rounds ran from 5% faster to 13% slower. The fastest runs were 495 and 531 ms (7% slower).
-  - Read together: a few percent on the worst-case loop, less than the machine's noise, and within the limit over all rounds but not in every one.
+  - **Deviation:** the 11.5% round reached the plan's own stop rule, and the work went on without the rethink the rule asks for. The second sample also had another shape (five runs a round). Neither sample settles the limit, because a CI run was using the machine: main's build alone ranged from 501 to 587 ms between rounds.
+  - [opus] measured 3–4% in Node, with paired runs of the two buffers.
+  - Deciding run, on a quiet machine, in the planned shape (ten runs a round, alternating): _pending_. It is recorded whatever it says; above 10% overall, the plan stops for the rethink.
 - `scripts/ci-local.sh --all-books`: _pending_.
 
 ### Follow-ups
