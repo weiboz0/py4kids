@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "py4kids/bundle/3.3.0",
+ "$id": "py4kids/bundle/3.4.0",
  "title": "py4kids site content bundle",
  "description": "A file of a site bundle (design 012 D3; plan 101): book.json or an entry file. Validate one kind with $defs/book_file or $defs/entry_file.",
  "oneOf": [
@@ -73,6 +73,35 @@
     "pattern": "(^|/)\\.\\.(/|$)"
    },
    "description": "A file in the bundle, `files/<entry-id>/<path relative to the entry dir>`. The runner mounts it at the path after `files/<entry-id>/`."
+  },
+  "runner_packages": {
+   "type": "array",
+   "items": {
+    "enum": [
+     "matplotlib",
+     "numpy",
+     "pandas",
+     "scikit-learn",
+     "scipy"
+    ]
+   },
+   "uniqueItems": true,
+   "description": "The runner's scientific packages the code uses (schema 3.4.0; plan aio-005; runner/packages.json), sorted."
+  },
+  "run_folder": {
+   "type": "string",
+   "maxLength": 200,
+   "pattern": "^units/[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$",
+   "description": "The folder an aio book's code runs in, relative to the book's root (schema 3.4.0). A `files/<entry>/<path>` then mounts at `units/<entry>/<path>`."
+  },
+  "needs": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+   },
+   "uniqueItems": true,
+   "description": "Read-only aio code (schema 3.4.0): the packages that its own shipped text imports and no browser Python provides. Empty on an item: it does not run here, for another reason."
   },
   "answer_format": {
    "type": "object",
@@ -277,7 +306,7 @@
     },
     "runnable": {
      "type": "boolean",
-     "description": "False: the site shows no Run (every aio block until aio-003b)."
+     "description": "An aio block: whether the site can run it (`packages` then names what it uses). False: the site shows no Run."
     },
     "images": {
      "type": "array",
@@ -291,6 +320,12 @@
      "type": "string",
      "minLength": 1,
      "description": "An answer-reveal block's collapsed label."
+    },
+    "packages": {
+     "$ref": "#/$defs/runner_packages"
+    },
+    "needs": {
+     "$ref": "#/$defs/needs"
     }
    },
    "required": [
@@ -1056,6 +1091,15 @@
      "minItems": 3,
      "maxItems": 9,
      "description": "A short answer's generated versions 2…K, in order (schema 3.3.0; design 018). Practice only: `check` stays the item's one scored check."
+    },
+    "packages": {
+     "$ref": "#/$defs/runner_packages"
+    },
+    "needs": {
+     "$ref": "#/$defs/needs"
+    },
+    "cwd": {
+     "$ref": "#/$defs/run_folder"
     }
    },
    "required": [
@@ -1552,7 +1596,7 @@
    "description": "book.json: the book manifest.",
    "properties": {
     "schema_version": {
-     "const": "3.3.0"
+     "const": "3.4.0"
     },
     "book": {
      "type": "object",
@@ -1809,7 +1853,7 @@
    "description": "entries/<entry-id>.json: one unit, checkpoint or project.",
    "properties": {
     "schema_version": {
-     "const": "3.3.0"
+     "const": "3.4.0"
     },
     "entry": {
      "type": "object",
@@ -1990,6 +2034,10 @@
       "days"
      ],
      "additionalProperties": false
+    },
+    "packages": {
+     "$ref": "#/$defs/runner_packages",
+     "description": "Every package the entry's runnable code uses (schema 3.4.0); absent when it uses none."
     }
    },
    "required": [
@@ -2074,13 +2122,29 @@
      "items": {
       "$ref": "#/$defs/block"
      }
+    },
+    "cwd": {
+     "$ref": "#/$defs/run_folder"
+    },
+    "session": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$",
+     "description": "The runner session of the part's runnable blocks, one per part, as a notebook has its own kernel (schema 3.4.0)."
     }
    },
    "required": [
     "title",
     "blocks"
    ],
-   "additionalProperties": false
+   "additionalProperties": false,
+   "dependentRequired": {
+    "cwd": [
+     "session"
+    ],
+    "session": [
+     "cwd"
+    ]
+   }
   },
   "check_stdin_cases": {
    "type": "object",
