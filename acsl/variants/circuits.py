@@ -125,7 +125,8 @@ def settled_output(gates, known):
 
 
 def needs_two_inputs(values, params):
-    """No single circuit input, at its given value, settles the output by itself."""
+    """No single circuit input, at its given value, settles the output when the gates are followed
+    one by one. (Algebra on the whole circuit may still show that one does.)"""
     gates = gates_of(values, params)
     if None in gates:
         return False

@@ -90,7 +90,7 @@ An item that cannot meet a build rule in Phase C comes back to this plan as a re
    |---|---|
    | all | the output is not constant; at least as many inputs matter as in the authored circuit (2 for e-002, all of them elsewhere), and in e-030 "Four Inputs, Fewer Letters" **exactly three**; no gate has two equal inputs, and the expanded expression has no repeats and no opposites, as in Unit 08; e-032, whose `NOR(x, x)` is itself a repeat, is exempt from both |
    | e-002, u13t01 (one output) | the input values and the wiring vary; target answer first, and both occur |
-   | e-002 "Follow the Signal" | no single input value settles the output by itself |
+   | e-002 "Follow the Signal" | no single input value settles the output when the gates are followed one by one. Algebra on the whole circuit may still show that one does; ruling that out too would leave 30 of the 66 versions, all with the answer 0 |
    | e-004 (column); e-008, e-026 (counts, target first); e-006, e-028, e-034 (tuples, one to eight) | |
    | e-028 "The XNOR Chain" | each gate takes the signal before it, so the chain stays; the other input of each gate moves. The second input of `out` may be a circuit input, `p` or `q` |
    | simplify: e-014, e-030, e-032, e-042 | as in Unit 08 |
@@ -219,5 +219,13 @@ Folded, by subject:
   3. `[FIXED]` e-006 has no target answer → weights.
   4. `[FIXED]` Differences from the plan not recorded → recorded in Part 2.
   5. Nits: `[FIXED]` the reason of e-002's exemption, the word list, the count of e-028; `[WONTFIX]` a limit on the XORs of e-044, which stays within its title.
+
+### Round 2 (b4f8eae6)
+
+- **Blind solve 3,** every version of the eleven changed items (117 rows): [opus] 117 of 117; [codex] 117 of 117.
+- [opus] Opus 5.6: **APPROVE WITH NITS**. All four Should Fix items are resolved, and its solver agrees with all 437 rows again.
+  1. `[FIXED]` Nit: the plan and a docstring promise more than e-002's rule does → reworded.
+- [codex] gpt-6.1-terra: **REJECT** (1 Must Fix); every other round-1 finding closed.
+  1. `[FIXED]` Must: in rows 1486 and 1490 of Unit 13 e-002, algebra shows that one input settles the output → the rule is about following the gates, and now says so. The stricter rule was tried: 30 of the 66 versions pass it, and the answer to every one is 0, so the question would have a single answer.
 
 ## Post-Execution Report
