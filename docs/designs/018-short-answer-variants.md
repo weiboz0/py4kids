@@ -119,13 +119,15 @@ items:
   - `pattern` is a full-match regular expression for the slot's value: the example's and every generated one.
     It must be narrow: bounded repetition only, and no `.`, whitespace class or other unbounded class, because slot contents are not leak-counted beyond D3.6's rules.
   - **Operators never vary.** No slot value (example or generated) contains a token of the book's operator lexicon (D3.4). An operator and its amount are bound separately (`LCIRC` stays, `11` varies), so operators can be neither changed nor reordered.
-  - **(v15) Operator slots,** the one exception, decided by the author on 2026-12-29. A binding may declare `operators: [...]`, at least two entries of the unit's lexicon, the example's among them.
+  - **(v15) Operator slots,** the one exception, decided by the author on 2026-12-29. A binding may declare `operators: [...]` in place of `pattern`: at least two of `*`, `+`, `⊕` and `⊙`, the example's among them. No other sign or word can be listed.
     - The slot covers one whole two-input operator of a Boolean expression, and its value is one of the listed operators. NOT signs and brackets never vary, so every variant is well formed.
     - Every listed operator must be taught before the item, with its place in the precedence order. The content gate checks each list against the lesson.
-    - The lexicon check (D3.4) skips these slots only. Outside them, the lexicon entries are the example's, in the same places, as before.
-  - **(v15) Wiring,** decided by the author on the same day. An entry may declare `netlist_fence: true`: the statement holds one `text` fence, and it is a netlist in the lesson's notation.
+    - The statement's code span must parse as a Boolean expression (letters, `~`, brackets and those four operators) before and after substitution.
+    - The lexicon rules of D3.1 and D3.4 (no slot over an entry, no entry in a slot's value, the same sequence of entries) skip these slots only. Outside them they hold as before.
+  - **(v15) Wiring,** decided by the author on the same day. An entry may declare `netlist_fence: true`: the statement holds one `text` fence, and it is a netlist in the lesson's notation. This is a second legal place for slots in a fence (D3.1), and an entry declares at most one kind of fence.
     - Slots are gate **inputs** only. The `INPUTS` line, the signal names on the left, the gate names and the number of inputs of each gate never vary.
     - The builder parses the substituted netlist: each input is a circuit input or an earlier signal, the last line gives `out`, and every other signal is used later. Which circuit inputs are used equals the authored circuit's.
+  - **(v15) Same question, other order.** A family may define `key(values, params)`. A draw whose key equals the authored question's or an earlier version's is a duplicate and is redrawn. The Boolean and circuit families use it, so swapping the operands of a two-input operator or gate never counts as a new version.
   - Variant 1's substitution with `example` reproduces `statement_md` exactly (D3.1).
 - **`generator`** names a function family in the book's generator package `acsl/variants/` (e.g. `acsl/variants/base.py`):
   - `sample(rng, params) -> values`, within `params`' bounds (digit counts, lengths, ranges). **Its keys are exactly the item's binding names** (`as`), no more and no fewer, so every input to the answer is visible in the prompt. Anything else the answer depends on is a fixed `param`, the same for every variant;
