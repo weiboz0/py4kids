@@ -1,6 +1,7 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
 **Status:** APPROVED v14 (2026-12-22). v13.2: Design-gate consensus in round 13: [codex] gpt-6.3-astra APPROVE WITH NITS and [opus] Opus 5.6 APPROVE WITH NITS, with the nits folded into v13.2.
+- **v15 (2026-12-29, proposed with plan sav-003)** follows two decisions of the author (2026-12-29): a two-input operator of a Boolean expression and an input of a gate may be slot values (D2, §5). The author also chose option (a) of D9.3, a small interpreter per language; its design is a later amendment.
 - **v14 (2026-12-22, approved with plan sav-002: [codex] gpt-6.3-astra APPROVE, [opus] Opus 5.6 APPROVE WITH NITS)** amends six rules: a hidden text that crosses a slot edge is no longer counted (D3.6 step 2); slots are legal in a designated command fence (D3.1); `slots` and `fixed` may be declared together (D3.1); a table that holds `\|` is refused until an item needs one (D3.1, §3); the lexicon may add entries per unit (D3.4); the generator author's snapshot also holds a conventions page and a neutral specification (D10).
 - v13.1 records the author's decision on the verifier threat model (Round 12, codex 1).
 - v13 folds design-gate round 12 ([codex] gpt-6.2-sol REJECT: 1 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 3 Nit).
@@ -118,6 +119,13 @@ items:
   - `pattern` is a full-match regular expression for the slot's value: the example's and every generated one.
     It must be narrow: bounded repetition only, and no `.`, whitespace class or other unbounded class, because slot contents are not leak-counted beyond D3.6's rules.
   - **Operators never vary.** No slot value (example or generated) contains a token of the book's operator lexicon (D3.4). An operator and its amount are bound separately (`LCIRC` stays, `11` varies), so operators can be neither changed nor reordered.
+  - **(v15) Operator slots,** the one exception, decided by the author on 2026-12-29. A binding may declare `operators: [...]`, at least two entries of the unit's lexicon, the example's among them.
+    - The slot covers one whole two-input operator of a Boolean expression, and its value is one of the listed operators. NOT signs and brackets never vary, so every variant is well formed.
+    - Every listed operator must be taught before the item, with its place in the precedence order. The content gate checks each list against the lesson.
+    - The lexicon check (D3.4) skips these slots only. Outside them, the lexicon entries are the example's, in the same places, as before.
+  - **(v15) Wiring,** decided by the author on the same day. An entry may declare `netlist_fence: true`: the statement holds one `text` fence, and it is a netlist in the lesson's notation.
+    - Slots are gate **inputs** only. The `INPUTS` line, the signal names on the left, the gate names and the number of inputs of each gate never vary.
+    - The builder parses the substituted netlist: each input is a circuit input or an earlier signal, the last line gives `out`, and every other signal is used later. Which circuit inputs are used equals the authored circuit's.
   - Variant 1's substitution with `example` reproduces `statement_md` exactly (D3.1).
 - **`generator`** names a function family in the book's generator package `acsl/variants/` (e.g. `acsl/variants/base.py`):
   - `sample(rng, params) -> values`, within `params`' bounds (digit counts, lengths, ranges). **Its keys are exactly the item's binding names** (`as`), no more and no fewer, so every input to the answer is visible in the prompt. Anything else the answer depends on is a fixed `param`, the same for every variant;
@@ -321,7 +329,7 @@ As design 017 D4:
    - (a) a book interpreter per language, verified by agreement on every authored item in that language;
    - (b) binding the literals inside Python programs' text (the 14 WDTPD Python programs with written-in values), and exempting the pseudocode;
    - (c) exempting those items, and stating the coverage honestly.
-   Until then those units have no `variants.yaml`.
+   (v15) The author chose (a) on 2026-12-29. An amendment to this design comes first; until then those units have no `variants.yaml`.
 
 Every plan's content gate includes a **blind solve**:
 - Each reviewer gets the prompts-only listing (D3.5), with the drawn variants and every boundary fixture.
@@ -452,7 +460,7 @@ The site is redeployed after each merge (standing OK).
 
 - Variants for checkpoints, case items (design 017 covers those), or other books in this rollout.
 - Mastery credit for variants.
-- Changing a question's structure, operators or answer format in a variant. Only slot values change.
+- Changing a question's structure or answer format in a variant. Only slot values change. (v15) An operator of a Boolean expression and an input of a gate can be slot values (D2); an operator anywhere else cannot, nor can a gate's name.
 - Showing worked solutions for variants.
 - Unlimited or random-on-load variants: the set is fixed per commit, so the content gate can review it.
 
