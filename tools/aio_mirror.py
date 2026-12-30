@@ -45,9 +45,12 @@ class MirrorError(RuntimeError):
 
 
 def git(repo: Path, *args: str, accept: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess:
-    """A git command; any exit code outside `accept` is an error."""
+    """A git command; any exit code outside `accept` is an error. The caller's GIT_ variables are
+    dropped: GIT_DIR would answer for another repository, and others change what a path means."""
+    clean = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     try:
-        done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, check=False)
+        done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, check=False,
+                              env=clean)
     except OSError as error:
         raise MirrorError(f"git is not available: {error}") from error
     if done.returncode not in accept:
@@ -58,6 +61,11 @@ def git(repo: Path, *args: str, accept: tuple[int, ...] = (0,)) -> subprocess.Co
 
 def line(repo: Path, *args: str) -> str:
     return git(repo, *args).stdout.decode().strip()
+
+
+def common_folder(repo: Path) -> Path:
+    """The .git folder that a repository shares with its worktrees."""
+    return Path(line(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")).resolve()
 
 
 def mirrored_roots(repo: Path) -> list[str]:
@@ -91,6 +99,11 @@ def pending(repo: Path, paths: list[str]) -> list[str]:
     return found
 
 
+def touched(repo: Path, base: str, paths: list[str]) -> bool:
+    """Whether anything there changed since `base`, committed or not."""
+    return bool(pending(repo, paths)) or differs(repo, base, "HEAD", *paths)
+
+
 def entries(repo: Path, commit: str, roots: list[str]) -> dict[bytes, bytes]:
     """Path -> mode, kind and blob of every mirrored file of a commit."""
     listed = git(repo, "ls-tree", "-r", "-z", "--full-tree", commit, "--", *roots).stdout
@@ -104,10 +117,12 @@ def verified_commit(repo: Path) -> tuple[Path, str]:
     if not SHA.fullmatch(commit):
         raise MirrorError("AIO_VERIFIED_IN must be the full 40-digit SHA of the py4aio commit that "
                           f"passed `ci-local.sh --all-books` there, not {commit!r}")
-    common = Path(line(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    common = common_folder(repo)
     checkout = Path(os.environ.get("AIO_CHECKOUT") or common.parent.parent / "py4aio")
     if not checkout.is_dir():
         raise MirrorError(f"no py4aio checkout at {checkout} (set AIO_CHECKOUT)")
+    if common_folder(checkout) == common:
+        raise MirrorError(f"{checkout} is this repository, not py4aio")
     if git(checkout, "cat-file", "-e", f"{commit}^{{commit}}", accept=(0, 1, 128)).returncode:
         raise MirrorError(f"{checkout} holds no commit {commit}")
     return checkout, commit
@@ -134,15 +149,15 @@ def check(repo: Path, everything: bool = False) -> str:
     main = line(repo, "rev-parse", "--verify", f"{BASE}^{{commit}}")
     base = line(repo, "merge-base", BASE, "HEAD")
     left = pending(repo, paths)
-    changed = bool(left) or differs(repo, base, "HEAD", *paths)
+    changed = touched(repo, base, paths)
     if not changed and not everything:
-        own = [path for path in OWN if differs(repo, base, "--", f":(top,literal){path}")]
+        own = [path for path in OWN if touched(repo, base, ["--", f":(top,literal){path}"])]
         note = f"; changed here, and py4aio holds a copy: {', '.join(own)}" if own else ""
         return f"no mirrored file changed since {BASE} {main}{note}"
     if left:
         raise MirrorError(f"the mirrored files have {', '.join(left)}; commit them first, because "
                           "HEAD is what is compared and pushed")
-    if changed and base != main:
+    if base != main:
         raise MirrorError(f"the branch does not contain {BASE} {main}; merge it first, so that "
                           "what lands is what was compared")
     return f"{compare(repo, roots)}; {BASE} is {main}"

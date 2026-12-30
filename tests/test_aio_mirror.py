@@ -141,6 +141,40 @@ def test_this_repositorys_own_files_may_change_and_are_named(repos):
     assert all(name in said for name in aio_mirror.OWN)
 
 
+def test_an_own_file_is_named_even_when_its_reversal_is_only_staged(repos):
+    kids, _aio = repos
+    name = "tools/aio/site_export.py"
+    commit(kids, {name: "own\n"})
+    write(kids, {name: FILES[name]})
+    git(kids, "add", "-A")
+    assert name in aio_mirror.check(kids)
+
+
+def test_gits_own_variables_cannot_hide_a_change(repos, monkeypatch):
+    kids, _aio = repos
+    commit(kids, {"olympiad/lesson.md": "other\n"})
+    monkeypatch.setenv("GIT_LITERAL_PATHSPECS", "1")
+    refused(kids, NEEDS)
+
+
+def test_gits_own_variables_cannot_swap_the_repository(repos, monkeypatch):
+    """With GIT_DIR, `git -C <py4aio>` would answer for this repository."""
+    kids, aio = repos
+    monkeypatch.setenv("AIO_VERIFIED_IN", commit(kids, {"olympiad/lesson.md": "other\n"}))
+    monkeypatch.setenv("GIT_DIR", str(kids / ".git"))
+    refused(kids, f"{aio} holds no commit")
+
+
+def test_this_repository_cannot_vouch_for_itself(repos, monkeypatch, tmp_path):
+    kids, _aio = repos
+    monkeypatch.setenv("AIO_VERIFIED_IN", commit(kids, {"olympiad/lesson.md": "other\n"}))
+    tree = tmp_path / "tree"
+    git(kids, "worktree", "add", "-q", str(tree), "-b", "other")
+    for folder in (kids, kids / "olympiad", tree):
+        monkeypatch.setenv("AIO_CHECKOUT", str(folder))
+        refused(kids, "is this repository, not py4aio")
+
+
 def test_a_whole_verified_change_passes(repos, monkeypatch):
     kids, aio = repos
     change = {"olympiad/lesson.md": "lesson two\n", "olympiad/helper.py": "x = 2\n"}
@@ -183,6 +217,9 @@ def test_a_branch_behind_main_is_refused(repos, monkeypatch):
     monkeypatch.setenv("AIO_VERIFIED_IN", commit(aio, change))
     commit(kids, change)
     refused(kids, "does not contain origin/main")
+    git(kids, "reset", "-q", "--hard", "HEAD~1")
+    assert aio_mirror.check(kids).startswith("no mirrored file changed")
+    refused(kids, "does not contain origin/main", everything=True)
 
 
 @pytest.mark.parametrize("value", ["", "x", "abc1234", "A" * 40, "g" * 40])

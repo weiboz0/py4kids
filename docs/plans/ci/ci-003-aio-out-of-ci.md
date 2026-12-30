@@ -129,4 +129,15 @@ Folded, by subject:
 
 ## Content Review
 
+### Round 1 (bf51ef8b)
+
+- [codex] gpt-6.1-terra: **APPROVE WITH NITS** (2 Should Fix, 1 Nit).
+  1. `[FIXED]` `--all` passed on a branch behind `origin/main` → the branch must contain it whenever the trees are compared.
+  2. `[FIXED]` An own file whose reversal is only staged was not named → each state is asked by itself.
+  3. `[FIXED]` Nit: what `ci-local.sh` runs, in `output/README.md`.
+- [opus] Opus 5.6: **APPROVE WITH NITS** (2 Should Fix, 4 Nits). It broke the check in a scratch clone in two ways.
+  1. `[FIXED]` The caller's `GIT_` variables could hide a change or answer for another repository → they are dropped, with a test for each case.
+  2. `[FIXED]` This repository could stand in for py4aio → refused, its worktrees and folders too.
+  3. `[FIXED]` Nits: the comments in `pyproject.toml`, `books.yaml` and step 5; the open AGENTS.md sentences are a follow-up in the report.
+
 ## Post-Execution Report

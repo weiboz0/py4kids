@@ -236,7 +236,7 @@ while read -r book flags <&3; do
 done 3<<< "$books"
 
 step "5/7 PDF build"
-# Handouts and the syllabus for every book, judge books included (design 010 D5); build-pdf.sh
+# Handouts and the syllabus for every py4kids-model book, judge books included (design 010 D5); build-pdf.sh
 # fails on a missing glyph. A publication book's editions render only when the change touches the
 # book, or anything under tools/ or scripts/, or books.yaml (design 010 D7, tools/ci_scope.py), or
 # with --all-books. publish-audit needs the render, so it is skipped with it; never silently.
