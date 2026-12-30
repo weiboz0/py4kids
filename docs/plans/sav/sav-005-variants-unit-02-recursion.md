@@ -1,6 +1,7 @@
 # Plan sav-005 — Short-answer variants for ACSL Unit 02 (recursive functions)
 
-**v2** (2026-12-30) folds plan-review round 1 ([codex] REJECT, [opus] REJECT): the spacing never changes, reachable target answers, one use of `mod`, tied slots, a stated second method.
+**Plan gate CLOSED (consensus, round 2, 2026-12-30).** v2.1 folds the last notes.
+**v2** (2026-12-30) folded plan-review round 1 ([codex] REJECT, [opus] REJECT): the spacing never changes, reachable target answers, one use of `mod`, tied slots, a stated second method.
 **v1** (2026-12-30) was the first draft.
 
 **Origin:** the author's rollout choice of 2026-12-17 and answer of 2026-12-29 (small interpreters).
@@ -39,6 +40,7 @@ The eleventh, e07cc1a2 "Trace the Python Function", holds a Python program. It w
 2. **Generator:** `acsl/variants/recursion.py`: the interpreter, and the families `value` and `calls`.
    - Exactly one row must fit each argument; none or two is a fault. A condition is worked out in full, so both sides of an `and` must have a value. Comparisons, `mod` and `floor` are exact on whole numbers. `mod` of a negative number, and a division by 0 in `mod` or `floor`, are faults: the lesson leaves them out.
    - `runs_cleanly`: no such fault, at most 3,000 calls, depth at most 60, and no value beyond ±9,999. The other rules are false on a run that is not clean.
+   - `one_row_fits`, on every item: exactly one row fits each whole number from 0 to 50 (−50 to 50 for 5f23eb55), and each pair from 0 to 10 with two variables, met by the run or not.
    - An unknown construct raises.
 3. **Items.** Every rule was run against the authored questions, and the versions were counted by a program of the planner's own, after the own-answer guard. They are lower bounds from 700 to 2,500 draws; [opus] enumerated every legal setting and found the same or more. "Calls" counts the first one.
 
@@ -48,8 +50,8 @@ The eleventh, e07cc1a2 "Trace the Python Function", holds a Python program. It w
    | 0ff04372 "Odd, Even and Threes" | the 1 added, 1 to 9; the threshold 4 to 6; the argument 7 to 13 | 3 to 7 calls, with both recursive rows used; at most 1,000 | 180 |
    | fe9dfebf "Two Travellers" | the 2 added, 1 to 9; arguments 12 to 40 and 1 to 5 | 4 to 8 calls; at most 200 | 900 |
    | 80863612 "Branching Out" | the 1 taken and the 1 added, 1 to 5; the argument 6 to 8 | within ±200 | 71 |
-   | 033f1c90 "Divide by Three" | the argument 27 to 242 | 4 or 5 calls | 160 |
-   | d4d3e97c "Back and Forth" | the 2 and the 3 added and the 1, 1 to 9; the factor 2 or 3; the argument 6 to 12 | 4 to 8 calls; at most 500 | 1,800 |
+   | 033f1c90 "Divide by Three" | the argument 27 to 242 | 4 or 5 calls | 151 |
+   | d4d3e97c "Back and Forth" | the 2 and the 3 added and the 1, 1 to 9; the factor 2 or 3; the argument 6 to 12 | 4 to 8 calls; at most 500 | 940 |
    | 5f23eb55 "Around Zero" | the 7 taken, 5 to 9; the threshold 3 to 7; the 2 and the 4 added, 1 to 9; the argument ±15 to 40 | 3 to 7 calls; the base case is reached with a negative number; the answer is not 0 | 350 |
    | 8a598b28 "Counting the Calls" | the argument 4 to 9 | — | 6: `count` 5 |
    | 3151445d "Three Ways Down" | `x` 2 to 5, `y` 2 to 6 | at most 700; `key` is the pair in order of size, since the function is symmetric | 11 |
@@ -65,14 +67,14 @@ The eleventh, e07cc1a2 "Trace the Python Function", holds a Python program. It w
 ## Part 3: tests
 
 - **Grammar:** each refusal of Part 1.1; slots over a sign, a name, a comparison or half a number; `mod` beside another operator; a unary minus; an `if` in another column is fine; all 10 definitions and those of the lesson that stay inside the grammar parse.
-- **Tied numbers:** for every shipped row and boundary fixture of Units 02 and 15, the program in the statement equals the template in `params` filled with the row's values, and so does the question. So a threshold bound in one row only, or a corrupted place of the asked number, FAILs even when the run never meets the gap. A negative fixture for each: one threshold of 75f972fa unbound, with an argument that skips the gap; each of the three `f(6)`; swapped table ends.
+- **Tied numbers:** for every shipped row and boundary fixture of Units 02 and 15, the program in the statement equals the template in `params` filled with the row's values, and so does the question. So a threshold bound in one row only, or a corrupted place of the asked number, FAILs even when the run never meets the gap. A negative fixture for each: one threshold of 75f972fa fixed in the template and in the bindings alike, with an argument that skips the gap, refused by a second definition of `one_row_fits` that reads the statement alone; each of the three `f(6)`; swapped table ends.
 - **`<`:** accepted in the declared fence; refused in the prose of the same statement, in an undeclared fence, and in every other unit's statements as before.
 - **Parity with the site** for a definition with `<`, `<=` and `!=`, columns included.
 - **Second method** (`tests/acsl_second_method_recursion.py`), from the statement alone, written by the active session before the generator arrives, and importing only the standard library: it translates each row to Python, collects every call that the asked one can reach, across both functions where there are two, and fills a table of values until nothing changes; a call that never fills has no value. For 8a598b28 it fills a second table, of calls: 1 plus the counts of the calls a row makes, repeats included. It must agree with every authored answer, every row and boundary fixture, and 200 more draws of each item, or every version where there are fewer.
 - **The interpreter:** each construct; total calls against distinct arguments; both base rows of a pair of functions; two fitting rows, none, a negative `mod` and a loop without end each make every rule false and raise nothing; an unknown construct raises.
 - **Rules:** a second definition of each, a refused value for each, no safe guess, every weighted answer present.
 - **`complete: false`:** `variants-check` passes, and a test names e07cc1a2 as the one item not listed, and as the one statement of the unit that the parser refuses.
-- **Pinned counts:** 151 registered items become 161.
+- **Pinned counts:** 151 registered items become 161. The test that pins the languages to assembly alone (`tests/test_variants_programs.py`) gets `recursion`, and keeps its refusal of an unknown one.
 - **Browser:** one item, at 390 px too.
 
 ## Phases
@@ -83,6 +85,13 @@ As in sav-004: A mechanism and B generator at the same time; C content and tests
 
 - e07cc1a2 (Python), the other interpreter units, and Unit 00.
 - Operators, conditions, steps named by a title, and the number of rows as slots.
+
+## Dispatch record
+
+- Phase A (Part 1 and its tests): an Opus 5.6 subagent, 2026-12-30, in this branch's worktree.
+- Phase B, the packet: written by the active session, 2026-12-30, outside the repository, as in sav-004; the scan of every canonical answer against its pages is recorded with the comparison.
+- Phase B, the generator: a separate Opus 5.6 subagent, 2026-12-30, given only that folder. It wrote sav-004's interpreter and has seen no answer of Unit 02.
+- Phase C, the second method: the active session, before the generator arrived.
 
 ## Plan Review
 
@@ -99,6 +108,13 @@ Folded, by subject:
 6. `[FIXED]` The second method did not fit every item → stated, with its count of calls.
 7. `[FIXED]` The design did not allow a partial unit → v17 does.
 8. `[FIXED]` Nits: `abs` and `floor` are not calls; unary minus; faults of `mod` and `floor`; the columns of `if`; the unread base row of d4d3e97c; lower bounds; both uses of `Statement`; the status line.
+
+### Round 2 (v2, 9a17bd77) — CONSENSUS
+
+- [codex] gpt-6.3-astra: **APPROVE WITH NITS**. [opus] Opus 5.6: **APPROVE WITH NITS**. Every round-1 finding is closed.
+  1. `[FIXED]` Should: a template and bindings that agree on a mistake would pass → the rule `one_row_fits`, with a second definition.
+  2. `[FIXED]` Should: two version counts too high → corrected.
+  3. `[FIXED]` Nits: the pinned language test; the design's status line.
 
 ## Content Review
 
