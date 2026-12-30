@@ -1,6 +1,7 @@
 # Plan runner-001 — No lost stop signals
 
-**v2** (2026-12-30) folds plan-review round 1 ([codex] REJECT, [opus] APPROVE WITH NITS): `Atomics.exchange` captured before student code, a worker-level test, a measured speed limit, narrower claims.
+**v2.1** (2026-12-30) folds the round-2 nits. **Plan gate CLOSED (consensus, round 2).**
+**v2** (2026-12-30) folded plan-review round 1 ([codex] REJECT, [opus] APPROVE WITH NITS): `Atomics.exchange` captured before student code, a worker-level test, a measured speed limit, narrower claims.
 **v1** (2026-12-29) was the first draft.
 
 **Origin:** the author, 2026-12-29: "fix the stop signal".
@@ -61,7 +62,7 @@ A program that swallows the interrupt is still stopped by the grace restart, as 
 
 ## Tests (Phase B, written first)
 
-`runner/test/interrupt.test.ts`, each seen to fail with the plain array where marked (F):
+`runner/test/interrupt.test.ts`, each seen to fail with the plain array where marked (F), or without the named part of the change:
 
 1. (F) Pyodide's poll, copied as a function, with a `SIGINT` written between its read and its clear: the next poll returns 2.
 2. Read without clearing (`checkInterrupt`'s use), then a poll: the poll returns 2, and the one after returns 0.
@@ -69,12 +70,12 @@ A program that swallows the interrupt is still stopped by the grace restart, as 
 4. `reset()` drops a pending signal and leaves a shared one.
 5. (F) The pinned Pyodide in Node, one thread: the buffer handed to it writes one `SIGINT` to the shared array straight after Pyodide's first read. A bounded loop must raise `KeyboardInterrupt`. This forces the exact timing, so it needs no luck, and it fails if a new Pyodide release polls in a way that defeats the buffer.
 
-6. (F) `Atomics.exchange` replaced after the buffer is built: a signal is still delivered.
+6. (fails if the getter looks up `Atomics.exchange` at each poll) `Atomics.exchange` replaced after the buffer is built: a signal is still delivered.
 
 `runner/test/worker.test.ts` drives the real `worker.ts`, with a stand-in worker scope and a stand-in Pyodide whose `handle` polls as Pyodide does:
 
 7. (F) A stop written between the read and the clear, during a job, is delivered at the next poll. This fails if `boot` hands Pyodide the plain array again.
-8. (F) Job 1 leaves a signal read but not cleared. The page's sequence for job 2 follows: clear the shared value, post the job, and write a new stop before `run` starts. Job 2 sees exactly one signal. A variant with no new stop sees none, and that one fails if `run` does not call `reset()`.
+8. (fails without `reset()`) Job 1 leaves a signal read but not cleared. The page's sequence for job 2 follows: clear the shared value, post the job, and write a new stop before `run` starts. Job 2 sees exactly one signal. A variant with no new stop sees none, and that one fails if `run` does not call `reset()`.
 9. A worker booted with no interrupt array runs a job.
 
 The existing browser tests cover the page: `runner.spec.ts` (a hang is stopped by `sab`, a swallowed interrupt by `restart`), `runner-unisolated.spec.ts`, and the offline suite's hang step.
@@ -89,8 +90,8 @@ The existing browser tests cover the page: `runner.spec.ts` (a hang is stopped b
 ## Risks
 
 - **Speed:** each poll now calls an accessor; Pyodide polls once every 50 checks. [opus] measured about 4% on a tight `for` loop in Node 24 (medians 436 and 458 ms), about 0.2 µs a poll.
-  Phase C measures the same loop in the Playwright Chromium, both builds, ten runs each, alternating. The limit is 10% on the medians: a tight loop is the worst case, budgets are whole seconds, and a lost stop costs the student a second and the lesson's variables. Above it, the plan stops for a rethink.
-- **Upstream:** if Pyodide makes its own poll atomic, or reads the array with `Atomics`, the buffer still works; if its new poll defeats the buffer, test 5 fails at the version bump.
+  Phase C measures `s = 0`, then `for i in range(3_000_000): s += i % 7`, in the Playwright Chromium, both builds, ten runs each, alternating. The limit is 10% on the medians: a tight loop is the worst case, budgets are whole seconds, and a lost stop costs the student a second and the lesson's variables. Above it, the plan stops for a rethink.
+- **Upstream:** a Pyodide that reads the array with `Atomics` needs a real typed array and will not accept this buffer. Test 5 then fails at the version bump, and this workaround can probably go.
 
 ## Out of scope
 
@@ -114,6 +115,14 @@ The existing browser tests cover the page: `runner.spec.ts` (a hang is stopped b
   3. `[FIXED]` The reason for `pending` → corrected.
   4. `[FIXED]` Capture `Atomics.exchange` → as above.
   5. `[FIXED]` Nits: `{ buffer, reset }` separate; the null case; the wording of the goal and of test 5; v1's date; the second browser sample.
+
+### Round 2 (v2, 7bb13ebf) — CONSENSUS
+
+- [codex] gpt-6.3-astra: **APPROVE WITH NITS**; every round-1 finding closed.
+  1. `[FIXED]` Should: the wrong negative control named for tests 6 and 8.
+  2. `[FIXED]` Nits: the upstream claim; the benchmark's exact program.
+  - Noted, not in scope: a Stop pressed while a worker is still booting can be missed. It is recorded as a follow-up.
+- [opus] Opus 5.6: its round-1 **APPROVE WITH NITS** stands; its findings were folded.
 
 ## Content Review
 
