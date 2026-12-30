@@ -151,6 +151,13 @@ An item that cannot meet a build rule in Phase C comes back to this plan as a re
 - Gate names as slots, slots in tables, operators of regular expressions, comparison statements (Unit 08 e-002), and slots in typeset mathematics.
 - Clearer hints, and the stop signal (runner-001).
 
+## Dispatch record
+
+- Phase A (Part 1 and its tests): an Opus 5.6 subagent, 2026-12-30, in this branch's worktree.
+- Phase B, the packet: written by the active session, 2026-12-30, in a folder outside the repository: `items.json` (title, statement and answer format of the 42 items), the sampler, the interface, the conventions, the neutral rules, and `expressions.py` as a model of style.
+  - The scan before the dispatch compared every canonical answer of the three units with the packet. The hits were words of a question's own statement or hint, and one constant in `expressions.py` that has nothing to do with the item. No page states an answer.
+- Phase B, the generators: a separate fresh Opus 5.6 subagent, 2026-12-30, given only that folder and told to read nothing outside it.
+
 ## Plan Review
 
 ### Round 1 (v1, f2e4026e)
