@@ -11,7 +11,8 @@ line is a suffix of its source line, and the child tokens are then walked in ord
 between two of them must be exactly the delimiters they stand for. All cells of a table row carry the
 row's one line, so the row is split at its `|` and each cell gets offsets of its own. A `text` fence
 at the left edge is one run, line by line; whether an item may bind in it is the builder's question
-(`commands.py`, `netlists.py`). Nothing is ever inserted into the source to track a position.
+(`commands.py`, `netlists.py`, `programs.py`). Nothing is ever inserted into the source to track a
+position.
 
 **The independent check.** `Placement.render` substitutes the values, parses the result again and
 requires the authored token sequence with only the slots' text replaced, so a wrong offset, a new

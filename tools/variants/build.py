@@ -7,7 +7,7 @@ repository, so two calls reject the same draws in the same order (`ItemVariants.
 A draw is retried only for a property of the values drawn: an invariant, no unique answer, a
 duplicate (as shown, or by the family's `key`), or a prompt that shows an answer the grader would
 accept. Malformed output (a missing value, a value outside its `pattern`, an answer outside
-`answer_pattern`, a changed Markdown shape, expression or netlist) is a generator defect and fails
+`answer_pattern`, a changed Markdown shape, expression or fence) is a generator defect and fails
 at once, so a valid next draw cannot mask it.
 """
 
@@ -22,7 +22,7 @@ from pathlib import Path
 from tools.books import book_flag, book_path
 from tools.notebooks import unit_dirs
 
-from . import commands, netlists, operators
+from . import commands, netlists, operators, programs
 from .confine import run_family
 from .markdown import (
     MarkdownError,
@@ -41,7 +41,8 @@ PACKAGE = "variants"  # <book>/variants/: the generators and the lexicon
 MAX_ATTEMPTS = 1000
 # How many attempts of one variant each run of the child draws, until MAX_ATTEMPTS.
 FIRST_BATCH, NEXT_BATCH = 8, 128
-FENCE_RULES = {"command_fence": commands, "netlist_fence": netlists}
+FENCE_RULES = {"command_fence": commands, "netlist_fence": netlists,
+               "program_fence": programs}
 
 
 @dataclass(frozen=True)
@@ -144,6 +145,8 @@ class ItemBuilder:
         self.patterns = {binding.name: binding.pattern for binding in entry.bind}
         self.operators = {binding.name for binding in entry.bind if binding.operators}
         self.fence = next((kind for kind in FENCES if getattr(entry, kind)), None)
+        # What the fence's rules take after their other arguments: a program's language.
+        self.language = (entry.program_fence,) if entry.program_fence else ()
         self.choices = {"statement": self._choice_spans("statement", self.source),
                         "hint": self._choice_spans("hint", self.hint)}
 
@@ -167,20 +170,21 @@ class ItemBuilder:
         """Whether the item may have its fences, and which values of one it may bind."""
         fences = statement.fences
         if self.fence is None:
-            return [("the statement has a fence, and the entry has no `command_fence: true` or "
-                     "`netlist_fence: true`")] if fences else []
+            return [("the statement has a fence, and the entry has no `command_fence: true`, "
+                     "`netlist_fence: true` or `program_fence: <language>`")] if fences else []
         if len(fences) != 1:
             return [f"{self.fence}: the statement has {len(fences)} fences, not one"]
         rules, text = FENCE_RULES[self.fence], fences[0].content
-        problems = rules.grammar_problems(text)
+        problems = rules.grammar_problems(text, *self.language)
         if problems:
             return problems
         first = fences[0].offsets[0]
         inside = [slot for slot in slots
                   if first <= slot.start and slot.end <= first + len(text)]
         problems = rules.slot_problems(
-            text, [(slot.name, slot.start - first, slot.end - first) for slot in inside])
-        names = rules.assigned_names(text)
+            text, [(slot.name, slot.start - first, slot.end - first) for slot in inside],
+            *self.language)
+        names = rules.assigned_names(text, *self.language)
         return problems + [
             f"{self.fence}: slot {slot.name!r} varies {rules.NAMES}"
             for slot in slots if slot not in inside
@@ -314,7 +318,7 @@ class ItemBuilder:
             statement = Statement(rendered.source)
             if self.fence:
                 problems += FENCE_RULES[self.fence].changed_problems(
-                    authored.fences[0].content, statement.fences[0].content)
+                    authored.fences[0].content, statement.fences[0].content, *self.language)
             for old, new in zip(placement.slots, rendered.slots, strict=True):
                 if old.name in self.operators:
                     problems += operators.changed_problems(authored.code_around(old),

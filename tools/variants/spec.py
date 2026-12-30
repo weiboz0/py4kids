@@ -14,10 +14,13 @@ items:
     answer_pattern: '^[01]{7}$'
     count: 10                   # optional, 4 to 10, variant 1 included
     command_fence: true         # optional: slots may lie in the statement's PUSH and POP commands
-    netlist_fence: true         # optional, never with command_fence: slots may be gate inputs
+    netlist_fence: true         # optional: slots may be gate inputs
+    program_fence: assembly     # optional: slots may be the numbers of a program in this language
     answer_in_prompt: {slots: "the reason"}   # optional: where a prompt may show its own answer
   e-020: {exempt: "the reason"}
 ```
+
+An entry has at most one of the three `*_fence` keys.
 
 A binding whose slot is a two-input operator of a Boolean expression lists the operators it may
 become, its own among them, in place of `pattern` (v15). They are the only slots that may hold a text
@@ -59,14 +62,15 @@ import yaml
 
 from .match import TOKEN
 from .operators import OPERATORS
+from .programs import LANGUAGES
 
 VARIANTS_FILE = "variants.yaml"
 LEXICON_FILE = "lexicon.yaml"
 MIN_COUNT, MAX_COUNT = 4, 10
 TOP_KEYS = {"complete", "items"}
 REQUIRED = {"generator", "params", "bind", "example", "invariants", "answer_pattern"}
-OPTIONAL = {"count", "answer_in_prompt", "command_fence", "netlist_fence"}
-FENCES = ("command_fence", "netlist_fence")  # an entry declares at most one
+OPTIONAL = {"count", "answer_in_prompt", "command_fence", "netlist_fence", "program_fence"}
+FENCES = ("command_fence", "netlist_fence", "program_fence")  # an entry declares at most one
 CHOICE_TEXTS = {"statement", "hint"}
 LEXICON_KEYS = {"keywords", "symbols"}
 BIND_REQUIRED = {"text", "as", "at"}
@@ -109,6 +113,7 @@ class Entry:
     count: int = MAX_COUNT
     command_fence: bool = False
     netlist_fence: bool = False
+    program_fence: str | None = None  # the language
     # `answer_in_prompt`
     slots_reason: str | None = None
     fixed_reason: str | None = None
@@ -343,10 +348,14 @@ def _entry(ident: str, raw: object) -> tuple[Entry | None, list[str]]:
     count = raw.get("count", MAX_COUNT)
     if isinstance(count, bool) or not isinstance(count, int) or not MIN_COUNT <= count <= MAX_COUNT:
         problems.append(f"`count` is {MIN_COUNT} to {MAX_COUNT}, not {count!r}")
-    problems += [f"`{fence}` is true or left out" for fence in FENCES
-                 if raw.get(fence, True) is not True]
-    if set(FENCES) <= set(raw):
-        problems.append("`command_fence` and `netlist_fence` never stand together")
+    fences = [fence for fence in FENCES if fence in raw]
+    problems += [f"`{fence}` is true or left out" for fence in fences
+                 if fence != "program_fence" and raw[fence] is not True]
+    if "program_fence" in raw and raw["program_fence"] not in LANGUAGES:
+        problems.append(f"`program_fence` is a language with a grammar ({', '.join(LANGUAGES)}) or "
+                        f"left out, not {raw['program_fence']!r}")
+    if len(fences) > 1:
+        problems.append(f"{' and '.join(f'`{fence}`' for fence in fences)} never stand together")
     allowed: dict = {}
     if "answer_in_prompt" in raw:
         allowed, found = _answer_in_prompt(raw["answer_in_prompt"])
@@ -357,7 +366,7 @@ def _entry(ident: str, raw: object) -> tuple[Entry | None, list[str]]:
                  example=dict(example), invariants=tuple(invariants),
                  answer_pattern=raw["answer_pattern"], count=count,
                  command_fence="command_fence" in raw, netlist_fence="netlist_fence" in raw,
-                 **allowed), []
+                 program_fence=raw.get("program_fence"), **allowed), []
 
 
 def _load_yaml(path: Path, scope: str) -> tuple[dict, list[str]]:

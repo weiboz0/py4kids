@@ -141,7 +141,7 @@ FEW = "{'v': 'A'}"
 
 @pytest.mark.parametrize(("binding", "changes", "message"), [
     (A, {"netlist_fence": None},
-     "the entry has no `command_fence: true` or `netlist_fence: true`"),
+     "the entry has no `command_fence: true`, `netlist_fence: true` or"),
     (A, {"netlist_fence": None, "command_fence": True},
      "command_fence: 'INPUTS A B C D' is not a PUSH or POP command"),
     (("A", "v", [1]), {"fence": "No fence."}, "netlist_fence: the statement has 0 fences, not one"),

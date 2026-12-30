@@ -6,6 +6,7 @@ import pytest
 import yaml
 from variants_helpers import entry_data, only
 
+from tools.variants.programs import OPCODES
 from tools.variants.spec import load_lexicon, load_spec, pattern_problem
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -94,6 +95,31 @@ def test_command_fence_is_declared(tmp_path):
         "e-1": entry_data(command_fence=True), "e-2": entry_data()}})
     assert findings == []
     assert [entry.command_fence for entry in spec.entries.values()] == [True, False]
+
+
+def test_program_fence_names_its_language(tmp_path):
+    spec, findings = load(tmp_path, {"complete": False, "items": {
+        "e-1": entry_data(program_fence="assembly"), "e-2": entry_data()}})
+    assert findings == []
+    assert [entry.program_fence for entry in spec.entries.values()] == ["assembly", None]
+
+
+@pytest.mark.parametrize("language", [True, False, "", "lisp", "Assembly", ["assembly"], {}, 1])
+def test_a_program_fence_in_another_language_is_refused(tmp_path, language):
+    spec, findings = load(tmp_path, {"complete": True, "items": {
+        "e-1": entry_data(program_fence=language)}})
+    assert spec is None and only(findings).endswith(
+        f"`program_fence` is a language with a grammar (assembly) or left out, not {language!r}")
+
+
+@pytest.mark.parametrize("others", [("command_fence",), ("netlist_fence",),
+                                    ("command_fence", "netlist_fence")])
+def test_a_program_fence_stands_alone(tmp_path, others):
+    spec, findings = load(tmp_path, {"complete": True, "items": {
+        "e-1": entry_data(program_fence="assembly", **dict.fromkeys(others, True))}})
+    assert spec is None
+    assert only(findings).endswith("and `program_fence` never stand together")
+    assert all(f"`{other}` and " in findings[0] for other in others)
 
 
 def test_a_valid_file(tmp_path):
@@ -245,13 +271,13 @@ def test_a_wrong_units_map_fails(tmp_path, units, message):
     assert message in only(findings)
 
 
-def test_the_books_lexicon_has_entries_for_four_units():
+def test_the_books_lexicon_has_entries_for_five_units():
     """`-` is an operator in Unit 04 and part of a numeral in Units 01 and 05."""
     units = [path.name for path in (ROOT / "acsl/units").iterdir()]
     lexicon, findings = load_lexicon(ROOT / "acsl/variants", units)
     assert findings == [] and set(lexicon.units) == {
         "unit-04-prefix-infix-postfix", "unit-08-boolean-algebra", "unit-09-data-structures",
-        "unit-13-digital-electronics"}
+        "unit-13-digital-electronics", "unit-15-assembly-language"}
     for sign in ("*", "/", "-", "↑", "^", "(", ")"):
         assert lexicon.for_unit("unit-04-prefix-infix-postfix").spans(sign) == [(0, 1)]
     for word in ("PUSH", "POP", "NIL", "-", "*", "+", "="):
@@ -260,5 +286,8 @@ def test_the_books_lexicon_has_entries_for_four_units():
         assert lexicon.for_unit("unit-08-boolean-algebra").spans(sign) == [(0, 1)]
     for word in ("NOT", "AND", "NAND", "OR", "NOR", "XOR", "XNOR", "INPUTS", "GATE"):
         assert lexicon.for_unit("unit-13-digital-electronics").spans(word) == [(0, len(word))]
+    for word in OPCODES:
+        assert lexicon.for_unit("unit-15-assembly-language").spans(word) == [(0, len(word))]
+        assert lexicon.for_unit("unit-03-x").spans(word) == []
     for unit in ("unit-01-computer-number-systems", "unit-05-bit-string-flicking"):
         assert lexicon.for_unit(unit).spans("-11 11/16") == []

@@ -16,3 +16,6 @@ units:
   unit-13-digital-electronics:
     keywords: [NAND, NOR, XNOR, INPUTS, GATE]
     symbols: []
+  unit-15-assembly-language:
+    keywords: [DC, LOAD, STORE, ADD, SUB, MULT, DIV, BE, BG, BL, BU, READ, PRINT, END]
+    symbols: []

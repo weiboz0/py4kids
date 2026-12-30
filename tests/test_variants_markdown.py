@@ -215,6 +215,17 @@ def test_the_visible_text_of_units_08_11_and_13(source, slot, value, shown):
     assert rendered.text == shown and owned(rendered) == [value.strip("`")]
 
 
+def test_the_visible_text_of_an_assembly_fence():
+    """The columns stay, spaces at a line's start included, as the site's `visibleText` reads its
+    own page (plan sav-004 Part 3, parity)."""
+    source = ("After it runs, what is `N`?\n\n```text\nN     DC    20\nLOOP  LOAD  N\n"
+              "      SUB   =6\n      STORE N\n      BG    LOOP\n      END\n```\n")
+    rendered = place(source, ("20", "n", [1]), ("6", "step", [1])).render({"n": "-7", "step": "12"})
+    assert rendered.text == ("After it runs, what is N?\nN     DC    -7\nLOOP  LOAD  N\n"
+                             "      SUB   =12\n      STORE N\n      BG    LOOP\n      END")
+    assert owned(rendered) == ["-7", "12"]
+
+
 def test_a_slot_across_two_runs_fails():
     slots, problems = bind_slots("a 5**7** b", [Binding("5**7", "n", (1,), "x")])
     assert not problems
