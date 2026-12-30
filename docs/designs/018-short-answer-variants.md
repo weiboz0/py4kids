@@ -133,7 +133,11 @@ items:
     - A slot is one whole literal, its sign included. Labels, opcodes, operand names, the `=` of immediate data, the order of the lines and the spacing never vary. For assembly the literals are the number of a `DC` line and the number after `=`.
     - After substitution the program is parsed again. With every literal taken out, it must equal the authored program with every literal taken out.
     - The generator gets the program as a template in `params`, and `check_params` compares it with the statement in full, as the netlist families do.
-    - An **interpreter** in `acsl/variants/` computes the answer. It implements exactly the constructs that the unit's lessons define. Any other construct, and any case the lessons leave open, raises an error and is never guessed. It has a step limit; a run that reaches it has no answer.
+    - An **interpreter** in `acsl/variants/` computes the answer. It implements exactly the constructs that the unit's lessons define.
+      - A construct outside them is a defect: it raises, and the item FAILs.
+      - A fault that depends on the values (a division by zero, input that runs out, a name without a value, a number beyond the allowed size, the step limit) is a property of the draw. A named invariant, `runs_cleanly`, is false for it, and so is every other rule about the run, so the draw is redrawn.
+      - A case the lessons leave open counts as one or the other, never as a guess.
+    - The interpreter must agree with **every authored item in its language, exempt ones included** (D9.3 a). An exempt item's program is run in the tests against what its question states.
     - It is independent of the interpreters that already check the solutions (D10): its author never sees them, and the tests' second method is neither of them.
   - **(v15) Same question, other order.** A family may define `key(values, params) -> str`, which the confined child computes with the answer. A draw whose key equals the authored question's or an earlier version's is a duplicate and is redrawn. The Boolean and circuit families use it, so swapping the operands of a two-input operator or gate never counts as a new version.
   - Variant 1's substitution with `example` reproduces `statement_md` exactly (D3.1).
@@ -177,6 +181,7 @@ The export generates each registered item's variants and checks them. Any failur
      - one `code_inline` token's content;
      - the content of the item's designated Input fence (D2 *Programs*);
      - (v14) the content of the item's designated **command fence**: the entry declares `command_fence: true`, the statement holds exactly one fence, its info string is `text`, and every line matches `PUSH\(([A-Z]|\d{1,2})( [-+*] ([A-Z]|\d{1,2}))?\)` or `[A-Z] = POP\(\)` in full, before and after substitution. Any other line FAILs, so program text can never be bound this way. A slot is a whole numeral, or the single letter of a `PUSH(X)` whose letter no line assigns. Operators, assigned names and references to them stay fixed;
+     - (v15, v16) the content of the item's designated **netlist fence** or **program fence**, under the rules of D2;
      - (v14) one table cell's `text` or `code_inline` token.
      That rules out a link destination, an image source, any other fence's content or info string, an attribute and raw HTML. A slot that falls inside a backslash escape or an entity also FAILs, since the token's content differs from the source there.
      **Offsets.** Block tokens carry only line ranges, and inline tokens carry no map, so the parser is instrumented. The source is never rewritten.

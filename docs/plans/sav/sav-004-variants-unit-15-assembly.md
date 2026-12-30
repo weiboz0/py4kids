@@ -1,6 +1,7 @@
 # Plan sav-004 — Short-answer variants for ACSL Unit 15 (assembly language)
 
-**v1** (2026-12-30) is the first draft.
+**v2** (2026-12-30) folds plan-review round 1 ([codex] REJECT, [opus] APPROVE WITH NITS): exact ranges, the error contract, a stricter grammar, the exempt programs in the tests.
+**v1** (2026-12-30) was the first draft.
 
 **Origin:** the author's rollout choice of 2026-12-17, and the author's answer of 2026-12-29: build small interpreters for the units with pseudocode, LISP and assembly.
 **Design:** design 018 D9.3 (a), with the v16 amendment (program fences).
@@ -26,47 +27,52 @@ The later plans take, in this order: Unit 02 (recursive definitions), Unit 07 (L
 ## Part 1: mechanism
 
 1. **`tools/variants/programs.py`** (new, beside `commands.py` and `netlists.py`, with the same four functions), and `program_fence: assembly` in `spec.py` and `build.py`, never together with another fence kind.
-   - A line is a label of 1 to 5 capital letters or spaces, padded to column 7; an opcode of `DC LOAD STORE ADD SUB MULT DIV BE BG BL BU READ PRINT END`, padded to 6; and an operand. `END` has none. `DC` needs a label and takes a number. `LOAD ADD SUB MULT DIV` take a name or `=` and a number. The others take a name.
+   - The declaration names the language: `spec.py` accepts `program_fence: assembly` and no other value yet, and refuses an entry with more than one of the three fence kinds. The builder passes the language to the module's functions.
+   - A line is a label of 1 to 5 capital letters, or spaces, padded to column 7; then an opcode of `DC LOAD STORE ADD SUB MULT DIV BE BG BL BU READ PRINT END`, padded to 6; then an operand. `END` ends right after the opcode. `DC` needs a label and takes a number. `LOAD ADD SUB MULT DIV` take a name or `=` and a number. The others take a name.
+   - A label or a name is never an opcode, as the lesson says.
    - A number is `-?[0-9]{1,3}` with no leading zero and no `-0`.
-   - The program must hold: one `END`, on the last line; labels defined once; each branch goes to a label of a line that is not a `DC`; each name read is defined by a `DC`, a `STORE` or a `READ` somewhere.
+   - The program must hold: one `END`, on the last line; labels defined once; each branch goes to the label of a line that is not a `DC`; each name that is read is defined by a `DC`, a `STORE` or a `READ` somewhere; no `STORE` or `READ` into the label of an instruction, which the lessons do not define.
    - A slot in the fence is one whole number, with its sign. Any other slot in the fence FAILs.
-   - Substitution keeps the spacing, since a number ends its line.
-2. **Numbers in the prose:** 40bc78e9, e9a45b95 and 31700519 list the input numbers in the statement. Their digits are slots. The sign there is `−` (U+2212), a lexicon symbol, so signs stay.
+2. **Numbers in the prose:** 40bc78e9, e9a45b95 and 31700519 list the input numbers in the statement. Their digits are slots. The sign there is `−` (U+2212), a lexicon symbol, so signs stay. `params` gives each input as its sign and its slot, and `check_params` compares them with the prose, U+2212 included.
 3. **Lexicon:** Unit 15 adds the opcodes as keywords. A slot holds a number, so no value can contain one.
 4. No schema, site or runner change.
 
 ## Part 2: content
 
-1. **Who writes what** follows design D10, as in sav-003. The packet holds the 12 items without answers, the sampler, the interface, the neutral rules, and a page of the language's rules: `ACC` starts at 0; `DC` lines are done before the program starts; `DIV` drops the fraction toward zero; a branch looks at `ACC`; `READ` takes the next input; printed numbers stand on one line with single spaces.
-2. **Generator:** `acsl/variants/assembly.py`: the interpreter and two families, `location` (the number in a named location at the end) and `printed`. It raises on: a name without a value, input that runs out, division by zero, a value beyond ±999,999, and more than 2,000 steps. The lesson's rule for larger numbers is a convention of the book, so no draw may need it.
+1. **Who writes what** follows design D10, as in sav-003. The packet holds the 12 items without answers, the sampler, the interface, the neutral rules, and a page of the language's rules: `ACC` starts at 0; `DC` lines are done before the program starts; `DIV` drops the fraction toward zero; `BE` jumps when `ACC` is 0, `BG` when it is above 0, `BL` when it is below 0, and `BU` always; `STORE`, `READ`, `PRINT` and the branches leave `ACC` as it is; a `STORE` or `READ` into a new name makes that location; `READ` takes the next input; printed numbers stand on one line with single spaces.
+2. **Generator:** `acsl/variants/assembly.py`: the interpreter and two families, `location` (the number in a named location at the end) and `printed`. An unknown construct raises. Every item has the invariant `runs_cleanly`: no division by zero, no input that runs out, no name without a value, no value beyond ±999,999 (the lesson's rule for larger numbers is the book's own convention, so no draw may need it), and at most 2,000 steps. The other rules are false, and never raise, on a run that is not clean.
 3. **Items.** Every rule was run against the authored questions, and the versions were counted by a program of the planner's own.
 
-   | Item | What varies | Rules | Versions (at least) |
-   |---|---|---|---|
-   | 83de04e8 | the three data numbers | no value beyond ±200; the answer is not 0 | 2,000 |
-   | 891dbd65 "Rounding Toward Zero" | the data, both `=` numbers | every division leaves a remainder, and one has a negative quotient; the answer is not 0 | 800 |
-   | u15t01 "Toward Zero" | the data, both `=` numbers | a division with a negative quotient leaves a remainder; the answer is not 0 | 1,000 |
-   | 518903aa | `A`, both `=` numbers | `B` is never 0 when it divides; no value beyond ±200 | 1,600 |
-   | 40bc78e9 "Which Way?" | the sizes of the first and last input, the three `=` numbers of the branches | three different outputs; the inputs stay negative, 0, positive | 3,000 |
-   | 987a91ab "Odd Squares" | the start, an odd number up to 7, and the limit | 3 to 6 passes; the step stays 2 | 28 |
-   | a8bb3f09 "Countdown" | the start, the step | 4 to 7 numbers are printed | 140 |
-   | e9a45b95 "Read Until Zero" | the inputs but the 0 | the average is negative, not whole, and does not round to 0 | 1,000 |
-   | 06930b7c "Subtract and Swap" | both numbers | 3 to 7 passes, at least one swap; the final number is above 1 | 300 |
-   | 31700519 "Halving" | the input, 16 to 63 | both digits occur in the output | 46 |
-   | ff71d45c "Loop Inside a Loop" | the limit, 3 to 8 | — | 6: `count` 5 |
-   | c5ddc410 "Trial by Division" | the start, the limit up to 40 | 3 to 6 numbers are printed | 270 |
+   Ranges are inclusive. "±2 to 12" is a number of that size with either sign. Counts include the authored question and are taken after the own-answer guard; those above 100 are lower bounds from 3,000 draws.
 
-   `count` is 10 but for ff71d45c.
+   | Item | Ranges | Rules besides `runs_cleanly` | Versions |
+   |---|---|---|---|
+   | 83de04e8 | `X`, `Y` ±2 to 12; `Z` ±2 to 9 | no value of `ACC` beyond ±200; the answer is not 0 | 2,300 |
+   | 891dbd65 "Rounding Toward Zero" | `P` ±11 to 60; `Q` ±2 to 9; `W` ±2 to 6; `ADD =` 1 to 9; `DIV =` 2 to 5 | both divisions leave a remainder, and one has a negative quotient; rounding down instead gives another answer; the answer is not 0 | 900 |
+   | u15t01 "Toward Zero" | `M` 5 to 15; `N` ±2 to 9; `LOAD =` 1 to 9; `DIV =` ±2 to 9 | the division has a negative quotient and leaves a remainder; the answer is not 0 | 900 |
+   | 518903aa | `A` 2 to 9; `LOAD =` 6 to 20; `MULT =` ±2 to 9 | no value of `ACC` beyond ±200 | 1,400 |
+   | 40bc78e9 "Which Way?" | first and last input, sizes 2 to 15; `MULT =2` 2 to 6; `MULT =-3` −6 to −2; `LOAD =100` 1 to 200 | three different numbers are printed | 2,800 |
+   | 987a91ab "Odd Squares" | `I` 1, 3, 5 or 7; `SUB =9` 6 to 20 | the line `TOP` runs 3 to 6 times | 16 |
+   | a8bb3f09 "Countdown" | `N` 10 to 40; `SUB =6` 3 to 9 | 4 to 7 numbers are printed | 140 |
+   | e9a45b95 "Read Until Zero" | every input but the 0, sizes 1 to 20 | the average is negative, not whole, and does not round to 0 | 800 |
+   | 06930b7c "Subtract and Swap" | `A` 20 to 99; `B` 10 to 60 | the line `LOOP` runs 3 to 7 times, the last time included; the line `SWAP` runs at least once; the final `A` is above 1 | 280 |
+   | 31700519 "Halving" | the input, 16 to 63 | both digits are printed | 46 |
+   | ff71d45c "Loop Inside a Loop" | `SUB =5` 3 to 8 | — | 6 |
+   | c5ddc410 "Trial by Division" | `N` 4 to 24; `LIM` 15 to 40 | 3 to 6 numbers are printed | 25 |
+
+   - `count` is 10, but 5 for ff71d45c.
+   - 987a91ab and c5ddc410 have a `key` that is their answer, because neighbouring limits give the same run. Their counts above are counts of answers.
    The numbers that end a loop by 1 (`SUB =1`, `ADD =1`), the zeros of counters, and the 2 of "Halving" and of the trial divisor stay, because they are the program's idea.
 4. **`answer_in_prompt`:** none planned. A location's answer that equals a number in the program is redrawn. If Phase C needs an exception, it is recorded with its reason.
 5. **No statement, title, hint or answer is changed.**
 
 ## Part 3: tests
 
-- **Program fence:** each FAILs: an undeclared fence; two fence kinds; another language; a line out of its columns; an unknown opcode; `STORE =5`; a `DC` without a label or number; a branch to a `DC` or to no line; a second `END`; a label defined twice; a slot over a label, an opcode, a name, the `=` or part of a number; a value with a leading zero, `-0` or four digits. All 14 programs of the unit parse.
+- **Program fence:** each FAILs: an undeclared fence; two fence kinds; another language; a line out of its columns; an unknown opcode; `STORE =5`; a `DC` without a label or number; a branch to a `DC` or to no line; a second `END`; a label defined twice; a slot over a label, an opcode, a name, the `=` or part of a number; a value with a leading zero, `-0` or four digits. an opcode as a label or a name; a `STORE` into the label of an instruction. All 14 programs of the unit parse.
 - **Parity with the site** for an assembly fence, its columns included.
-- **Second method** (`tests/acsl_second_method_assembly.py`), from the statement alone: each line becomes a Python function on a state, run through a table of jumps. It imports neither the generator nor `assets/verify/asm_eval.py`. It must agree with every authored answer, every drawn row, every boundary fixture, and at least 200 more draws per family.
-- **The interpreter's refusals:** each case of Part 2.2 raises, and `DIV` is tested on all four sign pairs, exact and not.
+- **Second method** (`tests/acsl_second_method_assembly.py`), from the statement alone: each line becomes a Python function on a state, run through a table of jumps. It is written by the active session, before it reads the generator. A test checks that it imports only the standard library, so neither the generator nor `assets/verify/asm_eval.py`. It must agree with every authored answer, every drawn row, every boundary fixture, and 200 more draws of **each item**, or every version where there are fewer.
+- **The two exempt programs** (D9.3 a): the interpreter and the second method run them over a grid of inputs, and agree with the arithmetic each correct description states.
+- **The interpreter:** an unknown construct raises; each fault of `runs_cleanly` makes every rule false and raises nothing; `DIV` on all four sign pairs, exact and not; `STORE`, `READ`, `PRINT` and each branch leave `ACC` alone; each branch at −1, 0 and 1; a location made by `STORE` and by `READ`.
 - **Rules:** a second definition of each, a refused value for each, and no answer that is a safe guess.
 - **Independence:** the import scan of design D10 covers the new modules and `asm_eval.py`.
 - **Pinned counts:** 139 registered items become 151.
@@ -86,6 +92,20 @@ The later plans take, in this order: Unit 02 (recursive definitions), Unit 07 (L
 - Clearer hints.
 
 ## Plan Review
+
+### Round 1 (v1, 6815a668)
+
+- [codex] gpt-6.3-astra: **REJECT** (2 Must Fix, 3 Should Fix, 3 Nits). [opus] Opus 5.6: **APPROVE WITH NITS** (5 Should Fix, 6 Nits). Both ran their own interpreter: the authored questions pass every rule, and the grammar takes all 14 programs.
+
+Folded, by subject:
+1. `[FIXED]` Opcodes as labels or names, and `STORE` into an instruction's label → refused.
+2. `[FIXED]` The two exempt programs had no agreement test → tests over a grid of inputs.
+3. `[FIXED]` A raise fails the item instead of redrawing → an unknown construct raises; faults of the values go through `runs_cleanly`.
+4. `[FIXED]` Ranges → stated for every slot, with no 0 and no ±1 as a multiplier, no start below 4 in c5ddc410 and no early 0 in e9a45b95.
+5. `[FIXED]` 891dbd65 could lose its point → rounding down must give another answer.
+6. `[FIXED]` The language page lacked branches, implicit locations and what keeps `ACC` → added, with tests.
+7. `[FIXED]` The second method's independence and author, and 200 draws per item → stated.
+8. `[FIXED]` Nits: the language value of `program_fence`; keys for two items; what a pass is; U+2212; what the counts include; the step limit; the slot list of D3.1.
 
 ## Content Review
 
