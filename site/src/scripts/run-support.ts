@@ -49,47 +49,68 @@ function onLoading(loaded: number, total: number): void {
 }
 
 /**
+ * Words over a bar that keeps moving, and the seconds so far (for the eye: no screen reader reads them).
+ * `late`: the bar and the seconds show only after a moment, so a quick run does not flash them.
+ */
+function movingPanel(region: HTMLElement, words: string, late = false) {
+  const text = el('p', 'check-status', words);
+  text.dataset.loadingText = '';
+  const bar = el('progress', 'loading-bar');
+  bar.setAttribute('aria-label', 'Python is working');
+  const clock = el('span', 'loading-clock');
+  clock.setAttribute('aria-hidden', 'true');
+  const box = el('div', `runner-starting${late ? ' is-late' : ''}`);
+  box.append(text, bar, clock);
+  region.replaceChildren(box);
+  const started = Date.now();
+  let before = '';
+  const tick = (lead = before) => {
+    before = lead;
+    clock.textContent = `${lead}${Math.round((Date.now() - started) / 1000)} s`;
+  };
+  tick();
+  const timer = setInterval(() => tick(), 1000);
+  return { text, bar, tick, end: () => clearInterval(timer) };
+}
+
+/**
  * What a page with packages shows in `region` until its first Python is up, which takes ten seconds
- * and more: what is loading, in words, a bar that fills and then keeps moving, and the seconds so
- * far. Screen readers hear the words only when they change. Returns its end; null when Python is up,
- * or the page has no packages (its own "Starting Python" line does then).
+ * and more: what is loading, in words, with a bar that fills and then keeps moving. Returns its end;
+ * null when Python is up, or the page has no packages (its own "Starting Python" line does then).
  */
 export function startingPanel(region: HTMLElement): (() => void) | null {
   if (booted || !pagePackages?.length) return null;
   const names = wordList(pagePackages);
-  const text = el('p', 'check-status', `Loading ${names} (first time only)…`);
-  text.dataset.loadingText = '';
-  const bar = el('progress', 'loading-bar');
-  bar.setAttribute('aria-label', 'Loading Python');
-  const clock = el('span', 'loading-clock');
-  clock.setAttribute('aria-hidden', 'true');
-  const box = el('div', 'runner-starting');
-  box.append(text, bar, clock);
-  region.replaceChildren(box);
-  const started = Date.now();
-  let size = '';
-  const tick = () => (clock.textContent = `${size}${Math.round((Date.now() - started) / 1000)} s`);
-  tick();
-  const timer = setInterval(tick, 1000);
+  const { text, bar, tick, end } = movingPanel(region, `Loading ${names} (first time only)…`);
   const mb = (bytes: number) => (bytes / 1_000_000).toFixed(0);
   const listener = (loaded: number, total: number) => {
     if (loaded < total) {
       bar.max = total;
       bar.value = loaded;
-      size = `${mb(loaded)} of ${mb(total)} MB, `;
+      tick(`${mb(loaded)} of ${mb(total)} MB, `);
     } else {
       // Every byte is here; Python now opens the packages, which is most of the wait on a fast line.
       bar.removeAttribute('value');
-      size = '';
       text.textContent = `Starting Python with ${names}. This can take 10 to 20 seconds…`;
+      tick('');
     }
-    tick();
   };
   loadingListeners.add(listener);
   return () => {
-    clearInterval(timer);
+    end();
     loadingListeners.delete(listener);
   };
+}
+
+/**
+ * `words` in `region` while Python works: a plain line, or on a page with packages, where a run may
+ * wait ten seconds for a fresh Python (after a Reset or a program that had to be stopped), the
+ * moving panel. Returns its end.
+ */
+export function workingPanel(region: HTMLElement, words: string): () => void {
+  if (pagePackages?.length) return movingPanel(region, words, true).end;
+  region.replaceChildren(el('p', 'check-status', words));
+  return () => {};
 }
 
 /** The page's runner client, connected and booted; rejects with `RunnerUnavailableError`. */

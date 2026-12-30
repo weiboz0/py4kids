@@ -14,7 +14,7 @@
 import type { LessonRun, RunBlock } from '../lib/check-model';
 import { recordLessonRun, sharedProgress } from '../lib/progress';
 import type { ResultReply, RunnerClient } from '../lib/runner-client';
-import { el, fetchJson, fetchRunFiles, isUnavailable, runner, runnerBooted, runOutput, startingPanel, unavailable } from './run-support';
+import { el, fetchJson, fetchRunFiles, isUnavailable, runner, runnerBooted, runOutput, startingPanel, unavailable, workingPanel } from './run-support';
 
 const contentHash = document.body.dataset.contentHash ?? '';
 const article = document.querySelector<HTMLElement>('[data-run-href]');
@@ -57,12 +57,13 @@ async function onRun(holder: HTMLElement, out: HTMLElement, stdinBox: HTMLTextAr
   const key = holder.dataset.key!;
   const started = performance.now();
   const loaded = startingPanel(out);
+  let working = () => {};
   if (!loaded) out.replaceChildren(el('p', 'check-status', runnerBooted() ? 'Running…' : 'Starting Python (the first run takes a few seconds)…'));
   try {
     const [data, client] = await Promise.all([lesson(), runner()]).finally(() => loaded?.());
     const block = data.blocks[key];
     if (!block) throw new Error(`no run data for ${key}`);
-    out.replaceChildren(el('p', 'check-status', 'Running…'));
+    working = workingPanel(out, 'Running…');
     const stdin = stdinBox ? stdinBox.value : '';
     const notes: string[] = [];
     const ran = ranIn(block.session ?? data.session);
@@ -106,6 +107,7 @@ async function onRun(holder: HTMLElement, out: HTMLElement, stdinBox: HTMLTextAr
       out.replaceChildren(el('p', 'check-status', 'Something went wrong while running. Try again, or reload the page.'));
     }
   } finally {
+    working();
     busy = false;
     setButtons(false);
   }
@@ -115,7 +117,7 @@ async function onReset(out: HTMLElement): Promise<void> {
   if (busy) return;
   busy = true;
   setButtons(true);
-  out.replaceChildren(el('p', 'check-status', 'Resetting…'));
+  const working = workingPanel(out, 'Resetting…');
   try {
     const [data, client] = await Promise.all([lesson(), runner()]);
     await client.reset(data.session, data.packages !== undefined ? { packages: data.packages } : {});
@@ -126,6 +128,7 @@ async function onReset(out: HTMLElement): Promise<void> {
     if (isUnavailable(error)) unavailable(out, error);
     else warn(error);
   } finally {
+    working();
     busy = false;
     setButtons(false);
   }

@@ -99,6 +99,7 @@ import {
   startingPanel,
   textBlock,
   unavailable,
+  workingPanel,
 } from './run-support';
 
 type Case = { n: number; pass: boolean };
@@ -675,6 +676,7 @@ async function onRun(ctx: ItemContext): Promise<void> {
   setBusy(ctx, true);
   const code = ctx.editor.getValue();
   const loaded = startingPanel(ctx.result);
+  let working = () => {};
   if (!loaded) status(ctx, runnerBooted() ? 'Running…' : 'Starting Python (the first run takes a few seconds)…');
   try {
     const starting = Promise.all([fetchJson<ClientCheck>(ctx.checkHref), runner()]);
@@ -684,7 +686,7 @@ async function onRun(ctx: ItemContext): Promise<void> {
       return void status(ctx, 'Stopped. Python is still loading in the background, so the next Run starts sooner.');
     }
     const [check, client] = started;
-    status(ctx, 'Running…');
+    working = workingPanel(ctx.result, 'Running…');
     const files = 'files' in check ? await fetchRunFiles(check.files) : [];
     // A judged program reads the sample input.
     const sample = check.kind === 'fixtures' ? check.cases.find((c) => c.sample) : undefined;
@@ -714,6 +716,7 @@ async function onRun(ctx: ItemContext): Promise<void> {
     }
   } finally {
     loaded?.();
+    working();
     ctx.stopWaiting = null;
     setBusy(ctx, false);
   }
