@@ -95,7 +95,7 @@ The later plans take, in this order: Unit 02 (recursive definitions), Unit 07 (L
 ## Dispatch record
 
 - Phase A (Part 1 and its tests): an Opus 5.6 subagent, 2026-12-30, in this branch's worktree.
-- Phase B, the packet: written by the active session, 2026-12-30, outside the repository: `items.json` (title, statement and answer format of the 12 items), the sampler, the interface, the language page and the neutral rules, with `expressions.py` as a model of style. No page states an answer (scan of every canonical answer against the pages).
+- Phase B, the packet: written by the active session, 2026-12-30, outside the repository: `items.json` (title, statement and answer format of the 12 items), the sampler, the interface, the language page and the neutral rules, with `expressions.py` as a model of style. The scan of every canonical answer against the pages found one two-digit number, the end of an unrelated range; no page states an answer.
 - Phase B, the generator: a separate fresh Opus 5.6 subagent, 2026-12-30, given only that folder.
 
 ## Plan Review
