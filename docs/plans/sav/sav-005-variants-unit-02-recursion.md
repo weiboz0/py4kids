@@ -1,6 +1,7 @@
 # Plan sav-005 — Short-answer variants for ACSL Unit 02 (recursive functions)
 
-**v1** (2026-12-30) is the first draft.
+**v2** (2026-12-30) folds plan-review round 1 ([codex] REJECT, [opus] REJECT): the spacing never changes, reachable target answers, one use of `mod`, tied slots, a stated second method.
+**v1** (2026-12-30) was the first draft.
 
 **Origin:** the author's rollout choice of 2026-12-17 and answer of 2026-12-29 (small interpreters).
 **Design:** design 018 D9.3 (a), with the v17 amendment (the cases notation; `<` in a declared program fence).
@@ -18,13 +19,17 @@ The eleventh, e07cc1a2 "Trace the Python Function", holds a Python program. It w
 ## Part 1: mechanism
 
 1. **`recursion` in `tools/variants/programs.py`,** beside `assembly`, with the same four functions. The grammar, from the lesson's "The cases notation":
-   - One or more definitions, separated by one empty line. A definition is `name(v[, v]) = {` and its rows, one a line, each `{ value` then two or more spaces then `if condition`; the braces stand under one another.
-   - A name is one small letter; so is a variable (`x`, `y`). A value is built from whole numbers, variables, `+`, `-`, `*`, `mod`, `abs(…)`, `floor(… / …)`, brackets and calls of the defined functions with the right number of arguments. A condition is one or two comparisons (`<`, `<=`, `>`, `>=`, `=`, `!=`) joined by `and` or `or`; it holds no call.
-   - Refused by name: a call inside a call's argument (the lesson: "ACSL never asks about a function applied to its own result"), a call of an undefined function, a row without a condition, `otherwise` (no item uses it), implied multiplication (`2x`), a number with a leading zero or above three digits.
+   - One or more definitions, separated by one empty line. A definition is `name(v[, v]) = {` and its rows, one a line, each `{ value` then two or more spaces then `if condition`. The braces of a definition stand under one another; its `if`s need not (3151445d).
+   - A name is one small letter; so is a variable (`x`, `y`). A value is built from whole numbers, variables, `+`, `-`, `*`, `mod`, the built-in `abs(…)` and `floor(… / …)`, brackets, and calls of the defined functions with the right number of arguments. `abs` and `floor` are not calls. A condition is one or two comparisons (`<`, `<=`, `>`, `>=`, `=`, `!=`) joined by `and` or `or`; it holds no call.
+   - `mod` stands alone inside brackets or alone on one side of a comparison, as in every item, because the lesson gives it no place in the order of operations. A `-` always stands between two operands.
+   - Refused by name: any other use of `mod`; a unary minus; a defined function's call inside a call's argument (the lesson: "ACSL never asks about a function applied to its own result"), a call of an undefined function, a row without a condition, `otherwise` (no item uses it), implied multiplication (`2x`), a number with a leading zero or above three digits.
    - The literals are the whole numbers. A slot is one of them, whole. A number that several rows share, such as a threshold, is **one binding** with several places in `at`, so the rows can never disagree.
-   - Substitution keeps the row's text, but a longer number moves the `if` of its row to the right. The build pads or trims the run of spaces before `if`, down to two, so that the column stays when it can. The second check compares the programs with literals and those runs taken out.
-2. **`<` in a declared program fence** (`tools/variants/markdown.py`, `build.py`): `Statement` takes the entry's declaration. The scan for `<` skips the content of the one declared fence and still covers the rest of the source, `$` included everywhere. The site's own renderer escapes it; the parity tests cover it.
-3. **Numbers in the prose:** the asked call (`` `f(11)` ``) stands in a code span, with its own slots: a whole number, whose sign is an ASCII `-` there (`f(-20)`). In 8a598b28 the prose names `f(6)`, `f(5)` and `f(4)`; in 3151445d the hint sentence names the size of the table. They are derived slots, and `check_params` and a rule tie them to the asked numbers.
+   - **The spacing never changes.** Every slot in a fence is one digit, in the authored text and in its whole range, so no `if` can move. The check of sav-004 applies as it is: with the literals taken out, the two programs are equal.
+2. **`<` in a declared program fence** (`tools/variants/markdown.py`, `build.py`): `Statement` takes the entry's declaration, in both places where the builder makes one. The scan for `<` skips the content of the one declared fence and still covers the rest of the source, `$` included everywhere. The site's own renderer escapes it; the parity tests cover it.
+3. **Numbers in the prose:** the asked call (`` `f(11)` ``) stands in a code span, with its own slots: a whole number, whose sign is an ASCII `-` there (`f(-20)`). In 8a598b28 the prose names `f(6)`, `f(5)` and `f(4)`; in 3151445d the hint sentence names the size of the table. How each is tied:
+   - Every place that shows the asked number is one binding: the three `f(6)`; the 3 of `f(3, 4)` with "from 0 to 3", and its 4 with "from 0 to 4".
+   - `f(5)` and `f(4)` are derived slots. The rule `children_named` requires them to be the asked number less 1 and less 2.
+   - `check_params` compares the whole question with its template, as the assembly families do.
 4. **Lexicon:** Unit 02 adds the keywords `if`, `and`, `or`, `mod`, `abs`, `floor` and the symbols `<`, `>`, `=`, `*`. No slot value can hold one.
 5. No schema, site or runner change.
 
@@ -32,10 +37,10 @@ The eleventh, e07cc1a2 "Trace the Python Function", holds a Python program. It w
 
 1. **Who writes what** follows design D10. The packet: the 10 items without answers, the sampler, the interface, the notation page, the neutral rules.
 2. **Generator:** `acsl/variants/recursion.py`: the interpreter, and the families `value` and `calls`.
-   - Exactly one row must fit each argument; none or two is a fault. Comparisons, `mod` and `floor` are exact on whole numbers. `mod` of a negative number is a fault, because the lesson leaves it out.
+   - Exactly one row must fit each argument; none or two is a fault. A condition is worked out in full, so both sides of an `and` must have a value. Comparisons, `mod` and `floor` are exact on whole numbers. `mod` of a negative number, and a division by 0 in `mod` or `floor`, are faults: the lesson leaves them out.
    - `runs_cleanly`: no such fault, at most 3,000 calls, depth at most 60, and no value beyond ±9,999. The other rules are false on a run that is not clean.
    - An unknown construct raises.
-3. **Items.** Every rule was run against the authored questions, and the versions were counted by a program of the planner's own. "Calls" counts the first one.
+3. **Items.** Every rule was run against the authored questions, and the versions were counted by a program of the planner's own, after the own-answer guard. They are lower bounds from 700 to 2,500 draws; [opus] enumerated every legal setting and found the same or more. "Calls" counts the first one.
 
    | Item | Ranges | Rules besides `runs_cleanly` | Versions (at least) |
    |---|---|---|---|
@@ -52,19 +57,21 @@ The eleventh, e07cc1a2 "Trace the Python Function", holds a Python program. It w
 
    `count` is 10 but for 8a598b28, and 8 for 3151445d.
    The numbers a title or the prose describes stay: the steps of "Step Down by Two" and "Down by Fours", the 3s of "Threes" and "Divide by Three", the 1 by which `y` grows, and the steps and threshold of the two-way recursions.
-   033f1c90 has eight possible answers. Its target answer is drawn first, from 3 to 8.
+   033f1c90 has ten possible answers, but 3 and 7 are always shown (`x / 3`, "like `42` or `-7`"). Its target answer is drawn first from 4, 5, 6, 8 and 9.
+   In d4d3e97c each argument reaches only one of the two base rows. Its `key` leaves out the number of the base row that is not reached, so two versions never have the same working.
 4. **`answer_in_prompt`:** none planned. A small answer that equals a number in the definition is redrawn.
 5. **No statement, title, hint or answer is changed.**
 
 ## Part 3: tests
 
-- **Grammar:** each refusal of Part 1.1; slots over a sign, a name, a comparison or half a number; a threshold bound in one row only, which makes the rows overlap or leave a gap, is caught by `runs_cleanly`; all 10 definitions and those of the lesson that stay inside the grammar parse.
+- **Grammar:** each refusal of Part 1.1; slots over a sign, a name, a comparison or half a number; `mod` beside another operator; a unary minus; an `if` in another column is fine; all 10 definitions and those of the lesson that stay inside the grammar parse.
+- **Tied numbers:** for every shipped row and boundary fixture of Units 02 and 15, the program in the statement equals the template in `params` filled with the row's values, and so does the question. So a threshold bound in one row only, or a corrupted place of the asked number, FAILs even when the run never meets the gap. A negative fixture for each: one threshold of 75f972fa unbound, with an argument that skips the gap; each of the three `f(6)`; swapped table ends.
 - **`<`:** accepted in the declared fence; refused in the prose of the same statement, in an undeclared fence, and in every other unit's statements as before.
 - **Parity with the site** for a definition with `<`, `<=` and `!=`, columns included.
-- **Second method** (`tests/acsl_second_method_recursion.py`), from the statement alone, written by the active session before the generator arrives, and importing only the standard library: it translates each row to Python, and fills a table upward from the base cases instead of recursing. It must agree with every authored answer, every row and boundary fixture, and 200 more draws of each item, or every version where there are fewer.
-- **The interpreter:** each construct; two fitting rows, none, a negative `mod` and a loop without end each make every rule false and raise nothing; an unknown construct raises.
+- **Second method** (`tests/acsl_second_method_recursion.py`), from the statement alone, written by the active session before the generator arrives, and importing only the standard library: it translates each row to Python, collects every call that the asked one can reach, across both functions where there are two, and fills a table of values until nothing changes; a call that never fills has no value. For 8a598b28 it fills a second table, of calls: 1 plus the counts of the calls a row makes, repeats included. It must agree with every authored answer, every row and boundary fixture, and 200 more draws of each item, or every version where there are fewer.
+- **The interpreter:** each construct; total calls against distinct arguments; both base rows of a pair of functions; two fitting rows, none, a negative `mod` and a loop without end each make every rule false and raise nothing; an unknown construct raises.
 - **Rules:** a second definition of each, a refused value for each, no safe guess, every weighted answer present.
-- **`complete: false`:** `variants-check` passes, and a test names e07cc1a2 as the one item not listed.
+- **`complete: false`:** `variants-check` passes, and a test names e07cc1a2 as the one item not listed, and as the one statement of the unit that the parser refuses.
 - **Pinned counts:** 151 registered items become 161.
 - **Browser:** one item, at 390 px too.
 
@@ -78,6 +85,20 @@ As in sav-004: A mechanism and B generator at the same time; C content and tests
 - Operators, conditions, steps named by a title, and the number of rows as slots.
 
 ## Plan Review
+
+### Round 1 (v1, 6fda09af)
+
+- [codex] gpt-6.3-astra: **REJECT** (3 Must Fix, 2 Should Fix, 1 Nit). [opus] Opus 5.6: **REJECT** (1 Must Fix, 4 Should Fix, 7 Nits). Both ran their own evaluator: the authored questions pass every rule, and the grammar takes all 10 definitions.
+
+Folded, by subject:
+1. `[FIXED]` Padding the spaces before `if` broke the design and the build, and no slot needs it → removed.
+2. `[FIXED]` Two target answers of 033f1c90 are always shown → reachable targets.
+3. `[FIXED]` A threshold bound in one row only could pass → every shipped program is compared with its filled template.
+4. `[FIXED]` The asked numbers and the derived slots → one binding for each number, a rule, negative fixtures.
+5. `[FIXED]` `mod` beside another operator is open in the lesson → refused.
+6. `[FIXED]` The second method did not fit every item → stated, with its count of calls.
+7. `[FIXED]` The design did not allow a partial unit → v17 does.
+8. `[FIXED]` Nits: `abs` and `floor` are not calls; unary minus; faults of `mod` and `floor`; the columns of `if`; the unread base row of d4d3e97c; lower bounds; both uses of `Statement`; the status line.
 
 ## Content Review
 
