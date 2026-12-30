@@ -200,6 +200,21 @@ def test_the_matrix_of_unit_12_varies_cell_by_cell():
     assert "\nM A B C D\nA 0 1 0 0\nB 0 0 1 0\nC 1 0 0 1\nD 1 1 0 0\nHow" in rendered.text
 
 
+@pytest.mark.parametrize(("source", "slot", "value", "shown"), [
+    ("Simplify `~(A ⊕ B) ⊙ C`.", "⊕", "⊙", "Simplify ~(A ⊙ B) ⊙ C."),
+    ("Run:\n\n```text\nINPUTS A B\nout = NOR(B, B)\n```\n\nWhen is `out` 1?", "B, B", "A, B",
+     "Run:\nINPUTS A B\nout = NOR(A, B)\nWhen is out 1?"),
+    (("The FSA starts in `q0`:\n\n| state | a | b |\n|---|---|---|\n| **q0** | `q1` | — |\n\n"
+      "Which are accepted?\n\n- **(A)** `ab`\n- **(B)** λ"), "`ab`", "`ba`",
+     "The FSA starts in q0:\nstate a b\nq0 q1 —\nWhich are accepted?\n(A) ba\n(B) λ"),
+])
+def test_the_visible_text_of_units_08_11_and_13(source, slot, value, shown):
+    """As the site's `visibleText` reads its own page (plan sav-003 Part 3, parity)."""
+    bound = (slot.strip("`"), "x", [1])
+    rendered = place(source, bound).render({"x": value.strip("`")})
+    assert rendered.text == shown and owned(rendered) == [value.strip("`")]
+
+
 def test_a_slot_across_two_runs_fails():
     slots, problems = bind_slots("a 5**7** b", [Binding("5**7", "n", (1,), "x")])
     assert not problems

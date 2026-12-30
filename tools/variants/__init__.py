@@ -3,6 +3,8 @@
 - `spec`: `variants.yaml` and the operator lexicon, loaded and validated (D2);
 - `draw`: the seeded sampler, the generators' only source of chance (D2);
 - `markdown`: slots, and a statement's learner-visible text with each character's origin (D3.1);
+- `commands` and `netlists`: the two kinds of fence that may hold slots (D3.1, D2);
+- `operators`: the expressions whose operators may be slots (D2);
 - `match`: the texts the grader would accept, found in a visible text (D3.1);
 - `confine` and `child`: a generator family run in a confined subprocess (D10);
 - `build`: the generation loop, `book_variants` (D3);

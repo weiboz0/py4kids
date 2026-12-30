@@ -14,8 +14,17 @@ items:
     answer_pattern: '^[01]{7}$'
     count: 10                   # optional, 4 to 10, variant 1 included
     command_fence: true         # optional: slots may lie in the statement's PUSH and POP commands
+    netlist_fence: true         # optional, never with command_fence: slots may be gate inputs
     answer_in_prompt: {slots: "the reason"}   # optional: where a prompt may show its own answer
   e-020: {exempt: "the reason"}
+```
+
+A binding whose slot is a two-input operator of a Boolean expression lists the operators it may
+become, its own among them, in place of `pattern` (v15). They are the only slots that may hold a text
+of the lexicon:
+
+```yaml
+      - {text: "*", as: op, at: [1], operators: ["*", "+"]}
 ```
 
 `answer_in_prompt` (D3.1) allows a match, each with its reason: `slots`, wholly inside one slot;
@@ -49,17 +58,20 @@ from re import _parser as sre_parser
 import yaml
 
 from .match import TOKEN
+from .operators import OPERATORS
 
 VARIANTS_FILE = "variants.yaml"
 LEXICON_FILE = "lexicon.yaml"
 MIN_COUNT, MAX_COUNT = 4, 10
 TOP_KEYS = {"complete", "items"}
 REQUIRED = {"generator", "params", "bind", "example", "invariants", "answer_pattern"}
-OPTIONAL = {"count", "answer_in_prompt", "command_fence"}
+OPTIONAL = {"count", "answer_in_prompt", "command_fence", "netlist_fence"}
+FENCES = ("command_fence", "netlist_fence")  # an entry declares at most one
 CHOICE_TEXTS = {"statement", "hint"}
 LEXICON_KEYS = {"keywords", "symbols"}
-BIND_REQUIRED = {"text", "as", "at", "pattern"}
-BIND_KEYS = BIND_REQUIRED | {"keep"}
+BIND_REQUIRED = {"text", "as", "at"}
+BIND_SYNTAX = {"pattern", "operators"}  # a binding has exactly one of them
+BIND_KEYS = BIND_REQUIRED | BIND_SYNTAX | {"keep"}
 GENERATOR = re.compile(r"([a-z][a-z0-9_]*)\.([A-Za-z][A-Za-z0-9_]*)")
 
 
@@ -70,6 +82,7 @@ class Binding:
     at: tuple[int, ...]
     pattern: str
     keep: tuple[int, ...] = ()
+    operators: tuple[str, ...] = ()  # of an operator slot, whose `pattern` is derived from them
 
 
 @dataclass(frozen=True)
@@ -95,6 +108,7 @@ class Entry:
     answer_pattern: str = ""
     count: int = MAX_COUNT
     command_fence: bool = False
+    netlist_fence: bool = False
     # `answer_in_prompt`
     slots_reason: str | None = None
     fixed_reason: str | None = None
@@ -205,9 +219,22 @@ def pattern_problem(pattern: object) -> str | None:
     return None
 
 
+def operators_problem(operators: object, text: str) -> str | None:
+    """Why an operator slot's list is refused (D2, v15), or None."""
+    if not isinstance(operators, list) or not all(sign in OPERATORS for sign in operators):
+        return f"is not a list of operators from {' '.join(OPERATORS)}"
+    if len(operators) < 2 or len(set(operators)) != len(operators):
+        return "does not list at least two operators, each once"
+    if text not in operators:
+        return f"does not list the bound text {text!r}"
+    return None
+
+
 def _binding(raw: object) -> tuple[Binding | None, list[str]]:
-    if not isinstance(raw, dict) or not BIND_REQUIRED <= set(raw) <= BIND_KEYS:
-        return None, [f"a binding is {{text, as, at, pattern}} and an optional keep, not {raw!r}"]
+    if (not isinstance(raw, dict) or not BIND_REQUIRED <= set(raw) <= BIND_KEYS
+            or len(BIND_SYNTAX & set(raw)) != 1):
+        return None, [("a binding is {text, as, at, pattern} or {text, as, at, operators}, and an "
+                       f"optional keep, not {raw!r}")]
     if not _text(raw["text"]) or not _text(raw["as"]):
         return None, [f"a binding's `text` and `as` are non-empty strings: {raw!r}"]
     name, problems = raw["as"], []
@@ -217,13 +244,17 @@ def _binding(raw: object) -> tuple[Binding | None, list[str]]:
         problems.append(f"binding {name!r}: `keep` lists occurrences, counted from 1")
     if not problems and set(raw["at"]) & set(raw.get("keep", [])):
         problems.append(f"binding {name!r}: an occurrence is in both `at` and `keep`")
-    narrow = pattern_problem(raw["pattern"])
-    if narrow:
-        problems.append(f"binding {name!r}: pattern {raw['pattern']!r} {narrow}")
+    key, = BIND_SYNTAX & set(raw)
+    refused = (pattern_problem(raw[key]) if key == "pattern"
+               else operators_problem(raw[key], raw["text"]))
+    if refused:
+        problems.append(f"binding {name!r}: {key} {raw[key]!r} {refused}")
     if problems:
         return None, problems
-    return Binding(raw["text"], name, tuple(raw["at"]), raw["pattern"],
-                   tuple(raw.get("keep", []))), []
+    operators = tuple(raw.get("operators", ()))
+    pattern = "|".join(map(re.escape, operators)) if operators else raw["pattern"]
+    return Binding(raw["text"], name, tuple(raw["at"]), pattern, tuple(raw.get("keep", [])),
+                   operators), []
 
 
 def _choice_spans(raw: object) -> tuple[tuple[ChoiceSpan, ...], list[str]]:
@@ -312,8 +343,10 @@ def _entry(ident: str, raw: object) -> tuple[Entry | None, list[str]]:
     count = raw.get("count", MAX_COUNT)
     if isinstance(count, bool) or not isinstance(count, int) or not MIN_COUNT <= count <= MAX_COUNT:
         problems.append(f"`count` is {MIN_COUNT} to {MAX_COUNT}, not {count!r}")
-    if raw.get("command_fence", True) is not True:
-        problems.append("`command_fence` is true or left out")
+    problems += [f"`{fence}` is true or left out" for fence in FENCES
+                 if raw.get(fence, True) is not True]
+    if set(FENCES) <= set(raw):
+        problems.append("`command_fence` and `netlist_fence` never stand together")
     allowed: dict = {}
     if "answer_in_prompt" in raw:
         allowed, found = _answer_in_prompt(raw["answer_in_prompt"])
@@ -323,7 +356,8 @@ def _entry(ident: str, raw: object) -> tuple[Entry | None, list[str]]:
     return Entry(ident, generator=raw["generator"], params=raw["params"], bind=tuple(bindings),
                  example=dict(example), invariants=tuple(invariants),
                  answer_pattern=raw["answer_pattern"], count=count,
-                 command_fence="command_fence" in raw, **allowed), []
+                 command_fence="command_fence" in raw, netlist_fence="netlist_fence" in raw,
+                 **allowed), []
 
 
 def _load_yaml(path: Path, scope: str) -> tuple[dict, list[str]]:

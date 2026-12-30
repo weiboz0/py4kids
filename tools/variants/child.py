@@ -60,10 +60,14 @@ def guarded(call, *args) -> dict:
 
 
 def evaluate(family, values, params: dict, invariants: list[str]) -> dict:
-    """The invariants that fail on `values`, then (when all hold) the answer."""
+    """The invariants that fail on `values`, then (when all hold) the answer and, from a family with
+    `key`, the text that two orders of one question share."""
     failed = [name for name in invariants if not family.INVARIANTS[name](values, params)]
-    return {"values": values, "failed": failed,
-            "answer": None if failed else family.answer(values, params)}
+    found = {"values": values, "failed": failed,
+             "answer": None if failed else family.answer(values, params)}
+    if not failed and hasattr(family, "key"):
+        found["key"] = family.key(values, params)
+    return found
 
 
 def respond(request: dict, sampler) -> dict:

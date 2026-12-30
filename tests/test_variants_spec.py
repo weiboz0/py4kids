@@ -44,6 +44,51 @@ def test_each_exception_to_the_own_answer_guard_loads(tmp_path):
         ("hint", "`YES`", (1,)), ("hint", "`NO`", (1,)), ("statement", "`YES` or `NO`", (1,))]
 
 
+def operator(*operators: str, **changes) -> dict:
+    """An entry whose one slot is the operator `*`."""
+    slot = {"text": "*", "as": "o", "at": [1], "operators": list(operators), **changes}
+    return entry_data(bind=[slot], example={"o": slot["text"]})
+
+
+def test_an_operator_slot_derives_its_pattern(tmp_path):
+    spec, findings = load(tmp_path, {"complete": False, "items": {
+        "e-1": operator("*", "+", "⊕", "⊙"), "e-2": entry_data()}})
+    assert findings == []
+    slot, = spec.entries["e-1"].bind
+    assert slot.operators == ("*", "+", "⊕", "⊙") and slot.pattern == r"\*|\+|⊕|⊙"
+    assert spec.entries["e-2"].bind[0].operators == ()
+
+
+@pytest.mark.parametrize(("operators", "changes", "message"), [
+    (["*"], {}, "does not list at least two operators, each once"),
+    (["*", "*"], {}, "does not list at least two operators, each once"),
+    ([], {}, "does not list at least two operators, each once"),
+    (["*", "~"], {}, "is not a list of operators from * + ⊕ ⊙"),
+    (["*", "("], {}, "is not a list of operators from"),
+    (["*", ")"], {}, "is not a list of operators from"),
+    (["*", "="], {}, "is not a list of operators from"),
+    (["*", "-"], {}, "is not a list of operators from"),
+    (["*", "AND"], {}, "is not a list of operators from"),
+    (["*", 1], {}, "is not a list of operators from"),
+    ([], {"operators": "*+"}, "is not a list of operators from"),
+    (["+", "⊕"], {}, "does not list the bound text '*'"),
+    (["*", "+"], {"text": "~"}, "does not list the bound text '~'"),
+    (["*", "+"], {"text": "("}, "does not list the bound text '('"),
+    (["*", "+"], {"text": "* B"}, "does not list the bound text '* B'"),
+    (["*", "+"], {"pattern": "[*+]"}, "a binding is {text, as, at, pattern} or"),
+])
+def test_an_operator_list_is_refused(tmp_path, operators, changes, message):
+    spec, findings = load(tmp_path, {"complete": True, "items": {
+        "e-1": operator(*operators, **changes)}})
+    assert spec is None and message in only(findings)
+
+
+def test_a_binding_has_a_pattern_or_operators(tmp_path):
+    slot = {"text": "1011", "as": "x", "at": [1]}
+    spec, findings = load(tmp_path, {"complete": True, "items": {"e-1": entry_data(bind=[slot])}})
+    assert spec is None and "a binding is {text, as, at, pattern} or" in only(findings)
+
+
 def test_command_fence_is_declared(tmp_path):
     spec, findings = load(tmp_path, {"complete": False, "items": {
         "e-1": entry_data(command_fence=True), "e-2": entry_data()}})
@@ -92,6 +137,9 @@ def test_a_valid_file(tmp_path):
      "a choice span is {text, at}"),
     ({"command_fence": False}, "`command_fence` is true or left out"),
     ({"command_fence": "text"}, "`command_fence` is true or left out"),
+    ({"netlist_fence": False}, "`netlist_fence` is true or left out"),
+    ({"command_fence": True, "netlist_fence": True},
+     "`command_fence` and `netlist_fence` never stand together"),
     ({"exempt": "why"}, "`exempt` stands alone and gives its reason"),
     ({"answer_pattern": "["}, "answer_pattern '[' is not a regular expression"),
     ({"bind": []}, "`bind` is a non-empty list of bindings"),
@@ -197,15 +245,20 @@ def test_a_wrong_units_map_fails(tmp_path, units, message):
     assert message in only(findings)
 
 
-def test_the_books_lexicon_has_entries_for_units_04_and_09():
+def test_the_books_lexicon_has_entries_for_four_units():
     """`-` is an operator in Unit 04 and part of a numeral in Units 01 and 05."""
     units = [path.name for path in (ROOT / "acsl/units").iterdir()]
     lexicon, findings = load_lexicon(ROOT / "acsl/variants", units)
     assert findings == [] and set(lexicon.units) == {
-        "unit-04-prefix-infix-postfix", "unit-09-data-structures"}
+        "unit-04-prefix-infix-postfix", "unit-08-boolean-algebra", "unit-09-data-structures",
+        "unit-13-digital-electronics"}
     for sign in ("*", "/", "-", "↑", "^", "(", ")"):
         assert lexicon.for_unit("unit-04-prefix-infix-postfix").spans(sign) == [(0, 1)]
     for word in ("PUSH", "POP", "NIL", "-", "*", "+", "="):
         assert lexicon.for_unit("unit-09-data-structures").spans(word) == [(0, len(word))]
+    for sign in ("*", "+", "⊕", "⊙", "~", "(", ")"):
+        assert lexicon.for_unit("unit-08-boolean-algebra").spans(sign) == [(0, 1)]
+    for word in ("NOT", "AND", "NAND", "OR", "NOR", "XOR", "XNOR", "INPUTS", "GATE"):
+        assert lexicon.for_unit("unit-13-digital-electronics").spans(word) == [(0, len(word))]
     for unit in ("unit-01-computer-number-systems", "unit-05-bit-string-flicking"):
         assert lexicon.for_unit(unit).spans("-11 11/16") == []

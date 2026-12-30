@@ -14,6 +14,7 @@ import re
 VALUE = r"(?:[A-Z]|\d{1,2})"
 PUSH = re.compile(rf"PUSH\(({VALUE})(?: ([-+*]) ({VALUE}))?\)", re.ASCII)
 POP = re.compile(r"([A-Z]) = POP\(\)", re.ASCII)
+NAMES = "a name that the commands assign"  # what `assigned_names` holds, for a finding
 
 
 def grammar_problems(text: str) -> list[str]:

@@ -7,6 +7,12 @@ units:
   unit-04-prefix-infix-postfix:
     keywords: []
     symbols: ["*", "/", "-", "↑", "^", "(", ")"]
+  unit-08-boolean-algebra:
+    keywords: []
+    symbols: ["*", "⊙", "(", ")"]
   unit-09-data-structures:
     keywords: [PUSH, POP, NIL]
     symbols: ["-", "*", "+", "="]
+  unit-13-digital-electronics:
+    keywords: [NAND, NOR, XNOR, INPUTS, GATE]
+    symbols: []

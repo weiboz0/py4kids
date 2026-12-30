@@ -4,10 +4,11 @@
 again to rebuild them, and `variants-check` reports its findings. It is a pure function of the
 repository, so two calls reject the same draws in the same order (`ItemVariants.rejected`).
 
-A draw is retried only for a property of the values drawn: an invariant, no unique
-answer, a duplicate, or a prompt that shows an answer the grader would accept. Malformed output (a
-missing key, a value outside its `pattern`, an answer outside `answer_pattern`, a changed Markdown
-shape) is a generator defect and fails at once, so a valid next draw cannot mask it.
+A draw is retried only for a property of the values drawn: an invariant, no unique answer, a
+duplicate (as shown, or by the family's `key`), or a prompt that shows an answer the grader would
+accept. Malformed output (a missing value, a value outside its `pattern`, an answer outside
+`answer_pattern`, a changed Markdown shape, expression or netlist) is a generator defect and fails
+at once, so a valid next draw cannot mask it.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from pathlib import Path
 from tools.books import book_flag, book_path
 from tools.notebooks import unit_dirs
 
-from . import commands
+from . import commands, netlists, operators
 from .confine import run_family
 from .markdown import (
     MarkdownError,
@@ -33,13 +34,14 @@ from .markdown import (
     occurrences,
 )
 from .match import normal_form, shown_answers, tokens
-from .spec import VARIANTS_FILE, Entry, Lexicon, load_lexicon, load_spec
+from .spec import FENCES, VARIANTS_FILE, Entry, Lexicon, load_lexicon, load_spec
 
 FLAG = "answer_variants"
 PACKAGE = "variants"  # <book>/variants/: the generators and the lexicon
 MAX_ATTEMPTS = 1000
 # How many attempts of one variant each run of the child draws, until MAX_ATTEMPTS.
 FIRST_BATCH, NEXT_BATCH = 8, 128
+FENCE_RULES = {"command_fence": commands, "netlist_fence": netlists}
 
 
 @dataclass(frozen=True)
@@ -140,6 +142,8 @@ class ItemBuilder:
         self.key, self.title, self.source = item.key, item.title, item.statement_md
         self.hint = answer_format.get("hint", "")
         self.patterns = {binding.name: binding.pattern for binding in entry.bind}
+        self.operators = {binding.name for binding in entry.bind if binding.operators}
+        self.fence = next((kind for kind in FENCES if getattr(entry, kind)), None)
         self.choices = {"statement": self._choice_spans("statement", self.source),
                         "hint": self._choice_spans("hint", self.hint)}
 
@@ -162,32 +166,56 @@ class ItemBuilder:
     def _fence_problems(self, statement: Statement, slots: list[Slot]) -> list[str]:
         """Whether the item may have its fences, and which values of one it may bind."""
         fences = statement.fences
-        if not self.entry.command_fence:
-            return ["the statement has a fence, and the entry has no `command_fence: true`"
-                    ] if fences else []
+        if self.fence is None:
+            return [("the statement has a fence, and the entry has no `command_fence: true` or "
+                     "`netlist_fence: true`")] if fences else []
         if len(fences) != 1:
-            return [f"command_fence: the statement has {len(fences)} fences, not one"]
-        text = fences[0].content
-        problems = commands.grammar_problems(text)
+            return [f"{self.fence}: the statement has {len(fences)} fences, not one"]
+        rules, text = FENCE_RULES[self.fence], fences[0].content
+        problems = rules.grammar_problems(text)
         if problems:
             return problems
         first = fences[0].offsets[0]
         inside = [slot for slot in slots
                   if first <= slot.start and slot.end <= first + len(text)]
-        problems = commands.slot_problems(
+        problems = rules.slot_problems(
             text, [(slot.name, slot.start - first, slot.end - first) for slot in inside])
-        names = commands.assigned_names(text)
+        names = rules.assigned_names(text)
         return problems + [
-            f"command_fence: slot {slot.name!r} varies a name that the commands assign"
+            f"{self.fence}: slot {slot.name!r} varies {rules.NAMES}"
             for slot in slots if slot not in inside
             and names & set(tokens(statement.source[slot.start:slot.end]))]
+
+    def _operator_problems(self, statement: Statement, slots: list[Slot]) -> list[str]:
+        """Whether each operator slot lies in a code span that is a Boolean expression."""
+        problems = []
+        for slot in slots:
+            if slot.name not in self.operators:
+                continue
+            code = statement.code_around(slot)
+            problems += [f"operator slot {slot.name!r} is not in a code span"] if code is None else [
+                f"slot {slot.name!r}: {problem}" for problem in operators.grammar_problems(code)]
+        return problems
+
+    def _fixed_entries(self, source: str, slots: Iterable[Slot]) -> list[tuple[str, int, int]]:
+        """The lexicon entries outside the operator slots, in order: each one's text, how many slots
+        come before it, and its distance from the last of them."""
+        slots = sorted(slots, key=lambda slot: slot.start)
+        free = {(slot.start, slot.end) for slot in slots if slot.name in self.operators}
+        found = []
+        for start, end in self.lexicon.spans(source):
+            if (start, end) not in free:
+                ends = [0, *(slot.end for slot in slots if slot.end <= start)]
+                found.append((source[start:end], len(ends) - 1, start - ends[-1]))
+        return found
 
     def place(self) -> Placement:
         """The authored statement's checks: the slots, the operators, the title, the patterns."""
         slots, problems = bind_slots(self.source, self.entry.bind)
         for slot in slots:
             for start, end in self.lexicon.spans(self.source):
-                if slot.start < end and start < slot.end:
+                whole = slot.name in self.operators and (start, end) == (slot.start, slot.end)
+                if slot.start < end and start < slot.end and not whole:
                     problems.append(f"slot {slot.name!r} covers part of the operator "
                                     f"{self.source[start:end]!r}")
         fold = str.casefold if self.format.get("case") == "insensitive" else str
@@ -208,6 +236,7 @@ class ItemBuilder:
         try:
             statement = Statement(self.source)
             problems += self._fence_problems(statement, slots)
+            problems += self._operator_problems(statement, slots)
             placement = statement.place(slots)
         except MarkdownError as error:
             problems.append(str(error))
@@ -217,9 +246,10 @@ class ItemBuilder:
             raise VariantError("substituting the example does not reproduce the statement")
         return placement
 
-    def agree(self, opening: dict) -> None:
+    def agree(self, opening: dict) -> dict:
         """The generator's agreement with the authored item (D3.2, D3.4): the params the statement
-        shows, the invariants, and the answer, equal to the authored canonical text exactly."""
+        shows, the invariants, and the answer, equal to the authored canonical text exactly.
+        Returns the example's outcome."""
         problems = [f"check_params: {problem}"
                     for problem in _result(opening["check_params"], "check_params")]
         if problems:
@@ -234,6 +264,7 @@ class ItemBuilder:
         if not re.fullmatch(self.entry.answer_pattern, self.canonical):
             raise VariantError("the authored answer does not match answer_pattern "
                                f"{self.entry.answer_pattern!r}")
+        return example
 
     # --- one set of values ----------------------------------------------------------------------
 
@@ -247,7 +278,7 @@ class ItemBuilder:
             if not isinstance(value, str) or not re.fullmatch(self.patterns[name], value):
                 problems.append(f"{where}: the value {value!r} of {name!r} does not match its "
                                 f"pattern {self.patterns[name]!r}")
-            elif self.lexicon.spans(value):
+            elif name not in self.operators and self.lexicon.spans(value):
                 problems.append(f"{where}: the value {value!r} of {name!r} holds an operator of "
                                 "the lexicon")
         if problems:
@@ -259,18 +290,39 @@ class ItemBuilder:
             raise VariantError(f"{where}: the answer {answer!r} does not match answer_pattern "
                                f"{self.entry.answer_pattern!r}")
 
+    def check_key(self, outcome: dict, where: str) -> str | None:
+        """The family's `key` for one outcome, or None from a family without it."""
+        if "key" in outcome and not isinstance(outcome["key"], str):
+            raise VariantError(f"{where}: the generator's key {outcome['key']!r} is not a string")
+        return outcome.get("key")
+
     def render(self, placement: Placement, values: dict[str, str], where: str) -> Rendered:
         try:
             rendered = placement.render(values)
-            if self.entry.command_fence:
-                authored, = placement.statement.fences
-                fence, = Statement(rendered.source).fences
-                problems = commands.changed_problems(authored.content, fence.content)
-                if problems:
-                    raise VariantError(*(f"{where}: {problem}" for problem in problems))
+            problems = self._changed_problems(placement, rendered)
         except MarkdownError as error:
             raise VariantError(f"{where}: {error}") from error
+        if problems:
+            raise VariantError(*(f"{where}: {problem}" for problem in problems))
         return rendered
+
+    def _changed_problems(self, placement: Placement, rendered: Rendered) -> list[str]:
+        """The second checks, on the statement with its values: the fence, the expressions around
+        operator slots, and the lexicon entries outside those slots."""
+        authored, problems = placement.statement, []
+        if self.fence or self.operators:
+            statement = Statement(rendered.source)
+            if self.fence:
+                problems += FENCE_RULES[self.fence].changed_problems(
+                    authored.fences[0].content, statement.fences[0].content)
+            for old, new in zip(placement.slots, rendered.slots, strict=True):
+                if old.name in self.operators:
+                    problems += operators.changed_problems(authored.code_around(old),
+                                                           statement.code_around(new))
+        if (self._fixed_entries(rendered.source, rendered.slots)
+                != self._fixed_entries(authored.source, placement.slots)):
+            problems.append("the values change the lexicon's operators outside the operator slots")
+        return list(dict.fromkeys(problems))
 
     def shows(self, rendered: Rendered, answer: str) -> bool:
         """Whether the prompt shows an answer the grader would accept (D3.1): the statement as
@@ -300,17 +352,18 @@ class ItemBuilder:
     def build(self) -> ItemVariants:
         placement = self.place()
         family = _Family(self.package, self.key, self.entry, self.source)
-        self.agree(family.opening)
+        example = self.agree(family.opening)
         made = ItemVariants(self.key, self.title, self.source, placement.slots, self.format)
         seen = {_shown(placement.render(self.entry.example).text)}
+        keys = {self.check_key(example, "the example")} - {None}
         for n in range(2, self.entry.count + 1):
-            made.variants.append(self._draw(n, family, placement, seen, made.rejected))
+            made.variants.append(self._draw(n, family, placement, seen, keys, made.rejected))
         self._half_differ(made.variants)
         made.boundaries = self._boundaries(family.opening, placement)
         return made
 
     def _draw(self, n: int, family: _Family, placement: Placement, seen: set[str],
-              rejected: list[tuple[int, int, str]]) -> Variant:
+              keys: set[str], rejected: list[tuple[int, int, str]]) -> Variant:
         for attempt, outcome in family.draws(n):
             where = f"variant {n}, attempt {attempt}"
             drawn = _result(outcome, where)
@@ -319,18 +372,21 @@ class ItemBuilder:
             if drawn["failed"]:
                 rejected.append((n, attempt, f"invariant {drawn['failed'][0]}"))
                 continue
+            key = self.check_key(drawn, where)
             if answer is None:
                 rejected.append((n, attempt, "no unique answer"))
                 continue
             self.check_answer(answer, where)
             rendered = self.render(placement, values, where)
-            if _shown(rendered.text) in seen:
+            if _shown(rendered.text) in seen or key in keys:
                 rejected.append((n, attempt, "duplicate"))
                 continue
             if self.shows(rendered, answer):
                 rejected.append((n, attempt, "shows its answer"))
                 continue
             seen.add(_shown(rendered.text))
+            if key is not None:
+                keys.add(key)
             return Variant(n, values, rendered.source, rendered.slots, rendered.text, answer)
         last = ", ".join(sorted({reason for number, _, reason in rejected if number == n}))
         raise VariantError(f"variant {n}: no draw is accepted in {MAX_ATTEMPTS} attempts ({last})")

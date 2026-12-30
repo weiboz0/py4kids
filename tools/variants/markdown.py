@@ -11,7 +11,7 @@ line is a suffix of its source line, and the child tokens are then walked in ord
 between two of them must be exactly the delimiters they stand for. All cells of a table row carry the
 row's one line, so the row is split at its `|` and each cell gets offsets of its own. A `text` fence
 at the left edge is one run, line by line; whether an item may bind in it is the builder's question
-(`commands.py`). Nothing is ever inserted into the source to track a position.
+(`commands.py`, `netlists.py`). Nothing is ever inserted into the source to track a position.
 
 **The independent check.** `Placement.render` substitutes the values, parses the result again and
 requires the authored token sequence with only the slots' text replaced, so a wrong offset, a new
@@ -269,6 +269,13 @@ class Statement:
             index += 1
         if at != len(text):
             _refuse(f"unplaced text: {text[at:]!r}")
+
+    def code_around(self, slot: Slot) -> str | None:
+        """The content of the code span that holds the slot, or None outside one."""
+        span = tuple(range(slot.start, slot.end))
+        return next((piece.content for piece in self.pieces
+                     if isinstance(piece, Run) and self.shapes[piece.token][0] == "code_inline"
+                     and _find(piece.offsets, span) is not None), None)
 
     def place(self, slots: Iterable[Slot]) -> Placement:
         """The statement with its slots. Each must lie wholly inside one text or code run."""
