@@ -1,6 +1,7 @@
 # Plan ci-003 — The AI Olympiad books leave py4kids' CI
 
-**v3** (2026-12-30) folds plan-review round 2 ([codex] REJECT): the whole mirrored tree is compared, git's exit codes find a change, fresh PDFs from py4aio, the duties that move.
+**v4** (2026-12-30) folds plan-review round 3 ([codex] REJECT) and [opus]'s round 2 (APPROVE WITH NITS): the committed tree on an up-to-date branch is what is compared.
+**v3** (2026-12-30) folded plan-review round 2 ([codex] REJECT): the whole mirrored tree is compared, git's exit codes find a change, fresh PDFs from py4aio, the duties that move.
 **v2** (2026-12-30) folded plan-review round 1 ([codex] REJECT, [opus] REJECT): the site-export tests stay, a checked mirror rule, the release procedure, the parts that must stay, no change under `tools/aio/`.
 **v1** (2026-12-30) was the first draft.
 
@@ -37,14 +38,19 @@ Its overlap scan against the corpus, and the full run of every notebook and edit
 
 A new module `tools/aio_mirror.py`, called in step 1 of every run (`uv run python -m tools.aio_mirror`):
 
-1. The **mirrored tree** is everything under `aio-ml/`, `aio-dl/`, `scripts/aio/` and `tools/aio/`, but for a list of this repository's own files: `tools/aio/site_export.py`, `site_outputs.py`, their two test files, and the three test files that name the gate (`ci_local_text.py`, `test_integration.py`, `test_r2_001_checks.py`). A later plan that adds such a file (design 019 plans one) adds it to the list, where a reviewer sees it.
-2. **Has it changed?** Three questions to git, limited to the mirrored tree by its path arguments and exclusions, and answered by exit codes and NUL-separated output, so no file name is parsed: does the index differ from the merge base with `origin/main`; does the working tree differ from the index; is there an untracked file that is not ignored? Any git error, or no merge base, FAILs.
-3. Nothing changed: one line, and it passes. This is every ordinary branch, and it needs no py4aio checkout.
-4. Something changed: the working tree must equal the index there (commit or stage first), and it needs `AIO_VERIFIED_IN`, the full 40-digit SHA of a py4aio commit, and a local checkout that holds it (`AIO_CHECKOUT`, by default `../py4aio`). Then **the whole mirrored tree** must equal that commit's: the same paths, the same modes and the same blobs, in both directions. So a part of a verified change cannot be taken alone. A malformed value, an unknown commit, a missing checkout or any difference FAILs, and names up to ten paths. No network is used.
-   `--all` makes the comparison of point 4 also when nothing changed.
+1. The **mirrored tree** is everything that git tracks under the folders of the books that `books.yaml` registers with `content_model: aio`, and under `scripts/aio/` and `tools/aio/`, but for a list of this repository's own files: `tools/aio/site_export.py`, `site_outputs.py`, their two test files, and the three test files that name the gate (`ci_local_text.py`, `test_integration.py`, `test_r2_001_checks.py`). A later plan that adds such a file (design 019 plans one) adds it to the list, where a reviewer sees it.
+2. **Has it changed?** Limited to the mirrored tree by git's own path arguments and exclusions, and answered by exit codes and by whether NUL-separated output is empty, so no file name is parsed: does `HEAD` differ from the merge base with `origin/main`; does the index differ from `HEAD`; does the working tree differ from the index; is there an untracked file that is not ignored? Each is asked by itself, so no two changes can hide each other. Any git error, or no merge base, FAILs.
+3. Nothing changed: one line, and it passes. This is every ordinary branch, and it needs no py4aio checkout. If one of this repository's own files changed, the line names it, as a reminder that py4aio holds a copy.
+4. Something changed. Then all of this must hold, or it FAILs and names up to ten paths:
+   - the mirrored tree is clean: nothing staged, unstaged or untracked. So `HEAD` is what is judged, and what is pushed;
+   - the branch contains `origin/main`. So the squash merge lands exactly `HEAD`'s mirrored tree; the merge is pinned to that base already (`docs/development-workflow.md`, Step 6), and a `main` that has moved on means a new run;
+   - `AIO_VERIFIED_IN` is the full 40-digit SHA of a py4aio commit, in a local checkout that holds it: `AIO_CHECKOUT`, by default the folder `py4aio` beside this repository's main checkout, also from a worktree;
+   - **the whole mirrored tree** of `HEAD` equals that commit's: the same paths, modes and blobs, in both directions. So a part of a verified change cannot be taken alone, and neither can two of them be mixed.
+   No network is used.
+   `--all` makes the comparison of point 4 also when nothing changed; it needs `AIO_VERIFIED_IN` too.
 5. That the commit passed `ci-local.sh --all-books` in py4aio cannot be seen from here. The plan or PR that carries the mirror records the SHA and that run, and the content gate checks it.
 
-**Accepted risk:** a change of the `aio` dependency group in `pyproject.toml` or `uv.lock` is not compared, because the two lock files differ. It still meets the site's lessons, which step 6 runs. A plan that changes that group must say how py4aio verified it.
+**Accepted risk:** a change of the `aio` dependency group in `pyproject.toml` or `uv.lock`, or of the aio entries of `books.yaml`, is not compared, because those files differ between the repositories. It still meets the site's lessons, which step 6 runs. A plan that changes that group must say how py4aio verified it.
 
 ## Change 3: documents
 
@@ -54,7 +60,7 @@ A new module `tools/aio_mirror.py`, called in step 1 of every run (`uv run pytho
   3. Compare the PDFs with the allowlist's inventory, which the section will list by pattern and count: every unit has a handout, every mock test a paper, each book its syllabus and its student editions. A missing one stops the release.
   4. Stage from that `output/`, by the same allowlist as today.
 - **Which duties move, and what meets them.** For this repository, this plan replaces design 014's assignment of the aio checks to this gate (D2's steps 2 to 5, D4's fail-closed overlap scan with `--all-books`, D9's routing and budget). The duties themselves go on: py4aio's gate meets them, and the evidence for a change of aio content here is the SHA with its green `--all-books` run (Change 2, point 5). AGENTS.md's rule that a plan which changes aio content may not skip the overlap scan is met by the same run.
-- `docs/designs/014-aio-books.md` is shared with py4aio, whose rules ask for both copies to change together. It stays as it is. This plan is the record of the change here, and `docs/architecture/decisions.md` is not touched.
+- `docs/designs/014-aio-books.md` is shared with py4aio, whose rules ask for both copies to change together. It stays as it is. This plan is the record of the change here; the next mirror PR amends design 014 in both. And `docs/architecture/decisions.md` is not touched.
 - Comments that would become false: `books.yaml:58–59`, `pyproject.toml:27`, the header of `ci-local.sh`.
 - **AGENTS.md is not part of this plan** unless the author approves it: two of its sentences ("enforced by its own checks in `tools/aio/`", and the standing skip of the overlap scan) should then say that py4aio runs those checks. The duties themselves do not change. The author has been asked.
 
@@ -63,14 +69,14 @@ A new module `tools/aio_mirror.py`, called in step 1 of every run (`uv run pytho
 - **Nothing under `tools/aio/` changes.** Its suite stays a mirrored copy that is not run here, but for the two site files. The probes and gate texts that some of its tests read exist in py4aio.
 - `tests/test_books.py`: `test_ci_local_reads_content_model_separately_from_the_flags` pins `ROUND` and the printed `aio_round`; it pins `MODEL` alone afterwards.
 - `tests/test_ci_scope.py`: one more assertion, that step 5 skips an aio book before either PDF command.
-- New `tests/test_ci_aio.py`, on the script's text: a list of permitted aio commands, which holds the one of step 2 now and to which a later plan adds its own, and no other call of the package `tools.aio.…`, of `tools/aio`, `scripts/aio` or `py4kids-tools aio` (`tools.aio_mirror` is another module); the mirror check runs in step 1 without a condition, and its failure ends the script, with and without `--all-books`; the NOTE; every `is_aio` skip; no unused function or variable of the removed parts.
-- New `tests/test_aio_mirror.py`, on small git repositories: no mirrored change; a changed, added, deleted, moved, staged and untracked path; a name with quotes and non-ASCII letters; a staged change undone only in the working tree; each own file; the whole tree equal; **a part of a verified change alone**; a file that only py4aio has; a changed mode; a malformed SHA, an unknown commit, no checkout, no merge base; `--all` with nothing changed, equal and not.
+- New `tests/test_ci_aio.py`, on the script's text: a list of permitted aio commands, which holds the one of step 2 now and to which a later plan adds its own, and no other call of the package `tools.aio.…`, of `tools/aio`, `scripts/aio` or `py4kids-tools aio` (`tools.aio_mirror` is another module); the mirror check stands in step 1 without a condition; the NOTE; every `is_aio` skip; no unused function or variable of the removed parts. And one test that runs the script up to the check, in an ordinary run and with `--all-books`, with a stand-in `uv` on `PATH` whose mirror command fails: it must end with that failure, before step 2.
+- New `tests/test_aio_mirror.py`, on small git repositories: no mirrored change; a changed, added, deleted, moved, staged and untracked path; a name with quotes and non-ASCII letters; a staged change undone only in the working tree; **a committed change whose reversal is only staged**; a branch behind `origin/main`, where another mirror has landed; each own file; the whole tree equal; **a part of a verified change alone**; a file that only py4aio has; a changed mode; an ignored file on either side; a run from a worktree; a malformed SHA, an unknown commit, no checkout, no merge base; `--all` with nothing changed, equal and not.
 
 ## Verification
 
 - `bash -n scripts/ci-local.sh`; the changed and new tests; the two aio site test files under `--group aio`.
 - `python -m tools.aio_mirror` on this branch, and `--all` against py4aio's `main`.
-- One full `scripts/ci-local.sh --all-books` with the new script, ALL GREEN, with the time of each step and whether `build/aio-outputs/` was warm.
+- One full `scripts/ci-local.sh --all-books` with the new script, ALL GREEN, with the time of each step and whether `build/aio-outputs/` was warm. The worktree needs the provisioned `aio-ml/reference/cache/` first.
 
 ## Risks
 
@@ -107,6 +113,14 @@ Folded, by subject:
   3. `[FIXED]` Must: old PDFs in py4aio's `output/` → removed first, no skip, an inventory.
   4. `[FIXED]` Should: which duties move → stated.
   5. `[FIXED]` Should and Nit: the check in both modes; `tools.aio_mirror` is not `tools.aio`.
+
+[opus] Opus 5.6 on v2: **APPROVE WITH NITS** (5 Should Fix, 6 Nits). Its first four points are the ones above, and the rest are folded in v4: `HEAD` as well as the working tree; the default checkout from a worktree; own files that changed are named; roots from the registry; `books.yaml` in the accepted risk; design 014 in the next mirror PR.
+
+### Round 3 (v3, ef85872c)
+
+- [codex] gpt-6.3-astra: **REJECT** (1 Must Fix, 1 Should Fix).
+  1. `[FIXED]` Must: a committed change could hide behind a staged reversal, and two mirrors could mix on `main` → `HEAD` is compared, on a clean mirrored tree and a branch that contains `origin/main`.
+  2. `[FIXED]` Should: the failure of the check was only read in the text → a test runs the script up to it.
 
 ## Content Review
 
