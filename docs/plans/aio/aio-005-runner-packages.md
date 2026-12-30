@@ -1,6 +1,6 @@
 # Plan aio-005 — The runner: scientific packages, plots and data files; runnable aio code
 
-**Status:** draft v3, for the plan gate. v2 folded round 1 (both REJECT); v3 folds round 2 ([opus] APPROVE WITH NITS, [codex] REJECT on one MUST).
+**Status:** draft v4, for the plan gate. v2 folded round 1 (both REJECT); v3 folds round 2 ([opus] APPROVE WITH NITS, [codex] REJECT on one MUST).
 **Spec:** design 019 v6 D1, D2, D11, and §3 row aio-005 (it replaces design 014's aio-003b).
 **Repository:** py4kids (runner, site, export); the shared `tools/aio/` part is mirrored to py4aio.
 **Autopilot** per AGENTS.md. **Depends on:** aio-004 (the shipping inventory). Rebase on runner-001 (stop signal), which edits `runner/src/worker.ts`.
@@ -62,6 +62,10 @@ The Python books download nothing new and behave as before.
   **Invariant: every installing, waiting or active worker holds the complete shell, Pyodide and package sets of every confirmed record.** A browser may activate a waiting worker by itself when the last tab closes, so nothing may depend on `prepare-activate` running.
   - *Install:* after completing the sets, the worker re-reads the records and repeats until none is new; if it cannot finish, the install fails and the old release stays.
   - *Download:* `precache` completes the files for the active worker, then asks any installing or waiting worker to complete its own, and only then writes the record. If the other worker cannot finish, the download reports failure and nothing is confirmed. Progress counts both.
+  - **One lock.** The final record scan of an install, the "is another worker installing or waiting?" check plus the record write of a download, and cleanup each run under one exclusive Web Lock (`navigator.locks`, shared by every worker of the origin).
+    If the install's scan comes first, the download then sees that worker (it is `registration.installing` from its start) and has it complete the book's files before writing. If the write comes first, the scan sees the record. There is no third order.
+    The long downloads run outside the lock; after the other worker reports completion the check is repeated under it.
+  - **Cleanup does nothing while any worker is installing or waiting,** checked under the lock, so a finished waiting release never loses its caches.
   - `prepare-activate` therefore only checks, well inside its 10 s step limit.
   - Cleanup is allowed only when the shell, Pyodide **and** every set a record names are complete in the current caches.
   An `aio-ml` download made before this release has no `packages` in its record; its page offers the download again, and a Run offline gives the `boot-failed` message.
@@ -97,7 +101,7 @@ The Python books download nothing new and behave as before.
 - **Both runtimes:** a CI script runs every runnable lesson block and item solution under Node with the same Pyodide and wheels. It writes `browser_runs.json`.
   For lesson blocks it also compares stdout and image count with the notebook's stored output, and the differences are listed and reviewed in this plan.
 - **Playwright:** a numpy block, C4 lesson 01 and C4 p05 (files found through the book root), C11's overview and a C11 lesson (the same file by two paths), part 1 then part 3 then part 1 of F6, an sklearn fit, a two-figure plot; a throttled first load that outlasts 60 s; a stalled one that ends at the limit; a refused package file giving the message at once; an undeclared package; a torch block's read-only line; Stop during package loading; network sealed after packages load; Run on a dependent block straight after Reset; a file-reading practice item; a batch with two good cases, then a timeout, and one stopped midway.
-- **PWA:** download `aio-ml`, go offline, run a numpy block, an sklearn fit, a plot and a file-reading item; change the packages folder between releases, with a book downloaded while the new worker waits, then activate and go offline; the same, but closing every tab and reopening offline instead of activating; a download whose waiting worker cannot finish; upgrade a pre-aio-005 `aio-ml` download and go offline; download a Python book and assert that no wheel is fetched or cached.
+- **PWA:** download `aio-ml`, go offline, run a numpy block, an sklearn fit, a plot and a file-reading item; change the packages folder between releases, with a book downloaded while the new worker waits, then activate and go offline; the same, but closing every tab and reopening offline instead of activating; a download whose waiting worker cannot finish; the install scan before and after the record write, each forced with a test hook; cleanup requested while a worker waits; upgrade a pre-aio-005 `aio-ml` download and go offline; download a Python book and assert that no wheel is fetched or cached.
 - **Targets** (design D11), on this machine, warm: ten cases under 5 s for numpy and under 10 s for all five; a second practice Run under 2 s.
 - **Regression:** the four Python books' bundles are byte-identical except the schema version and release stamps; their e2e suites pass unchanged.
 - `scripts/ci-local.sh --all-books` green in py4kids, and in py4aio for the mirror. Then deploy, and check one block live.
@@ -136,6 +140,9 @@ The Python books download nothing new and behave as before.
 
 **[opus] Opus 5.6: APPROVE WITH NITS.** Round-1 items closed.
 1. `[FIXED]` lockfile name and caching. 2. `[FIXED]` completion inside the handshake. 3. `[FIXED]` kept worker and the limit. 4. `[FIXED]` who regenerates `browser_runs.json`. 5. noted: matplotlib objects under `echo` are judged in Phase F's output comparison.
+
+### Round 3 (0ce583a7, v3)
+**[codex] gpt-6.3-astra: REJECT.** MUST `[FIXED]`: the confirmation race and the cleanup race. → one Web Lock; cleanup waits; both interleavings tested.
 
 ## Content Review
 
