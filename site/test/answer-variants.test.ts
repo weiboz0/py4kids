@@ -244,6 +244,12 @@ describe('visibleText', () => {
     expect(text(source)).toBe(shown);
   });
 
+  // `test_the_visible_text_of_an_assembly_fence` in the same file, its values drawn.
+  it('keeps the columns of an assembly program, spaces at a line\'s start included, as the export does', () => {
+    const program = 'N     DC    -7\nLOOP  LOAD  N\n      SUB   =12\n      STORE N\n      BG    LOOP\n      END';
+    expect(text(`After it runs, what is \`N\`?\n\n\`\`\`text\n${program}\n\`\`\`\n`)).toBe(`After it runs, what is N?\n${program}`);
+  });
+
   it('throws on a construct no variant uses', () => {
     for (const md of ['```python\nprint(1)\n```', '# Title', '> quoted', '[a link](https://example.org)', '$x$', '::: {.notice}\nNote.\n:::', '| A |\n|---|\n| ~~1~~ |']) {
       expect(() => text(md), md).toThrow(/visibleText/);
@@ -308,7 +314,7 @@ describe.skipIf(!built)('the variants in site/dist', () => {
     expect(variantsFindings(items, delivered)).toEqual([]);
   });
 
-  it('covers every registered ACSL item (plans sav-001 to sav-003)', () => {
+  it('covers every registered ACSL item (plans sav-001 to sav-004)', () => {
     const count: Record<string, number> = {};
     for (const i of withVariants) count[`${i.book}/${i.entry}`] = (count[`${i.book}/${i.entry}`] ?? 0) + 1;
     expect(count).toEqual({
@@ -320,8 +326,9 @@ describe.skipIf(!built)('the variants in site/dist', () => {
       'acsl/unit-11-fsas-regular-expressions': 11,
       'acsl/unit-12-graph-theory': 23,
       'acsl/unit-13-digital-electronics': 12,
+      'acsl/unit-15-assembly-language': 12,
     });
-    expect(withVariants).toHaveLength(139);
+    expect(withVariants).toHaveLength(151);
   });
 
   /** The export's visible text of every variant, by `<item key>#v<n>`. */

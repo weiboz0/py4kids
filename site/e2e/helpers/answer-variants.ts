@@ -1,5 +1,5 @@
 /**
- * The short answers the variant tests use (plans sav-001 Part 5, sav-002 and sav-003 Part 3), and their
+ * The short answers the variant tests use (plans sav-001 Part 5, sav-002 to sav-004 Part 3), and their
  * answers, worked out from each statement: the bundle and the site hold only salted hashes.
  */
 import { readFileSync } from 'node:fs';
@@ -133,7 +133,27 @@ function acceptedStrings(shown: string[]): string {
   return String(rows.reduce((sum, row) => sum + (row.final ? ways.get(row.state)! : 0), 0));
 }
 
-/** A table's row as the page shows it: its cells with a space between. */
+/** The number at the end in the location named first, after an assembly program without input, division or `PRINT`. */
+function finalNumber([location, ...lines]: string[]): string {
+  const rows = lines.map((line) => /^(?:([A-Z]+) )??(DC|LOAD|STORE|ADD|SUB|MULT|BE|BG|BL|BU|END)(?: (\S+))?$/.exec(line)!.slice(1));
+  const places: Record<string, number> = {};
+  for (const [label, opcode, operand] of rows) if (opcode === 'DC') places[label!] = Number(operand);
+  const value = (operand: string) => (operand.startsWith('=') ? Number(operand.slice(1)) : places[operand]!);
+  let acc = 0;
+  for (let at = 0, steps = 0; steps < 2000; steps++) {
+    const [, opcode, operand] = rows[at++]!;
+    if (opcode === 'END') return String(places[location!]);
+    if (opcode === 'LOAD') acc = value(operand!);
+    else if (opcode === 'ADD') acc += value(operand!);
+    else if (opcode === 'SUB') acc -= value(operand!);
+    else if (opcode === 'MULT') acc *= value(operand!);
+    else if (opcode === 'STORE') places[operand!] = acc;
+    else if (opcode === 'BU' || (opcode === 'BE' && acc === 0) || (opcode === 'BG' && acc > 0) || (opcode === 'BL' && acc < 0)) at = rows.findIndex(([label]) => label === operand);
+  }
+  throw new Error('the program does not end');
+}
+
+/** A table's row as the page shows it, its cells with a space between; or a program's line, its columns closed up. */
 const cells = (row: string) => row.replace(/[|*\s]+/g, ' ').trim();
 
 interface Solver {
@@ -184,6 +204,12 @@ const SOLVERS: Record<string, Solver> = {
   'unit-13-digital-electronics/e-026': {
     values: /^(?:INPUTS .*|\w+ = [A-Z]+\(.*\))$/gm,
     answer: ([, ...gates]) => trueRows((letters) => output(gates, letters)),
+  },
+  // The location, and the program's lines with single spaces (`exportedText` keeps the columns).
+  'unit-15-assembly-language/987a91ab': {
+    values: /(?<=location `)[A-Z]+(?=`)|^(?:[A-Z]+ +| {6})(?:DC|LOAD|STORE|ADD|SUB|MULT|BL|END)\b.*$/gm,
+    shown: cells,
+    answer: finalNumber,
   },
 };
 

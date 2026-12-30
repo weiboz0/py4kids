@@ -632,7 +632,7 @@ def test_real_acsl_variants_are_audited(real, tmp_path):
     documents = [d for name, d in shipped.documents.items() if name != "book.json"]
     assert sum(card["kind"] == "predict" for d in documents for card in d["cards"]) == 148
     made, findings = model.variant_build
-    assert findings == [] and len(made) == 139
+    assert findings == [] and len(made) == 151
     assert {item["key"] for d in documents for item in d["items"] if "variants" in item} == set(made)
     assert model._projection_findings(shipped) == []
     # `8` also stands in the notebook's `## Exercise 8`, so counting it would leave slack.
