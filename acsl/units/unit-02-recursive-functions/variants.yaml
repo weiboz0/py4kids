@@ -142,6 +142,7 @@ items:
       sizes: {"n": [15, 40]}
       fits_over: [-50, 50]
       call_limits: [3, 7]
+      key: size_of_arguments
       rules: [runs_cleanly, in_range, call_count, base_is_negative, answer_not_zero, one_row_fits]
     bind:
       - {text: "7", as: "taken", at: [1], pattern: '[5-9]', keep: [2]}

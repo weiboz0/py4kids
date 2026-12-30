@@ -21,7 +21,7 @@ BIGGEST = 9999
 MOST_CALLS = 3000
 DEEPEST = 60
 COMPARISONS = ("<", "<=", ">", ">=", "=", "!=")
-WORDS = ("mod", "abs", "floor", "and", "or", "if")
+KEYS = ("reached_rows", "unordered_arguments", "size_of_arguments")
 TOKEN = re.compile(r" *(?:([0-9]+)|([a-z]+)|(<=|>=|!=|[-<>=*+/(),]))")
 FIRST_ROW = re.compile(r"(([a-z])\(([a-z](?:, [a-z])*)\) = )\{ (.*?) +if (.*)")
 NEXT_ROW = re.compile(r"( +)\{ (.*?) +if (.*)")
@@ -404,12 +404,27 @@ def reached_slots(values, params):
     return slots_of(parts)
 
 
+def without_signs(values, params):
+    """The values, with each argument of the first call as its size."""
+    sizes = {name: values[name].removeprefix("-") for name in slots_of(params["call"])}
+    return {**values, **sizes}
+
+
+def sign_matters(values, params):
+    """True when the first call without its signs has another value, or makes other calls after it."""
+    run, other = run_of(values, params), run_of(without_signs(values, params), params)
+    return (run is None or other is None or run["value"] != other["value"]
+            or run["calls"][1:] != other["calls"][1:])
+
+
 def key_of(values, params):
     """What makes two draws the same question: see `key` in `check_rules`."""
     if params.get("key") == "unordered_arguments":
         numbers = sorted(int(values[name]) for name in slots_of(params["call"]))
         others = [name for name in values if name not in slots_of(params["call"])]
         return " ".join([*map(str, numbers), *(f"{name}={values[name]}" for name in sorted(others))])
+    if params.get("key") == "size_of_arguments":
+        values = without_signs(values, params)
     names = reached_slots(values, params) if params.get("key") == "reached_rows" else values
     return " ".join(f"{name}={values[name]}" for name in sorted(names))
 
@@ -448,8 +463,8 @@ def check_rules(params, functions):
     for name, rows in params.get("must_use", {}).items():
         if name not in functions or not all(1 <= row <= len(functions[name][1]) for row in rows):
             problems.append(f"{name} has no such rows: {rows}")
-    if params.get("key", "reached_rows") not in ("reached_rows", "unordered_arguments"):
-        problems.append("the key must be reached_rows or unordered_arguments")
+    if "key" in params and params["key"] not in KEYS:
+        problems.append(f"the key must be one of {', '.join(KEYS)}")
     return problems
 
 
@@ -478,6 +493,8 @@ def check_item(family, example, params, statement_md, question, optional):
             problems.append(f"the definition in the statement is not: {wanted[0]}")
         if shown[1:] != wanted[1:]:
             problems.append(f"the question in the statement is not: {wanted[2]}")
+    if params.get("key") == "size_of_arguments" and sign_matters(example, params):
+        problems.append("the sign of the argument matters, so the key cannot leave it out")
     if family.answer(example, params) is None:
         problems.append("the example has no answer")
     return problems
