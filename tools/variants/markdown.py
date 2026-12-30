@@ -10,10 +10,10 @@ never read as HTML (v17).
 **Offsets.** markdown-it gives inline tokens no source position. `Statement` finds them: a content
 line is a suffix of its source line, and the child tokens are then walked in order, where the source
 between two of them must be exactly the delimiters they stand for. All cells of a table row carry the
-row's one line, so the row is split at its `|` and each cell gets offsets of its own. A `text` fence
-at the left edge is one run, line by line; whether an item may bind in it is the builder's question
-(`commands.py`, `netlists.py`, `programs.py`). Nothing is ever inserted into the source to track a
-position.
+row's one line, so the row is split at its `|` and each cell gets offsets of its own. A fence at the
+left edge, `text` or a declared program's, is one run, line by line; whether an item may bind in it
+is the builder's question (`commands.py`, `netlists.py`, `programs.py`). Nothing is ever inserted
+into the source to track a position.
 
 **The independent check.** `Placement.render` substitutes the values, parses the result again and
 requires the authored token sequence with only the slots' text replaced, so a wrong offset, a new
@@ -30,6 +30,8 @@ from itertools import pairwise
 
 from markdown_it import MarkdownIt
 
+from .programs import info_string
+
 SOURCE_REFUSED = (
     ("$", "`$` math"), ("<!--", "an HTML comment"), (":::", "a `:::` container"),
     ("{=", "a raw `{=…}` span"), ("<", "a `<`"), ("\r", "a carriage return"),
@@ -40,7 +42,7 @@ BLOCKS = frozenset({
     "table_open", "table_close", "thead_open", "thead_close", "tbody_open", "tbody_close",
     "tr_open", "tr_close", "th_open", "th_close", "td_open", "td_close",
 })
-FENCE_INFO = "text"
+FENCE_INFO = "text"  # of every fence but a declared program fence, which has its language's
 DELIMITERS = frozenset({"em_open", "em_close", "strong_open", "strong_close"})
 SPECIAL = {"escape": "a backslash escape", "entity": "an entity", "s": "strikethrough"}
 SOFTBREAK = re.compile(r" ?\n[ \t]*")
@@ -138,13 +140,14 @@ class Statement:
     the string that separates two of them) and its `fences`. A soft line break shows as a space, and
     a hard one or a new block as a line break. A table's cells are separated by a space and its rows
     by a line break, and a fence keeps its line breaks but the last. `program_fence` is the entry's
-    declaration: with it, a `<` may stand inside the statement's one fence. Raises `MarkdownError` on
-    an unsupported construct."""
+    declaration: with it, a `<` may stand inside the statement's one fence, and a fence has the info
+    string of that language. Raises `MarkdownError` on an unsupported construct."""
 
     def __init__(self, source: str, program_fence: str | None = None):
         for mark, construct in SOURCE_REFUSED:
             if mark in (_outside_fence(source) if program_fence and mark == "<" else source):
                 _refuse(construct)
+        self.info = info_string(program_fence) if program_fence else FENCE_INFO
         self.source = source
         self.lines = source.split("\n")
         found = _parse(source)
@@ -190,11 +193,12 @@ class Statement:
         return sum(len(before) + 1 for before in self.lines[:number])
 
     def _fence(self, token, index: int) -> Run:
-        """A closed `text` fence whose delimiters start at the left edge, its lines as written."""
+        """A closed fence with the expected info string whose delimiters start at the left edge, its
+        lines as written."""
         first, end = token.map
-        if token.info != FENCE_INFO:
+        if token.info != self.info:
             _refuse(f"a fence with the info string {token.info!r}")
-        if self.lines[first] != token.markup + FENCE_INFO:
+        if self.lines[first] != token.markup + self.info:
             _refuse(f"a fence that does not start at the left edge: {self.lines[first]!r}")
         closing = self.lines[end - 1].rstrip()
         if end - first < 2 or not closing.startswith(token.markup) or closing.strip(token.markup[0]):

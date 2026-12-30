@@ -275,6 +275,38 @@ def test_an_undeclared_fence_with_an_angle_bracket_is_refused():
         Statement(source)
 
 
+def test_the_visible_text_of_a_lisp_fence():
+    """A quote, a list and a negative number as written, as the site's `visibleText` reads its own
+    page (plan sav-006 Part 3, parity)."""
+    source = ("Consider the following program.\n\n```lisp\n(SETQ A '(RED (7 -12)))\n"
+              "(CONS 'X (CDR A))\n```\n\nWhat is the value?\n")
+    slots, problems = bind_slots(source, [Binding("7", "n", (1,), "x"), Binding("-12", "m", (1,), "x"),
+                                          Binding("RED", "word", (1,), "x")])
+    assert not problems
+    rendered = Statement(source, "lisp").place(slots).render({"n": "-3", "m": "40", "word": "GREEN"})
+    assert rendered.text == ("Consider the following program.\n(SETQ A '(GREEN (-3 40)))\n"
+                             "(CONS 'X (CDR A))\nWhat is the value?")
+    assert owned(rendered) == ["GREEN", "-3", "40"]
+
+
+@pytest.mark.parametrize(("info", "language"), [
+    ("lisp", None), ("lisp", "assembly"), ("lisp", "recursion"), ("text", "lisp"), ("", "lisp"),
+    ("LISP", "lisp"), ("lisp x", "lisp"), ("python", "lisp")])
+def test_a_fence_has_the_info_string_of_its_language(info, language):
+    with pytest.raises(MarkdownError) as error:
+        Statement(f"```{info}\n(ADD 1 2)\n```", language)
+    assert str(error.value) == ("unsupported Markdown in the statement: a fence with the info string "
+                                f"{info!r}")
+
+
+def test_a_lisp_fence_stands_closed_at_the_left_edge():
+    assert Statement("```lisp\n(ADD 1 2)\n```", "lisp").fences[0].content == "(ADD 1 2)"
+    for source, construct in (("  ```lisp\n(ADD 1 2)\n  ```", "does not start at the left edge"),
+                              ("```lisp\n(ADD 1 2)", "is not closed at the left edge")):
+        with pytest.raises(MarkdownError, match=f"a fence that {construct}"):
+            Statement(source, "lisp")
+
+
 def test_a_slot_across_two_runs_fails():
     slots, problems = bind_slots("a 5**7** b", [Binding("5**7", "n", (1,), "x")])
     assert not problems

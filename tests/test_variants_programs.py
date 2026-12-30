@@ -1,5 +1,5 @@
-"""Program fences: the numbers of an assembly program or of a recursive definition as slots (design
-018 D2 v16 and v17; plans sav-004 and sav-005, Part 3)."""
+"""Program fences: the literals of an assembly program, a recursive definition or a LISP program as
+slots (design 018 D2 v16 to v18; plans sav-004 to sav-006, Part 3)."""
 
 import re
 from pathlib import Path
@@ -154,9 +154,10 @@ def test_the_names_and_the_numbers_of_a_program():
 
 
 def test_a_language_without_a_grammar_has_no_rules():
-    assert programs.LANGUAGES == ("assembly", "recursion")
+    assert programs.LANGUAGES == ("assembly", "recursion", "lisp")
+    assert [programs.info_string(name) for name in programs.LANGUAGES] == ["text", "text", "lisp"]
     with pytest.raises(KeyError):
-        programs.grammar_problems(LINES, "lisp")
+        programs.grammar_problems(LINES, "python")
 
 
 # --- the slots ----------------------------------------------------------------------------------------
@@ -182,16 +183,16 @@ def test_the_numbers_vary_and_nothing_else(tmp_path):
      "program_fence: the statement has 0 fences, not one"),
     (START, {"fence": f"{FENCE}\n\n{FENCE}"}, "program_fence: the statement has 2 fences, not one"),
     (START, {"fence": FENCE.replace("=6", "= 6")}, "'      ADD   = 6': `=` takes a number"),
-    (("LOOP", "v", "LOOP  PRINT"), {}, "slot 'v' ('LOOP') is not one whole number"),
-    (("LOOP", "v", "BL    LOOP"), {}, "slot 'v' ('LOOP') is not one whole number"),
-    (("ADD", "v", "      ADD"), {}, "slot 'v' ('ADD') is not one whole number"),
-    (("N", "v", "LOAD  N"), {}, "slot 'v' ('N') is not one whole number"),
-    (("=", "v", "      ADD"), {}, "slot 'v' ('=') is not one whole number"),
-    (("=6", "v", "      ADD"), {}, "slot 'v' ('=6') is not one whole number"),
-    (("20", "v", "N     DC"), {}, "slot 'v' ('20') is not one whole number"),  # without its sign
-    (("-", "v", "N     DC"), {}, "slot 'v' ('-') is not one whole number"),
-    (("-2", "v", "N     DC"), {}, "slot 'v' ('-2') is not one whole number"),
-    ((" -20", "v", "N     DC"), {}, "slot 'v' (' -20') is not one whole number"),
+    (("LOOP", "v", "LOOP  PRINT"), {}, "slot 'v' ('LOOP') is not one whole literal"),
+    (("LOOP", "v", "BL    LOOP"), {}, "slot 'v' ('LOOP') is not one whole literal"),
+    (("ADD", "v", "      ADD"), {}, "slot 'v' ('ADD') is not one whole literal"),
+    (("N", "v", "LOAD  N"), {}, "slot 'v' ('N') is not one whole literal"),
+    (("=", "v", "      ADD"), {}, "slot 'v' ('=') is not one whole literal"),
+    (("=6", "v", "      ADD"), {}, "slot 'v' ('=6') is not one whole literal"),
+    (("20", "v", "N     DC"), {}, "slot 'v' ('20') is not one whole literal"),  # without its sign
+    (("-", "v", "N     DC"), {}, "slot 'v' ('-') is not one whole literal"),
+    (("-2", "v", "N     DC"), {}, "slot 'v' ('-2') is not one whole literal"),
+    ((" -20", "v", "N     DC"), {}, "slot 'v' (' -20') is not one whole literal"),
     (("N", "v", "`N` is"), {}, "slot 'v' varies a name that the program defines"),  # in the prose
 ])
 def test_a_program_fence_is_checked_before_any_draw(tmp_path, binding, changes, message):
@@ -237,7 +238,7 @@ def test_everything_but_the_numbers_stays(old, new):
     changed = LINES.replace(old, new).replace("BL    TOP ", "BL    TOP")
     assert changed != LINES and programs.grammar_problems(changed, "assembly") == []
     assert programs.changed_problems(LINES, changed, "assembly") == [
-        "program_fence: the values change more than the program's numbers"]
+        "program_fence: the values change more than the program's literals"]
     numbers = LINES.replace("-20", "7").replace("=6", "=-150")
     assert programs.changed_problems(LINES, numbers, "assembly") == []
 
@@ -482,17 +483,17 @@ def test_the_numbers_of_a_definition_vary_and_nothing_else(tmp_path):
     (("45", "v", "The input"), {"fence": "No fence."},
      "program_fence: the statement has 0 fences, not one"),
     (("45", "v", "The input"), {"fence": CASES_FENCE.replace("13", "f(f(x))")}, CALL),
-    (("-", "v", "f(x) ="), {}, "slot 'v' ('-') is not one whole number"),
-    (("- 2", "v", "f(x) ="), {}, "slot 'v' ('- 2') is not one whole number"),
-    ((" 2", "v", "f(x) ="), {}, "slot 'v' (' 2') is not one whole number"),
-    (("1", "v", "+ 13"), {}, "slot 'v' ('1') is not one whole number"),  # half a number
-    (("3", "v", "13 "), {}, "slot 'v' ('3') is not one whole number"),
-    (("+", "v", "f(x) ="), {}, "slot 'v' ('+') is not one whole number"),
-    (("g", "v", "f(x) ="), {}, "slot 'v' ('g') is not one whole number"),
-    (("x", "v", "f(x) ="), {}, "slot 'v' ('x') is not one whole number"),
-    (("mod", "v", "f(x) ="), {}, "slot 'v' ('mod') is not one whole number"),
-    (("<=", "v", "f(x) ="), {}, "slot 'v' ('<=') is not one whole number"),
-    (("(x mod 5)", "v", "f(x) ="), {}, "slot 'v' ('(x mod 5)') is not one whole number"),
+    (("-", "v", "f(x) ="), {}, "slot 'v' ('-') is not one whole literal"),
+    (("- 2", "v", "f(x) ="), {}, "slot 'v' ('- 2') is not one whole literal"),
+    ((" 2", "v", "f(x) ="), {}, "slot 'v' (' 2') is not one whole literal"),
+    (("1", "v", "+ 13"), {}, "slot 'v' ('1') is not one whole literal"),  # half a number
+    (("3", "v", "13 "), {}, "slot 'v' ('3') is not one whole literal"),
+    (("+", "v", "f(x) ="), {}, "slot 'v' ('+') is not one whole literal"),
+    (("g", "v", "f(x) ="), {}, "slot 'v' ('g') is not one whole literal"),
+    (("x", "v", "f(x) ="), {}, "slot 'v' ('x') is not one whole literal"),
+    (("mod", "v", "f(x) ="), {}, "slot 'v' ('mod') is not one whole literal"),
+    (("<=", "v", "f(x) ="), {}, "slot 'v' ('<=') is not one whole literal"),
+    (("(x mod 5)", "v", "f(x) ="), {}, "slot 'v' ('(x mod 5)') is not one whole literal"),
     (("f(-20)", "v", "Find"), {}, "slot 'v' varies a name that the program defines"),
 ])
 def test_a_definition_is_checked_before_any_draw(tmp_path, binding, changes, message):
@@ -511,9 +512,9 @@ def test_the_words_and_signs_of_a_definition_are_operators_of_the_unit(tmp_path,
     ("07", "'07' is not a whole number"),
     ("1000", "'1000' is not a whole number"),
     ("-3", "a `-` stands without an operand before it"),
-    ("x", "change more than the program's numbers"),
-    ("3 + 1", "change more than the program's numbers"),
-    ("3 ", "change more than the program's numbers"),  # it would move the `if`
+    ("x", "change more than the program's literals"),
+    ("3 + 1", "change more than the program's literals"),
+    ("3 ", "change more than the program's literals"),  # it would move the `if`
     ("f(f(x))", CALL),
     ("3\n```", "change more than the slots' text"),
 ])
@@ -539,6 +540,265 @@ def test_everything_but_the_numbers_of_a_definition_stays(old, new):
     changed = CASES.replace(old, new).replace("{ g(", "{ h(" if old == "g(x)" else "{ g(")
     assert changed != CASES and recursion_problems(changed) == []
     assert programs.changed_problems(CASES, changed, "recursion") == [
-        "program_fence: the values change more than the program's numbers"]
+        "program_fence: the values change more than the program's literals"]
     numbers = CASES.replace("4", "7").replace("13", "58")
     assert programs.changed_problems(CASES, numbers, "recursion") == []
+
+
+# --- lisp ---------------------------------------------------------------------------------------------
+
+UNIT_07 = "unit-07-lisp"
+LEXICON_07 = load_lexicon(ROOT / "acsl/variants", [
+    path.name for path in (ROOT / "acsl/units").iterdir()])[0].for_unit(UNIT_07)
+LISP = """\
+(SETQ A '(SUB 20 (MULT -3 4) RED A))
+(DEF F (L N) (CONS 'X (CDR L)))
+(SET 'B (F A 13))
+(- (EVAL A) 5)"""
+
+
+def lisp_problems(text: str) -> list[str]:
+    return programs.grammar_problems(text, "lisp")
+
+
+def literals(text: str) -> list[str]:
+    return [text[start:end] for start, end in sorted(programs.GRAMMARS["lisp"].literals(text))]
+
+
+def test_all_18_programs_of_unit_07_parse():
+    """The three exempt ones too, which declare nothing."""
+    items, _ids = short_answers(ROOT, "acsl", ROOT / "acsl/units" / UNIT_07)
+    assert len(items) == 18
+    for name, item in items.items():
+        fence, = Statement(item.statement_md, "lisp").fences
+        assert lisp_problems(fence.content) == [], name
+
+
+def test_the_programs_of_the_lesson_parse():
+    """All but the one that shows the form of a statement."""
+    from tools.notebooks import read_nb
+
+    lesson = read_nb(ROOT / "acsl/units" / UNIT_07 / "lesson.ipynb")
+    text = "\n".join(cell.source for cell in lesson.cells if cell.cell_type == "markdown")
+    fences = re.findall(r"```lisp\n(.*?)\n```", text, re.DOTALL)
+    assert len(fences) == 9
+    assert [fence for fence in fences if lisp_problems(fence)] == ["(function arg1 arg2 ... argn)"]
+
+
+@pytest.mark.parametrize("text", [
+    LISP, "7", "NIL", "'X", "'-7", "'(A (B 0) NIL ADD)",
+    "(+ 1 2 3 4 5)", "(* -1 2)", "(/ 1 0)", "(CDDAR '((1 2 3)))", "(ATOM NIL)", "(CAR 5)",
+    "(SETQ X 5)\nX", "(SETQ X 5)\n(SETQ Y X)\n(EVAL 'Y)",
+    "(DEF F (A B) (SUB A B))\n(DEFUN G (A B) (F B A))\n(G 1 2)",  # each has its own A and B
+])
+def test_other_programs_of_lisp_parse(text):
+    assert lisp_problems(text) == []
+
+
+NUMBER_OR_NAME = "is not a number of up to 3 digits, NIL or a name with a value here"
+DATA = "is not a number of up to 3 digits or a word of capital letters"
+
+
+@pytest.mark.parametrize(("line", "problem"), [
+    ("", "an item is missing before ''"),
+    ("(ADD  1 2)", "an item is missing before ' 1 2)'"),
+    ("( ADD 1 2)", "an item is missing before ' ADD 1 2)'"),
+    ("(ADD 1 2 )", "an item is missing before ')'"),
+    ("()", "an item is missing before ')'"),
+    ("'()", "an item is missing before ')'"),
+    ("'(1  2)", "an item is missing before ' 2)'"),
+    ("' X", "an item is missing before ' X'"),
+    ("((ADD) 1 2)", "an item is missing before '(ADD) 1 2)'"),
+    ("(ADD 1 2", "')' is missing before ''"),
+    ("(ADD 1(SUB 2 1))", "')' is missing before '(SUB 2 1))'"),
+    ("'(1 2", "')' is missing before ''"),
+    ("(ADD 1 2))", "')' does not belong there"),
+    ("(ADD 1 2) ", "' ' does not belong there"),
+    ("(ADD 1 2) (ADD 1 2)", "' (ADD 1 2)' does not belong there"),
+    (" (ADD 1 2)", "an item is missing before ' (ADD 1 2)'"),
+    ("(ADD 07 1)", f"'07' {NUMBER_OR_NAME}"),
+    ("(ADD -0 1)", f"'-0' {NUMBER_OR_NAME}"),
+    ("(ADD +7 1)", f"'+7' {NUMBER_OR_NAME}"),
+    ("(ADD 1000 1)", f"'1000' {NUMBER_OR_NAME}"),
+    ("(ADD 1.5 1)", f"'1.5' {NUMBER_OR_NAME}"),
+    ("(ADD −7 1)", f"'−7' {NUMBER_OR_NAME}"),
+    ("(ADD ٣ 1)", f"'٣' {NUMBER_OR_NAME}"),
+    ("(ADD X 1)", f"'X' {NUMBER_OR_NAME}"),
+    ("(ADD T 1)", f"'T' {NUMBER_OR_NAME}"),
+    ("(ADD ADD 1)", f"'ADD' {NUMBER_OR_NAME}"),
+    ("'x", f"'x' {DATA}"),
+    ("'(07)", f"'07' {DATA}"),
+    ("'(A1)", f"'A1' {DATA}"),
+    ("'(+ 1 2)", f"'+' {DATA}"),
+    ("''X", "quoted data holds a quote"),
+    ("'(A 'B)", "quoted data holds a quote"),
+    ("(add 1 2)", "'add' is not a function of the lessons or of an earlier line"),
+    ("(1 2)", "'1' is not a function of the lessons or of an earlier line"),
+    ("(LIST 1 2)", "'LIST' is not a function of the lessons or of an earlier line"),
+    ("(ADD 1)", "the number of arguments of ADD is 2 or more, not 1"),
+    ("(* 1)", "the number of arguments of * is 2 or more, not 1"),
+    ("(SUB 1 2 3)", "the number of arguments of SUB is 2, not 3"),
+    ("(- 1)", "the number of arguments of - is 2, not 1"),
+    ("(CAR)", "the number of arguments of CAR is 1, not 0"),
+    ("(CDDR '(1 2) 1)", "the number of arguments of CDDR is 1, not 2"),
+    ("(ADD 1 (SETQ X 2))", "SETQ stands only as a whole line, `(SETQ …)`"),
+    ("(ADD 1 (SET 'X 2))", "SET stands only as a whole line, `(SET …)`"),
+    ("(CAR (DEF F (A) A))", "DEF stands only as a whole line, `(DEF …)`"),
+    ("(DEF F (A) (DEFUN G (B) B))", "DEFUN stands only as a whole line, `(DEFUN …)`"),
+    ("(SETQ X (SETQ Y 2))", "SETQ stands only as a whole line, `(SETQ …)`"),
+    ("(SET X 5)", "\"'\" is missing before 'X 5)'"),
+    ("(SETQ 'X 5)", "an item is missing before \"'X 5)\""),
+    ("(SETQ X)", "' ' is missing before ')'"),
+    ("(SETQ X 5 6)", "')' is missing before ' 6)'"),
+    ("(SETQ X X)", f"'X' {NUMBER_OR_NAME}"),  # it has its value from the next line on
+    ("(SETQ x 5)", "'x' is not a name of a variable or a function"),
+    ("(SETQ NIL 5)", "'NIL' is not a name of a variable or a function"),
+    ("(SETQ T 5)", "'T' is not a name of a variable or a function"),
+    ("(SET 'CAR 5)", "'CAR' is not a name of a variable or a function"),
+    ("(DEF ADD (A) A)", "'ADD' is not a name of a variable or a function"),
+    ("(DEF SETQ (A) A)", "'SETQ' is not a name of a variable or a function"),
+    ("(DEF F (CDR) 1)", "'CDR' is not a name of a variable or a function"),
+    ("(DEF F () 1)", "an item is missing before ') 1)'"),
+    ("(DEF F A 1)", "' (' is missing before ' A 1)'"),
+    ("(DEF F (A))", "') ' is missing before '))'"),
+    ("(DEF F (A) A A)", "')' is missing before ' A)'"),
+    ("(DEF F (A A) A)", "the name 'A' is used twice"),
+    ("(DEF F (F) F)", "the name 'F' is used twice"),
+    ("(DEF F (A) (F A))", "'F' is not a function of the lessons or of an earlier line"),
+    ("(DEF F (A) B)", f"'B' {NUMBER_OR_NAME}"),
+])
+def test_each_fault_of_a_statement_is_named(line, problem):
+    assert lisp_problems(line) == [f"program_fence: {line!r}: {problem}"]
+    after = f"(SETQ OTHER 1)\n{line}\n(ADD 1 2)"
+    assert lisp_problems(after) == [f"program_fence: {line!r}: {problem}"]
+
+
+@pytest.mark.parametrize(("text", "line", "problem"), [
+    ("X\n(SETQ X 5)", "X", f"'X' {NUMBER_OR_NAME}"),  # used before its line
+    ("(F 1)\n(DEF F (A) A)", "(F 1)", "'F' is not a function of the lessons or of an earlier line"),
+    ("(SETQ X 5)\n(SETQ X 6)", "(SETQ X 6)", "the name 'X' is used twice"),
+    ("(SETQ X 5)\n(SET 'X 6)", "(SET 'X 6)", "the name 'X' is used twice"),
+    ("(SETQ F 5)\n(DEF F (A) A)", "(DEF F (A) A)", "the name 'F' is used twice"),
+    ("(DEF F (A) A)\n(DEFUN F (B) B)", "(DEFUN F (B) B)", "the name 'F' is used twice"),
+    ("(SETQ A 5)\n(DEF F (A) A)", "(DEF F (A) A)", "the name 'A' is used twice"),
+    ("(DEF F (A) A)\n(SETQ A 5)", "(SETQ A 5)", "the name 'A' is used twice"),
+    ("(SETQ X 5)\n(DEF F (A) (ADD A X))", "(DEF F (A) (ADD A X))", f"'X' {NUMBER_OR_NAME}"),
+    ("(DEF F (A) A)\nA", "A", f"'A' {NUMBER_OR_NAME}"),  # a parameter outside its body
+    ("(DEF F (A) A)\nF", "F", f"'F' {NUMBER_OR_NAME}"),
+    ("(SETQ X 5)\n(X 1)", "(X 1)", "'X' is not a function of the lessons or of an earlier line"),
+    ("(DEF F (A B) A)\n(F 1)", "(F 1)", "the number of arguments of F is 2, not 1"),
+    ("(ADD 1 2)\n", "", "an item is missing before ''"),
+    ("(ADD 1\n2)", "(ADD 1", "')' is missing before ''"),
+])
+def test_each_fault_of_a_scope_is_named(text, line, problem):
+    assert lisp_problems(text) == [f"program_fence: {line!r}: {problem}"]
+
+
+def test_the_names_and_the_literals_of_a_lisp_program():
+    """`RED` and `X` are data without a meaning; `SUB` is a function, and `A` a variable."""
+    assert programs.assigned_names(LISP, "lisp") == {"A", "B", "F", "L", "N"}
+    assert literals(LISP) == ["20", "-3", "4", "RED", "X", "13", "5"]
+    assert programs.skeleton(LISP, "lisp") == """\
+(SETQ A '(SUB  (MULT  ) RED A))
+(DEF F (L N) (CONS ' (CDR L)))
+(SET 'B (F A ))
+(- (EVAL A) )""".replace("RED", "")
+
+
+@pytest.mark.parametrize(("text", "found"), [
+    ("(SET 'X 5)\n(SETQ Y '(X 7))", ["5", "7"]),  # as in 5e1d6d7b
+    ("(SETQ Y '(X 7))\n(SET 'X 5)", ["7", "5"]),  # a later line gives it a meaning too
+    ("(CONS 'X (CDR (CAR '((LEFT) RIGHT))))", ["X", "LEFT", "RIGHT"]),  # as in 3ae21c2c
+    ("'(NIL CAR SETQ F)\n(DEF F (P) 1)\n'P", ["1"]),
+])
+def test_a_word_is_a_literal_only_without_a_meaning(text, found):
+    assert lisp_problems(text) == [] and literals(text) == found
+
+
+LISP_FENCE = f"```lisp\n{LISP}\n```"
+
+
+def lisp(tmp_path, *bindings: tuple, sample: str, fence: str = LISP_FENCE, **changes):
+    return program(tmp_path, *bindings, sample=sample, fence=fence,
+                   **{"program_fence": "lisp", "lexicon": LEXICON_07, **changes})
+
+
+def test_the_literals_of_a_lisp_program_vary_and_nothing_else(tmp_path):
+    """A value may be longer than the authored one: it moves only the rest of its line."""
+    sample = "{'n': str(-4 - draw.below(200)), 'word': ['GREEN', 'SKY', 'TOP'][draw.below(3)]}"
+    made, problems = lisp(tmp_path, ("-3", "n", "(SETQ A"), ("RED", "word", "(SETQ A"), sample=sample)
+    assert problems == [] and len(made.variants) == 9
+    for variant in made.variants:
+        lines = LISP.replace("-3", variant.values["n"]).replace("RED", variant.values["word"])
+        assert variant.statement_md == statement(f"```lisp\n{lines}\n```")
+        assert f"\n{lines}\n" in variant.text
+
+
+@pytest.mark.parametrize(("binding", "changes", "message"), [
+    (("20", "v", "(SETQ"), {"program_fence": None},
+     "unsupported Markdown in the statement: a fence with the info string 'lisp'"),
+    (("20", "v", "(SETQ"), {"program_fence": "recursion"},
+     "unsupported Markdown in the statement: a fence with the info string 'lisp'"),
+    (("20", "v", "(SETQ"), {"fence": LISP_FENCE.replace("```lisp", "```text")},
+     "unsupported Markdown in the statement: a fence with the info string 'text'"),
+    (("45", "v", "The input"), {"fence": "No fence."},
+     "program_fence: the statement has 0 fences, not one"),
+    (("45", "v", "The input"), {"fence": f"{LISP_FENCE}\n\n{LISP_FENCE}"},
+     "program_fence: the statement has 2 fences, not one"),
+    (("45", "v", "The input"), {"fence": LISP_FENCE.replace("13", "''X")}, "holds a quote"),
+    (("SUB", "v", "(SETQ"), {}, "slot 'v' ('SUB') is not one whole literal"),  # a function
+    (("- ", "v", "(- "), {}, "slot 'v' ('- ') is not one whole literal"),
+    (("F", "v", "(F A"), {}, "slot 'v' ('F') is not one whole literal"),
+    (("A", "v", "(SETQ"), {}, "slot 'v' ('A') is not one whole literal"),  # a variable
+    (("A", "v", "RED"), {}, "slot 'v' ('A') is not one whole literal"),  # and in data
+    (("B", "v", "(SET 'B"), {}, "slot 'v' ('B') is not one whole literal"),
+    (("L", "v", "(L N)"), {}, "slot 'v' ('L') is not one whole literal"),  # a parameter
+    (("'", "v", "'X"), {}, 'slot \'v\' ("\'") is not one whole literal'),
+    (("'X", "v", "'X"), {}, 'slot \'v\' ("\'X") is not one whole literal'),
+    (("(", "v", "(SETQ"), {}, "slot 'v' ('(') is not one whole literal"),
+    (("2", "v", "20"), {}, "slot 'v' ('2') is not one whole literal"),  # half a number
+    (("3", "v", "-3"), {}, "slot 'v' ('3') is not one whole literal"),  # without its sign
+    (("RE", "v", "RED"), {}, "slot 'v' ('RE') is not one whole literal"),
+    (("20 (MULT -3", "v", "(SETQ"), {}, "slot 'v' ('20 (MULT -3') is not one whole literal"),
+    (("N", "v", "`N` is"), {}, "slot 'v' varies a name that the program defines"),  # in the prose
+])
+def test_a_lisp_program_is_checked_before_any_draw(tmp_path, binding, changes, message):
+    made, problems = lisp(tmp_path, binding, sample="{'v': '1'}",
+                          **{"lexicon": NO_LEXICON, **changes})
+    assert made is None and any(message in problem for problem in problems)
+
+
+@pytest.mark.parametrize(("text", "line"), [
+    ("SETQ", "(SETQ"), ("SUB", "(SETQ"), ("DEF", "(DEF"), ("CONS", "(DEF"), ("SET", "(SET 'B"),
+    ("EVAL", "(-"), ("'", "'X"), ("(", "(SETQ"), (")", "(SETQ")])
+def test_the_functions_quotes_and_brackets_are_operators_of_the_unit(tmp_path, text, line):
+    made, problems = lisp(tmp_path, (text, "v", line), sample="{'v': '1'}")
+    assert made is None and f"slot 'v' covers part of the operator {text!r}" in problems
+
+
+@pytest.mark.parametrize(("text", "value", "message"), [
+    ("13", "07", f"'07' {NUMBER_OR_NAME}"),
+    ("13", "-0", f"'-0' {NUMBER_OR_NAME}"),
+    ("13", "1000", f"'1000' {NUMBER_OR_NAME}"),
+    ("13", "X", f"'X' {NUMBER_OR_NAME}"),
+    ("13", "'X", None),
+    ("13", "NIL", None),
+    ("13", "A", None),
+    ("13", "(ADD 1 2)", None),
+    ("13", "1 2", "the number of arguments of F is 2, not 3"),
+    ("13", "1))\n(ADD 1 2", "change more than the slots' text"),
+    ("13", "13\n```", "change more than the slots' text"),
+    ("RED", "Red", f"'Red' {DATA}"),
+    ("RED", "'B", "quoted data holds a quote"),
+    ("RED", "A", None),  # a variable's name
+    ("RED", "F", None),
+    ("RED", "CAR", None),
+    ("RED", "NIL", None),
+    ("RED", "BLUE SKY", None),
+    ("RED", "(SKY)", None),
+])
+def test_a_lisp_program_is_checked_again_with_its_values(tmp_path, text, value, message):
+    made, problems = lisp(tmp_path, (text, "v", text), sample=f"{{'v': {value!r}}}",
+                          lexicon=NO_LEXICON)
+    assert made is None and only(problems).startswith("variant 2, attempt 0: ")
+    assert (message or "change more than the program's literals") in only(problems)

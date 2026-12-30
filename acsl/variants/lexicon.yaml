@@ -10,6 +10,10 @@ units:
   unit-04-prefix-infix-postfix:
     keywords: []
     symbols: ["*", "/", "-", "↑", "^", "(", ")"]
+  unit-07-lisp:
+    keywords: [ADD, SUB, MULT, DIV, SQUARE, EXP, EQ, POS, NEG, ATOM, CAR, CDR, CONS, REVERSE, EVAL,
+               CADR, CDDR, CADDR, CAAR, CDAR, CDDAR, SETQ, SET, DEF, DEFUN, NIL, "true"]
+    symbols: ["'", "(", ")", "*", "/"]
   unit-08-boolean-algebra:
     keywords: []
     symbols: ["*", "⊙", "(", ")"]
