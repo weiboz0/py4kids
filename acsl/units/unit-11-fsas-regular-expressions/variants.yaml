@@ -116,11 +116,12 @@ items:
     generator: automata.matches
     params:
       regex: '[A-C]+[a-z]?[0-9]*'
+      misreading: '[A-C]+[a-z]*[0-9]*'
       verb: 'match'
       characters: 'ABCDEabdgkotxz0123456789'
       lengths: [1, 6]
       options: ['{s1}', '{s2}', '{s3}', '{s4}', '{s5}']
-      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss']
+      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss', 'tells_readings_apart']
     bind:
       - {text: 'AB', as: 's1', at: [1], pattern: '[A-Ea-z0-9]{1,6}'}
       - {text: 'CAt77', as: 's2', at: [1], pattern: '[A-Ea-z0-9]{1,6}'}
@@ -128,17 +129,18 @@ items:
       - {text: 'ABab5', as: 's4', at: [1], pattern: '[A-Ea-z0-9]{1,6}'}
       - {text: 'B9', as: 's5', at: [1], pattern: '[A-Ea-z0-9]{1,6}'}
     example: {s1: 'AB', s2: 'CAt77', s3: 'Dog1', s4: 'ABab5', s5: 'B9'}
-    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss']
+    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss', 'tells_readings_apart']
     answer_pattern: '[A-E](, [A-E]){1,3}'
   5326950e:  # Any Middle Letter
     generator: automata.matches
     params:
       regex: 'h.t[^aeiou]*'
+      misreading: 'h.t.*'
       verb: 'match'
       characters: 'aehiostxz0123456789.'
       lengths: [1, 6]
       options: ['{s1}', '{s2}', '{s3}', '{s4}', '{s5}']
-      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'one_dot', 'no_rude_words', 'near_miss']
+      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'one_dot', 'no_rude_words', 'middle_is_a_letter', 'near_miss', 'tells_readings_apart']
     bind:
       - {text: 'hat', as: 's1', at: [1], pattern: '[a-z0-9.]{1,6}'}
       - {text: 'hoot', as: 's2', at: [1], pattern: '[a-z0-9.]{1,6}'}
@@ -146,7 +148,7 @@ items:
       - {text: 'h.tea', as: 's4', at: [1], pattern: '[a-z0-9.]{1,6}'}
       - {text: 'hxtz9', as: 's5', at: [1], pattern: '[a-z0-9.]{1,6}'}
     example: {s1: 'hat', s2: 'hoot', s3: 'hits', s4: 'h.tea', s5: 'hxtz9'}
-    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'one_dot', 'no_rude_words', 'near_miss']
+    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'one_dot', 'no_rude_words', 'middle_is_a_letter', 'near_miss', 'tells_readings_apart']
     answer_pattern: '[A-E](, [A-E]){1,3}'
   c9c144dc:  # Counting Accepted Strings
     generator: automata.count_accepted
@@ -174,11 +176,12 @@ items:
     generator: automata.matches
     params:
       regex: '(ab)+c?[^abc]*'
+      misreading: ['(ab)+c*[^abc]*', '(ab)+c?.*']
       verb: 'match'
       characters: 'abcdxyz'
       lengths: [1, 6]
       options: ['{s1}', '{s2}', '{s3}', '{s4}', '{s5}', '{s6}']
-      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss']
+      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss', 'tells_readings_apart']
     bind:
       - {text: 'ababx', as: 's1', at: [1], pattern: '[a-dx-z]{1,6}'}
       - {text: 'abc', as: 's2', at: [2], pattern: '[a-dx-z]{1,6}', keep: [1]}
@@ -187,7 +190,7 @@ items:
       - {text: 'c', as: 's5', at: [8], pattern: '[a-dx-z]{1,6}', keep: [1, 2, 3, 4]}
       - {text: 'abcdd', as: 's6', at: [1], pattern: '[a-dx-z]{1,6}'}
     example: {s1: 'ababx', s2: 'abc', s3: 'abcc', s4: 'aba', s5: 'c', s6: 'abcdd'}
-    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss']
+    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss', 'tells_readings_apart']
     answer_pattern: '[A-F](, [A-F]){1,4}'
   4e3d07ae:  # Hidden Pattern
     generator: automata.count_matching

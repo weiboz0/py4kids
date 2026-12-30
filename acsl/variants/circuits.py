@@ -24,6 +24,15 @@ GATES = {
     "NOR": lambda a, b: ("~", ("+", a, b)),
     "XNOR": lambda a, b: ("⊙", a, b),
 }
+VALUES = {
+    "NOT": lambda a: 1 - a,
+    "AND": lambda a, b: a & b,
+    "OR": lambda a, b: a | b,
+    "XOR": lambda a, b: a ^ b,
+    "NAND": lambda a, b: 1 - (a & b),
+    "NOR": lambda a, b: 1 - (a | b),
+    "XNOR": lambda a, b: 1 - (a ^ b),
+}
 ROW_NAMES = {2: "pairs", 3: "triples", 4: "4-tuples"}
 WORDINGS = {
     "write": "Write the expression of this circuit, and simplify it as a sum of products.",
@@ -102,14 +111,26 @@ def given_bits(values, params):
     return all(fill(value, values) in ("0", "1") for _, value in params["given"])
 
 
-def last_gate_open(values, params):
-    """No circuit input that goes straight into the last gate settles its output by its value."""
+def settled_output(gates, known):
+    """The value of `out` when only the wires in `known` have one, or None when that is not enough."""
+    values = dict(known)
+    for name, gate, inputs in gates:
+        found = [values.get(wire) for wire in inputs]
+        stop = {"AND": 0, "NAND": 0, "OR": 1, "NOR": 1}.get(gate)
+        if stop is not None and stop in found:
+            values[name] = stop if gate in ("AND", "OR") else 1 - stop
+        elif None not in found:
+            values[name] = VALUES[gate](*found)
+    return values.get(gates[-1][0])
+
+
+def needs_two_inputs(values, params):
+    """No single circuit input, at its given value, settles the output by itself."""
     gates = gates_of(values, params)
     if None in gates:
         return False
-    settles = {"AND": "0", "NAND": "0", "OR": "1", "NOR": "1"}.get(gates[-1][1])
-    given = {name: fill(value, values) for name, value in params["given"]}
-    return all(given.get(wire) != settles for wire in gates[-1][2] if wire in given)
+    return all(settled_output(gates, {name: int(fill(value, values))}) is None
+               for name, value in params["given"])
 
 
 TREE_RULES = tree_rules(circuit_tree)
@@ -214,7 +235,7 @@ def check_circuit(family, example, params, statement_md, extra, sentence, option
 class evaluate:
     """The output of a circuit for given input values."""
 
-    INVARIANTS = {**RULES, "last_gate_open": last_gate_open}
+    INVARIANTS = {**RULES, "needs_two_inputs": needs_two_inputs}
 
     def sample(draw, params):
         """Wires and input values that pass the item's rules."""

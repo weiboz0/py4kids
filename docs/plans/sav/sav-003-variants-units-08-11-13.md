@@ -29,7 +29,7 @@ It is practice only, as in Units 01, 04, 05, 09 and 12.
 | Unit 13 e-012 | The circuit is a text drawing, and the options are whole netlists. |
 | Unit 13 e-016 | The options are the gates themselves, and very few result columns leave a choice between gates. |
 | Unit 13 e-018 | `C` stays unused (the title), so only two circuits remain, and both have the authored count. |
-| Unit 08 e-002 | Its comparisons sit in a fence with a `<`, which the source scan refuses. It would need a grammar of its own, for one item with two possible answers. |
+| Unit 08 e-002 | Its comparisons sit in a fence with a `<`, which the source scan refuses. It would need a grammar of its own, for one item. |
 | Unit 08 e-020, e-034 | The expression is typeset mathematics, and any `$` in a statement is refused (design D3.1). For e-034 the expression is all there is to vary; e-020 would have only eight settings of one fixed expression. |
 
 An item that cannot meet a build rule in Phase C comes back to this plan as a recorded deviation. It is not quietly exempted.
@@ -66,12 +66,13 @@ An item that cannot meet a build rule in Phase C comes back to this plan as a re
    | all | the value is not constant; every letter of the authored statement appears; **`letters_that_matter`** (in `params`) is a minimum: 1 for u08t01, e-004, e-006, e-008, e-014 and e-018; 2 for e-012 and e-030; 4 for e-042 and e-052; 3 elsewhere. The authored question may have more than its minimum (e-004 and e-014) |
    | all | **no repeats:** in a run of `*`, or a run of `+`, no operand appears twice; no `⊕` or `⊙` joins two equal operands. Operands are equal when their keys are |
    | all but e-004 and e-014 | **no opposites:** the same, for an operand and its `~` form (double `~` cancelled) |
+   | e-006 | draws its target answer first |
    | simplify: e-006, e-012, e-024, e-026, e-030, e-040, e-044, e-048, e-052 | one minimal form, with at most one product more than the authored one |
    | counts: e-008, e-032, e-042 | target answer first |
    | tuples: e-014, e-018, e-028, e-046 | one to eight tuples; for e-014 and e-018 one to three |
    | e-030, e-044, e-048 | the `⊕` stays; e-046 keeps its `⊙`; e-048 keeps its two `A`s (its title holds that token) |
 
-   **Operators offered:** `*` and `+` only for the Elementary items (u08t01, e-004 to e-018), which use Lesson 1. `*`, `+`, `⊕` and `⊙` from e-022 on, which come after Lesson 2.
+   **Operators offered:** `*` and `+` only for the Elementary items (u08t01, e-004 to e-018), which use Lesson 1. `*`, `+`, `⊕` and `⊙` from e-022 on, which come after Lesson 2, but `*` and `+` only for e-024, e-026, e-040 and e-052 (content gate: their skill is De Morgan and absorption, and Lesson 2 never simplifies an XOR between longer pieces).
 4. **Unit 11 (11 registered).** Tables stay fixed, and so do regular expressions but for one literal pattern; the strings vary.
 
    | Items | Rules |
@@ -79,14 +80,17 @@ An item that cannot meet a build rule in Phase C comes back to this plan as a re
    | e2372bb7, 41d2c433, u11t01 (accepted strings) | two or more correct labels and at least one wrong; strings distinct, 2 to 5 symbols, over the FSA's alphabet; the option `λ` is fixed text and outside the length rule; in 41d2c433 "Missing Moves", at least one wrong string fails on a missing move |
    | f86170b6 (state after reading) | 4 to 7 symbols; every state occurs among the versions |
    | f9dc79c0, 3d25e5ee, e886b066, 5326950e, 6663196e (matching strings) | two or more correct labels and at least one wrong; strings distinct; **at least one** wrong string is one edit (a symbol added, removed or changed) from a string that matches |
+   | f9dc79c0, 5326950e, e886b066, 6663196e | at least one option separates the expression from each usual misreading: `(a\|b)c*`; `h.t.*`; `[A-C]+[a-z]*[0-9]*`; `(ab)+c*[^abc]*` and `(ab)+c?.*` |
+   | 5326950e "Any Middle Letter" | an option that matches has a letter in second place |
    | c9c144dc (count by length) | the length varies, 2 to 6, so `count` is 5 |
    | 4e3d07ae (count containing a pattern) | the length varies, 4 to 6, and the literal `aba` between the two `(a|b)*` becomes one slot of three letters `a` or `b` (24 combinations, `count` 10). No operator of the expression moves |
 5. **Unit 13 (12 registered).** Gate inputs vary; gate names stay.
 
    | Items | Rules |
    |---|---|
-   | all | the output is not constant; at least as many inputs matter as in the authored circuit (2 for e-002, all of them elsewhere), and in e-030 "Four Inputs, Fewer Letters" **exactly three**; no gate has two equal inputs, but for e-032; the expanded expression has no repeats and no opposites, as in Unit 08 |
+   | all | the output is not constant; at least as many inputs matter as in the authored circuit (2 for e-002, all of them elsewhere), and in e-030 "Four Inputs, Fewer Letters" **exactly three**; no gate has two equal inputs, and the expanded expression has no repeats and no opposites, as in Unit 08; e-032, whose `NOR(x, x)` is itself a repeat, is exempt from both |
    | e-002, u13t01 (one output) | the input values and the wiring vary; target answer first, and both occur |
+   | e-002 "Follow the Signal" | no single input value settles the output by itself |
    | e-004 (column); e-008, e-026 (counts, target first); e-006, e-028, e-034 (tuples, one to eight) | |
    | e-028 "The XNOR Chain" | each gate takes the signal before it, so the chain stays; the other input of each gate moves. The second input of `out` may be a circuit input, `p` or `q` |
    | simplify: e-014, e-030, e-032, e-042 | as in Unit 08 |
@@ -103,16 +107,17 @@ An item that cannot meet a build rule in Phase C comes back to this plan as a re
 | Unit 13 e-004 | 8 | 8 | 7 |
 | Unit 13 e-032 | 9 | 9 | 8 |
 | Unit 08 e-008, e-012, u08t01, e-048 | 12, 22, 16, 18 | 12, 16, 16, 18 | 10 |
-| Unit 13 e-006, e-014, e-028 | 12, 12, 13 | the same | 10 |
+| Unit 13 e-006, e-014, e-028 | 12, 12, 14 | the same | 10 |
 | the other Boolean and circuit items | 24 or more | 22 or more | 10 |
 
 - A `count` below ten is one less than what exists, so that the last draw never has to hit a single remaining version (design D1 allows fewer than ten where the space is small).
-- In every item at least half the list can differ from the authored answer. e-006 draws its target answer first, because four of its seven versions share one answer.
+- In every item at least half the list can differ from the authored answer. e-006 draws its target answer first, because four of its seven versions share one answer. `A * B` cannot be a target: the hint shows it.
 - A `count` that Phase C cannot reach goes down, to 4 at the lowest, as a recorded deviation.
 
 **`answer_in_prompt`:** `slots` for Unit 13 e-002 and u13t01 (a digit of the answer is always an input value), and for Unit 11 c9c144dc and 4e3d07ae (a count can equal the length); `choices` for f86170b6, whose spans cover the state names in the table and the hint's `q0`.
 
-**Two possible answers:** Unit 13 e-002, e-008 and u13t01. Three wirings in four of e-008 share one count, so its weights are even. They join the tests' `TWO_ANSWERS` list with that reason. Unit 08 e-008 has three.
+**Two possible answers:** Unit 13 e-002, e-008 and u13t01. Three wirings in four of e-008 share one count, so 6 is drawn first twice as often as 5: with even weights fewer than half the versions differed from the authored answer. They join the tests' `TWO_ANSWERS` list with that reason. Unit 08 e-008 has three.
+   **Rules the generators' author added,** accepted: `leaves_start` (f86170b6: the machine leaves q0), `one_dot` and `no_rude_words` (option strings), `given_bits`. The key of a Unit 11 option item is its set of strings, so the same strings under other labels count as the same question.
 6. **No statement, title, hint or answer is changed.**
 7. Every rule about one draw is a named invariant, so it holds for the authored question too. All of them were run against the authored questions while v2 was written; the build checks it again.
 
@@ -196,5 +201,23 @@ Folded, by subject:
 - [opus] Opus 5.6: its round-2 **APPROVE WITH NITS** stands; its findings were folded in v3.
 
 ## Content Review
+
+### Round 1 (342755e7..f8653a5d)
+
+- **Blind solve 1:** 167 rows for each reviewer, two versions of each item and every boundary fixture. [opus] 167 of 167. [codex] 164 of 167; the three differences (rows 1186, 1566, 1573) were worked by hand, and the generated answer is right each time.
+- **Blind solve 2,** of the two items its notes changed (22 rows): 22 of 22 for each.
+- [codex] gpt-6.1-terra: tooling **APPROVE**, Unit 11 **APPROVE WITH NITS**, Units 08 and 13 **REJECT**.
+  1. `[FIXED]` Must: Unit 08 e-006 and e-042 and Unit 13 e-026 had no weights → added.
+  2. `[FIXED]` Must: Unit 13 e-008's weights are not even, as the plan says → the plan states the weights and why.
+  3. `[WONTFIX]` Must: rows 751/754 and 752/753 are duplicates → they are not: `~(A * ~B) * (B * A)` and `~(B * ~A) * (B * A)` are different expressions.
+  4. `[FIXED]` Should: digits in the middle of "Any Middle Letter" → a rule.
+  5. `[WONTFIX]` Should: the option key ignores the labels → intended, and stated in Part 2.
+  6. `[WONTFIX]` Should: boundary row 746 is easy → boundary fixtures do not ship.
+- [opus] Opus 5.6: **APPROVE WITH NITS**, on condition that its four Should Fix items are resolved. Its own solver agrees with all 437 rows and with thousands of further draws.
+  1. `[FIXED]` `⊕` and `⊙` displace the skill of Unit 08 e-024, e-026, e-040 and e-052 → `*` and `+` only.
+  2. `[FIXED]` Three Unit 11 items do not catch the usual misreading → a rule for each.
+  3. `[FIXED]` e-006 has no target answer → weights.
+  4. `[FIXED]` Differences from the plan not recorded → recorded in Part 2.
+  5. Nits: `[FIXED]` the reason of e-002's exemption, the word list, the count of e-028; `[WONTFIX]` a limit on the XORs of e-044, which stays within its title.
 
 ## Post-Execution Report

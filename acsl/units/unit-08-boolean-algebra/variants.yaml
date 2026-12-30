@@ -48,6 +48,7 @@ items:
       operators: ['*', '+']
       letters_that_matter: 1
       max_products: 2
+      weights: {"A + ~B": 1, "~A + B": 1, "A + B": 1}
       rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
     bind:
       - {text: 'A', as: 'x1', at: [1], pattern: '[AB]'}
@@ -172,23 +173,23 @@ items:
     params:
       expression: '{x1} {o1} {x2} {o2} {x3} {o3} ~{x4} {o4} {x5} {o5} ~{x6} {o6} {x7}'
       letters: ['A', 'B', 'C']
-      operators: ['*', '+', '⊕', '⊙']
+      operators: ['*', '+']
       letters_that_matter: 3
       max_products: 3
       rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
     bind:
       - {text: 'A', as: 'x1', at: [1], pattern: '[ABC]'}
-      - {text: '*', as: 'o1', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '*', as: 'o1', at: [1], operators: ['*', '+']}
       - {text: 'B', as: 'x2', at: [1], pattern: '[ABC]'}
-      - {text: '+', as: 'o2', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '+', as: 'o2', at: [1], operators: ['*', '+']}
       - {text: 'A', as: 'x3', at: [2], pattern: '[ABC]'}
-      - {text: '*', as: 'o3', at: [2], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '*', as: 'o3', at: [2], operators: ['*', '+']}
       - {text: 'B', as: 'x4', at: [2], pattern: '[ABC]'}
-      - {text: '*', as: 'o4', at: [3], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '*', as: 'o4', at: [3], operators: ['*', '+']}
       - {text: 'C', as: 'x5', at: [1], pattern: '[ABC]'}
-      - {text: '+', as: 'o5', at: [2], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '+', as: 'o5', at: [2], operators: ['*', '+']}
       - {text: 'A', as: 'x6', at: [3], pattern: '[ABC]'}
-      - {text: '*', as: 'o6', at: [4], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '*', as: 'o6', at: [4], operators: ['*', '+']}
       - {text: 'C', as: 'x7', at: [2], pattern: '[ABC]'}
     example: {x1: 'A', o1: '*', x2: 'B', o2: '+', x3: 'A', o3: '*', x4: 'B', o4: '*', x5: 'C', o5: '+', x6: 'A', o6: '*', x7: 'C'}
     invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
@@ -198,17 +199,17 @@ items:
     params:
       expression: '~(~{x1} {o1} {x2}) {o2} ~({x3} {o3} ~{x4})'
       letters: ['A', 'B', 'C']
-      operators: ['*', '+', '⊕', '⊙']
+      operators: ['*', '+']
       letters_that_matter: 3
       max_products: 3
       rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
     bind:
       - {text: 'A', as: 'x1', at: [1], pattern: '[ABC]'}
-      - {text: '+', as: 'o1', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '+', as: 'o1', at: [1], operators: ['*', '+']}
       - {text: 'B', as: 'x2', at: [1], pattern: '[ABC]'}
-      - {text: '+', as: 'o2', at: [2], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '+', as: 'o2', at: [2], operators: ['*', '+']}
       - {text: 'A', as: 'x3', at: [2], pattern: '[ABC]'}
-      - {text: '+', as: 'o3', at: [3], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '+', as: 'o3', at: [3], operators: ['*', '+']}
       - {text: 'C', as: 'x4', at: [1], pattern: '[ABC]'}
     example: {x1: 'A', o1: '+', x2: 'B', o2: '+', x3: 'A', o3: '+', x4: 'C'}
     invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
@@ -281,21 +282,21 @@ items:
     params:
       expression: '~(~({x1} {o1} ~{x2}) {o2} ~({x3} {o3} {x4})) {o4} ~{x5} {o5} ~~{x6}'
       letters: ['A', 'B', 'C']
-      operators: ['*', '+', '⊕', '⊙']
+      operators: ['*', '+']
       letters_that_matter: 3
       max_products: 3
       rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
     bind:
       - {text: 'A', as: 'x1', at: [1], pattern: '[ABC]'}
-      - {text: '*', as: 'o1', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '*', as: 'o1', at: [1], operators: ['*', '+']}
       - {text: 'B', as: 'x2', at: [1], pattern: '[ABC]'}
-      - {text: '+', as: 'o2', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '+', as: 'o2', at: [1], operators: ['*', '+']}
       - {text: 'B', as: 'x3', at: [2], pattern: '[ABC]'}
-      - {text: '+', as: 'o3', at: [2], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '+', as: 'o3', at: [2], operators: ['*', '+']}
       - {text: 'C', as: 'x4', at: [1], pattern: '[ABC]'}
-      - {text: '+', as: 'o4', at: [3], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '+', as: 'o4', at: [3], operators: ['*', '+']}
       - {text: 'A', as: 'x5', at: [2], pattern: '[ABC]'}
-      - {text: '*', as: 'o5', at: [2], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '*', as: 'o5', at: [2], operators: ['*', '+']}
       - {text: 'C', as: 'x6', at: [2], pattern: '[ABC]'}
     example: {x1: 'A', o1: '*', x2: 'B', o2: '+', x3: 'B', o3: '+', x4: 'C', o4: '+', x5: 'A', o5: '*', x6: 'C'}
     invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
@@ -308,6 +309,7 @@ items:
       operators: ['*', '+', '⊕', '⊙']
       letters_that_matter: 4
       wanted: 'TRUE'
+      weights: {"8": 1, "10": 2, "11": 2, "13": 2}
       rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites']
     bind:
       - {text: 'A', as: 'x1', at: [2], pattern: '[ABCD]', keep: [1]}
@@ -393,35 +395,35 @@ items:
     params:
       expression: '~({x1} {o1} ~({x2} {o2} ~{x3})) {o3} ~(~{x4} {o4} {x5} {o5} ~{x6}) {o6} ({x7} {o7} {x8} {o8} {x9} {o9} {x10})'
       letters: ['A', 'B', 'C', 'D']
-      operators: ['*', '+', '⊕', '⊙']
+      operators: ['*', '+']
       letters_that_matter: 4
       max_products: 5
       rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
     bind:
       - {text: 'A', as: 'x1', at: [1], pattern: '[ABCD]'}
-      - {text: '*', as: 'o1', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '*', as: 'o1', at: [1], operators: ['*', '+']}
       - {text: 'B', as: 'x2', at: [1], pattern: '[ABCD]'}
-      - {text: '+', as: 'o2', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '+', as: 'o2', at: [1], operators: ['*', '+']}
       - {text: 'C', as: 'x3', at: [1], pattern: '[ABCD]'}
-      - {text: '*', as: 'o3', at: [2], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '*', as: 'o3', at: [2], operators: ['*', '+']}
       - {text: 'A', as: 'x4', at: [2], pattern: '[ABCD]'}
-      - {text: '*', as: 'o4', at: [3], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '*', as: 'o4', at: [3], operators: ['*', '+']}
       - {text: 'B', as: 'x5', at: [2], pattern: '[ABCD]'}
-      - {text: '*', as: 'o5', at: [4], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '*', as: 'o5', at: [4], operators: ['*', '+']}
       - {text: 'D', as: 'x6', at: [1], pattern: '[ABCD]'}
-      - {text: '*', as: 'o6', at: [5], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '*', as: 'o6', at: [5], operators: ['*', '+']}
       - {text: 'A', as: 'x7', at: [3], pattern: '[ABCD]'}
-      - {text: '+', as: 'o7', at: [2], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '+', as: 'o7', at: [2], operators: ['*', '+']}
       - {text: 'B', as: 'x8', at: [3], pattern: '[ABCD]'}
-      - {text: '+', as: 'o8', at: [3], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '+', as: 'o8', at: [3], operators: ['*', '+']}
       - {text: 'C', as: 'x9', at: [2], pattern: '[ABCD]'}
-      - {text: '+', as: 'o9', at: [4], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '+', as: 'o9', at: [4], operators: ['*', '+']}
       - {text: 'D', as: 'x10', at: [2], pattern: '[ABCD]'}
     example: {x1: 'A', o1: '*', x2: 'B', o2: '+', x3: 'C', o3: '*', x4: 'A', o4: '*', x5: 'B', o5: '*', x6: 'D', o6: '*', x7: 'A', o7: '+', x8: 'B', o8: '+', x9: 'C', o9: '+', x10: 'D'}
     invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
     answer_pattern: '~?[A-D]( \* ~?[A-D]){0,3}( \+ ~?[A-D]( \* ~?[A-D]){0,3}){0,4}'
   "e-002":
-    exempt: "Its comparisons hold a `<`, which the source scan refuses, and it has two possible answers."
+    exempt: "Its comparisons hold a `<`, which the source scan refuses."
   "e-010":
     exempt: "The options are expressions, each written to show one mistake; generated ones would lose that."
   "e-016":

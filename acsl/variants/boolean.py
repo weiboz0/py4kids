@@ -323,6 +323,14 @@ class Walk:
         return sequence[self.below(len(sequence))]
 
 
+class LongWalk(Walk):
+    """A walk that uses the high part of its state, so that it does not come round again early."""
+
+    def below(self, n):
+        self.state = (self.state * 1103515245 + 12345) % 2 ** 31
+        return self.state * n >> 31
+
+
 def target_of(draw, params):
     """An answer picked by weight, or None when the item has no weights."""
     weights = {str(name): weight for name, weight in params.get("weights", {}).items()}
@@ -389,7 +397,7 @@ def check_weights(family, params):
         if type(weight) is not int or weight < 1:
             problems.append(f"the weight of {name} is not a positive whole number")
             continue
-        one, walk = {**params, "weights": {name: 1}}, Walk(1)
+        one, walk = {**params, "weights": {name: 1}}, LongWalk(1)
         tries = [family.sample(walk, one) for _ in range(3)]
         if not any(holds(family, values, one) and family.answer(values, one) == str(name)
                    for values in tries):
