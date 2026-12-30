@@ -1,6 +1,6 @@
 # Design 019 — Feature parity for the AI Olympiad books
 
-**Status:** draft v2 (2026-12-30), for the 2-way design gate. v2 folds round 1 (both REJECT).
+**Status:** draft v3 (2026-12-30), for the 2-way design gate. v2 folded round 1 (both REJECT); v3 folds round 2 (both REJECT).
 **Author direction (2026-12-30):** "auto pilot all parity features update for this book against the sister books from ../py4kids (acsl & python learning books)".
 **Builds on:** design 014 D7 (the aio site contract), 015 (cases, Try-its, mastery), 017 (question variants), 018 (short-answer variants), and the author's aio-003b decisions of 2026-12-06.
 **Repositories:** the site, runner, exporter and case tools exist only here (py4kids). The books and `tools/aio/` are shared with `weiboz0/py4aio` and are mirrored there (py4aio D-007). This design is kept in both.
@@ -42,6 +42,8 @@ run code on the page, have work checked and scored, practise each concept where 
   - **Workers are chosen by package set.** The page asks for its set with its first `ping`; the spare is booted for the last set asked for, and a spare of another set is retired, still within three workers.
     Packages load, and their modules are imported, before `seal()` and before any budget starts, so a student's `import` costs nothing.
     Packages are declared per item (computed from its imports), so a numpy-only item never waits for scikit-learn.
+    A worker holding a superset serves a request, and the spare is booted for the union of the sets the page has used, so mixed pages do not reboot repeatedly.
+    A lesson session boots with the whole lesson's set. Importing a supported package the item did not declare says so by name, instead of a bare `ModuleNotFoundError`.
   - matplotlib uses the Agg backend. Figures open at the end of a run return as PNG images, capped in count and size, and are shown under the output.
 - **D2 — What is runnable.**
   - A block or item is runnable when no code up to it, **and for an item its reference solution too**, imports a package outside D1's set or launches a process, and every file it reads is a tracked, shipped file.
@@ -50,22 +52,41 @@ run code on the page, have work checked and scored, practise each concept where 
   - **Honesty about aio-dl.** Its subject is PyTorch, which no browser Python provides, so most of its code stays read-only. Parity there means checked concepts, Try-its and variants through numpy and short answers.
   - **Files.** A session mounts the unit's layout (`data/` beside `practice/`) and runs in `practice/`, so `../data/train.csv` works. Mounted paths keep the envelope's no-dot-segment rule; only the working directory changes. Hidden and local-only files are refused by name and by the leak guard.
 - **D3 — The `program` case form.** Design 015's expression form stays for items whose slot defines functions. The new form covers the rest, and multi-slot items.
-  - **The program** is the statement's code cells in order. Given cells before the first slot are the locked **Given** panel; everything from the first slot on is the editor, with later given cells kept as authored code. The student sees one editor, as today.
-  - **Inputs.** The entry names `inputs:`, top-level names assigned once in the Given panel. Each case maps them to replacement **source expressions** (`"rng.normal(size=(5, 3))"` is allowed). The replaced assignment may be anywhere in the panel and need not be a literal.
-    The same replacement is applied to the reference program: the solution notebook's code cells, less top-level asserts.
-  - **Observation.** Each case has an `observe:` expression, evaluated after the program. A case is (inputs set k, named part p).
-    So an item with five answers and two data sets has ten cases, and its percentage says which parts pass. Parts × sets is at least ten and every (set, part) pair is distinct; a set repeated across parts is run once.
-  - An item that reads only fixed file data, or whose task fixes its data, may have one set and fewer than ten parts. It then declares `single_set: <reason>`, which the content gate accepts or refuses.
-  - Design 015's other rules apply. Its rule that `setup` rebinds what `expr` reads applies to the expression form only.
+  - **The program** is the statement's code cells in order, split **by statement**, not by cell.
+    The **Given** region is every top-level statement before the first slot (a `YOUR CODE HERE` marker or an `...` assignment), including those inside the slot's own cell; it is the locked panel. Everything from the first slot on is the editor. The student sees one editor, as today.
+  - **Inputs.** The entry names `inputs:`. Each is one top-level assignment (a tuple target such as `X, y = make_classification(...)` counts as one), in the Given region or in later authored code.
+    Each case maps inputs to replacement **source expressions**. The right-hand side need not be a literal.
+    An input in later authored code is replaced in the submission by syntax tree; if the student changed that line, Check says so and does not score.
+    CI requires each input to be assigned exactly once, with an equal syntax tree, in both the statement and the solution. The reference program is the solution's code cells, less top-level asserts, with the same replacement.
+  - **Observation.** Each case is (input set, named part), and a part has an `observe:` expression. An item with five parts and two sets has ten cases. A set is run once for all its parts.
+    **If the program raises, the parts already computed are still graded**; the rest say "not reached" with the error. A part still equal to `...` says "not set yet". So partial work earns partial credit.
+    A part may declare `raises: ValueError`, observed as the exception's class name.
+  - **Fixed-data items** compute named answers from data the statement fixes in prose or in values that cannot change without contradicting it. They have one input set and declare `single_set: <reason>`; their cases are their parts, however many.
+    Wherever the data can vary, the author adds sets to reach ten. The audit counts them (a first pass finds inputs before the first slot's cell in only 18 of 95; the statement split raises that), and the content gate decides each.
   - **Only the observed value is hashed.** Printed output is shown and never hashed, unless the entry declares `stdout: true` because the statement fixes the text.
+  - **Design 015's eight rules, for `program` entries:**
+
+    | Rule | Here |
+    |---|---|
+    | 1 ten distinct cases | changed: parts × sets at least ten, or `single_set`; the exact-ten wording was already superseded (acsl-cases-002) |
+    | 2 clean and stable on two runs | kept |
+    | 3 every given is read | kept, for `inputs` |
+    | 4 observations not all identical | kept, per part across sets; a constant-`True` predicate is exempt |
+    | 5 line coverage | changed: plotting statements and validation branches the statement does not demand are exempt, with a reason; demanded ones take a `raises` case |
+    | 6 givens lead the solution | dropped: inputs are found by name |
+    | 7 redefinition detector | kept, for `inputs` in the Given region |
+    | 8 `setup` rebinds what `expr` reads | expression form only |
   - **`forbid:`** lists banned constructs (`for`, `while`, `comprehension`, calls by dotted name such as `np.histogram`), and its scope: `editor`, or `functions: [names]`. It never scans the Given panel. A violation is reported in words and scores zero, as the statement says.
 - **D4 — Values and tolerance.** aio entries use a new canonical form, `n1`. The Python books keep today's `canonical` text byte for byte, pinned by a golden vector file.
-  - **Scalars.** A numpy scalar equals the Python scalar of the same value (`np.int64(3)`, `np.int32(3)` and `3` are one value), unless the entry says `strict_type: true`. A bool is never a number.
-  - **Arrays** are (shape, class, values). The class is `bool`, `int`, `float`, `complex` or `text`, decided by content for object and string arrays, never a bit width. A 0-d array is its scalar.
+  - **Scalars.** A numpy scalar equals the Python scalar of the same value (`np.int64(3)`, `np.int32(3)` and `3` are one value), unless the entry says `strict_type: true`. A bool is never a number, and otherwise numbers compare by value: `3` equals `3.0`, and an integer array equals the same float array. Infinities are the texts `inf` and `-inf`.
+  - **Arrays** are (shape, class, values). The class is `bool`, `number`, `complex` or `text`, decided by content for object and string arrays, never a bit width. A 0-d array is its scalar.
+    `strict_type: true` adds the container kind, the dtype with its bit width, and the number of dimensions. **It is required wherever the statement asks for a type** (C12 p06 demands `float64` arrays, 0-d included); the audit records that.
   - **pandas.** A Series is (index labels, name, values); a DataFrame is (index labels, ordered columns, each column's class and values). NaN, None, NaT and NA are one missing value. A categorical is its values; a datetime is its ISO text.
-  - **Refused:** sparse matrices, estimators, and anything over 200 numbers. Observe an attribute, a predicate or a summary.
+  - **Refused:** sparse matrices, estimators, and anything over 200 numbers or 50 non-integer ones. Observe an attribute, a predicate or a summary.
   - **Rounding.** `decimals: n` (absolute; default 6) or `digits: n` (significant). `-0.0` becomes `0.0`.
-    CI fails a case when a reference value is within 0.1% of a unit from a rounding boundary, or is nonzero and smaller than half a unit in the last place; a residual is observed through a predicate (`abs(r) < 1e-9`).
+    In both modes and both runtimes, `|x| < 1e-9` is first taken as zero, so roundoff zeros in centred data or `Q.T @ Q` agree.
+    CI fails a case when a reference value is within 0.1% of a unit from a rounding boundary, or lies between that floor and half a unit. About one number in 500 lands there by chance (one 50-number array in ten), and the author then picks another input.
+    A residual is observed through a predicate (`abs(r) < 1e-9`).
   - **Non-unique answers** (eigenvector and SVD signs, cluster labels, tie order) are observed through an invariant; a reviewer duty.
   - **Two runtimes must agree.** A CI step runs every reference program through every case under the same Pyodide and wheels and requires the same hash. Inputs keep integers inside 32 bits.
     The gate also runs an independently written solution, and at least one wrong one, through every case.
@@ -74,9 +95,16 @@ run code on the page, have work checked and scored, practise each concept where 
   - Runnable code items in every set: cases (D3), scored.
   - **Multiple choice: `check-answer` in Set A only, as today.** Sets B and C stay `check-self`. Their letter could be recovered from a published hash in five tries, which would break design 014 D7. (v1 proposed hashing them.)
   - Proofs, and code bound to torch, gensim or seaborn: `check-self`, as today.
-  - **Mixed items** (prose and code) carry both: the cases score the code, and `also_check` lists the written parts. Both are needed for "done".
-  - **Set B and C cases must not reveal an answer.** For these sets a case may not observe a boolean, a letter, or an integer the statement asks for as a final value; it observes an array, a float, or a value under at least two input sets.
-    Case fields may not contain a line of the reference solution.
+  - **Mixed items** (prose and code) carry both: the cases score the code, and `also_check` lists the written parts.
+    The score stays the cases' percentage. **Done** needs 100% of the cases, or the unit rule's 80%, *and* every `also_check` line ticked on the current revision; unticking one undoes it.
+    The checklist text is part of the revision. The pager, concept strip, map, unit status and progress export all read this one rule.
+  - **Set B and C cases must not reveal an answer to the printed problem.** The hashes are public and each can be guessed on its own, so the rule is about what is hashed, not how it is encoded:
+    - **Never observed, in any form:** a part with few plausible values, such as a choice, label, verdict, line number, name or count, alone or in an array. The audit marks these `enumerable`.
+    - **A scalar final answer is hashed only under substituted inputs**, never under the printed ones. Recovering it then says nothing about the printed problem.
+    - **Under the printed inputs** (so in every `single_set` item) only two things are hashed: an array with at least eight non-integer numbers, or a predicate whose reference value is `True`, such as an invariant or a residual bound. A constant `True` reveals nothing.
+    - An item left with no part is `check-self` (C4 p23, which asks for line numbers and names).
+    - Case fields may not contain an expected value, or a statement of the reference solution that the shipped statement does not already contain, or an equivalent expression. CI compares normalised syntax trees and literals; reviewers check equivalence. Each rule has a failing fixture.
+    - As in design 015 D3, a hash deters casual reading; it is not secrecy. These rules keep what it could reveal harmless.
   - Written solutions: unchanged, Set A only, after an attempt.
   - **The leak boundary is amended, not dropped.** One hash-only opener reads an unselected solution and returns only digests, the runnable boolean and the package list. `LeakGuard` scans the new fields with statement-level signatures, and the bundle ships an allow-listed case projection.
     A planted sentinel in a Set B and a Set C solution must appear in no bundle, page, projection or error message.
@@ -90,16 +118,17 @@ run code on the page, have work checked and scored, practise each concept where 
     Expected split, confirmed per unit: about 100 program and 85 short answer, with nearly all of `aio-dl`'s 37 short answer.
   - **A short-answer Try-it must test the concept.** The content gate rejects one that a student could answer by arithmetic without knowing the concept.
   - Solutions go in `lesson-solutions.ipynb`, one per unit, which joins solution execution, hygiene, prereq, overlap and the editions. The Student Edition prints the Try-it boxed; the Teacher's Edition adds the solution.
-- **D9 — Try other values.** Design 017's control appears on every item whose cases have at least two input sets, stepping over sets.
+- **D9 — Try other values.** Design 017's control appears on every item whose cases have at least two input sets, stepping over sets. "Check these values" grades every part of the selected set.
 - **D10 — Short-answer variants.** Design 018's `variants.yaml` and generators, for D8's numeric short-answer Try-its. Multiple choice is excluded.
 - **D11 — One worker per Check, for package items.**
   - Ten fresh workers would take about two minutes with all packages. A package item's cases run in one worker instead: a fresh namespace and directory per case, reseeded `random` and `numpy.random`, `plt.close('all')`, and restored numpy error state, print options and pandas options.
-    After a timeout or an interrupt the worker is replaced and the next case continues.
-  - What is given up: a submission that patches a library sees its own patch in later cases. Every case runs the same submission, so this cannot help or hurt a correct one.
+    The first timeout ends the Check: the remaining cases are marked "not run: time limit", so a looping program costs one budget, not ten. **Stop also ends it:** the worker is replaced and the attempt is recorded as stopped and never scored, as today.
+    Between cases the runner also drops modules loaded from the case directory and restores `os.environ`, `matplotlib.rcParams`, warning filters, and the top-level attributes of the loaded packages.
+  - What is given up: a patch deep inside a library persists into later cases of the same Check. A statement that asks for patching uses one worker per case (`isolate: true`).
   - A contamination test runs each reference program's cases in order, in reverse, and alone; all must agree.
   - The Python books keep one worker per case.
   - **Target:** on the reference machine, a ten-case Check on a warm page takes under 5 s for numpy items and under 10 s for the full set.
-- **D12 — Revisions.** An item's revision covers every grading field it uses: inputs, parts, `observe`, rounding, `forbid`, `strict_type`, `stdout`. Absent fields are omitted, so no existing item's revision changes.
+- **D12 — Revisions.** An item's revision covers every grading field it uses: inputs, parts, `observe`, rounding, `forbid`, `strict_type`, `stdout`, and a mixed item's checklist. Absent fields are omitted, so no existing item's revision changes.
 - **D13 — Content rules.** Every new statement and solution follows the aio laws. Separate fresh Opus sessions write statements and solutions, and the gate solves blind. No existing statement is rewritten; markers and Try-its are the only lesson edits.
 
 ### Amendments to earlier decisions
@@ -107,7 +136,7 @@ run code on the page, have work checked and scored, practise each concept where 
 | Decision | Change |
 |---|---|
 | 014 D7 | An unselected solution may be read by the hash-only opener (D5); `answer_visibility: none` is unchanged |
-| 014 D7 and §4, aio-003b | "Runnable Set A items with `check-asserts`" is replaced by cases (D3). Between aio-003b and an item's cases, a runnable item has Run and its self-check |
+| 014 D7 and §4, aio-003b | "Runnable Set A items with `check-asserts`" is replaced by cases (D3). Between aio-005 and an item's cases, a runnable item has Run and its self-check |
 | 014 §4, aio-004/005 | Classification moves into the unit rollout (D6); the plan numbers are reused in §3 |
 | 015 D3 | The `program` form, `n1` values, `forbid`, `single_set`, and D11's worker rule, for aio books only |
 | 015 D4 | Markers and Try-its on aio books, over a multi-part lesson |
@@ -128,6 +157,7 @@ run code on the page, have work checked and scored, practise each concept where 
 | **last** | D6 `confirmed`; `try_its_complete: true` on both books | §1's table holds |
 
 **Who runs what.** py4kids runs the runner, site, two-runtime and browser checks, and deploys.
+`n1`, the `program` transformations and `forbid` are one standard-library module in `tools/aio/`, which `runner/scripts/build.ts` bundles into the worker, so both runtimes and both repositories use the same file.
 Everything that validates book content (the ordered-lesson reader, `cases.yaml` shape and rules, markers, Try-it closure, `lesson-solutions` execution, hygiene, overlap) lives in shared `tools/aio/`, so both repositories run it.
 The two-runtime check is py4kids-only, and its result is recorded in the plan. Both pass `ci-local.sh --all-books` for a content plan.
 
@@ -137,6 +167,7 @@ The two-runtime check is py4kids-only, and its result is recorded in the plan. B
 - **Cases:** design 015's rules as amended; the two-runtime agreement; boundary, near-zero and size rules; the contamination test; alternative correct solutions pass and wrong ones fail, in both runtimes.
 - **Leaks:** D5's sentinels; a Set B or C multiple-choice item ships no hash.
 - **Mastery:** adding a `forbid` or changing a rounding invalidates an old pass; legacy revisions are unchanged.
+- **In the browser, as each pilot's exit criteria:** "Try other values" keeps its results out of the score; a mixed item is done only with its checklist, and unticking or a new revision undoes it in every progress view; Stop leaves an unscored attempt; a Set A solution appears only after an attempt, and a Set B or C one never.
 - **Regression:** the Python books' bundles are byte-identical to the merge base except the schema version and release stamps, and their golden canonical vectors are unchanged.
 - **Lessons:** failing fixtures for a marker, a Try-it, an overlap hit and a closure breach in a *later* lesson part.
 
@@ -179,3 +210,20 @@ The two-runtime check is py4kids-only, and its result is recorded in the plan. B
 11. `[FIXED]` MUST: verification in py4aio. → "Who runs what".
 12. `[FIXED]` SHOULD: volume. → §1. 13. `[FIXED]` mixed items → D5. 14. `[FIXED]` data files → D2. 15. `[FIXED]` wider pilots, audit first → §3. 16. `[FIXED]` Try-it quality → D8.
 17. `[FIXED]` NIT: `forbid` scope → D3. 18. `[FIXED]` NIT: byte-identity wording → D12, §4.
+
+### Round 2 (b6778584, v2)
+**[codex] gpt-6.3-astra: REJECT.** Round-1 items 2, 4, 5 and 6 closed.
+1. `[FIXED]` BLOCKER: enumerable answers inside arrays still leak. → D5 bans them by plausibility, not type, with a CI floor and fallback.
+2. `[FIXED]` MUST: required dtype and dimensionality lost; infinities. → D4 `strict_type`.
+3. `[FIXED]` MUST: mixed-item completion. → D5, D12.
+4. `[FIXED]` MUST: Stop must not continue. → D11.
+5. `[FIXED]` SHOULD: browser acceptance checks. → §4.
+
+**[opus] Opus 5.6: REJECT** ("with A to E fixed I expect to approve"). Round-1 items closed except as below.
+- `[FIXED]` BLOCKER A: whole-cell split misses data in the slot's cell. → D3 splits by statement; later inputs; tuple targets; once-only CI rule.
+- `[FIXED]` MUST B: the Set B and C rule conflicted with predicates and did not hide scalars. → D5.
+- `[FIXED]` MUST C: one failing slot zeroed every part. → D3 partial grading.
+- `[FIXED]` MUST D: near-zero rule rejected ordinary arrays. → D4 floor.
+- `[FIXED]` MUST E: rule-by-rule table and `raises`. → D3.
+- `[FIXED]` SHOULD F timeouts, G package thrash, H isolation, I solution lines, J module home, K failure odds, L integer against float. → D11, D1, D11, D5, "Who runs what", D4, D4.
+- `[FIXED]` NIT M plan number, N "Check these values". → amendments, D9.
