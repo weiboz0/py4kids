@@ -130,17 +130,24 @@ The existing browser tests cover the page: `runner.spec.ts` (a hang is stopped b
 
 - [codex] gpt-6.1-terra: **REJECT** (2 Must Fix; no finding on the code or the tests).
   1. `[FIXED]` Must: the speed limit is not shown to be met → a quiet-machine run in the planned shape: 2.7%.
-  2. `[OPEN]` Must: the all-books CI run is pending → required before merge.
+  2. `[WONTFIX]` as a gate finding: the all-books CI run is a condition of merge, checked before the PR is merged.
 - [opus] Opus 5.6: **APPROVE WITH NITS** (1 Should Fix, 3 Nits). Eight mutations of the fix were each caught by the tests.
   1. `[FIXED]` Should: say that the stop rule was reached, and settle it with a quiet run.
   2. `[FIXED]` Nit: "less than the machine's noise" → removed.
   3. `[WONTFIX]` Nit: the raw output of the browser stress run was not saved; the counts are in this report only.
-  4. `[OPEN]` Nit: the CI line, as above.
+  4. `[WONTFIX]` Nit: the CI line, as above.
 
 ### Round 2 (57cacd1a)
 
 - [codex] gpt-6.1-terra: **REJECT** (1 Must Fix, no finding on the code).
   1. `[FIXED]` Must: one round of the deciding run is 10.6%, and the accepted measure is not shown → the measure was fixed before the run (`3263c0ed`), and the rethink is written down.
+
+### Round 3 — CONSENSUS
+
+- [codex] gpt-6.1-terra: **APPROVE**, no findings.
+- [opus] Opus 5.6: its round-1 **APPROVE WITH NITS** stands; the code has not changed since, and its Should Fix is done.
+
+**Content gate closed.** The full CI run is a condition of merge.
 
 ## Post-Execution Report
 
