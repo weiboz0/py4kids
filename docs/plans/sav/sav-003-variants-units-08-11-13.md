@@ -228,4 +228,11 @@ Folded, by subject:
 - [codex] gpt-6.1-terra: **REJECT** (1 Must Fix); every other round-1 finding closed.
   1. `[FIXED]` Must: in rows 1486 and 1490 of Unit 13 e-002, algebra shows that one input settles the output → the rule is about following the gates, and now says so. The stricter rule was tried: 30 of the 66 versions pass it, and the answer to every one is 0, so the question would have a single answer.
 
+### Round 3 (a2aaa3a8) — CONSENSUS
+
+- [codex] gpt-6.1-terra: **APPROVE**, no findings.
+- [opus] Opus 5.6: its round-2 **APPROVE WITH NITS** stands; its nit is folded.
+
+**Content gate closed.** No `[OPEN]` items. Full CI and the remaining tests are conditions of merge.
+
 ## Post-Execution Report
