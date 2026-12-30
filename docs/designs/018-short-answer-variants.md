@@ -1,7 +1,7 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
-**Status:** APPROVED v17 (2026-12-30). v13.2: Design-gate consensus in round 13: [codex] gpt-6.3-astra APPROVE WITH NITS and [opus] Opus 5.6 APPROVE WITH NITS, with the nits folded into v13.2.
-- **v18 (2026-12-30, proposed with plan sav-006)** adds the third language, ACSL LISP, whose fence has its own info string (D2).
+**Status:** APPROVED v18 (2026-12-30). v13.2: Design-gate consensus in round 13: [codex] gpt-6.3-astra APPROVE WITH NITS and [opus] Opus 5.6 APPROVE WITH NITS, with the nits folded into v13.2.
+- **v18 (2026-12-30, approved with plan sav-006: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** adds the third language, ACSL LISP, whose fence has its own info string (D2).
 - **v17 (2026-12-30, approved with plan sav-005: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** adds the second language, the cases notation of recursive functions; allows `<` inside a declared program fence only; and lets a unit wait for a language with `complete: false` (D2, D9.3).
 - **v16 (2026-12-30, approved with plan sav-004: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** carries out the author's choice of 2026-12-29 for programs in other languages (D9.3, option a): a program fence whose literals are slots (D2), and one small interpreter per language. It covers assembly now; each further language is added by its own plan, with its grammar.
 - **v15 (2026-12-30, approved with plan sav-003: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** follows two decisions of the author (2026-12-29): a two-input operator of a Boolean expression and an input of a gate may be slot values (D2, §5). The author also chose option (a) of D9.3, a small interpreter per language; its design is a later amendment.

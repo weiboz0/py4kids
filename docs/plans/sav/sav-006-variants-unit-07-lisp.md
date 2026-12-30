@@ -1,6 +1,7 @@
 # Plan sav-006 — Short-answer variants for ACSL Unit 07 (LISP)
 
-**v2** (2026-12-30) folds plan-review round 1 ([codex] REJECT, [opus] APPROVE WITH NITS): the grammar of definitions, the open cases, a stated second method, "Halved", the hint's spans, the site's test helper.
+**Plan gate CLOSED (consensus, round 2, 2026-12-30).** v2.1 folds the last nits.
+**v2** (2026-12-30) folded plan-review round 1 ([codex] REJECT, [opus] APPROVE WITH NITS): the grammar of definitions, the open cases, a stated second method, "Halved", the hint's spans, the site's test helper.
 **v1** (2026-12-30) was the first draft.
 
 **Origin:** the author's rollout choice of 2026-12-17 and answer of 2026-12-29 (small interpreters).
@@ -22,7 +23,7 @@ A student on a short answer in ACSL Unit 07 can press "Try other values", get th
 
 ## Part 1: mechanism
 
-1. **`lisp` in `tools/variants/programs.py`,** beside the other two, with the same four functions, and the info string `lisp` for its fence (`markdown.py`: a declared program fence must have its language's info string; every other fence is `text`, as before).
+1. **`lisp` in `tools/variants/programs.py`,** beside the other two (whose findings speak of numbers only, and must speak of literals), with the same four functions, and the info string `lisp` for its fence (`markdown.py`: a declared program fence must have its language's info string; every other fence is `text`, as before).
    - The grammar: one or more statements, each on its own line, with single spaces between items, none inside a bracket's edge, and brackets that close.
    - An item is a whole number `-?[0-9]{1,3}` with no leading zero and no `-0`; a word of capital letters; a list; or `'` and an item.
    - A **statement** is one of:
@@ -81,7 +82,7 @@ A student on a short answer in ACSL Unit 07 can press "Try other values", get th
   - A variable outside quotes is replaced by its stored value, except as the name in `SETQ`.
   - `DEF` lines are stored as text. A call of the function becomes its body, with all parameters replaced at once, outside quotes only.
   - `EVAL` takes one quote off its argument, and the result is reduced further with the values that the variables have **then**.
-  - Fixtures of its own: a variable changed between storing a quoted statement and evaluating it; an argument that holds another parameter's name; a list value that begins with a function's name.
+  - Fixtures of its own: a quoted statement stored before the variable it names has a value, and evaluated after; an argument that holds another parameter's name; a list value that begins with a function's name.
   - It imports neither the generator nor `assets/verify/lisp_eval.py`. It must agree with every authored answer (the three exempt items included), every row and boundary fixture, and 200 more draws of each item.
 - **The interpreter** (D9.3 a): the three exempt items; each function; each open case and fault of `runs_cleanly` makes every rule false and raises nothing; `CONS` and `REVERSE` with a list as an item; `EVAL` of a stored name and of a stored statement.
 - **Rules:** a second definition of each, a refused value for each, no safe guess (the three two-answer items in `TWO_ANSWERS`, at most two thirds for one answer), every weighted answer present, the tied-template test of sav-005.
@@ -98,6 +99,13 @@ As in sav-004 and sav-005: A mechanism and B generator at the same time; C conte
 - The Python and pseudocode units, and Unit 00.
 - Function names, the shape of a list and the number of arguments as slots.
 
+## Dispatch record
+
+- Phase A (Part 1 and its tests): an Opus 5.6 subagent, 2026-12-30, in this branch's worktree.
+- Phase B, the packet: written by the active session, 2026-12-30, outside the repository, as in sav-005, without weights.
+- Phase B, the generator: the Opus 5.6 subagent that wrote the interpreters of sav-004 and sav-005, given only that folder. It has seen no answer of Unit 07.
+- Phase C, the second method: the active session, before the generator arrived.
+
 ## Plan Review
 
 ### Round 1 (v1, f34826f8)
@@ -113,6 +121,12 @@ Folded, by subject:
 6. `[FIXED]` 3ae21c2c and 5e1d6d7b have fewer versions than stated → a key, more letters, corrected counts.
 7. `[FIXED]` The site's test helper cannot read a highlighted LISP line → named in Phase D.
 8. `[FIXED]` Nits: the design's opening sentence and status line; the least number of arguments; `(EXP 0 0)`; the exempt items in the parser test; a difference of 0.
+
+### Round 2 (v2, c4324d66) — CONSENSUS
+
+- [codex] gpt-6.3-astra: **APPROVE WITH NITS**; every round-1 finding closed.
+  1. `[FIXED]` Nits: the fixture of deferred evaluation; findings that speak of numbers only.
+- [opus] Opus 5.6: its round-1 **APPROVE WITH NITS** stands; its findings were folded in v2.
 
 ## Content Review
 
