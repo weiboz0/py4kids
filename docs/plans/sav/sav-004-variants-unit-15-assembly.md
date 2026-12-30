@@ -1,6 +1,7 @@
 # Plan sav-004 — Short-answer variants for ACSL Unit 15 (assembly language)
 
-**v2** (2026-12-30) folds plan-review round 1 ([codex] REJECT, [opus] APPROVE WITH NITS): exact ranges, the error contract, a stricter grammar, the exempt programs in the tests.
+**Plan gate CLOSED (consensus, round 2, 2026-12-30).** v2.1 folds the last nit.
+**v2** (2026-12-30) folded plan-review round 1 ([codex] REJECT, [opus] APPROVE WITH NITS): exact ranges, the error contract, a stricter grammar, the exempt programs in the tests.
 **v1** (2026-12-30) was the first draft.
 
 **Origin:** the author's rollout choice of 2026-12-17, and the author's answer of 2026-12-29: build small interpreters for the units with pseudocode, LISP and assembly.
@@ -71,7 +72,7 @@ The later plans take, in this order: Unit 02 (recursive definitions), Unit 07 (L
 - **Program fence:** each FAILs: an undeclared fence; two fence kinds; another language; a line out of its columns; an unknown opcode; `STORE =5`; a `DC` without a label or number; a branch to a `DC` or to no line; a second `END`; a label defined twice; a slot over a label, an opcode, a name, the `=` or part of a number; a value with a leading zero, `-0` or four digits. an opcode as a label or a name; a `STORE` into the label of an instruction. All 14 programs of the unit parse.
 - **Parity with the site** for an assembly fence, its columns included.
 - **Second method** (`tests/acsl_second_method_assembly.py`), from the statement alone: each line becomes a Python function on a state, run through a table of jumps. It is written by the active session, before it reads the generator. A test checks that it imports only the standard library, so neither the generator nor `assets/verify/asm_eval.py`. It must agree with every authored answer, every drawn row, every boundary fixture, and 200 more draws of **each item**, or every version where there are fewer.
-- **The two exempt programs** (D9.3 a): the interpreter and the second method run them over a grid of inputs, and agree with the arithmetic each correct description states.
+- **The two exempt programs** (D9.3 a): the interpreter and the second method run them over a grid of inputs, and agree with the arithmetic each correct description states. For 7b738935 the grid has equal inputs, both orders, negative numbers and the ends of the range; for 9c30192d it is all 20 inputs. Each wrong description has an input that refutes it.
 - **The interpreter:** an unknown construct raises; each fault of `runs_cleanly` makes every rule false and raises nothing; `DIV` on all four sign pairs, exact and not; `STORE`, `READ`, `PRINT` and each branch leave `ACC` alone; each branch at −1, 0 and 1; a location made by `STORE` and by `READ`.
 - **Rules:** a second definition of each, a refused value for each, and no answer that is a safe guess.
 - **Independence:** the import scan of design D10 covers the new modules and `asm_eval.py`.
@@ -91,6 +92,12 @@ The later plans take, in this order: Unit 02 (recursive definitions), Unit 07 (L
 - Labels, opcodes or the order of lines as slots; the signs of the listed inputs.
 - Clearer hints.
 
+## Dispatch record
+
+- Phase A (Part 1 and its tests): an Opus 5.6 subagent, 2026-12-30, in this branch's worktree.
+- Phase B, the packet: written by the active session, 2026-12-30, outside the repository: `items.json` (title, statement and answer format of the 12 items), the sampler, the interface, the language page and the neutral rules, with `expressions.py` as a model of style. No page states an answer (scan of every canonical answer against the pages).
+- Phase B, the generator: a separate fresh Opus 5.6 subagent, 2026-12-30, given only that folder.
+
 ## Plan Review
 
 ### Round 1 (v1, 6815a668)
@@ -106,6 +113,12 @@ Folded, by subject:
 6. `[FIXED]` The language page lacked branches, implicit locations and what keeps `ACC` → added, with tests.
 7. `[FIXED]` The second method's independence and author, and 200 draws per item → stated.
 8. `[FIXED]` Nits: the language value of `program_fence`; keys for two items; what a pass is; U+2212; what the counts include; the step limit; the slot list of D3.1.
+
+### Round 2 (v2, d8c1a04f) — CONSENSUS
+
+- [codex] gpt-6.3-astra: **APPROVE WITH NITS**; every round-1 finding closed.
+  1. `[FIXED]` Nit: the grid for the exempt programs → stated.
+- [opus] Opus 5.6: its round-1 **APPROVE WITH NITS** stands; its findings were folded in v2.
 
 ## Content Review
 
