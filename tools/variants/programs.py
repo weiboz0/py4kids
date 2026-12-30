@@ -1,4 +1,4 @@
-"""The program fence of an item (design 018 D2, v16; plan sav-004 Part 1.1).
+"""The program fence of an item (design 018 D2, v16 and v17; plans sav-004 and sav-005, Part 1.1).
 
 An entry with `program_fence: <language>` may vary the numbers inside its statement's one `text`
 fence, which holds a program in that language. Each language has a line grammar here, and a language
@@ -12,9 +12,15 @@ without one cannot be declared. `assembly` is Unit 15's notation, in columns:
           BG    LOOP
           END
 
-A slot is one whole literal, its sign included: the number of a `DC` line, or the number after `=`.
-Labels, opcodes, names, the `=`, the order of the lines and the spacing never vary. The parser
-(`markdown.py`) places any `text` fence; the builder asks here whether an item may use it.
+There a slot is one whole literal, its sign included: the number of a `DC` line, or the number after
+`=`. Labels, opcodes, names and the `=` never vary. `recursion` is Unit 02's cases notation:
+
+    f(x) = { f(x - 2) + 3      if x > 4
+           { x * x - 1         if x <= 4
+
+There a slot is one whole number of a row, and a `-` is always an operator. In every language the
+order of the lines and the spacing never vary. The parser (`markdown.py`) places any `text` fence;
+the builder asks here whether an item may use it.
 """
 
 from __future__ import annotations
@@ -126,6 +132,200 @@ def _assembly_literals(text: str) -> set[tuple[int, int]]:
     return spans
 
 
+# --- recursion ----------------------------------------------------------------------------------------
+
+HEADER = re.compile(r"([a-z])\(([a-z])(?:, ([a-z]))?\) = (?={ )")  # of a definition's first row
+ROW = re.compile(r"(\S.*?) {2,}if (\S.*)")  # after the brace: the value and the condition
+WHOLE = re.compile(r"0|[1-9][0-9]{0,2}")
+COMPARISON = r" (?:<=|>=|!=|<|>|=) "
+MOD_ALONE = "`mod` stands alone inside brackets or on one side of a comparison"
+
+
+class _Definition(NamedTuple):
+    name: str
+    variables: tuple[str, ...]
+    rows: list[tuple[str, str, str]]  # the line, its value and its condition
+
+
+class _Fault(ValueError):
+    """Why a value or a condition is outside the notation."""
+
+
+class _Reader:
+    """Reads one value or one condition from left to right, and raises a `_Fault` at the first thing
+    outside the notation. An operator has one space on each side, so a `-` without them is a sign."""
+
+    def __init__(self, text: str, variables: tuple[str, ...], arity: dict[str, int]):
+        self.text, self.at = text, 0
+        self.variables, self.arity = variables, arity
+        self.no_call = ""  # inside a condition or an argument: the fault that a call is there
+
+    def _peek(self, pattern: str) -> str | None:
+        match = re.compile(pattern).match(self.text, self.at)
+        return match[0] if match else None
+
+    def _take(self, pattern: str) -> str | None:
+        found = self._peek(pattern)
+        self.at += len(found or "")
+        return found
+
+    def _expect(self, literal: str) -> None:
+        if self._take(re.escape(literal)) is None:
+            raise _Fault(MOD_ALONE if self._peek(" mod ") else
+                         f"{literal!r} is missing before {self.text[self.at:]!r}")
+
+    def value(self) -> None:
+        self._expression(mod=False)
+        self._end()
+
+    def condition(self) -> None:
+        self.no_call = "a condition holds a call"
+        self._comparison()
+        if self._take(" (?:and|or) "):
+            self._comparison()
+        if self._peek(" (?:and|or) "):
+            raise _Fault("a condition has more than two comparisons")
+        self._end()
+
+    def _end(self) -> None:
+        if self.at < len(self.text):
+            raise _Fault(f"{self.text[self.at:]!r} does not belong there")
+
+    def _comparison(self) -> None:
+        self._expression(mod=True)
+        if self._take(COMPARISON) is None:
+            raise _Fault(f"a comparison is missing before {self.text[self.at:]!r}")
+        self._expression(mod=True)
+
+    def _expression(self, *, mod: bool) -> None:
+        """Operands joined by `+`, `-` and `*`, or where `mod` may stand, one `mod` alone."""
+        self._operand()
+        alone = mod and self._take(" mod ") is not None
+        if alone:
+            self._operand()
+        else:
+            while self._take(r" [+*-] "):
+                self._operand()
+        if self._peek(" mod ") or alone and self._peek(r" [+*/-] "):
+            raise _Fault(MOD_ALONE)
+        if self._peek(" / "):
+            raise _Fault("`/` stands only in `floor(… / …)`, between two operands")
+
+    def _operand(self) -> None:
+        if self._peek(" ?-"):
+            raise _Fault("a `-` stands without an operand before it")
+        if number := self._take("[0-9]+"):
+            if not WHOLE.fullmatch(number):
+                raise _Fault(f"{number!r} is not a whole number from 0 to 999, written plainly")
+        elif word := self._take("[a-z]+"):
+            self._word(word)
+        elif self._take(r"\("):
+            self._expression(mod=True)
+            self._expect(")")
+        else:
+            raise _Fault(f"a number, a variable, a call or a bracket is missing before "
+                         f"{self.text[self.at:]!r}")
+        if self._peek("[A-Za-z0-9(]"):
+            raise _Fault(f"an operator is missing before {self.text[self.at:]!r}")
+
+    def _word(self, word: str) -> None:
+        if word == "floor":
+            self._expect("(")
+            self._operand()
+            self._expect(" / ")
+            self._operand()
+            self._expect(")")
+        elif word == "abs":
+            self._expect("(")
+            self._expression(mod=True)
+            self._expect(")")
+        elif self._peek(r"\("):
+            self._call(word)
+        elif word not in self.variables:
+            raise _Fault(f"{word!r} is not a variable of the function")
+
+    def _call(self, name: str) -> None:
+        if name not in self.arity:
+            raise _Fault(f"the function {name!r} is not defined")
+        if self.no_call:
+            raise _Fault(self.no_call)
+        self.no_call = "a call's argument holds a call"
+        self._expect("(")
+        self._expression(mod=True)
+        given = 1
+        while self._take(", "):
+            self._expression(mod=True)
+            given += 1
+        self._expect(")")
+        self.no_call = ""
+        if given != self.arity[name]:
+            raise _Fault(f"the number of arguments of {name!r} is {self.arity[name]}, not {given}")
+
+
+def _row_problem(row: str) -> str:
+    """Why the text after a row's brace has another form."""
+    if re.search(r"\botherwise\b", row):
+        return "`otherwise` is not supported"
+    if not re.search(r"\bif\b", row):
+        return "the row has no condition"
+    return "a row is a value, two or more spaces, and `if` with its condition"
+
+
+def _definitions(text: str) -> tuple[list[_Definition], list[str]]:
+    """The definitions, one empty line between two, and the lines of another form."""
+    found, problems = [], []
+    for block in text.split("\n\n"):
+        lines = block.split("\n")
+        header = HEADER.match(lines[0])
+        if header is None:
+            problems.append(f"{lines[0]!r}: a definition starts with `f(x) = {{ ` or "
+                            "`f(x, y) = { `, in small letters")
+            continue
+        name, *variables = filter(None, header.groups())
+        found.append(_Definition(name, tuple(variables), []))
+        start = " " * header.end() + "{ "
+        for number, line in enumerate(lines):
+            row = ROW.fullmatch(line, len(start))
+            if number and not line.startswith(start):
+                problems.append(f"{line!r}: the brace does not stand under the first one")
+            elif row is None:
+                problems.append(f"{line!r}: {_row_problem(line[len(start):])}")
+            else:
+                found[-1].rows.append((line, row[1], row[2]))
+    return found, problems
+
+
+def _recursion_names(text: str) -> set[str]:
+    return {name for made in _definitions(text)[0] for name in (made.name, *made.variables)}
+
+
+def _recursion_problems(text: str) -> list[str]:
+    definitions, problems = _definitions(text)
+    if problems:
+        return problems
+    names = [made.name for made in definitions]
+    problems = [f"the function {name!r} is defined twice"
+                for name in dict.fromkeys(names) if names.count(name) > 1]
+    arity = {made.name: len(made.variables) for made in definitions}
+    for made in definitions:
+        if len(set(made.variables)) < len(made.variables):
+            problems.append(f"the function {made.name!r} has one variable twice")
+        problems += [f"{name!r} is a function and a variable"
+                     for name in dict.fromkeys(made.variables) if name in arity]
+        for line, value, condition in made.rows:
+            try:
+                _Reader(value, made.variables, arity).value()
+                _Reader(condition, made.variables, arity).condition()
+            except _Fault as fault:
+                problems.append(f"{line!r}: {fault}")
+    return list(dict.fromkeys(problems))
+
+
+def _recursion_literals(text: str) -> set[tuple[int, int]]:
+    """Every number: a name is a letter, so no digit stands anywhere else."""
+    return {match.span() for match in re.finditer("[0-9]+", text)}
+
+
 # --- every language -----------------------------------------------------------------------------------
 
 
@@ -135,7 +335,8 @@ class _Grammar(NamedTuple):
     literals: Callable[[str], set[tuple[int, int]]]  # of a program: the spans of its literals
 
 
-GRAMMARS = {"assembly": _Grammar(_assembly_problems, _assembly_names, _assembly_literals)}
+GRAMMARS = {"assembly": _Grammar(_assembly_problems, _assembly_names, _assembly_literals),
+            "recursion": _Grammar(_recursion_problems, _recursion_names, _recursion_literals)}
 LANGUAGES = tuple(GRAMMARS)  # what `program_fence` may name
 
 

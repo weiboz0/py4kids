@@ -238,7 +238,7 @@ class ItemBuilder:
                      for start, end in self.choices["statement"]
                      if slot.start < end and start < slot.end]
         try:
-            statement = Statement(self.source)
+            statement = Statement(self.source, self.entry.program_fence)
             problems += self._fence_problems(statement, slots)
             problems += self._operator_problems(statement, slots)
             placement = statement.place(slots)
@@ -315,7 +315,7 @@ class ItemBuilder:
         operator slots, and the lexicon entries outside those slots."""
         authored, problems = placement.statement, []
         if self.fence or self.operators:
-            statement = Statement(rendered.source)
+            statement = Statement(rendered.source, self.entry.program_fence)
             if self.fence:
                 problems += FENCE_RULES[self.fence].changed_problems(
                     authored.fences[0].content, statement.fences[0].content, *self.language)

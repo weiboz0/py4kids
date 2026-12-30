@@ -226,6 +226,55 @@ def test_the_visible_text_of_an_assembly_fence():
     assert owned(rendered) == ["-7", "12"]
 
 
+CASES = ("f(x) = { f(x - 2) + 3        if x > 4 and x != 7\n"
+         "       { x * x - 1           if x <= 4\n"
+         "       { 0                   if x < 9 and x = 7")
+
+
+def test_the_visible_text_of_a_recursive_definition():
+    """`<`, `<=` and `!=` as written, and the columns stay, as the site's `visibleText` reads its own
+    page (plan sav-005 Part 3, parity)."""
+    source = f"```text\n{CASES}\n```\n\nFind `f(11)`.\n"
+    slots, problems = bind_slots(source, [Binding("4", "limit", (1, 2), "x"),
+                                          Binding("11", "asked", (1,), "x")])
+    assert not problems
+    rendered = Statement(source, "recursion").place(slots).render({"limit": "6", "asked": "-20"})
+    assert rendered.text == ("f(x) = { f(x - 2) + 3        if x > 6 and x != 7\n"
+                             "       { x * x - 1           if x <= 6\n"
+                             "       { 0                   if x < 9 and x = 7\nFind f(-20).")
+    assert owned(rendered) == ["6", "6", "-20"]
+
+
+@pytest.mark.parametrize(("source", "construct"), [
+    (f"Is 3 < 4?\n\n```text\n{CASES}\n```", "a `<`"),  # in the prose, before or after
+    (f"```text\n{CASES}\n```\n\nIs `3 < 4`?", "a `<`"),
+    (f"```text\n{CASES}\n```\n\n```text\n{CASES}\n```", "a `<`"),  # two fences
+    (f"```text\n{CASES}\n```\n\n```text\nx\n```", "a `<`"),
+    ("Is 3 < 4?", "a `<`"),  # no fence
+    ("    3 < 4", "a `<`"),
+    (f"```text <\n{CASES}\n```", "a `<`"),
+    (f"```text\n{CASES}", "a `<`"),  # its last line is not a closing one
+    (f"```cases\n{CASES}\n```", "a fence with the info string 'cases'"),
+    (f"  ```text\n{CASES}\n  ```", "a fence that does not start at the left edge: '  ```text'"),
+    (f"```text\n{CASES}\n$x\n```", "`$` math"),
+    (f"```text\n{CASES}\n<!-- x -->\n```", "an HTML comment"),
+    (f"```text\n{CASES}\n:::\n```", "a `:::` container"),
+    (f"```text\n{CASES}\n{{=x}}\n```", "a raw `{=…}` span"),
+    (f"```text\n{CASES}\r\n```", "a carriage return"),
+])
+def test_a_declared_program_fence_allows_an_angle_bracket_inside_it_alone(source, construct):
+    with pytest.raises(MarkdownError) as error:
+        Statement(source, "recursion")
+    assert str(error.value) == f"unsupported Markdown in the statement: {construct}"
+
+
+def test_an_undeclared_fence_with_an_angle_bracket_is_refused():
+    source = f"```text\n{CASES}\n```"
+    assert Statement(source, "recursion").fences[0].content == CASES
+    with pytest.raises(MarkdownError, match="unsupported Markdown in the statement: a `<`"):
+        Statement(source)
+
+
 def test_a_slot_across_two_runs_fails():
     slots, problems = bind_slots("a 5**7** b", [Binding("5**7", "n", (1,), "x")])
     assert not problems

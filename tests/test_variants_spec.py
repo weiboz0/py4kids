@@ -97,11 +97,12 @@ def test_command_fence_is_declared(tmp_path):
     assert [entry.command_fence for entry in spec.entries.values()] == [True, False]
 
 
-def test_program_fence_names_its_language(tmp_path):
+@pytest.mark.parametrize("language", ["assembly", "recursion"])
+def test_program_fence_names_its_language(tmp_path, language):
     spec, findings = load(tmp_path, {"complete": False, "items": {
-        "e-1": entry_data(program_fence="assembly"), "e-2": entry_data()}})
+        "e-1": entry_data(program_fence=language), "e-2": entry_data()}})
     assert findings == []
-    assert [entry.program_fence for entry in spec.entries.values()] == ["assembly", None]
+    assert [entry.program_fence for entry in spec.entries.values()] == [language, None]
 
 
 @pytest.mark.parametrize("language", [True, False, "", "lisp", "Assembly", ["assembly"], {}, 1])
@@ -109,7 +110,8 @@ def test_a_program_fence_in_another_language_is_refused(tmp_path, language):
     spec, findings = load(tmp_path, {"complete": True, "items": {
         "e-1": entry_data(program_fence=language)}})
     assert spec is None and only(findings).endswith(
-        f"`program_fence` is a language with a grammar (assembly) or left out, not {language!r}")
+        "`program_fence` is a language with a grammar (assembly, recursion) or left out, not "
+        f"{language!r}")
 
 
 @pytest.mark.parametrize("others", [("command_fence",), ("netlist_fence",),
@@ -271,15 +273,17 @@ def test_a_wrong_units_map_fails(tmp_path, units, message):
     assert message in only(findings)
 
 
-def test_the_books_lexicon_has_entries_for_five_units():
+def test_the_books_lexicon_has_entries_for_six_units():
     """`-` is an operator in Unit 04 and part of a numeral in Units 01 and 05."""
     units = [path.name for path in (ROOT / "acsl/units").iterdir()]
     lexicon, findings = load_lexicon(ROOT / "acsl/variants", units)
     assert findings == [] and set(lexicon.units) == {
-        "unit-04-prefix-infix-postfix", "unit-08-boolean-algebra", "unit-09-data-structures",
-        "unit-13-digital-electronics", "unit-15-assembly-language"}
+        "unit-02-recursive-functions", "unit-04-prefix-infix-postfix", "unit-08-boolean-algebra",
+        "unit-09-data-structures", "unit-13-digital-electronics", "unit-15-assembly-language"}
     for sign in ("*", "/", "-", "↑", "^", "(", ")"):
         assert lexicon.for_unit("unit-04-prefix-infix-postfix").spans(sign) == [(0, 1)]
+    for word in ("if", "and", "or", "mod", "abs", "floor", "<", ">", "=", "*", "+"):
+        assert lexicon.for_unit("unit-02-recursive-functions").spans(word) == [(0, len(word))]
     for word in ("PUSH", "POP", "NIL", "-", "*", "+", "="):
         assert lexicon.for_unit("unit-09-data-structures").spans(word) == [(0, len(word))]
     for sign in ("*", "+", "⊕", "⊙", "~", "(", ")"):

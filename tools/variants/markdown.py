@@ -4,7 +4,8 @@
 `createMarkdown`). A short list of token types is supported, and anything else fails, so an item
 that needs more waits for the plan that adds it with its parity fixtures. Plain parsing leaves the
 site's own syntax (math, comments, containers, raw spans) as ordinary text, so a scan of the source
-refuses that first.
+refuses that first. Only a `<` may stand in the content of a declared program fence, whose text is
+never read as HTML (v17).
 
 **Offsets.** markdown-it gives inline tokens no source position. `Statement` finds them: a content
 line is a suffix of its source line, and the child tokens are then walked in order, where the source
@@ -122,16 +123,27 @@ def _code_text(raw: str) -> tuple[str, int]:
     return (text[1:-1], 1) if trimmed else (text, 0)
 
 
+def _outside_fence(source: str) -> str:
+    """The source without the lines inside its one fence, or all of it when it has none or more."""
+    fences = [token for token in _parser().parse(source) if token.type == "fence"]
+    if len(fences) != 1:
+        return source
+    first, end = fences[0].map
+    lines = source.split("\n")
+    return "\n".join(lines[:first + 1] + lines[end - 1:])
+
+
 class Statement:
     """An authored statement, parsed: its token shapes, its visible text as `pieces` (a `Run`, or
     the string that separates two of them) and its `fences`. A soft line break shows as a space, and
     a hard one or a new block as a line break. A table's cells are separated by a space and its rows
-    by a line break, and a fence keeps its line breaks but the last. Raises `MarkdownError` on an
-    unsupported construct."""
+    by a line break, and a fence keeps its line breaks but the last. `program_fence` is the entry's
+    declaration: with it, a `<` may stand inside the statement's one fence. Raises `MarkdownError` on
+    an unsupported construct."""
 
-    def __init__(self, source: str):
+    def __init__(self, source: str, program_fence: str | None = None):
         for mark, construct in SOURCE_REFUSED:
-            if mark in source:
+            if mark in (_outside_fence(source) if program_fence and mark == "<" else source):
                 _refuse(construct)
         self.source = source
         self.lines = source.split("\n")
