@@ -137,6 +137,11 @@ The existing browser tests cover the page: `runner.spec.ts` (a hang is stopped b
   3. `[WONTFIX]` Nit: the raw output of the browser stress run was not saved; the counts are in this report only.
   4. `[OPEN]` Nit: the CI line, as above.
 
+### Round 2 (57cacd1a)
+
+- [codex] gpt-6.1-terra: **REJECT** (1 Must Fix, no finding on the code).
+  1. `[FIXED]` Must: one round of the deciding run is 10.6%, and the accepted measure is not shown → the measure was fixed before the run (`3263c0ed`), and the rethink is written down.
+
 ## Post-Execution Report
 
 Branch `feature/runner-stop-signal`, from `2187c82d`.
@@ -157,6 +162,14 @@ Branch `feature/runner-stop-signal`, from `2187c82d`.
   - [opus] measured 3–4% in Node, with paired runs of the two buffers.
   - **Deciding run** (2026-12-30, no CI running; the planned shape, ten runs a round, alternating, four rounds each; the machine 6–10% busy before each round): round medians 650, 590, 540 and 557 ms for main's build, 590, 569, 575 and 616 ms for this one. **2.7% slower over all runs**, within the 10% limit. Single rounds: −9.3, −3.6, +6.3 and +10.6%.
   - A first attempt at that run, minutes earlier, is not counted. A desktop browser started during it: the load went from 0.8 to 8.4, and both builds took twice as long in places (+24.6% overall, single rounds from −18.5 to +129.6%).
+- **The rethink the stop rule asks for** (2026-12-30), since single rounds did pass 10%:
+  - **Which figure decides:** the median over all runs of the deciding run. This was written down in commit `3263c0ed` ("above 10% overall, the plan stops"), before the run. A single round cannot decide: main's build alone differs by 20% between rounds of that run (540 to 650 ms).
+  - **Alternatives considered,** none better:
+    1. The page writes the signal again when no answer comes. It cannot tell a lost signal from one that Python is still handling, so a second one could interrupt the harness while it collects the output.
+    2. A getter on Pyodide's module instead of the array element. Pyodide reads that name separately for its test, its read and its clear, so a signal can be lost between them again.
+    3. A Python signal handler that confirms each signal. It costs nothing per poll, but needs the shared array inside Python, where student code could reach it, and it changes how programs that catch the interrupt behave.
+    4. Patching Pyodide's file. The files are copied unchanged from the pinned package, and should stay so.
+  - **Decision:** keep the buffer. The cost is a few percent (2.7% here, 3–4% in [opus]'s paired Node runs) on a loop that does nothing else, against a lost second and a lesson's variables in about 1% of stops.
 - `scripts/ci-local.sh --all-books`: _pending_.
 
 ### Follow-ups
