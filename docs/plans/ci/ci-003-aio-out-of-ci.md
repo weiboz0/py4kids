@@ -1,6 +1,7 @@
 # Plan ci-003 — The AI Olympiad books leave py4kids' CI
 
-**v4** (2026-12-30) folds plan-review round 3 ([codex] REJECT) and [opus]'s round 2 (APPROVE WITH NITS): the committed tree on an up-to-date branch is what is compared.
+**Plan gate CLOSED (consensus, round 4, 2026-12-30).** v4.1 folds the last nit.
+**v4** (2026-12-30) folded plan-review round 3 ([codex] REJECT) and [opus]'s round 2 (APPROVE WITH NITS): the committed tree on an up-to-date branch is what is compared.
 **v3** (2026-12-30) folded plan-review round 2 ([codex] REJECT): the whole mirrored tree is compared, git's exit codes find a change, fresh PDFs from py4aio, the duties that move.
 **v2** (2026-12-30) folded plan-review round 1 ([codex] REJECT, [opus] REJECT): the site-export tests stay, a checked mirror rule, the release procedure, the parts that must stay, no change under `tools/aio/`.
 **v1** (2026-12-30) was the first draft.
@@ -43,7 +44,7 @@ A new module `tools/aio_mirror.py`, called in step 1 of every run (`uv run pytho
 3. Nothing changed: one line, and it passes. This is every ordinary branch, and it needs no py4aio checkout. If one of this repository's own files changed, the line names it, as a reminder that py4aio holds a copy.
 4. Something changed. Then all of this must hold, or it FAILs and names up to ten paths:
    - the mirrored tree is clean: nothing staged, unstaged or untracked. So `HEAD` is what is judged, and what is pushed;
-   - the branch contains `origin/main`. So the squash merge lands exactly `HEAD`'s mirrored tree; the merge is pinned to that base already (`docs/development-workflow.md`, Step 6), and a `main` that has moved on means a new run;
+   - the branch contains `origin/main`. So the squash merge lands exactly `HEAD`'s mirrored tree; the merge is pinned to that base already (`docs/development-workflow.md`, Step 6), and a `main` that has moved on means a new run. The check prints the SHA of `origin/main` that it used, to be compared with the base that the guard prints before the merge;
    - `AIO_VERIFIED_IN` is the full 40-digit SHA of a py4aio commit, in a local checkout that holds it: `AIO_CHECKOUT`, by default the folder `py4aio` beside this repository's main checkout, also from a worktree;
    - **the whole mirrored tree** of `HEAD` equals that commit's: the same paths, modes and blobs, in both directions. So a part of a verified change cannot be taken alone, and neither can two of them be mixed.
    No network is used.
@@ -121,6 +122,10 @@ Folded, by subject:
 - [codex] gpt-6.3-astra: **REJECT** (1 Must Fix, 1 Should Fix).
   1. `[FIXED]` Must: a committed change could hide behind a staged reversal, and two mirrors could mix on `main` → `HEAD` is compared, on a clean mirrored tree and a branch that contains `origin/main`.
   2. `[FIXED]` Should: the failure of the check was only read in the text → a test runs the script up to it.
+
+### Round 4 (v4, f149fdfa) — CONSENSUS
+
+- [codex] gpt-6.3-astra: **APPROVE WITH NITS**; its nit is folded. [opus] Opus 5.6: its round-2 **APPROVE WITH NITS** stands; its findings were folded in v4.
 
 ## Content Review
 
