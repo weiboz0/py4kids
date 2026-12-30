@@ -1,6 +1,6 @@
 # Design 019 — Feature parity for the AI Olympiad books
 
-**Status:** draft v6 (2026-12-30), for the 2-way design gate. v2 folded round 1 (both REJECT); v3 folded round 2 (both REJECT); v4 folds round 3 ([opus] APPROVE WITH NITS, [codex] REJECT on one MUST); v5 folded round 4; v6 corrects v5's example.
+**Status:** APPROVED v6 (2026-12-30), after six rounds: [codex] gpt-6.3-astra APPROVE on v6; [opus] Opus 5.6 APPROVE WITH NITS on v3, nits folded.
 **Author direction (2026-12-30):** "auto pilot all parity features update for this book against the sister books from ../py4kids (acsl & python learning books)".
 **Builds on:** design 014 D7 (the aio site contract), 015 (cases, Try-its, mastery), 017 (question variants), 018 (short-answer variants), and the author's aio-003b decisions of 2026-12-06.
 **Repositories:** the site, runner, exporter and case tools exist only here (py4kids). The books and `tools/aio/` are shared with `weiboz0/py4aio` and are mirrored there (py4aio D-007). This design is kept in both.
@@ -250,3 +250,6 @@ The two-runtime check is py4kids-only, and its result is recorded in the plan. B
 ### Round 5 (332f2968, v5)
 **[codex] gpt-6.3-astra: REJECT.** Round-4 item closed.
 1. `[FIXED]` MUST: C4 p14's accuracies are enumerable (21 values) and may not be scored. → checklist lines.
+
+### Round 6 (5bed630f, v6): CONSENSUS
+**[codex] gpt-6.3-astra: APPROVE.** Round-5 item closed.
