@@ -1,6 +1,6 @@
 # Design 019 — Feature parity for the AI Olympiad books
 
-**Status:** draft v3 (2026-12-30), for the 2-way design gate. v2 folded round 1 (both REJECT); v3 folds round 2 (both REJECT).
+**Status:** draft v4 (2026-12-30), for the 2-way design gate. v2 folded round 1 (both REJECT); v3 folded round 2 (both REJECT); v4 folds round 3 ([opus] APPROVE WITH NITS, [codex] REJECT on one MUST).
 **Author direction (2026-12-30):** "auto pilot all parity features update for this book against the sister books from ../py4kids (acsl & python learning books)".
 **Builds on:** design 014 D7 (the aio site contract), 015 (cases, Try-its, mastery), 017 (question variants), 018 (short-answer variants), and the author's aio-003b decisions of 2026-12-06.
 **Repositories:** the site, runner, exporter and case tools exist only here (py4kids). The books and `tools/aio/` are shared with `weiboz0/py4aio` and are mirrored there (py4aio D-007). This design is kept in both.
@@ -43,7 +43,7 @@ run code on the page, have work checked and scored, practise each concept where 
     Packages load, and their modules are imported, before `seal()` and before any budget starts, so a student's `import` costs nothing.
     Packages are declared per item (computed from its imports), so a numpy-only item never waits for scikit-learn.
     A worker holding a superset serves a request, and the spare is booted for the union of the sets the page has used, so mixed pages do not reboot repeatedly.
-    A lesson session boots with the whole lesson's set. Importing a supported package the item did not declare says so by name, instead of a bare `ModuleNotFoundError`.
+    A lesson session boots with the whole lesson's set. A supported package the item did not declare may be absent; the error then names it and says this exercise does not provide it.
   - matplotlib uses the Agg backend. Figures open at the end of a run return as PNG images, capped in count and size, and are shown under the output.
 - **D2 — What is runnable.**
   - A block or item is runnable when no code up to it, **and for an item its reference solution too**, imports a package outside D1's set or launches a process, and every file it reads is a tracked, shipped file.
@@ -53,7 +53,7 @@ run code on the page, have work checked and scored, practise each concept where 
   - **Files.** A session mounts the unit's layout (`data/` beside `practice/`) and runs in `practice/`, so `../data/train.csv` works. Mounted paths keep the envelope's no-dot-segment rule; only the working directory changes. Hidden and local-only files are refused by name and by the leak guard.
 - **D3 — The `program` case form.** Design 015's expression form stays for items whose slot defines functions. The new form covers the rest, and multi-slot items.
   - **The program** is the statement's code cells in order, split **by statement**, not by cell.
-    The **Given** region is every top-level statement before the first slot (a `YOUR CODE HERE` marker or an `...` assignment), including those inside the slot's own cell; it is the locked panel. Everything from the first slot on is the editor. The student sees one editor, as today.
+    The **Given** region is every top-level statement before the first slot (a `YOUR CODE HERE` marker, a placeholder comment alone in a cell, an `...` assignment, or a function whose body is `...`), including those inside the slot's own cell; it is the locked panel. Everything from the first slot on is the editor. The student sees one editor, as today.
   - **Inputs.** The entry names `inputs:`. Each is one top-level assignment (a tuple target such as `X, y = make_classification(...)` counts as one), in the Given region or in later authored code.
     Each case maps inputs to replacement **source expressions**. The right-hand side need not be a literal.
     An input in later authored code is replaced in the submission by syntax tree; if the student changed that line, Check says so and does not score.
@@ -80,7 +80,7 @@ run code on the page, have work checked and scored, practise each concept where 
 - **D4 — Values and tolerance.** aio entries use a new canonical form, `n1`. The Python books keep today's `canonical` text byte for byte, pinned by a golden vector file.
   - **Scalars.** A numpy scalar equals the Python scalar of the same value (`np.int64(3)`, `np.int32(3)` and `3` are one value), unless the entry says `strict_type: true`. A bool is never a number, and otherwise numbers compare by value: `3` equals `3.0`, and an integer array equals the same float array. Infinities are the texts `inf` and `-inf`.
   - **Arrays** are (shape, class, values). The class is `bool`, `number`, `complex` or `text`, decided by content for object and string arrays, never a bit width. A 0-d array is its scalar.
-    `strict_type: true` adds the container kind, the dtype with its bit width, and the number of dimensions. **It is required wherever the statement asks for a type** (C12 p06 demands `float64` arrays, 0-d included); the audit records that.
+    `strict_type: true` adds the container kind, the dtype (with its bit width for floats, and for integers only when the statement names one), and the number of dimensions. **It is required wherever the statement asks for a type** (C12 p06 demands `float64` arrays, 0-d included); the audit records that.
   - **pandas.** A Series is (index labels, name, values); a DataFrame is (index labels, ordered columns, each column's class and values). NaN, None, NaT and NA are one missing value. A categorical is its values; a datetime is its ISO text.
   - **Refused:** sparse matrices, estimators, and anything over 200 numbers or 50 non-integer ones. Observe an attribute, a predicate or a summary.
   - **Rounding.** `decimals: n` (absolute; default 6) or `digits: n` (significant). `-0.0` becomes `0.0`.
@@ -96,12 +96,16 @@ run code on the page, have work checked and scored, practise each concept where 
   - **Multiple choice: `check-answer` in Set A only, as today.** Sets B and C stay `check-self`. Their letter could be recovered from a published hash in five tries, which would break design 014 D7. (v1 proposed hashing them.)
   - Proofs, and code bound to torch, gensim or seaborn: `check-self`, as today.
   - **Mixed items** (prose and code) carry both: the cases score the code, and `also_check` lists the written parts.
-    The score stays the cases' percentage. **Done** needs 100% of the cases, or the unit rule's 80%, *and* every `also_check` line ticked on the current revision; unticking one undoes it.
+    The score stays the cases' percentage. An item shows as passed at 100% of its cases, and counts toward its unit's status at the unit rule's 80% (design 015 D5), as in the sister books; both *also* need every `also_check` line ticked on the current revision; unticking one undoes it.
     The checklist text is part of the revision. The pager, concept strip, map, unit status and progress export all read this one rule.
   - **Set B and C cases must not reveal an answer to the printed problem.** The hashes are public and each can be guessed on its own, so the rule is about what is hashed, not how it is encoded:
-    - **Never observed, in any form:** a part with few plausible values, such as a choice, label, verdict, line number, name or count, alone or in an array. The audit marks these `enumerable`.
+    - **Never observed under the printed inputs, in any form:** a part with few plausible values, such as a choice, label, verdict, line number, name or count, alone or in an array. The audit marks these `enumerable`.
+      It may be observed under substituted inputs, and only if its reference value there differs from the printed one in most sets. So a function returning counts is checked on other data (C1 p10), and a fixed verdict never is.
+      For the expression form, a call on the statement's own data counts as the printed inputs.
     - **A scalar final answer is hashed only under substituted inputs**, never under the printed ones. Recovering it then says nothing about the printed problem.
     - **Under the printed inputs** (so in every `single_set` item) only two things are hashed: an array with at least eight non-integer numbers, or a predicate whose reference value is `True`, such as an invariant or a residual bound. A constant `True` reveals nothing.
+    - **No required part may drop out.** Every answer the statement asks for is a scored part, or a line of the item's required checklist (`also_check`, revision-bound, so "done" needs it), or the whole item is `check-self`.
+      C4 p14 (Set C) is the example: its predictions and accuracies are checklist lines under the printed data, or scored parts under other seeds; the item is never complete while they are `...`. The audit records where each required answer goes, and CI fails an unplaced one.
     - An item left with no part is `check-self` (C4 p23, which asks for line numbers and names).
     - Case fields may not contain an expected value, or a statement of the reference solution that the shipped statement does not already contain, or an equivalent expression. CI compares normalised syntax trees and literals; reviewers check equivalence. Each rule has a failing fixture.
     - As in design 015 D3, a hash deters casual reading; it is not secrecy. These rules keep what it could reveal harmless.
@@ -168,6 +172,7 @@ The two-runtime check is py4kids-only, and its result is recorded in the plan. B
 - **Leaks:** D5's sentinels; a Set B or C multiple-choice item ships no hash.
 - **Mastery:** adding a `forbid` or changing a rounding invalidates an old pass; legacy revisions are unchanged.
 - **In the browser, as each pilot's exit criteria:** "Try other values" keeps its results out of the score; a mixed item is done only with its checklist, and unticking or a new revision undoes it in every progress view; Stop leaves an unscored attempt; a Set A solution appears only after an attempt, and a Set B or C one never.
+- **Completion:** a fixture item with a required answer left as `...` is never passed, whatever its other parts score.
 - **Regression:** the Python books' bundles are byte-identical to the merge base except the schema version and release stamps, and their golden canonical vectors are unchanged.
 - **Lessons:** failing fixtures for a marker, a Try-it, an overlap hit and a closure breach in a *later* lesson part.
 
@@ -227,3 +232,11 @@ The two-runtime check is py4kids-only, and its result is recorded in the plan. B
 - `[FIXED]` MUST E: rule-by-rule table and `raises`. → D3.
 - `[FIXED]` SHOULD F timeouts, G package thrash, H isolation, I solution lines, J module home, K failure odds, L integer against float. → D11, D1, D11, D5, "Who runs what", D4, D4.
 - `[FIXED]` NIT M plan number, N "Check these values". → amendments, D9.
+
+### Round 3 (037d88f5, v3)
+**[codex] gpt-6.3-astra: REJECT.** Round-2 items 1 to 5 closed.
+1. `[FIXED]` MUST: a required part excluded as enumerable could vanish from completion. → D5 "No required part may drop out", §4.
+
+**[opus] Opus 5.6: APPROVE WITH NITS.** A to N resolved.
+1. `[FIXED]` SHOULD: the enumerable ban was too broad. → D5, scoped to the printed inputs.
+2. `[FIXED]` NIT slots → D3. 3. `[FIXED]` NIT integer widths → D4. 4. `[FIXED]` NIT undeclared imports → D1. 5. `[FIXED]` NIT two thresholds → D5. 6. `[FIXED]` NIT status.
