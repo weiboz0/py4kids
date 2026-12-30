@@ -1,6 +1,7 @@
 # Plan runner-001 — No lost stop signals
 
-**v1** (2026-12-30) is the first draft.
+**v2** (2026-12-30) folds plan-review round 1 ([codex] REJECT, [opus] APPROVE WITH NITS): `Atomics.exchange` captured before student code, a worker-level test, a measured speed limit, narrower claims.
+**v1** (2026-12-29) was the first draft.
 
 **Origin:** the author, 2026-12-29: "fix the stop signal".
 The fault was found during sav-001 and recorded in its post-execution report.
@@ -29,6 +30,7 @@ A lesson then loses every variable it had, and the student waits an extra second
 | Run | Stops | Lost |
 |---|---|---|
 | Browser, main's build (sav-001) | 1,969 | 22 (1.1%) |
+| Browser, sav-001's build (the same runner but for its release stamp) | 1,900 | 29 (1.5%) |
 | Node worker, the pinned Pyodide, the plain array | 3,160 | 147 (4.7%) |
 | Node worker, the pinned Pyodide, the buffer below | 19,805 | 0 |
 
@@ -37,19 +39,22 @@ The fault also makes the offline suite's hang step fail now and then (`expected 
 
 ## Goal
 
-A stop that is written while Python runs is always seen by Python.
+A stop written during a job is kept until Python's next consuming poll in that job; no poll can erase it unseen.
+Python that never polls (a long call inside C code), and a stop that lands after the last poll, behave as today: the page's grace restart, or its own `reason`, decides the result.
 A program that swallows the interrupt is still stopped by the grace restart, as today.
 
 ## Change (Phase A)
 
-1. New `runner/src/interrupt.ts`, exporting `signalBuffer(shared: Int32Array)`. It returns an object with one accessor property, `0`, and a `reset()`:
-   - **get** takes the shared value and clears it in one step (`Atomics.exchange(shared, 0, 0)`), keeps a non-zero value in a private `pending`, and returns `pending`;
+1. New `runner/src/interrupt.ts`, exporting `signalBuffer(shared: Int32Array)`. It returns `{ buffer, reset }`; `buffer` is an object with one accessor property, `0`, and only `buffer` goes to Pyodide:
+   - **get** takes the shared value and clears it in one step (`exchange(shared, 0, 0)`), keeps a non-zero value in a private `pending`, and returns `pending`;
    - **set** writes `pending` only. Pyodide's clear therefore clears the signal it has just read, and never one that arrived since;
    - **reset()** sets `pending` to 0.
-   `pending` is needed because Pyodide also reads the array without clearing it: `checkInterrupt`, called in blocking file-system calls when Python's lock is not held, throws `EINTR` on a 2 and leaves it for the next poll. A getter that only took the value would lose the signal there.
+   `exchange` is `Atomics.exchange`, captured in a module constant when the worker script loads.
+   Student Python can change the worker's globals through Pyodide's `js` module, and a changed `Atomics.exchange` would otherwise stop every later signal in that lesson, because Pyodide's poll swallows the getter's exception. `worker.ts` captures `postMessage` for the same reason.
+   `pending` gives the setter somewhere to write. It also keeps the public `pyodide.checkInterrupt()` as it is: without Python's lock, that function reads the array without clearing it and leaves the signal for the next poll. Nothing in Pyodide or the runner calls it by name today.
 2. `runner/src/worker.ts`:
-   - `boot` passes `signalBuffer(interrupt)` to `pyodide.setInterruptBuffer`. Pyodide uses the argument only through `[0]` and as a truth value; its type says `TypedArray`, so the call has one cast with a comment.
-   - `run` calls `reset()` before it starts the job, so a signal read but not acted on in one run cannot stop the next. The page already clears the shared value before it posts a job (`PyWorker.start`), and a stop for the new job that arrives before `run` stays in the shared array.
+   - `boot` passes `signalBuffer(interrupt).buffer` to `pyodide.setInterruptBuffer`. Pyodide uses the argument only through `[0]` and as a truth value; its type says `TypedArray`, so the call has one cast with a comment.
+   - `run` calls `reset()`, when there is an interrupt array (there is none on a page that is not isolated), before it starts the job, so a signal read but not acted on in one run cannot stop the next. The page already clears the shared value before it posts a job (`PyWorker.start`), and a stop for the new job that arrives before `run` stays in the shared array.
 3. `main.ts`, the envelope, the harness and the site do not change. Pyodide's files are not patched.
 
 **Inline:** about 30 lines, a "trivially-scoped edit" under AGENTS.md "Agent dispatch"; the active session writes it.
@@ -62,29 +67,53 @@ A program that swallows the interrupt is still stopped by the grace restart, as 
 2. Read without clearing (`checkInterrupt`'s use), then a poll: the poll returns 2, and the one after returns 0.
 3. A signal is delivered once: poll returns 2, then 0.
 4. `reset()` drops a pending signal and leaves a shared one.
-5. (F) The pinned Pyodide in Node, one thread: the buffer handed to it writes one `SIGINT` to the shared array straight after Pyodide's first read. A bounded loop must raise `KeyboardInterrupt`. This forces the exact timing, so it needs no luck, and it fails if a new Pyodide release polls in some other way.
+5. (F) The pinned Pyodide in Node, one thread: the buffer handed to it writes one `SIGINT` to the shared array straight after Pyodide's first read. A bounded loop must raise `KeyboardInterrupt`. This forces the exact timing, so it needs no luck, and it fails if a new Pyodide release polls in a way that defeats the buffer.
+
+6. (F) `Atomics.exchange` replaced after the buffer is built: a signal is still delivered.
+
+`runner/test/worker.test.ts` drives the real `worker.ts`, with a stand-in worker scope and a stand-in Pyodide whose `handle` polls as Pyodide does:
+
+7. (F) A stop written between the read and the clear, during a job, is delivered at the next poll. This fails if `boot` hands Pyodide the plain array again.
+8. (F) Job 1 leaves a signal read but not cleared. The page's sequence for job 2 follows: clear the shared value, post the job, and write a new stop before `run` starts. Job 2 sees exactly one signal. A variant with no new stop sees none, and that one fails if `run` does not call `reset()`.
+9. A worker booted with no interrupt array runs a job.
 
 The existing browser tests cover the page: `runner.spec.ts` (a hang is stopped by `sab`, a swallowed interrupt by `restart`), `runner-unisolated.spec.ts`, and the offline suite's hang step.
 
 ## Verification (Phase C)
 
 - `pnpm -C runner test`, `pnpm -C runner build` (with `tsc`).
-- A browser stress run against the built runner: at least 1,900 stops of short endless loops, none answered `restart`. At main's rate of 1.1%, a run that size loses about 21. The script is not committed: it is a measurement, and tests 1 and 5 guard the fault.
+- A browser stress run against the built runner: at least 1,900 stops of short endless loops, none answered `restart`. At main's rate of 1.1%, a run that size loses about 21. The script is not committed: it is a measurement, and tests 1, 5 and 7 guard the fault.
 - Full `scripts/ci-local.sh --all-books` before merge, because the runner serves every book.
 - After merge: redeploy (runner, then site), `e2e:live`, and one stop in a live lesson that keeps its variables.
 
 ## Risks
 
-- **Speed:** each poll now calls an accessor and one atomic exchange. Pyodide polls once every 50 checks. Phase C times a CPU-bound program on both builds; a slowdown above 2% stops the plan for a rethink.
-- **Upstream:** if Pyodide makes its own poll atomic, or reads the array with `Atomics`, test 5 fails at the version bump and shows it.
+- **Speed:** each poll now calls an accessor; Pyodide polls once every 50 checks. [opus] measured about 4% on a tight `for` loop in Node 24 (medians 436 and 458 ms), about 0.2 µs a poll.
+  Phase C measures the same loop in the Playwright Chromium, both builds, ten runs each, alternating. The limit is 10% on the medians: a tight loop is the worst case, budgets are whole seconds, and a lost stop costs the student a second and the lesson's variables. Above it, the plan stops for a rethink.
+- **Upstream:** if Pyodide makes its own poll atomic, or reads the array with `Atomics`, the buffer still works; if its new poll defeats the buffer, test 5 fails at the version bump.
 
 ## Out of scope
 
 - Tooling only: no unit, project or checkpoint ships, so there is no content verification phase.
-- The grace period's length, and programs that swallow the interrupt.
+- The grace period's length, programs that swallow the interrupt, and C calls that never poll.
+- Students who replace the buffer on purpose (`pyodide_js.setInterruptBuffer`): possible today, limited to their own worker, and still stopped by the grace restart.
 - A report upstream to Pyodide: the author's choice, since it is public.
 
 ## Plan Review
+
+### Round 1 (v1, e50320b4)
+
+- [codex] gpt-6.3-astra: **REJECT** (1 Must Fix, 2 Should Fix, 1 Nit).
+  1. `[FIXED]` Must: `Atomics.exchange` looked up after student code can change it → captured at load; test 6.
+  2. `[FIXED]` Should: "always seen by Python" too broad → the goal is narrowed.
+  3. `[FIXED]` Should: no test of the wiring in `worker.ts` → tests 7–9.
+  4. `[FIXED]` Nit: test 5's claim → narrowed.
+- [opus] Opus 5.6: **APPROVE WITH NITS** (4 Should Fix, 6 Nits). It reproduced the fault (44 of 1,613) and the fix (0 of 6,644).
+  1. `[FIXED]` Wiring untested → tests 7–9.
+  2. `[FIXED]` The 2% limit would trip on a measured 4% → a named benchmark and a justified 10%.
+  3. `[FIXED]` The reason for `pending` → corrected.
+  4. `[FIXED]` Capture `Atomics.exchange` → as above.
+  5. `[FIXED]` Nits: `{ buffer, reset }` separate; the null case; the wording of the goal and of test 5; v1's date; the second browser sample.
 
 ## Content Review
 
