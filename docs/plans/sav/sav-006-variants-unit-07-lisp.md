@@ -156,3 +156,25 @@ Folded, by subject:
 **Content gate closed.** No `[OPEN]` items. The remaining tests and full CI are conditions of merge.
 
 ## Post-Execution Report
+
+Branch `feature/sav-006-variants-unit-07`, stacked on sav-005.
+
+### What shipped
+
+- **14 more short answers with variants** in ACSL Unit 07. The book now has 175. Four are exempt.
+- **Mechanism:** ACSL LISP as a program fence with its own info string (design 018 v18).
+- **Interpreter:** `acsl/variants/lisp.py`, written from a packet without answers. It matched every authored answer on the first build.
+- **Tests:** a second method that rewrites the program's text by hand's rules; a second definition of every rule; 31 open cases and faults, each against a clean twin and by both methods; one item in the browser test.
+- `visibleText` in the site's test helper reads a highlighted LISP line. No statement, title, hint or authored answer changed, and no production site file.
+
+### Verification
+
+- Before full CI: 2,355 tests of `tests/test_variants_*.py`, 9 of the answer model, the vitest file (30 passed; the 13 checks of a built site run in CI). In a one-off check the site and Python showed the same text for all 1,708 statements of the 175 items.
+- `scripts/ci-local.sh --all-books`: _pending_.
+- Comparison with the deployed build: _pending_.
+
+### Deviations from the plan
+
+1. The content gate exempted 3ae21c2c and gave seven items rules by which every version catches the mistake its question is about. They are in Part 2.
+2. After the gate, one line changed: a program that gives a variable and a function the same name raises, instead of counting as a fault of the values. The tests found it. The build's grammar refuses such a program already, so no version could change, and none did.
+

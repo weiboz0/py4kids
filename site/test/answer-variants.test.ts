@@ -256,8 +256,33 @@ describe('visibleText', () => {
     expect(text(`\`\`\`text\n${cases}\n\`\`\`\n\nFind \`f(-20)\`.\n`)).toBe(`${cases}\nFind f(-20).`);
   });
 
+  // `test_the_visible_text_of_a_lisp_fence` in the same file, its values drawn.
+  it('reads the several tokens of a highlighted LISP line as the line, as the export does', () => {
+    const program = "(SETQ A '(GREEN (-3 40)))\n(CONS 'X (CDR A))";
+    const md = `Consider the following program.\n\n\`\`\`lisp\n${program}\n\`\`\`\n\nWhat is the value?\n`;
+    expect(renderStatement(md).split('<span class="sh-').length).toBeGreaterThan(5);
+    expect(text(md)).toBe(`Consider the following program.\n${program}\nWhat is the value?`);
+  });
+
+  it('takes several tokens in a LISP line alone, side by side', () => {
+    const fence = (line: string) => `<pre class="shiki x" tabindex="0"><code><span class="line">${line}</span></code></pre>`;
+    const token = (part: string) => `<span class="sh-1">${part}</span>`;
+    expect(visibleText(fence(token('(ADD') + token(' -3') + token(' 40)')))).toBe('(ADD -3 40)');
+    for (const line of [
+      token('x ') + token('= 2'), // another language
+      token('(ADD 1') + token(' 2'), // a bracket that does not close
+      token('(ADD') + token(' 1 2) 3'), // something after the statement
+      token('(ADD') + token(' 1 x)'), // no word of the language
+      token('(ADD' + token(' 1 2)')), // one token inside another
+      `${token('(ADD')} 1${token(' 2)')}`, // text outside the tokens
+      token('(ADD') + '<b> 1 2)</b>',
+    ]) {
+      expect(() => visibleText(fence(line)), line).toThrow(/visibleText/);
+    }
+  });
+
   it('throws on a construct no variant uses', () => {
-    for (const md of ['```python\nprint(1)\n```', '# Title', '> quoted', '[a link](https://example.org)', '$x$', '::: {.notice}\nNote.\n:::', '| A |\n|---|\n| ~~1~~ |']) {
+    for (const md of ['```python\nprint(1)\n```', '```lisp\n(add 1 2)\n```', '# Title', '> quoted', '[a link](https://example.org)', '$x$', '::: {.notice}\nNote.\n:::', '| A |\n|---|\n| ~~1~~ |']) {
       expect(() => text(md), md).toThrow(/visibleText/);
     }
   });
@@ -320,7 +345,7 @@ describe.skipIf(!built)('the variants in site/dist', () => {
     expect(variantsFindings(items, delivered)).toEqual([]);
   });
 
-  it('covers every registered ACSL item (plans sav-001 to sav-005)', () => {
+  it('covers every registered ACSL item (plans sav-001 to sav-006)', () => {
     const count: Record<string, number> = {};
     for (const i of withVariants) count[`${i.book}/${i.entry}`] = (count[`${i.book}/${i.entry}`] ?? 0) + 1;
     expect(count).toEqual({
@@ -328,6 +353,7 @@ describe.skipIf(!built)('the variants in site/dist', () => {
       'acsl/unit-02-recursive-functions': 10,
       'acsl/unit-04-prefix-infix-postfix': 20,
       'acsl/unit-05-bit-string-flicking': 18,
+      'acsl/unit-07-lisp': 14,
       'acsl/unit-08-boolean-algebra': 19,
       'acsl/unit-09-data-structures': 17,
       'acsl/unit-11-fsas-regular-expressions': 11,
@@ -335,7 +361,7 @@ describe.skipIf(!built)('the variants in site/dist', () => {
       'acsl/unit-13-digital-electronics': 12,
       'acsl/unit-15-assembly-language': 12,
     });
-    expect(withVariants).toHaveLength(161);
+    expect(withVariants).toHaveLength(175);
   });
 
   /** The export's visible text of every variant, by `<item key>#v<n>`. */

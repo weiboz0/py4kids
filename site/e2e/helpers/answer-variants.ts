@@ -1,5 +1,5 @@
 /**
- * The short answers the variant tests use (plans sav-001 Part 5, sav-002 to sav-005 Part 3), and their
+ * The short answers the variant tests use (plans sav-001 Part 5, sav-002 to sav-006 Part 3), and their
  * answers, worked out from each statement: the bundle and the site hold only salted hashes.
  */
 import { readFileSync } from 'node:fs';
@@ -171,6 +171,35 @@ function valueByCases(shown: string[]): string {
   return String(f(Number(/^f\((-?\d+)\)$/.exec(shown.at(-1)!)![1])));
 }
 
+type Lisp = number | string | Lisp[];
+
+/** The whole-number value of the last line of a LISP program that uses `SETQ`, `ADD` and the shortcuts of `CAR` and `CDR`. */
+function lispValue(lines: string[]): string {
+  const read = (tokens: string[]): Lisp => {
+    const token = tokens.shift()!;
+    if (token === "'") return ["'", read(tokens)];
+    if (token !== '(') return /^-?\d+$/.test(token) ? Number(token) : token;
+    const list: Lisp[] = [];
+    while (tokens[0] !== ')') list.push(read(tokens));
+    tokens.shift();
+    return list;
+  };
+  const variables: Record<string, Lisp> = {};
+  const value = (tree: Lisp): Lisp => {
+    if (typeof tree === 'number') return tree;
+    if (typeof tree === 'string') return variables[tree]!;
+    const [name, first, ...rest] = tree as [string, Lisp, ...Lisp[]];
+    if (name === "'") return first;
+    if (name === 'SETQ') return (variables[first as string] = value(rest[0]!));
+    if (name === 'ADD') return [first, ...rest].reduce<number>((sum, part) => sum + (value(part) as number), 0);
+    const steps = /^C([AD]+)R$/.exec(name)![1]!;
+    return [...steps].reduceRight<Lisp>((list, step) => (step === 'A' ? (list as Lisp[])[0]! : (list as Lisp[]).slice(1)), value(first));
+  };
+  const last = lines.map((line) => value(read(line.match(/[()']|[^\s()']+/g)!))).at(-1);
+  if (!Number.isInteger(last)) throw new Error(`no whole number from ${lines.join(' ')}`);
+  return String(last);
+}
+
 /** A fence's line with its columns closed up (`exportedText` keeps them). */
 const closedUp = (line: string) => line.replace(/\s+/g, ' ').trim();
 
@@ -238,6 +267,8 @@ const SOLVERS: Record<string, Solver> = {
     shown: closedUp,
     answer: valueByCases,
   },
+  // The lines of the program.
+  'unit-07-lisp/1c562367': { values: /^\(.*\)$/gm, answer: lispValue },
 };
 
 function solver(f: Found): Solver {

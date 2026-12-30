@@ -333,27 +333,28 @@ def test_overlapping_and_missing_occurrences_fail():
 
 
 def test_every_statement_of_the_units_with_variants_is_supported():
-    """Every short answer of the ten units, the exempt ones too, but for three of Unit 08 and the
-    Python program of Unit 02, which waits for a later plan. A definition holds `<`, so Unit 02's
-    statements are read with their declared fence."""
+    """Every short answer of the eleven units, the exempt ones too, but for three of Unit 08 and the
+    Python program of Unit 02, which waits for a later plan. Units 02 and 07 are read
+    with their declared fences, the exempt items of Unit 07 too: a definition holds `<`, and a LISP
+    program has its own info string."""
     seen, refused = 0, {}
+    languages = {"unit-02": "recursion", "unit-07": "lisp"}
     for unit in ("unit-01-computer-number-systems", "unit-02-recursive-functions",
                  "unit-04-prefix-infix-postfix", "unit-05-bit-string-flicking",
-                 "unit-08-boolean-algebra", "unit-09-data-structures",
+                 "unit-07-lisp", "unit-08-boolean-algebra", "unit-09-data-structures",
                  "unit-11-fsas-regular-expressions",
                  "unit-12-graph-theory", "unit-13-digital-electronics",
                  "unit-15-assembly-language"):
         items, _ids = short_answers(ROOT, "acsl", ROOT / "acsl/units" / unit)
         for name, item in items.items():
             try:
-                statement = Statement(item.statement_md,
-                                      "recursion" if unit.startswith("unit-02") else None)
+                statement = Statement(item.statement_md, languages.get(unit[:7]))
             except MarkdownError as error:
                 refused[unit[:7], name] = str(error).rsplit(": ", 1)[1]
                 continue
             assert statement.place(()).render({}).source == item.statement_md
             seen += 1
-    assert seen == 98 + 21 + 16 + 18 + 14 + 10  # sav-002's five units, then 08, 11, 13, 15 and 02
+    assert seen == 98 + 21 + 16 + 18 + 14 + 10 + 18  # sav-002's five units, then 08, 11, 13, 15, 02, 07
     assert refused == {("unit-08", "e-002"): "a `<`", ("unit-08", "e-020"): "`$` math",
                        ("unit-08", "e-034"): "`$` math",
                        ("unit-02", "e07cc1a2"): "a fence with the info string 'python'"}

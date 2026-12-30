@@ -3,7 +3,8 @@
  * other values" replaces a short answer's question by a generated one, as practice that never
  * scores. Plan sav-002 Part 3 adds the statements with a command fence, a table and named choices,
  * plan sav-003 Part 3 those with operators, a machine's table and a netlist,
- * plan sav-004 Part 3 one with an assembly program, and plan sav-005 Part 3 a definition by cases.
+ * plan sav-004 Part 3 one with an assembly program, plan sav-005 Part 3 a definition by cases, and
+ * plan sav-006 Part 3 a LISP program, whose lines are highlighted.
  *
  * Items (picked from the exported ACSL bundle by key): *Round and Round* (e-012, one line of code),
  * *Which Is Largest?* (e-052, a list), *How Much Green?* (e-054, bold text and a colour), the Try-it
@@ -13,8 +14,8 @@
  * `text` fence), *Read the Matrix* (Unit 12 e-026, a table) and *One Stroke* (Unit 12 e-008, `YES`
  * or `NO`) are answered from what the page shows, and so are *Sixteen Rows* of Unit 08 (e-042, a
  * Boolean expression), *Counting Accepted Strings* (Unit 11 c9c144dc, an FSA) and *Sixteen Rows* of Unit 13
- * (e-026, a netlist), *Odd Squares* (Unit 15 987a91ab, a program) and *Odd, Even and Threes* (Unit 02
- * 0ff04372, a recursive definition).
+ * (e-026, a netlist), *Odd Squares* (Unit 15 987a91ab, a program), *Odd, Even and Threes* (Unit 02
+ * 0ff04372, a recursive definition) and *Four Shortcuts* (Unit 07 1c562367, LISP).
  *
  * - the controls: present on those, absent on a checkpoint question and on another unit's short answer;
  * - the switch: the whole statement, the label, Back, the wrap, and variant 1 exactly as it was;
@@ -51,6 +52,7 @@ const MACHINE = variantItem('unit-11-fsas-regular-expressions/exercises/c9c144dc
 const NETLIST = variantItem('unit-13-digital-electronics/exercises/e-026');
 const PROGRAM = variantItem('unit-15-assembly-language/exercises/987a91ab');
 const CASES = variantItem('unit-02-recursive-functions/exercises/0ff04372');
+const LISP = variantItem('unit-07-lisp/exercises/1c562367');
 
 /** The item in a test's name: two of them are called *Sixteen Rows*. */
 const named = (f: Found) => `${f.item.title}, ${f.entry.slice(0, 7)}`;
@@ -144,7 +146,7 @@ const NOTHING = { events: [], attempts: [] };
 // The controls and the switch
 
 test('controls: on each shape of short answer and on a Try-it; none on a checkpoint question or another unit\'s short answer', async ({ page }) => {
-  for (const f of [CODE, LIST, COLOUR, ODD, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES]) {
+  for (const f of [CODE, LIST, COLOUR, ODD, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES, LISP]) {
     const item = await openItem(page, f);
     await expect(values(item), f.item.key).toHaveText(EXAMPLE);
     await expect(values(item)).toHaveAttribute('aria-live', 'polite');
@@ -169,7 +171,7 @@ test('controls: on each shape of short answer and on a Try-it; none on a checkpo
   }
 });
 
-for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES]) {
+for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES, LISP]) {
   test(`the switch replaces the whole statement and the wrap restores it: ${named(f)}`, async ({ page }) => {
     const item = await openItem(page, f);
     const authored = await statement(item).innerHTML();
@@ -240,6 +242,7 @@ const SHAPES: { f: Found; what: string; displayed: (item: Locator) => Promise<st
   // The columns of these two are checked with the whole text.
   { f: PROGRAM, what: 'a program', displayed: async (item) => [await statement(item).locator('p code').innerText(), ...(await lines(item)).map(flat)] },
   { f: CASES, what: 'a definition', displayed: async (item) => [...(await lines(item)).map(flat), await statement(item).locator('p code').first().innerText()] },
+  { f: LISP, what: 'a LISP program', displayed: lines },
 ];
 
 for (const { f, what, displayed } of SHAPES) {
@@ -275,7 +278,7 @@ for (const { f, what, displayed } of SHAPES) {
 // ---------------------------------------------------------------------------------------------
 // Checking a variant
 
-for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES]) {
+for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES, LISP]) {
   test(`checking: a wrong and a right answer to every variant, ${named(f)}`, async ({ page }) => {
     const item = await openItem(page, f);
     for (const { n } of f.item.variants!) {
@@ -639,7 +642,7 @@ const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`axe with a variant shown, ${scheme}`, () => {
     test.use({ colorScheme: scheme });
-    for (const f of [LIST, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES]) {
+    for (const f of [LIST, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES, LISP]) {
       test(`${named(f)} (${f.item.kind === 'try-it' ? 'the reading view' : 'its practice page'}) with each verdict passes WCAG 2.2 AA`, async ({ page }) => {
         const item = await openItem(page, f);
         await goTo(item, f, 2);

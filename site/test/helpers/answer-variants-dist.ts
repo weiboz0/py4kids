@@ -94,18 +94,29 @@ const INLINE = /^<\/?(?:code|strong|em)>$/;
 // The renderer's table: its wrapper, and cells with a column's alignment and a header's scope.
 const TABLE = /^<(?:div class="table-wrap"|\/div|\/?(?:table|thead|tbody|tr))>$/;
 const CELL = /^<(?:td(?: class="align-(?:left|center|right)")?|th(?: class="align-(?:left|center|right)")? scope="col")>$/;
-// A highlighted `text` fence: a line is a span holding one token, its whole text. A language's line
-// holds several, so its fence is refused.
+// A highlighted fence: a line is a span. In a `text` fence it holds one token, its whole text. A
+// language's line holds several, which only a LISP statement may (`isLisp`): the page does not name
+// the language.
 const FENCE = /^<pre class="shiki [^"]*" tabindex="0">$/;
 const LINE = '<span class="line">';
 const TOKEN = /^<span(?: class="sh-[\w-]+")?>$/;
-const FENCE_PART = /^<(?:\/?code|\/span)>$/;
+const FENCE_PART = /^<\/?code>$/;
+
+/** One statement of ACSL LISP: its words, numbers, signs and quotes, in brackets that close at the end. */
+function isLisp(line: string): boolean {
+  if (!/^\((?:[A-Z]+|-?\d+|[-+*/]|[ ()'])*\)$/.test(line)) return false;
+  let depth = 0;
+  return [...line].every((char, at) => {
+    depth += char === '(' ? 1 : char === ')' ? -1 : 0;
+    return depth > 0 || at === line.length - 1;
+  }) && depth === 0;
+}
 
 /**
  * What a reader sees of a rendered statement, in the export's convention (`tools/variants/markdown.py`):
  * a soft line break is a space, a hard one or a new block a line break. A table's cells are
- * separated by a space (an empty cell too) and its rows by a line break; a `text` fence keeps its
- * line breaks. Any other tag throws, so an unsupported construct is never read past.
+ * separated by a space (an empty cell too) and its rows by a line break; a `text` or a LISP fence
+ * keeps its line breaks. Any other tag throws, so an unsupported construct is never read past.
  */
 export function visibleText(html: string): string {
   let out = '';
@@ -114,6 +125,9 @@ export function visibleText(html: string): string {
   let place: 'prose' | 'table' | 'cell' | 'fence' = 'prose';
   /** Cells read in this row, or tokens in this line of a fence. */
   let column = 0;
+  /** In a fence: 1 in a line, 2 in a token of it; and the line's text so far. */
+  let depth = 0;
+  let line = '';
   const newBlock = () => {
     if (out !== '') out += '\n';
     block = false;
@@ -122,10 +136,19 @@ export function visibleText(html: string): string {
     if (part === '') continue;
     if (place === 'fence') {
       if (part === '</pre>') [place, block] = ['prose', true];
-      else if (!part.startsWith('<')) out += decode(part);
-      else if (part === LINE) column = 0;
-      else if (TOKEN.test(part) && column === 0) column++;
-      else if (!FENCE_PART.test(part)) throw new Error(`visibleText: ${part} in a fence`);
+      else if (!part.startsWith('<')) {
+        // Between two lines there is their line break alone.
+        if (depth !== 2 && !(depth === 0 && part === '\n')) throw new Error(`visibleText: ${part} outside a token`);
+        out += decode(part);
+        line += decode(part);
+      } else if (part === LINE && depth === 0) [depth, column, line] = [1, 0, ''];
+      else if (TOKEN.test(part) && depth === 1) {
+        depth = 2;
+        column++;
+      } else if (part === '</span>' && depth > 0) {
+        depth--;
+        if (depth === 0 && column > 1 && !isLisp(line)) throw new Error(`visibleText: several tokens in ${line}`);
+      } else if (!FENCE_PART.test(part)) throw new Error(`visibleText: ${part} in a fence`);
     } else if (place === 'table') {
       if (part === '<tr>') column = 0;
       else if (CELL.test(part)) {

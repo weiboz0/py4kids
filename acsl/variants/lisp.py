@@ -175,7 +175,7 @@ def read_line(tree):
 def parse_program(text):
     """The lines, read and checked in order: a name can be used only below the line that brings it in.
 
-    Raises LispError, or Undefined for a parameter or a function with the name of a variable.
+    Raises LispError, also for a parameter or a function with the name of a variable.
     """
     lines = [read_line(parse_line(line)) for line in text.split("\n")]
     sizes, names, parameters = {}, [], []
@@ -191,7 +191,7 @@ def parse_program(text):
     if any(name in sizes for name in parameters):
         raise LispError("a parameter has the name of a function")
     if any(name in sizes or name in parameters for name in names):
-        raise Undefined("a parameter or a function has the name of a variable")
+        raise LispError("a parameter or a function has the name of a variable")
     return lines
 
 
