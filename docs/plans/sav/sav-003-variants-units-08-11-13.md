@@ -1,6 +1,8 @@
 # Plan sav-003 — Short-answer variants for ACSL Units 08, 11 and 13
 
-**v3** (2026-12-30) folds plan-review round 2 ([codex] REJECT, [opus] APPROVE WITH NITS): exact rules, versions recounted with the build's own guard, the `key` contract.
+**Plan gate CLOSED (consensus, round 3, 2026-12-30).**
+**v3.1** (2026-12-30) folds the round-3 nit.
+**v3** (2026-12-30) folded plan-review round 2 ([codex] REJECT, [opus] APPROVE WITH NITS): exact rules, versions recounted with the build's own guard, the `key` contract.
 **v2** (2026-12-29) folded plan-review round 1 ([codex] REJECT, [opus] REJECT). Every rule below was run against the authored questions, and the versions were counted by enumeration.
 **v1** (2026-12-29) was the first draft.
 
@@ -86,7 +88,7 @@ An item that cannot meet a build rule in Phase C comes back to this plan as a re
    | all | the output is not constant; at least as many inputs matter as in the authored circuit (2 for e-002, all of them elsewhere), and in e-030 "Four Inputs, Fewer Letters" **exactly three**; no gate has two equal inputs, but for e-032; the expanded expression has no repeats and no opposites, as in Unit 08 |
    | e-002, u13t01 (one output) | the input values and the wiring vary; target answer first, and both occur |
    | e-004 (column); e-008, e-026 (counts, target first); e-006, e-028, e-034 (tuples, one to eight) | |
-   | e-028 "The XNOR Chain" | each gate takes the signal before it, so the chain stays; the circuit inputs move |
+   | e-028 "The XNOR Chain" | each gate takes the signal before it, so the chain stays; the other input of each gate moves. The second input of `out` may be a circuit input, `p` or `q` |
    | simplify: e-014, e-030, e-032, e-042 | as in Unit 08 |
    | e-032 "Only NOR Gates" | `p = NOR(x, x)` and `out = NOR(r, r)` stay inverters: the two inputs of `p` are one slot, and `out` has none. The inputs of `q` and `r` vary |
 
@@ -176,6 +178,12 @@ Folded, by subject:
   4. `[FIXED]` Should: reduced counts → ten wherever twelve or more versions exist, with the reason for the rest.
   5. `[FIXED]` Nit: `λ` and the length rule → stated.
 - [opus] Opus 5.6: **APPROVE WITH NITS** (3 Should Fix, 4 Nits), all `[FIXED]`: repeats within a run; every letter appears; `key` in `child.py`, a string, with the input values; the table; a missing move in 41d2c433; `count` of 4e3d07ae; flattened runs.
+
+### Round 3 (v3, 2508dad4) — CONSENSUS
+
+- [codex] gpt-6.3-astra: **APPROVE WITH NITS**; every round-2 finding closed, and the counts reproduced independently.
+  1. `[FIXED]` Nit: what the last gate of e-028 may take → stated.
+- [opus] Opus 5.6: its round-2 **APPROVE WITH NITS** stands; its findings were folded in v3.
 
 ## Content Review
 
