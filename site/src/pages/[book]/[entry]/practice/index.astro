@@ -75,7 +75,7 @@ const paged = view.items.length > 1;
       </details>
     </nav>
   )}
-  <div class="practice-main">
+  <div class="practice-main" data-runner-packages={view.packages?.join(',')}>
     <div data-pagefind-body>
       {view.intro.length > 0 && (
         <div class="practice-intro" data-practice-intro>{view.intro.map((html) => <Fragment set:html={html} />)}</div>
