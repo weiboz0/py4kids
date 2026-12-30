@@ -132,6 +132,14 @@ describe('loading in the worker', () => {
     expect((await counting('/x', { integrity: 'sha256-x', cache: 'no-store' })).status).toBe(404);
     expect(seen).toEqual([{ cache: 'no-store' }]);
   });
+  it('fetches a file that does not match once more, past the cache, and counts it once', async () => {
+    const modes: unknown[] = [];
+    let counted = 0;
+    const fetcher = async (_url: unknown, init?: RequestInit) => (modes.push(init?.cache), new Response(init?.cache === 'reload' ? NUMPY : 'damaged!!!'));
+    const response = await countingFetch(fetcher, (n) => (counted += n))('/p/numpy.whl', { integrity: integrity(NUMPY) });
+    expect(await response.text()).toBe(NUMPY);
+    expect([modes, counted]).toEqual([[undefined, 'reload'], 10]);
+  });
   it('reports growth only, at most every half second, and always the end', () => {
     let now = 0;
     const seen: number[] = [];

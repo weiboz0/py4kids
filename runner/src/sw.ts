@@ -164,7 +164,8 @@ self.addEventListener('activate', (event) => {
 
 /**
  * Exact-URL lookup across the retained caches: current shell, other shells, Pyodide, packages,
- * confirmed books (older releases' names included). The release description each shell keeps (`RELEASE_KEY`) is never served.
+ * confirmed books (older releases' names included). The release description each shell keeps
+ * (`RELEASE_KEY`) is never served.
  */
 async function lookup(request: Request | string): Promise<Response | undefined> {
   if (new URL(typeof request === 'string' ? request : request.url, self.location.origin).pathname === RELEASE_KEY) return undefined;
@@ -229,7 +230,9 @@ async function respond(request: Request, url: URL): Promise<Response> {
       throw error;
     }
   }
-  const hit = await lookup(request);
+  // A Python worker that found a package file damaged asks for it anew (packages.ts); it replaces the kept copy.
+  const anew = request.cache === 'reload' && url.pathname.startsWith('/pyodide-packages/');
+  const hit = anew ? undefined : await lookup(request);
   if (hit) return withIsolation(hit, RUNNER_ISOLATION);
   try {
     return await fromNetwork(request, url.pathname);

@@ -6,7 +6,8 @@
  * success is read from `loadedPackages`. For true byte progress the worker streams each package
  * file itself. A browser hands over a response with an `integrity` value only once it is complete,
  * so the value Pyodide passes (`checkIntegrity`, the lockfile's sha256) is checked here, over the
- * received bytes, instead of by `fetch`; a file that does not match is refused either way.
+ * received bytes, instead of by `fetch`; a file that does not match is refused either way. It is
+ * fetched once more first, past the service worker's cache, which may hold a damaged copy.
  */
 import type { PyodideInterface } from 'pyodide';
 import type { PackageName } from './envelope';
@@ -37,28 +38,39 @@ const base64 = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)
 export function countingFetch(fetcher: Fetch, onBytes: (n: number) => void): Fetch {
   return async (input, init = {}) => {
     const { integrity, ...rest } = init;
-    const response = await fetcher(input, rest);
-    if (!response.ok || !response.body) return response;
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    const reader = response.body.getReader();
-    for (let read = await reader.read(); !read.done; read = await reader.read()) {
-      chunks.push(read.value);
-      size += read.value.length;
-      onBytes(read.value.length);
-    }
-    const data = new Uint8Array(size);
-    let at = 0;
-    for (const chunk of chunks) {
-      data.set(chunk, at);
-      at += chunk.length;
-    }
-    if (integrity) {
-      const digest = `sha256-${base64(new Uint8Array(await crypto.subtle.digest('SHA-256', data)))}`;
-      if (digest !== integrity) throw new TypeError(`integrity: ${String(input)} is ${digest}, expected ${integrity}`);
-    }
-    return new Response(data, { status: response.status, headers: response.headers });
+    const first = await read(fetcher, input, rest, onBytes);
+    if (first instanceof Response) return first;
+    if (!integrity || (await digestOf(first.data)) === integrity) return first.response();
+    // (Its bytes were counted already.)
+    const again = await read(fetcher, input, { ...rest, cache: 'reload' }, () => {});
+    if (again instanceof Response) return again;
+    const digest = await digestOf(again.data);
+    if (digest !== integrity) throw new TypeError(`integrity: ${String(input)} is ${digest}, expected ${integrity}`);
+    return again.response();
   };
+}
+
+const digestOf = async (data: Uint8Array<ArrayBuffer>): Promise<string> => `sha256-${base64(new Uint8Array(await crypto.subtle.digest('SHA-256', data)))}`;
+
+/** The whole body, with each chunk counted; a response without one is returned as it is. */
+async function read(fetcher: Fetch, input: string | URL | Request, init: RequestInit, onBytes: (n: number) => void) {
+  const response = await fetcher(input, init);
+  if (!response.ok || !response.body) return response;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = response.body.getReader();
+  for (let read = await reader.read(); !read.done; read = await reader.read()) {
+    chunks.push(read.value);
+    size += read.value.length;
+    onBytes(read.value.length);
+  }
+  const data = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    data.set(chunk, at);
+    at += chunk.length;
+  }
+  return { data, response: () => new Response(data, { status: response.status, headers: response.headers }) };
 }
 
 /** Calls `report(loaded, total)` when `add` has grown the count, at most every PROGRESS_MS. */

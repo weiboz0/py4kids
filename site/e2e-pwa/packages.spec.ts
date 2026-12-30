@@ -261,6 +261,22 @@ test('a book with packages: the size counts them, and offline a numpy block, a f
   expect(await offlineRecords(page)).toEqual([expect.objectContaining({ book: BOOK, packages: ALL })]);
   expect(await lacking(runnerFrame(page), A)).toEqual([]);
 
+  // A kept wheel that is damaged is fetched again, and replaced, while there is a network.
+  const numpy = releaseOf(A.runner).packages!.sets.numpy!.files.find((f) => f.url.includes('/numpy-'))!;
+  const kept = (write: boolean) =>
+    runnerFrame(page).evaluate(
+      async ([url, w]) => {
+        const cache = await caches.open('packages2-0.27.8');
+        if (w) await cache.put(url, new Response('damaged'));
+        return (await (await cache.match(url))!.arrayBuffer()).byteLength;
+      },
+      [numpy.url, write] as const,
+    );
+  expect(await kept(true)).toBe(7);
+  await embed(page);
+  expect(await run(page, { session: 'mend', code: 'import numpy\nprint("mended")', packages: ['numpy'] })).toMatchObject({ status: 'ok', stdout: 'mended\n' });
+  await expect.poll(() => kept(false)).toBe(numpy.bytes);
+
   await servers.stop();
   const log = new NetLog(context);
   await page.goto(`/${BOOK}/`);
