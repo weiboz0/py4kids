@@ -1,6 +1,6 @@
 # Plan aio-006 — Scored checks for the AI Olympiad books: the `program` cases, and four pilot units
 
-**Status:** draft v2, for the plan gate. v2 folds round 1 (both REJECT).
+**Status:** plan gate CLOSED on v2 (2026-12-30: [codex] gpt-6.3-astra APPROVE, [opus] Opus 5.6 APPROVE WITH NITS); v3 folds the nits.
 **Spec:** design 019 v6 D3, D4, D5, D9, D11, D12; the audit tables and rulings of plan aio-004; aio-005 (runner, `run` with `cases`).
 **Repositories:** shared `tools/aio/` and book files start in py4aio and are mirrored; the exporter's hash step, the site and the two-runtime check are py4kids only.
 **Autopilot** per AGENTS.md.
@@ -30,7 +30,8 @@ Standard library plus, only when present, numpy and pandas; bundled into the wor
 
 aio-005 runs `RunCase`s, which have one expression each, share one code text, and observe only after a clean run. This phase adds a second case shape; the first stays as it is for the Python books.
 
-- **Envelope 5** (version 4 still served): `cases` may hold **program cases**: `{set, replace: [{span, source}], parts: [{index, observe, rounding, strict, container, raises}]}`. `case-result` for one carries `outcomes: [{index, status: 'value' | 'not-set' | 'not-reached' | 'error', text, detail}]`. `forbid` and the editor's first line go with the run. Schemas, validators, limits and their agreement test change together.
+- **Envelope 5** (version 4 still served): `cases` may hold **program cases**: `{set, replace: [{target, expected, source}], parts: [{index, observe, rounding, strict, container, raises}]}`. `case-result` for one carries `outcomes: [{index, status: 'value' | 'not-set' | 'not-reached' | 'error', text, detail}]`. `forbid` and the editor's first line go with the run.
+  A build-time span would be wrong as soon as a student types above a later input (F2-p01, p02, p05; F4-p08). So `case_program`, in the worker, finds the assignment to `target`, compares its syntax tree with `expected`, and splices at the place it finds; a mismatch is the "changed input line" message. Tested with lines inserted above a later input. Schemas, validators, limits and their agreement test change together.
 - **A set is run once** for all its parts, in the kept worker, and each part is evaluated on its own afterwards, whether or not the program finished.
 - **Expression items** (67, of which 23 also score printed parts):
   the program runs once on the printed data and its printed parts are observed first;
@@ -44,12 +45,13 @@ aio-005 runs `RunCase`s, which have one expression each, share one code text, an
 ## Phase B — `cases.yaml` and its checks
 
 - One file per unit beside `practice/`, keyed by item id. It holds only what the audit table does not: the substituted input sets or argument sets, rounding (`decimals` or `digits`), `setup`, `require`, `unreachable` lines. Forms, parts, flags, bans and checklists are read from `curriculum/parity-audit.yaml`, so nothing is written twice.
-  This plan may amend a table row where a case shows it to be wrong; the row is re-accepted, in both repositories. The table gains two reviewed part fields: `container: array`, and `combinations` (the reviewer's estimate behind an integer array under printed inputs).
+  This plan may amend a table row where a case shows it to be wrong; the row is re-accepted, in both repositories. The table gains `presence: {name, kind}` on a checklist row (Phase C), and two part fields: `container: array`, and `combinations` (the reviewer's estimate behind an integer array under printed inputs).
 - `py4kids-tools aio --book <id> cases-check`, in both repositories' gates:
   - the rules of design 019 D3's table, the rounding-boundary and near-zero rules, the size limits, D11's contamination test;
   - **Sets B and C only:** an array under printed inputs has at least eight numbers and `combinations` of at least 1e9; an unflagged part whose value turns out to be a scalar, a label or a short integer array fails; a predicate's reference value is `True`.
     Set A is exempt: `markers` in F1-p01 has five numbers, and its answers are published anyway;
-  - **a substituted set must really differ:** its evaluated inputs are compared with the printed ones, aliases and copies included, and with every other set. An argument set that equals, or is built from, the printed data fails in Sets B and C;
+  - **a substituted set must really differ, input by input:** in Sets B and C every name in `vary`, and every argument, differs from its printed value in every set (aliases and copies included), since a part may depend on one input alone (F1-p03's `costs` reads only `weights`). Sets differ from each other.
+    An item whose substituted parts are all predicates is exempt (C11-p07 swaps the printed labels): a constant `True` reveals nothing;
   - rule 4 exempts constant `raises` parts as well as constant `True`;
   - **lists:** after the run, just before observing, each array-valued answer is replaced by its nested list and graded again. It must pass unless the part says `container: array`, which is allowed only when the statement asks for an array, a shape or a dtype. Rows that need it use `np.asarray` in `observe`;
   - **`forbid` against the reference and the starter:** a ban that hits the reference's own editor region, or the untouched starter's, fails. (F1-p13's ban covers the whole editor and would zero its own solution, whose check cell loops: it becomes `functions: [neighbor_counts]` and a checklist line.);
@@ -67,14 +69,14 @@ aio-005 runs `RunCase`s, which have one expression each, share one code text, an
 - The bundle ships, per item, an allow-listed projection: inputs or arguments, `observe`, flags the page needs, rounding, `forbid` in words, checklist, hashes. Schema step, additive.
 - **Checklist:** the table's written parts, plus the standard rules line ("I kept to this problem's rules: its allowed and banned tools, and the methods it asks for") unless the statement has no such rule.
 - **Revision** covers every grading field and the checklist text; absent fields are omitted (D12).
-- **Unfinished work cannot pass.** A required answer that is a checklist line but is written in code (C4-p14's `preds`, `test_acc`, `test_acc_raw`) also ships a **presence check**: the name exists, is not `...`, and has the kind the statement prints (an array, a number, a text). It reveals nothing and earns no percentage, but "passed" needs it.
+- **Unfinished work cannot pass.** A required answer that is a checklist line but is written in code (C4-p14's `preds`, `test_acc`, `test_acc_raw`) also ships a **presence check**: the name exists, is set, and has the kind the statement asks for (array, number, bool, text, list, tuple or dict). "Not set" means its assignment is still the starter's, compared by syntax tree, or its value is `...`: some starters use `0`, `""` or a stub, and a right answer may equal it. The name and kind are the table's `presence` field, sent as an unscored part, and are in the revision. It reveals nothing and earns no percentage, but "passed" needs it.
 - Multiple choice in Sets B and C still ships no hash.
 - `LeakGuard` scans the new fields. Sentinels in a Set B and a Set C solution, as a value, a statement, a comment and an f-string, reach no bundle, page, projection, log or error.
 
 ## Phase D — the site (py4kids)
 
 - An item with cases gets the locked Given panel, the editor, Run, Check, one row per part, and the percentage. The bans are listed beside the editor in words, before any Check.
-- Check sends one `run` with `cases` (aio-005), shows each part as it arrives, and handles Stop, a timeout and a failed boot as designed.
+- Check sends one `run` with program cases (Phase A2, envelope 5), shows each part as it arrives, and handles Stop, a timeout and a failed boot as designed.
 - **Done:** design 019 D5. The score is the parts' percentage; passed also needs every presence check and every checklist line.
   The rule is switched on by an item field, `completion: 'cases+checklist'`, which only aio items carry. Many `python-concepts` case items have an `also_check` list and pass on cases alone today; they keep passing, and a regression test says so.
   Ticks are stored as events with the item's revision; a new revision or an untick clears them. The pager, strip, map, unit status and progress export read one function.
@@ -105,11 +107,12 @@ Cases are written by fresh Opus subagents, one per unit, from the table and stat
 
 - **D5:** under printed inputs, "an array with at least eight non-integer numbers" becomes "an array of at least eight numbers whose joint values cannot be enumerated (at least 1e9 combinations)". Integer slices of simulated data qualify.
 - **D3:** `forbid`'s added words; `require:`; presence checks; rule 4's exemption for `raises`.
+- **D11:** an expression item's argument sets share one run of the student's program; each set gets its own scope. The contamination test covers argument sets forward, in reverse and alone.
 
 ## Out of scope
 
 - The other 21 units (aio-008 on), Try-its (aio-007), variants of short answers.
-- The errata found by the audit (their own plan): C2 formatting, F1-p11, F2-p20, F3-p18, F7's check cells and others. F1-p11, C4 and F6-p25 are in pilot units, so **the errata plan merges before Phase F**.
+- The errata found by the audit (aio-009): C2 formatting, F1-p11, F2-p20, F3-p18, F7's check cells and others. F1-p11, C4 and F6-p25 are in pilot units, so **aio-009 merges before Phase F**.
 
 **Left for the roll-out (aio-008):** wrong solutions for C9-p18, C11-p17 and C11-p18; the optional line for given probe results (C8-p05, p06; C12-p07, p08).
 **Belongs to aio-005 Phase E:** always send `packages`; `RunnerBootError.message`; the plots note not labelled "Error"; the page's package set in `connectRunner`.
@@ -119,6 +122,9 @@ Cases are written by fresh Opus subagents, one per unit, from the table and stat
 ### Round 1 (1b2dc370, v1)
 **[codex] gpt-6.3-astra: REJECT.** Eight findings, all `[FIXED]`: substituted sets equal to the printed data; unfinished work passing on ticks (presence checks); the runner's multi-part shape (Phase A2); the printed-array rule scoped to Sets B and C; fewer than ten cases; independent and wrong solutions in both runtimes; the registry flag; the counts.
 **[opus] Opus 5.6: REJECT** ("I expect to approve once they are folded"), after running the pilot's reference solutions. Nineteen findings, all `[FIXED]`: 1 Phase A2; 2 small counts; 3 `completion` for aio items only; 4 mutants that mean something; 5 lists and `container`; 6 `forbid` run on the reference and starter; 7 expression items; 8 scope; 9 `require` without direction; 10 mistakes outside the leak check; 11 seeds by set; 12 `raises`; 13 and 18 owners named; 14 prerequisites; 15 to 17 and 19 details.
+
+### Round 2 (4d3549a3, v2): CONSENSUS
+**[codex] gpt-6.3-astra: APPROVE.** **[opus] Opus 5.6: APPROVE WITH NITS:** four SHOULD and three NIT, all `[FIXED]` in v3: inputs found in the worker, `presence` as data, starter placeholders, difference input by input, wording.
 
 ## Content Review
 
