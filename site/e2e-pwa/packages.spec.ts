@@ -129,7 +129,8 @@ async function embed(page: Page): Promise<Frame> {
     const { iframe, client } = w.py4kidsRunnerClient.connectRunner(document.body);
     w.runner = client;
     if (!iframe.contentWindow) throw new Error('no runner');
-    await client.state(null, 20_000);
+    // (A runner from before aio-005 answers this client with a version error: it is there too.)
+    await client.state(null, 20_000).catch((e: Error) => e.name === 'RunnerVersionError' || Promise.reject(e));
   });
   return runnerFrame(page);
 }
@@ -424,7 +425,9 @@ test('from the deployed release: its lock-free cleanup spares this one, which th
   // The deployed workers, still active, clean up: they delete none of ours.
   for (const target of [page, frame]) {
     expect(await workerUrl(target, 'active')).toContain(idD);
-    await cleanup(target);
+    // What this release's shell would have been called: the cleanup does run, and deletes it.
+    await target.evaluate((name) => caches.open(name), `shell-${idA}`);
+    expect(await cleanup(target)).toEqual([`shell-${idA}`]);
     expect(await cacheNames(target)).toContain(`shell2-${idA}`);
   }
   expect(await cacheNames(frame)).toEqual(expect.arrayContaining(mine));
@@ -441,11 +444,18 @@ test('from the deployed release: its lock-free cleanup spares this one, which th
   const refused = await refusal(open, { session: 'np', code: 'import numpy', packages: ['numpy'] });
   expect(refused.name).toBe('RunnerBootError');
   expect(refused.message).toContain("aren't on this device. Connect once, or download the book again.");
-  // ...and the page offers the download again (here as a device with no network does).
+  // Offline, the book page is still the old release's, which knows of no packages. Online once, it
+  // confirms the book for this release, without them; the page is then this release's, and offers
+  // the download again (here as a device with no network does).
+  await servers.start(A);
+  await open.goto(`/${BOOK}/`);
+  await available(open);
+  await servers.stop();
   await context.setOffline(true);
   await open.goto(`/${BOOK}/`);
   await expect(open.locator(STATUS)).toHaveText(/^The Python packages for this book are not saved on this device/, { timeout: 30_000 });
   await expect(open.locator('[data-offline-book]').getByRole('button', { name: 'Download again' })).toBeVisible();
+  expect((await offlineRecords(open))[0]).not.toHaveProperty('packages');
 
   // Back online, it downloads them; then the package code runs offline, and the old caches go.
   await context.setOffline(false);
