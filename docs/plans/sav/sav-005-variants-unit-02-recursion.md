@@ -52,10 +52,10 @@ The eleventh, e07cc1a2 "Trace the Python Function", holds a Python program. It w
    | 80863612 "Branching Out" | the 1 taken and the 1 added, 1 to 5; the argument 6 to 8 | within ±200 | 71 |
    | 033f1c90 "Divide by Three" | the argument 27 to 242 | 4 or 5 calls | 151 |
    | d4d3e97c "Back and Forth" | the 2 and the 3 added and the 1, 1 to 9; the factor 2 or 3; the argument 6 to 12 | 4 to 8 calls; at most 500 | 940 |
-   | 5f23eb55 "Around Zero" | the 7 taken, 5 to 9; the threshold 3 to 7; the 2 and the 4 added, 1 to 9; the argument ±15 to 40 | 3 to 7 calls; the base case is reached with a negative number; the answer is not 0 | 350 |
+   | 5f23eb55 "Around Zero" | the 7 taken, 5 to 9; the threshold 3 to 7; the 2 and the 4 added, 1 to 9; the argument −40 to −15 | 3 to 7 calls; the base case is reached with a negative number; reading `abs(x)` as `x` gives another value or none, which no positive argument allows; the answer is not 0 | 350 |
    | 8a598b28 "Counting the Calls" | the argument 4 to 9 | — | 6: `count` 5 |
    | 3151445d "Three Ways Down" | `x` 2 to 5, `y` 2 to 6 | at most 700; `key` is the pair in order of size, since the function is symmetric | 11 |
-   | u02t01 "Down by Fours" | the factor 2 to 5; the 7 added, 1 to 9; the threshold 5 to 8; the argument 14 to 30 | 3 to 7 calls; at most 500 | 560 |
+   | u02t01 "Down by Fours" | the factor 2 to 5; the 7 added, 1 to 9; the threshold 5 to 8; the argument 14 to 30 | 3 to 5 calls; at most 200, because it is the unit's first practice | 930 |
 
    `count` is 10 but for 8a598b28, and 8 for 3151445d.
    The numbers a title or the prose describes stay: the steps of "Step Down by Two" and "Down by Fours", the 3s of "Threes" and "Divide by Three", the 1 by which `y` grows, and the steps and threshold of the two-way recursions.
@@ -91,7 +91,10 @@ As in sav-004: A mechanism and B generator at the same time; C content and tests
 - Phase A (Part 1 and its tests): an Opus 5.6 subagent, 2026-12-30, in this branch's worktree.
 - Phase B, the packet: written by the active session, 2026-12-30, outside the repository, as in sav-004; the scan of every canonical answer against its pages is recorded with the comparison.
 - Phase B, the generator: a separate Opus 5.6 subagent, 2026-12-30, given only that folder. It wrote sav-004's interpreter and has seen no answer of Unit 02.
-- Phase C, the second method: the active session, before the generator arrived.
+- Phase C, the second method: the active session, before the generator arrived. It gives the authored answer for all 10 items.
+- The packet scan before the dispatch: every hit of a canonical answer in the pages was a one- or two-digit number standing for a range or a count. The weights of one item were taken out of the packet before the dispatch.
+- Phase C, the comparison (2026-12-30): on the first build nine of ten items matched the authored answers at once. The tenth, d4d3e97c, failed because the assembly script dropped the empty line between its two definitions; with it, the interpreter matched too, unchanged. The second method agrees on all 103 rows and boundary fixtures.
+- Phases C and D, the remaining tests: the Opus 5.6 subagent that wrote sav-004's, 2026-12-30.
 
 ## Plan Review
 
@@ -117,5 +120,17 @@ Folded, by subject:
   3. `[FIXED]` Nits: the pinned language test; the design's status line.
 
 ## Content Review
+
+### Round 1 (296cc73a..6af0aed6)
+
+- **Blind solve 1,** every version and boundary fixture (103 rows): [codex] 103 of 103, [opus] 103 of 103.
+- [codex] gpt-6.1-terra: **REJECT** (1 Must Fix, 1 Should Fix).
+  1. `[FIXED]` Must: the grammar accepts `f(x mod 3)` and `abs(x mod 3)`, and the interpreter could not read them → it reads both.
+  2. `[FIXED]` Should: a key that drops the argument's sign was checked on the authored example only → the key is gone, since the argument is now always negative.
+- [opus] Opus 5.6: **APPROVE WITH NITS**, on condition that the first item is fixed and its rows are solved again. Its own evaluator agrees with all 103 rows, every legal setting of eight items and thousands of the others.
+  1. `[FIXED]` Should: u02t01 is much heavier than the Try-it it replaces → 3 to 5 calls, at most 200.
+  2. `[FIXED]` Nits: the missing records; the grammar and the interpreter.
+  3. `[WONTFIX]` Nit: the answer 4 in three of nine versions of 033f1c90 → other weights give the same or lose a target.
+- From the blind solvers' notes: `[FIXED]` versions of 5f23eb55 in which `abs` does nothing. `[WONTFIX]` the title "Odd, Even and Threes" and the column of an `if`, which are the book's; the longest calls of 8a598b28, which a table shortens.
 
 ## Post-Execution Report

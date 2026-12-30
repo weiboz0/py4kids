@@ -138,20 +138,18 @@ items:
         f(x) = { f(abs(x) - {taken}) + {plus}     if abs(x) > {limit}
                { x + {base}                 if abs(x) <= {limit}
       call: "f({n})"
-      ranges: {"taken": [5, 9], "plus": [1, 9], "limit": [3, 7], "base": [1, 9]}
-      sizes: {"n": [15, 40]}
+      ranges: {"taken": [5, 9], "plus": [1, 9], "limit": [3, 7], "base": [1, 9], "n": [-40, -15]}
       fits_over: [-50, 50]
       call_limits: [3, 7]
-      key: size_of_arguments
-      rules: [runs_cleanly, in_range, call_count, base_is_negative, answer_not_zero, one_row_fits]
+      rules: [runs_cleanly, in_range, call_count, base_is_negative, abs_matters, answer_not_zero, one_row_fits]
     bind:
       - {text: "7", as: "taken", at: [1], pattern: '[5-9]', keep: [2]}
       - {text: "2", as: "plus", at: [1], pattern: '[1-9]', keep: [3]}
       - {text: "5", as: "limit", at: [1, 2], pattern: '[3-7]'}
       - {text: "4", as: "base", at: [1], pattern: '[1-9]', keep: [2]}
-      - {text: "-20", as: "n", at: [1], pattern: '-?(1[5-9]|[23][0-9]|40)'}
+      - {text: "-20", as: "n", at: [1], pattern: '-(1[5-9]|[23][0-9]|40)'}
     example: {"taken": "7", "plus": "2", "limit": "5", "base": "4", "n": "-20"}
-    invariants: [runs_cleanly, in_range, call_count, base_is_negative, answer_not_zero, one_row_fits]
+    invariants: [runs_cleanly, in_range, call_count, base_is_negative, abs_matters, answer_not_zero, one_row_fits]
     answer_pattern: '-?[1-9]|[1-9][0-9]'
   "8a598b28":  # Counting the Calls
     generator: recursion.calls
@@ -204,8 +202,8 @@ items:
       call: "f({n})"
       ranges: {"factor": [2, 5], "plus": [1, 9], "limit": [5, 8], "n": [14, 30]}
       fits_over: [0, 50]
-      call_limits: [3, 7]
-      answer_limits: [null, 500]
+      call_limits: [3, 5]
+      answer_limits: [null, 200]
       rules: [runs_cleanly, in_range, call_count, answer_in_limits, one_row_fits]
     bind:
       - {text: "2", as: "factor", at: [1], pattern: '[2-5]', keep: [2]}
@@ -214,4 +212,4 @@ items:
       - {text: "17", as: "n", at: [1], pattern: '1[4-9]|2[0-9]|30'}
     example: {"factor": "2", "plus": "7", "limit": "6", "n": "17"}
     invariants: [runs_cleanly, in_range, call_count, answer_in_limits, one_row_fits]
-    answer_pattern: '[1-9][0-9]|[1-4][0-9]{2}|500'
+    answer_pattern: '[1-9][0-9]|1[0-9]{2}|200'

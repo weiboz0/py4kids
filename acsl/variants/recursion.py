@@ -21,7 +21,7 @@ BIGGEST = 9999
 MOST_CALLS = 3000
 DEEPEST = 60
 COMPARISONS = ("<", "<=", ">", ">=", "=", "!=")
-KEYS = ("reached_rows", "unordered_arguments", "size_of_arguments")
+KEYS = ("reached_rows", "unordered_arguments")
 TOKEN = re.compile(r" *(?:([0-9]+)|([a-z]+)|(<=|>=|!=|[-<>=*+/(),]))")
 FIRST_ROW = re.compile(r"(([a-z])\(([a-z](?:, [a-z])*)\) = )\{ (.*?) +if (.*)")
 NEXT_ROW = re.compile(r"( +)\{ (.*?) +if (.*)")
@@ -152,7 +152,7 @@ class Reader:
             tree = self.sum_or_mod()
         elif token == "abs":
             self.take("(")
-            tree = ("abs", self.sum())
+            tree = ("abs", self.sum_or_mod())
         elif token == "floor":
             self.take("(")
             left = self.single()
@@ -169,10 +169,10 @@ class Reader:
         """A call up to its closing bracket; no other call stands inside it."""
         self.calls_allowed = False
         self.take("(")
-        trees = [self.sum()]
+        trees = [self.sum_or_mod()]
         while self.peek() == ",":
             self.take()
-            trees.append(self.sum())
+            trees.append(self.sum_or_mod())
         self.calls_allowed = True
         if len(trees) != self.sizes[name]:
             raise DefinitionError(f"{name} has {self.sizes[name]} arguments, not as in {self.text!r}")
@@ -355,6 +355,13 @@ def rows_used(run, values, params):
     return all((name, row) in used for name, rows in params["must_use"].items() for row in rows)
 
 
+def abs_matters(run, values, params):
+    """With every `abs(...)` read as plain brackets, the first call has another value, or none."""
+    plain = fill(params["definition"], values).replace("abs(", "(")
+    other = run_text(plain, fill(params["call"], values))
+    return other is None or other["value"] != run["value"]
+
+
 def children_named(run, values, params):
     """The other calls named in the prose are the ones the first call makes, in order."""
     named = [values[name] for name in params["children"]]
@@ -374,6 +381,7 @@ RULES = {
     "base_is_negative": rule(lambda run, values, params:
                              all(call["arguments"][0] < 0 for call in run["calls"]
                                  if not call["children"])),
+    "abs_matters": rule(abs_matters),
     "children_named": rule(children_named),
 }
 
@@ -404,27 +412,12 @@ def reached_slots(values, params):
     return slots_of(parts)
 
 
-def without_signs(values, params):
-    """The values, with each argument of the first call as its size."""
-    sizes = {name: values[name].removeprefix("-") for name in slots_of(params["call"])}
-    return {**values, **sizes}
-
-
-def sign_matters(values, params):
-    """True when the first call without its signs has another value, or makes other calls after it."""
-    run, other = run_of(values, params), run_of(without_signs(values, params), params)
-    return (run is None or other is None or run["value"] != other["value"]
-            or run["calls"][1:] != other["calls"][1:])
-
-
 def key_of(values, params):
     """What makes two draws the same question: see `key` in `check_rules`."""
     if params.get("key") == "unordered_arguments":
         numbers = sorted(int(values[name]) for name in slots_of(params["call"]))
         others = [name for name in values if name not in slots_of(params["call"])]
         return " ".join([*map(str, numbers), *(f"{name}={values[name]}" for name in sorted(others))])
-    if params.get("key") == "size_of_arguments":
-        values = without_signs(values, params)
     names = reached_slots(values, params) if params.get("key") == "reached_rows" else values
     return " ".join(f"{name}={values[name]}" for name in sorted(names))
 
@@ -456,6 +449,8 @@ def check_rules(params, functions):
     for name, key in RULE_PARAMS.items():
         if (name in params["rules"]) != (key in params):
             problems.append(f"the rule {name} and the parameter {key} go together")
+    if "abs_matters" in params["rules"] and "abs(" not in params["definition"]:
+        problems.append("the rule abs_matters needs an abs in the definition")
     most = max(len(variables) for variables, _ in functions.values())
     low, high = params.get("fits_over", [0, 0])
     if low > 0 or high < (50 if most == 1 else 10):
@@ -493,8 +488,6 @@ def check_item(family, example, params, statement_md, question, optional):
             problems.append(f"the definition in the statement is not: {wanted[0]}")
         if shown[1:] != wanted[1:]:
             problems.append(f"the question in the statement is not: {wanted[2]}")
-    if params.get("key") == "size_of_arguments" and sign_matters(example, params):
-        problems.append("the sign of the argument matters, so the key cannot leave it out")
     if family.answer(example, params) is None:
         problems.append("the example has no answer")
     return problems
