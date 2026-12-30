@@ -1,6 +1,6 @@
 # Plan aio-005 — The runner: scientific packages, plots and data files; runnable aio code
 
-**Status:** draft v2, for the plan gate. v2 folds round 1 (both REJECT).
+**Status:** draft v3, for the plan gate. v2 folded round 1 (both REJECT); v3 folds round 2 ([opus] APPROVE WITH NITS, [codex] REJECT on one MUST).
 **Spec:** design 019 v6 D1, D2, D11, and §3 row aio-005 (it replaces design 014's aio-003b).
 **Repository:** py4kids (runner, site, export); the shared `tools/aio/` part is mirrored to py4aio.
 **Autopilot** per AGENTS.md. **Depends on:** aio-004 (the shipping inventory). Rebase on runner-001 (stop signal), which edits `runner/src/worker.ts`.
@@ -18,8 +18,9 @@ The Python books download nothing new and behave as before.
 - `runner/packages.json`: the five names and the import names each provides. `runner/scripts/packages.ts` closes them over `pyodide-lock.json`, downloads each file once from jsDelivr's `pyodide/v<pin>/full/`,
   verifies the lock's sha256 (a mismatch fails the build), and caches in the git-ignored `build/pyodide-packages/<pin>/`. A complete cache needs no network; an incomplete one without a network fails with a message naming the files and the command that fills it.
 - They are copied to `runner/dist/pyodide-packages/<pin>/`, with a **rewritten lockfile** there: `pyodide-lock.json` with every one of our files' `file_name` set to its absolute path `/pyodide-packages/<pin>/<file>`, and every other package removed.
-  `loadPyodide({indexURL: '/pyodide/<pin>/', lockFileURL: '/pyodide-packages/<pin>/lock.json'})` then loads the core from the one folder and wheels from the other.
+  `loadPyodide({indexURL: '/pyodide/<pin>/', lockFileURL: '/pyodide-packages/<pin>/lock-<hash>.json'})` then loads the core from the one folder and wheels from the other.
   Probed 2026-12-30 in Chromium, in a worker, under the runner's own CSP: numpy and matplotlib load from the second folder, and a wrong sha256 is refused by the browser's integrity check. (Node does not enforce it, so that test is a browser test.)
+  The lockfile's name carries its content hash (a build constant of the worker), and it is listed in every set, so a cached book always has the lockfile that matches its wheels.
   A worker with an empty set is booted exactly as today, with the core's own lockfile. `deploy/release.mjs` `describeRunner` puts them in a new `packages` section: `{dir, cache, sets: {numpy: {files, bytes}, …}}`, in neither the shell nor `pyodide`. The 25 MiB check covers them.
 - The site's release info gains each book's package bytes, so the download button states the true size.
 
@@ -30,7 +31,7 @@ The Python books download nothing new and behave as before.
   - on `run`: `cwd` (a relative path, no dot segments), `echo`, `figures: false`, and `cases` (exclusive with `case`);
   - on `result`: `images: {png: base64, width, height}[]` and `ran`;
   - replies `case-result`, `boot-progress {loaded, total}` and `boot-failed {reason: 'packages' | 'python'}`.
-- **Slow and failed boots.** While packages load, `boot-progress` is sent at least every 2 s, and the client replaces its fixed 60 s limit by a 60 s *stall* limit for requests with packages, so a slow connection (45 MB at 5 Mbit/s is over a minute) still succeeds.
+- **Slow and failed boots.** While packages load, `boot-progress` is sent when the loaded byte count grows (at most every 0.5 s), never as a bare heartbeat, and the client replaces its fixed 60 s limit by a 60 s *stall* limit for requests with packages, so a slow connection (45 MB at 5 Mbit/s is over a minute) still succeeds.
   A failed boot answers `ping`, `reset` and `run` with `boot-failed` at once; today it is only logged and the page waits out its timeout.
   For packages the page says: "The Python packages for this book aren't on this device. Connect once, or download the book again."
 - **Loading.** `boot` carries the package list. The worker boots with the rewritten lockfile, calls `loadPackage(names, {checkIntegrity: true, errorCallback})` (which reports a failed fetch only through the callback, so the worker then checks `loadedPackages`), imports each package's listed modules, sets `MPLBACKEND=Agg`, then seals. Nothing is fetched after the seal.
@@ -45,6 +46,7 @@ The Python books download nothing new and behave as before.
 - **`cwd` and the book's layout.** Files are mounted at book-root-relative paths (`units/<unit>/practice/data/beans.csv`), and `cwd` is the notebook's own folder (`units/<unit>`, `…/lessons` or `…/practice`), set per lesson part and per item.
   With a `cwd`, the harness sets `AIO_BOOK_ROOT` to the session root and mounts empty `syllabus.md` and `curriculum/` markers there, which the lessons' book-root search looks for; the variable is restored afterwards.
 - **Practice Run reuses its worker.** A package item's Run goes to one kept worker, through the same resets as between cases, so a second Run does not wait for a boot. After a timeout or Stop it is replaced.
+  A package item's Check uses the same kept worker, and it counts toward the worker limit: when a slot is needed it is retired first.
 - **One worker per Check** (design 019 D11): the harness gains `run_cases`, taking a list of cases, with the per-case resets D11 lists. 
   - Request: a `run` with `check: {kind: 'cases'}` and `cases: RunCase[]` (envelope 4), and a budget per case.
   - Replies: `case-result {id, index, …}` per case, which do not settle the request, then one terminal `result` with `status` and `ran: n`. The client keeps the request pending until the terminal reply and passes each `case-result` to an `onCase` callback.
@@ -57,9 +59,12 @@ The Python books download nothing new and behave as before.
 - `offline.ts` gains the cache kind `packages-<dir>`. `homeOf` puts a fetched wheel there; `lookup` serves it; `cleanupPlan` treats it like `pyodide`.
 - `precache` gains `packages`, the book's sets, sent by the site only for a book that has any. Its confirmed record stores them (records without the field mean none).
 - An installing worker completes the package files of the sets that confirmed records name, and no others.
-  A book confirmed while a new worker waits is not in that snapshot. So `prepare-activate` re-reads the records and completes any missing set **before** `skipWaiting`, and cleanup is allowed only when the shell, Pyodide **and** every set a record names are complete in the current caches. `precache` totals and progress count the package files.
+  **Invariant: every installing, waiting or active worker holds the complete shell, Pyodide and package sets of every confirmed record.** A browser may activate a waiting worker by itself when the last tab closes, so nothing may depend on `prepare-activate` running.
+  - *Install:* after completing the sets, the worker re-reads the records and repeats until none is new; if it cannot finish, the install fails and the old release stays.
+  - *Download:* `precache` completes the files for the active worker, then asks any installing or waiting worker to complete its own, and only then writes the record. If the other worker cannot finish, the download reports failure and nothing is confirmed. Progress counts both.
+  - `prepare-activate` therefore only checks, well inside its 10 s step limit.
+  - Cleanup is allowed only when the shell, Pyodide **and** every set a record names are complete in the current caches.
   An `aio-ml` download made before this release has no `packages` in its record; its page offers the download again, and a Run offline gives the `boot-failed` message.
-  If a set cannot be completed (offline), activation is refused and the old release keeps serving, as when the shell is incomplete today.
 
 ## Phase D — runnable classification and data
 
@@ -71,7 +76,7 @@ The Python books download nothing new and behave as before.
 - **One session per lesson part,** on the same worker. Parts reuse names (`X`, `y`, `rng`, `SEED`; 34 in F6), so a shared namespace would compute with another part's data.
   The harness already keeps a namespace and folder per session. `run.json` names a session per part, and `lesson-run.ts` tracks what has run per part; Reset clears them all. The Python books keep one session per lesson.
 - **Files** come from the shipping inventory: every file it lists for the unit is mounted for that unit's runnable blocks and items. The list never comes from a solution.
-- **Browser-verified** is a computed fact, not a hand mark: Phase F's two-runtime run writes `tools/aio/browser_runs.json` (block or item key, content hash, `ok` or the exception's class), and the exporter also requires `ok` there. CI fails on a missing or stale row.
+- **Browser-verified** is a computed fact, not a hand mark: Phase F's two-runtime run writes `tools/aio/browser_runs.json` (block or item key, content hash, `ok` or the exception's class), and the exporter also requires `ok` there. CI fails on a missing or stale row in py4kids, which alone can regenerate it; in py4aio a stale row is reported, and the content change waits for the py4kids run before either PR merges.
   An item's row never carries more than `ok` or `failed`.
 - Review pages stay read-only. Schema step (additive): `packages` on a block, item and entry, `cwd` and `session` on a lesson part, `cwd` on an item.
   Inventory files are copied into the bundle, listed in `entry.files`, and so reach the offline manifest. `run.json` and the self-check projection both carry `packages`, `cwd` and `files`.
@@ -91,8 +96,8 @@ The Python books download nothing new and behave as before.
 - **Contamination:** every runnable `aio-ml` solution of units 01 and 09 through `run_cases` in order, in reverse and alone gives the same observations.
 - **Both runtimes:** a CI script runs every runnable lesson block and item solution under Node with the same Pyodide and wheels. It writes `browser_runs.json`.
   For lesson blocks it also compares stdout and image count with the notebook's stored output, and the differences are listed and reviewed in this plan.
-- **Playwright:** a numpy block, C4 lesson 01 and C4 p05 (files found through the book root), C11's overview and a C11 lesson (the same file by two paths), part 1 then part 3 then part 1 of F6, an sklearn fit, a two-figure plot; a throttled first load that outlasts 60 s; a refused package file giving the message at once; an undeclared package; a torch block's read-only line; Stop during package loading; network sealed after packages load; Run on a dependent block straight after Reset; a file-reading practice item; a batch with two good cases, then a timeout, and one stopped midway.
-- **PWA:** download `aio-ml`, go offline, run a numpy block, an sklearn fit, a plot and a file-reading item; change the packages folder between releases, with a book downloaded while the new worker waits, then activate and go offline; upgrade a pre-aio-005 `aio-ml` download and go offline; download a Python book and assert that no wheel is fetched or cached.
+- **Playwright:** a numpy block, C4 lesson 01 and C4 p05 (files found through the book root), C11's overview and a C11 lesson (the same file by two paths), part 1 then part 3 then part 1 of F6, an sklearn fit, a two-figure plot; a throttled first load that outlasts 60 s; a stalled one that ends at the limit; a refused package file giving the message at once; an undeclared package; a torch block's read-only line; Stop during package loading; network sealed after packages load; Run on a dependent block straight after Reset; a file-reading practice item; a batch with two good cases, then a timeout, and one stopped midway.
+- **PWA:** download `aio-ml`, go offline, run a numpy block, an sklearn fit, a plot and a file-reading item; change the packages folder between releases, with a book downloaded while the new worker waits, then activate and go offline; the same, but closing every tab and reopening offline instead of activating; a download whose waiting worker cannot finish; upgrade a pre-aio-005 `aio-ml` download and go offline; download a Python book and assert that no wheel is fetched or cached.
 - **Targets** (design D11), on this machine, warm: ten cases under 5 s for numpy and under 10 s for all five; a second practice Run under 2 s.
 - **Regression:** the four Python books' bundles are byte-identical except the schema version and release stamps; their e2e suites pass unchanged.
 - `scripts/ci-local.sh --all-books` green in py4kids, and in py4aio for the mirror. Then deploy, and check one block live.
@@ -123,6 +128,14 @@ The Python books download nothing new and behave as before.
 7. `[FIXED]` MUST: failed boot unreported. → `boot-failed`.
 8. `[FIXED]` prewarm. 9. `[FIXED]` cleanup and totals. 10. `[FIXED]` practice Run reuse. 11. `[FIXED]` silent replays. 12. `[FIXED]` output comparison and `echo`. 13. `[FIXED]` computed `browser_runs.json`. (all SHOULD)
 14 to 18. `[FIXED]` NIT.
+
+### Round 2 (6d2765fd, v2)
+**[codex] gpt-6.3-astra: REJECT.** Round-1 items closed.
+1. `[FIXED]` MUST: a waiting worker can activate by itself. → the Phase C invariant.
+2. `[FIXED]` NIT: heartbeats defeat the stall limit. → progress only on bytes.
+
+**[opus] Opus 5.6: APPROVE WITH NITS.** Round-1 items closed.
+1. `[FIXED]` lockfile name and caching. 2. `[FIXED]` completion inside the handshake. 3. `[FIXED]` kept worker and the limit. 4. `[FIXED]` who regenerates `browser_runs.json`. 5. noted: matplotlib objects under `echo` are judged in Phase F's output comparison.
 
 ## Content Review
 
