@@ -1,7 +1,8 @@
 /**
  * Short-answer variants in a real browser (plan sav-001 Part 5, design 018 D5-D6 and §3): "Try
  * other values" replaces a short answer's question by a generated one, as practice that never
- * scores. Plan sav-002 Part 3 adds the statements with a command fence, a table and named choices.
+ * scores. Plan sav-002 Part 3 adds the statements with a command fence, a table and named choices,
+ * and plan sav-003 Part 3 those with operators, a machine's table and a netlist.
  *
  * Items (picked from the exported ACSL bundle by key): *Round and Round* (e-012, one line of code),
  * *Which Is Largest?* (e-052, a list), *How Much Green?* (e-054, bold text and a colour), the Try-it
@@ -9,7 +10,9 @@
  * (e-040), an odd exercise whose real answer is locked. Each question's answer is worked out here
  * from its own statement: the bundle holds only hashes. *Popped and Pushed* (Unit 09 e-018, a
  * `text` fence), *Read the Matrix* (Unit 12 e-026, a table) and *One Stroke* (Unit 12 e-008, `YES`
- * or `NO`) are answered from what the page shows.
+ * or `NO`) are answered from what the page shows, and so are *Sixteen Rows* of Unit 08 (e-042, a
+ * Boolean expression), *Counting Accepted Strings* (Unit 11 c9c144dc, an FSA) and *Sixteen Rows* of Unit 13
+ * (e-026, a netlist).
  *
  * - the controls: present on those, absent on a checkpoint question and on another unit's short answer;
  * - the switch: the whole statement, the label, Back, the wrap, and variant 1 exactly as it was;
@@ -41,6 +44,12 @@ const TRYIT = variantItem('unit-01-computer-number-systems/lesson/u01t01');
 const FENCE = variantItem('unit-09-data-structures/exercises/e-018');
 const TABLE = variantItem('unit-12-graph-theory/exercises/e-026');
 const CHOICES = variantItem('unit-12-graph-theory/exercises/e-008');
+const OPERATORS = variantItem('unit-08-boolean-algebra/exercises/e-042');
+const MACHINE = variantItem('unit-11-fsas-regular-expressions/exercises/c9c144dc');
+const NETLIST = variantItem('unit-13-digital-electronics/exercises/e-026');
+
+/** The item in a test's name: two of them are called *Sixteen Rows*. */
+const named = (f: Found) => `${f.item.title}, ${f.entry.slice(0, 7)}`;
 
 const RELOAD_NOTE = 'Reload the page to try other values.';
 const FETCH_ERROR = 'Something went wrong while loading the other values. Try again, or reload the page.';
@@ -131,7 +140,7 @@ const NOTHING = { events: [], attempts: [] };
 // The controls and the switch
 
 test('controls: on each shape of short answer and on a Try-it; none on a checkpoint question or another unit\'s short answer', async ({ page }) => {
-  for (const f of [CODE, LIST, COLOUR, ODD, TRYIT, FENCE, TABLE, CHOICES]) {
+  for (const f of [CODE, LIST, COLOUR, ODD, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST]) {
     const item = await openItem(page, f);
     await expect(values(item), f.item.key).toHaveText(EXAMPLE);
     await expect(values(item)).toHaveAttribute('aria-live', 'polite');
@@ -156,8 +165,8 @@ test('controls: on each shape of short answer and on a Try-it; none on a checkpo
   }
 });
 
-for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES]) {
-  test(`the switch replaces the whole statement and the wrap restores it: ${f.item.title}`, async ({ page }) => {
+for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST]) {
+  test(`the switch replaces the whole statement and the wrap restores it: ${named(f)}`, async ({ page }) => {
     const item = await openItem(page, f);
     const authored = await statement(item).innerHTML();
     // Mark the authored nodes, to tell them from a re-rendered copy.
@@ -211,21 +220,23 @@ test('a list stays a list: Which Is Largest? keeps its three bullets in their ow
 const wholeText = async (item: Locator) => (await statement(item).innerText()).replaceAll('\t', ' ').replace(/\n{2,}/g, '\n').trim();
 
 /** The values the page shows, read from the element that holds them. */
+const lines = (item: Locator) => statement(item).locator('pre.shiki > code > .line').allTextContents();
+const rows = (item: Locator) =>
+  statement(item)
+    .locator('.table-wrap tbody tr')
+    .evaluateAll((all) => all.map((row) => [...row.children].map((cell) => cell.textContent).join(' ')));
 const SHAPES: { f: Found; what: string; displayed: (item: Locator) => Promise<string[]> }[] = [
-  { f: FENCE, what: 'a command fence', displayed: (item) => statement(item).locator('pre.shiki > code > .line').allTextContents() },
-  {
-    f: TABLE,
-    what: 'a table',
-    displayed: (item) =>
-      statement(item)
-        .locator('.table-wrap tbody tr')
-        .evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => cell.textContent).join(' '))),
-  },
+  { f: FENCE, what: 'a command fence', displayed: lines },
+  { f: TABLE, what: 'a table', displayed: rows },
   { f: CHOICES, what: 'named choices', displayed: async (item) => (await statement(item).locator('p').first().innerText()).match(/\b[A-E]{2}\b/g) ?? [] },
+  // The first code span is `(A,B,C,D)`.
+  { f: OPERATORS, what: 'an expression', displayed: (item) => statement(item).locator('code').nth(1).allTextContents() },
+  { f: MACHINE, what: 'an FSA', displayed: async (item) => [...(await rows(item)), ...(await statement(item).locator('strong').allTextContents())] },
+  { f: NETLIST, what: 'a netlist', displayed: lines },
 ];
 
 for (const { f, what, displayed } of SHAPES) {
-  test(`${what}, ${f.item.title}: switch, a wrong and a right answer to what is shown, Back`, async ({ page }) => {
+  test(`${what}, ${named(f)}: switch, a wrong and a right answer to what is shown, Back`, async ({ page }) => {
     const item = await openItem(page, f);
     const authored = await statement(item).innerHTML();
     const example = await displayed(item);
@@ -257,8 +268,8 @@ for (const { f, what, displayed } of SHAPES) {
 // ---------------------------------------------------------------------------------------------
 // Checking a variant
 
-for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES]) {
-  test(`checking: a wrong and a right answer to every variant, ${f.item.title}`, async ({ page }) => {
+for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST]) {
+  test(`checking: a wrong and a right answer to every variant, ${named(f)}`, async ({ page }) => {
     const item = await openItem(page, f);
     for (const { n } of f.item.variants!) {
       await goTo(item, f, n);
@@ -621,8 +632,8 @@ const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`axe with a variant shown, ${scheme}`, () => {
     test.use({ colorScheme: scheme });
-    for (const f of [LIST, TRYIT, FENCE, TABLE, CHOICES]) {
-      test(`${f.item.title} (${f.item.kind === 'try-it' ? 'the reading view' : 'its practice page'}) with each verdict passes WCAG 2.2 AA`, async ({ page }) => {
+    for (const f of [LIST, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST]) {
+      test(`${named(f)} (${f.item.kind === 'try-it' ? 'the reading view' : 'its practice page'}) with each verdict passes WCAG 2.2 AA`, async ({ page }) => {
         const item = await openItem(page, f);
         await goTo(item, f, 2);
         const right = answerTo(f, 2);
@@ -640,7 +651,7 @@ for (const scheme of ['light', 'dark'] as const) {
 test.describe('at phone width', () => {
   test.use({ viewport: { width: 390, height: 844 } });
   for (const { f, what } of SHAPES) {
-    test(`${what}, ${f.item.title}: no version makes the page scroll sideways`, async ({ page }) => {
+    test(`${what}, ${named(f)}: no version makes the page scroll sideways`, async ({ page }) => {
       const item = await openItem(page, f);
       const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(await sideways(), 'variant 1').toBeLessThanOrEqual(0);

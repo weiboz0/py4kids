@@ -230,6 +230,20 @@ describe('visibleText', () => {
     expect(text('| | A |\n|---|---|\n| B | |\n')).toBe(' A\nB ');
   });
 
+  // The sources after the drawn value, and the texts, of `test_the_visible_text_of_units_08_11_and_13`
+  // in tests/test_variants_markdown.py: the export and the site read them alike.
+  it.each([
+    ['operators', 'Simplify `~(A ⊙ B) ⊙ C`.', 'Simplify ~(A ⊙ B) ⊙ C.'],
+    ['a netlist', 'Run:\n\n```text\nINPUTS A B\nout = NOR(A, B)\n```\n\nWhen is `out` 1?', 'Run:\nINPUTS A B\nout = NOR(A, B)\nWhen is out 1?'],
+    [
+      'an FSA table with fixed text and λ',
+      'The FSA starts in `q0`:\n\n| state | a | b |\n|---|---|---|\n| **q0** | `q1` | — |\n\nWhich are accepted?\n\n- **(A)** `ba`\n- **(B)** λ',
+      'The FSA starts in q0:\nstate a b\nq0 q1 —\nWhich are accepted?\n(A) ba\n(B) λ',
+    ],
+  ])('reads %s of Units 08, 11 and 13 as the export does', (_what, source, shown) => {
+    expect(text(source)).toBe(shown);
+  });
+
   it('throws on a construct no variant uses', () => {
     for (const md of ['```python\nprint(1)\n```', '# Title', '> quoted', '[a link](https://example.org)', '$x$', '::: {.notice}\nNote.\n:::', '| A |\n|---|\n| ~~1~~ |']) {
       expect(() => text(md), md).toThrow(/visibleText/);
@@ -294,17 +308,20 @@ describe.skipIf(!built)('the variants in site/dist', () => {
     expect(variantsFindings(items, delivered)).toEqual([]);
   });
 
-  it('covers every registered ACSL item (plans sav-001 and sav-002)', () => {
+  it('covers every registered ACSL item (plans sav-001 to sav-003)', () => {
     const count: Record<string, number> = {};
     for (const i of withVariants) count[`${i.book}/${i.entry}`] = (count[`${i.book}/${i.entry}`] ?? 0) + 1;
     expect(count).toEqual({
       'acsl/unit-01-computer-number-systems': 19,
       'acsl/unit-04-prefix-infix-postfix': 20,
       'acsl/unit-05-bit-string-flicking': 18,
+      'acsl/unit-08-boolean-algebra': 19,
       'acsl/unit-09-data-structures': 17,
+      'acsl/unit-11-fsas-regular-expressions': 11,
       'acsl/unit-12-graph-theory': 23,
+      'acsl/unit-13-digital-electronics': 12,
     });
-    expect(withVariants).toHaveLength(97);
+    expect(withVariants).toHaveLength(139);
   });
 
   /** The export's visible text of every variant, by `<item key>#v<n>`. */

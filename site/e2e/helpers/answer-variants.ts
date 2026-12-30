@@ -1,5 +1,5 @@
 /**
- * The short answers the variant tests use (plans sav-001 Part 5 and sav-002 Part 3), and their
+ * The short answers the variant tests use (plans sav-001 Part 5, sav-002 and sav-003 Part 3), and their
  * answers, worked out from each statement: the bundle and the site hold only salted hashes.
  */
 import { readFileSync } from 'node:fs';
@@ -85,6 +85,57 @@ function closedWalks(rows: string[]): string {
   return String(count);
 }
 
+/** The value, 0 or 1, of a Boolean expression in the book's notation. */
+function valueOf(expression: string, letters: Record<string, number>): number {
+  // JavaScript's own operators bind in the book's order; `x ⊙ y` is `x ^ -1 ^ y`.
+  const signs: Record<string, string> = { '*': '&', '⊕': '^', '⊙': '^ -1 ^', '+': '|' };
+  if (!/^[A-D ()~*+⊕⊙]+$/.test(expression)) throw new Error(`not a Boolean expression: ${expression}`);
+  const source = expression.replace(/[*⊕⊙+]/g, (sign) => signs[sign]!).replace(/[A-D]/g, (letter) => String(letters[letter]!));
+  return (new Function(`return ${source};`)() as number) & 1;
+}
+
+/** In how many of the 16 rows of `A`, `B`, `C` and `D` is it 1? */
+function trueRows(value: (letters: Record<string, number>) => number): string {
+  let count = 0;
+  for (let row = 0; row < 16; row++) count += value({ A: row >> 3, B: (row >> 2) & 1, C: (row >> 1) & 1, D: row & 1 });
+  return String(count);
+}
+
+const GATES: Record<string, (a: number, b: number) => number> = {
+  AND: (a, b) => a & b,
+  NAND: (a, b) => 1 - (a & b),
+  OR: (a, b) => a | b,
+  NOR: (a, b) => 1 - (a | b),
+  XOR: (a, b) => a ^ b,
+  XNOR: (a, b) => 1 - (a ^ b),
+};
+
+/** The output of a circuit of two-input gates, line by line. */
+function output(gates: string[], letters: Record<string, number>): number {
+  const signals = { ...letters };
+  for (const line of gates) {
+    const [, name, gate, a, b] = /^(\w+) = ([A-Z]+)\((\w+), (\w+)\)$/.exec(line)!;
+    signals[name!] = GATES[gate!]!(signals[a!]!, signals[b!]!);
+  }
+  return signals.out!;
+}
+
+/** How many strings of the length named last does a machine accept? Its rows come first: `→ q0 (final) q0 q1`. */
+function acceptedStrings(shown: string[]): string {
+  const rows = shown.slice(0, -1).map((row) => ({ state: /q\d/.exec(row)![0], start: row.startsWith('→'), final: row.includes('(final)'), moves: row.split(' ').slice(-2) }));
+  // The number of strings that lead to each state, one symbol longer at every step.
+  let ways = new Map(rows.map((row) => [row.state, row.start ? 1 : 0]));
+  for (let left = Number(/\d+/.exec(shown.at(-1)!)![0]); left > 0; left--) {
+    const next = new Map(rows.map((row) => [row.state, 0]));
+    for (const { state, moves } of rows) for (const to of moves) next.set(to, next.get(to)! + ways.get(state)!);
+    ways = next;
+  }
+  return String(rows.reduce((sum, row) => sum + (row.final ? ways.get(row.state)! : 0), 0));
+}
+
+/** A table's row as the page shows it: its cells with a space between. */
+const cells = (row: string) => row.replace(/[|*\s]+/g, ' ').trim();
+
 interface Solver {
   /** The values in a version's source. */
   values: RegExp;
@@ -113,11 +164,27 @@ const SOLVERS: Record<string, Solver> = {
   // The rows of the matrix.
   'unit-12-graph-theory/e-026': {
     values: /^\| \*\*[A-D]\*\* \|.*$/gm,
-    shown: (row) => row.replace(/[|*\s]+/g, ' ').trim(),
+    shown: cells,
     answer: closedWalks,
   },
   // The edges.
   'unit-12-graph-theory/e-008': { values: /\b[A-E]{2}\b/g, answer: traversable },
+  // The expression.
+  'unit-08-boolean-algebra/e-042': {
+    values: /(?<=make `)[^`]+(?=` TRUE)/g,
+    answer: ([expression]) => trueRows((letters) => valueOf(expression!, letters)),
+  },
+  // The rows of the machine's table, and the length.
+  'unit-11-fsas-regular-expressions/c9c144dc': {
+    values: /^\| (?:→ )?q\d.*$|exactly \d+/gm,
+    shown: cells,
+    answer: acceptedStrings,
+  },
+  // The lines of the netlist.
+  'unit-13-digital-electronics/e-026': {
+    values: /^(?:INPUTS .*|\w+ = [A-Z]+\(.*\))$/gm,
+    answer: ([, ...gates]) => trueRows((letters) => output(gates, letters)),
+  },
 };
 
 function solver(f: Found): Solver {
