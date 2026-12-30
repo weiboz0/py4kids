@@ -157,6 +157,9 @@ An item that cannot meet a build rule in Phase C comes back to this plan as a re
 - Phase B, the packet: written by the active session, 2026-12-30, in a folder outside the repository: `items.json` (title, statement and answer format of the 42 items), the sampler, the interface, the conventions, the neutral rules, and `expressions.py` as a model of style.
   - The scan before the dispatch compared every canonical answer of the three units with the packet. The hits were words of a question's own statement or hint, and one constant in `expressions.py` that has nothing to do with the item. No page states an answer.
 - Phase B, the generators: a separate fresh Opus 5.6 subagent, 2026-12-30, given only that folder and told to read nothing outside it.
+- Phase C, the comparison (2026-12-30): on the first build every generator answer equalled the authored one, for all 42 items; the generators' author had seen none of them. The first build failed only on settings: binding positions, because the packet described the occurrence count wrongly, and two weights.
+- Phase C, the second method (`tests/acsl_second_method_logic.py`): written by the active session from the statements, before the generators arrived. It gives the authored answer for all 42 items and agrees on all 437 rows and boundary fixtures.
+- Phases C and D, the remaining tests: a separate Opus 5.6 subagent, 2026-12-30.
 
 ## Plan Review
 

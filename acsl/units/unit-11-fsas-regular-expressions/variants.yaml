@@ -1,0 +1,239 @@
+# Short-answer variants (design 018 D2, v15; plan sav-003). Each item's generator is in acsl/variants/;
+# `example` is the authored question, and the build checks its answer against solutions.ipynb.
+# `rules` tells the sampler what to aim for and equals `invariants`, which the build checks.
+complete: true
+items:
+  e2372bb7:  # Ending Right
+    generator: automata.accepts
+    params:
+      alphabet: ['a', 'b']
+      states: ['q0', 'q1', 'q2']
+      start: 'q0'
+      final: ['q2']
+      moves:
+        q0: ['q1', 'q0']
+        q1: ['q1', 'q2']
+        q2: ['q1', 'q0']
+      lengths: [2, 5]
+      options: ['{s1}', '{s2}', '{s3}', '{s4}', '{s5}']
+      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong']
+    bind:
+      - {text: 'ab', as: 's1', at: [2], pattern: '[ab]{2,5}', keep: [1]}
+      - {text: 'abb', as: 's2', at: [1], pattern: '[ab]{2,5}'}
+      - {text: 'bbab', as: 's3', at: [1], pattern: '[ab]{2,5}'}
+      - {text: 'aabab', as: 's4', at: [1], pattern: '[ab]{2,5}'}
+      - {text: 'ba', as: 's5', at: [3], pattern: '[ab]{2,5}'}
+    example: {s1: 'ab', s2: 'abb', s3: 'bbab', s4: 'aabab', s5: 'ba'}
+    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong']
+    answer_pattern: '[A-E](, [A-E]){1,3}'
+  f86170b6:  # Where Does It Stop?
+    generator: automata.run
+    params:
+      alphabet: ['0', '1']
+      states: ['q0', 'q1', 'q2']
+      start: 'q0'
+      final: ['q0']
+      moves:
+        q0: ['q0', 'q1']
+        q1: ['q2', 'q0']
+        q2: ['q1', 'q2']
+      string: '{s1}'
+      lengths: [4, 7]
+      rules: ['plain_string', 'leaves_start']
+    bind:
+      - {text: '10110', as: 's1', at: [1], pattern: '[01]{4,7}'}
+    example: {s1: '10110'}
+    invariants: ['plain_string', 'leaves_start']
+    answer_pattern: 'q[012]'
+    answer_in_prompt:
+      choices: 'the table and the example of the answer format name the states'
+      choice_spans:
+        statement:
+          - {text: 'q0', at: [1, 2, 3]}
+          - {text: 'q1', at: [1, 2, 3]}
+          - {text: 'q2', at: [1, 2, 3]}
+        hint:
+          - {text: 'q0', at: [1]}
+  41d2c433:  # Missing Moves
+    generator: automata.accepts
+    params:
+      alphabet: ['a', 'b']
+      states: ['q0', 'q1']
+      start: 'q0'
+      final: ['q0']
+      moves:
+        q0: ['q1', '—']
+        q1: ['—', 'q0']
+      lengths: [2, 5]
+      options: ['λ', '{s2}', '{s3}', '{s4}', '{s5}']
+      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'fails_on_missing_move']
+    bind:
+      - {text: 'ab', as: 's2', at: [2], pattern: '[ab]{2,5}', keep: [1]}
+      - {text: 'aba', as: 's3', at: [1], pattern: '[ab]{2,5}'}
+      - {text: 'abab', as: 's4', at: [1], pattern: '[ab]{2,5}'}
+      - {text: 'ba', as: 's5', at: [3], pattern: '[ab]{2,5}'}
+    example: {s2: 'ab', s3: 'aba', s4: 'abab', s5: 'ba'}
+    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'fails_on_missing_move']
+    answer_pattern: '[A-E](, [A-E]){1,3}'
+  f9dc79c0:  # Star First
+    generator: automata.matches
+    params:
+      regex: 'a|bc*'
+      verb: 'are described by'
+      characters: 'abc'
+      lengths: [1, 6]
+      options: ['{s1}', '{s2}', '{s3}', '{s4}', '{s5}']
+      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss']
+    bind:
+      - {text: 'a', as: 's1', at: [4], pattern: '[abc]{1,6}', keep: [1, 2, 3]}
+      - {text: 'bccc', as: 's2', at: [1], pattern: '[abc]{1,6}'}
+      - {text: 'acc', as: 's3', at: [1], pattern: '[abc]{1,6}'}
+      - {text: 'bcbc', as: 's4', at: [1], pattern: '[abc]{1,6}'}
+      - {text: 'b', as: 's5', at: [7], pattern: '[abc]{1,6}', keep: [1, 2, 3]}
+    example: {s1: 'a', s2: 'bccc', s3: 'acc', s4: 'bcbc', s5: 'b'}
+    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss']
+    answer_pattern: '[A-E](, [A-E]){1,3}'
+  3d25e5ee:  # Union Last
+    generator: automata.matches
+    params:
+      regex: '(0U1)*00U11*'
+      verb: 'are described by'
+      characters: '01'
+      lengths: [1, 6]
+      options: ['{s1}', '{s2}', '{s3}', '{s4}', '{s5}']
+      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss']
+    bind:
+      - {text: '100', as: 's1', at: [1], pattern: '[01]{1,6}'}
+      - {text: '111', as: 's2', at: [1], pattern: '[01]{1,6}'}
+      - {text: '0110', as: 's3', at: [1], pattern: '[01]{1,6}'}
+      - {text: '00', as: 's4', at: [3], pattern: '[01]{1,6}', keep: [1]}
+      - {text: '10', as: 's5', at: [3], pattern: '[01]{1,6}'}
+    example: {s1: '100', s2: '111', s3: '0110', s4: '00', s5: '10'}
+    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss']
+    answer_pattern: '[A-E](, [A-E]){1,3}'
+  e886b066:  # Capitals, Then Small
+    generator: automata.matches
+    params:
+      regex: '[A-C]+[a-z]?[0-9]*'
+      verb: 'match'
+      characters: 'ABCDEabdgkotxz0123456789'
+      lengths: [1, 6]
+      options: ['{s1}', '{s2}', '{s3}', '{s4}', '{s5}']
+      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss']
+    bind:
+      - {text: 'AB', as: 's1', at: [1], pattern: '[A-Ea-z0-9]{1,6}'}
+      - {text: 'CAt77', as: 's2', at: [1], pattern: '[A-Ea-z0-9]{1,6}'}
+      - {text: 'Dog1', as: 's3', at: [1], pattern: '[A-Ea-z0-9]{1,6}'}
+      - {text: 'ABab5', as: 's4', at: [1], pattern: '[A-Ea-z0-9]{1,6}'}
+      - {text: 'B9', as: 's5', at: [1], pattern: '[A-Ea-z0-9]{1,6}'}
+    example: {s1: 'AB', s2: 'CAt77', s3: 'Dog1', s4: 'ABab5', s5: 'B9'}
+    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss']
+    answer_pattern: '[A-E](, [A-E]){1,3}'
+  5326950e:  # Any Middle Letter
+    generator: automata.matches
+    params:
+      regex: 'h.t[^aeiou]*'
+      verb: 'match'
+      characters: 'aehiostxz0123456789.'
+      lengths: [1, 6]
+      options: ['{s1}', '{s2}', '{s3}', '{s4}', '{s5}']
+      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'one_dot', 'no_rude_words', 'near_miss']
+    bind:
+      - {text: 'hat', as: 's1', at: [1], pattern: '[a-z0-9.]{1,6}'}
+      - {text: 'hoot', as: 's2', at: [1], pattern: '[a-z0-9.]{1,6}'}
+      - {text: 'hits', as: 's3', at: [1], pattern: '[a-z0-9.]{1,6}'}
+      - {text: 'h.tea', as: 's4', at: [1], pattern: '[a-z0-9.]{1,6}'}
+      - {text: 'hxtz9', as: 's5', at: [1], pattern: '[a-z0-9.]{1,6}'}
+    example: {s1: 'hat', s2: 'hoot', s3: 'hits', s4: 'h.tea', s5: 'hxtz9'}
+    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'one_dot', 'no_rude_words', 'near_miss']
+    answer_pattern: '[A-E](, [A-E]){1,3}'
+  c9c144dc:  # Counting Accepted Strings
+    generator: automata.count_accepted
+    params:
+      alphabet: ['0', '1']
+      states: ['q0', 'q1', 'q2']
+      start: 'q0'
+      final: ['q0']
+      moves:
+        q0: ['q0', 'q1']
+        q1: ['q2', 'q0']
+        q2: ['q1', 'q2']
+      length: '{n}'
+      lengths: [2, 6]
+      rules: ['length_in_range']
+    bind:
+      - {text: '4', as: 'n', at: [1], pattern: '[2-6]'}
+    example: {n: '4'}
+    invariants: ['length_in_range']
+    answer_pattern: '[1-9][0-9]?'
+    answer_in_prompt:
+      slots: 'the number of accepted strings can equal the length'
+    count: 5
+  6663196e:  # Groups and Classes
+    generator: automata.matches
+    params:
+      regex: '(ab)+c?[^abc]*'
+      verb: 'match'
+      characters: 'abcdxyz'
+      lengths: [1, 6]
+      options: ['{s1}', '{s2}', '{s3}', '{s4}', '{s5}', '{s6}']
+      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss']
+    bind:
+      - {text: 'ababx', as: 's1', at: [1], pattern: '[a-dx-z]{1,6}'}
+      - {text: 'abc', as: 's2', at: [2], pattern: '[a-dx-z]{1,6}', keep: [1]}
+      - {text: 'abcc', as: 's3', at: [1], pattern: '[a-dx-z]{1,6}'}
+      - {text: 'aba', as: 's4', at: [2], pattern: '[a-dx-z]{1,6}'}
+      - {text: 'c', as: 's5', at: [8], pattern: '[a-dx-z]{1,6}', keep: [1, 2, 3, 4]}
+      - {text: 'abcdd', as: 's6', at: [1], pattern: '[a-dx-z]{1,6}'}
+    example: {s1: 'ababx', s2: 'abc', s3: 'abcc', s4: 'aba', s5: 'c', s6: 'abcdd'}
+    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong', 'near_miss']
+    answer_pattern: '[A-F](, [A-F]){1,4}'
+  4e3d07ae:  # Hidden Pattern
+    generator: automata.count_matching
+    params:
+      alphabet: ['a', 'b']
+      regex: '(a|b)*{w}(a|b)*'
+      length: '{n}'
+      lengths: [4, 6]
+      pattern_length: 3
+      rules: ['length_in_range', 'pattern_shape']
+    bind:
+      - {text: '5', as: 'n', at: [1], pattern: '[4-6]'}
+      - {text: 'aba', as: 'w', at: [1], pattern: '[ab]{3}'}
+    example: {n: '5', w: 'aba'}
+    invariants: ['length_in_range', 'pattern_shape']
+    answer_pattern: '[1-9][0-9]?'
+    answer_in_prompt:
+      slots: 'the number of strings can equal the length'
+  u11t01:  # Which Strings Get In?
+    generator: automata.accepts
+    params:
+      alphabet: ['x', 'y']
+      states: ['q0', 'q1', 'q2']
+      start: 'q0'
+      final: ['q2']
+      moves:
+        q0: ['q1', 'q0']
+        q1: ['q2', '—']
+        q2: ['q2', 'q0']
+      lengths: [2, 5]
+      options: ['{s1}', '{s2}', '{s3}', '{s4}', 'λ']
+      rules: ['plain_strings', 'distinct_strings', 'right_and_wrong']
+    bind:
+      - {text: 'xx', as: 's1', at: [1], pattern: '[xy]{2,5}'}
+      - {text: 'yxxy', as: 's2', at: [1], pattern: '[xy]{2,5}'}
+      - {text: 'xy', as: 's3', at: [2], pattern: '[xy]{2,5}'}
+      - {text: 'xxyxx', as: 's4', at: [1], pattern: '[xy]{2,5}'}
+    example: {s1: 'xx', s2: 'yxxy', s3: 'xy', s4: 'xxyxx'}
+    invariants: ['plain_strings', 'distinct_strings', 'right_and_wrong']
+    answer_pattern: '[A-E](, [A-E]){1,3}'
+  "0927f401":
+    exempt: "The options are regular expressions, each written to show one mistake; generated ones would lose that."
+  "79f1b71d":
+    exempt: "The options are regular expressions, each written to show one mistake; generated ones would lose that."
+  "1228f477":
+    exempt: "The options are regular expressions, each written to show one mistake; generated ones would lose that."
+  "2359a6b6":
+    exempt: "The options are regular expressions, each written to show one mistake; generated ones would lose that."
+  "cf8f9d3b":
+    exempt: "The options are identities, each written to show one mistake; generated ones would lose that."
