@@ -224,6 +224,9 @@ Items p13 and p30 fail too; an item's row says no more than that.
 13. The job files and reports of that run lie in each book's own `build/browser-runs/`, since they hold solutions.
 14. Downloads and cleanup refuse to run in a browser without Web Locks.
 15. With pandas or scikit-learn the spare worker starts after the first result, not beside it.
+16. The two origins' workers are activated and completed separately, so a device cut off during an update can hold the new pages beside the old runner. Found by the browser test of the first upgrade: the earlier tests looked at each origin alone.
+    The page then speaks version 3 to that runner, which is all that a Python book asks; package code is refused, and the page says how to finish the update.
+    A new runner shell that is only begun does not take the place of the old whole one offline.
 
 **Latency** (design 019 D11; `site/e2e/packages.spec.ts` in Chromium, warm, 2026-12-30, before the review's fixes):
 

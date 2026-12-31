@@ -78,7 +78,7 @@ function deployedContent(out: string): void {
     cpSync(join(SITE, 'content', book), join(out, book), { recursive: true });
     const documents = [join(out, book, 'book.json'), ...readdirSync(join(out, book, 'entries')).map((f) => join(out, book, 'entries', f))];
     for (const path of documents) {
-      const text = JSON.stringify(JSON.parse(readFileSync(path, 'utf-8')), (key, value: unknown) => (gone.has(key) ? undefined : key === 'schema_version' ? '3.3.0' : key === 'runnable' ? false : value));
+      const text = JSON.stringify(JSON.parse(readFileSync(path, 'utf-8')), (key, value: unknown) => (gone.has(key) ? undefined : key === 'schema_version' ? '3.3.0' : key === 'runnable' && book.startsWith('aio-') ? false : value));
       writeFileSync(path, text);
     }
   }
@@ -87,7 +87,7 @@ function deployedContent(out: string): void {
 /** The release before aio-005, built from git for this suite's origins and content (kept in build/). */
 function deployedRelease(): Pair {
   const hashes = readdirSync(join(SITE, 'content')).map((b) => (JSON.parse(readFileSync(join(SITE, 'content', b, 'book.json'), 'utf-8')) as { release: { content_hash: string } }).release.content_hash);
-  const key = createHash('sha256').update([process.env.PY4KIDS_SITE_ORIGIN ?? '', RUNNER_URL, ...hashes].join('|')).digest('hex').slice(0, 16);
+  const key = createHash('sha256').update(['content 2', process.env.PY4KIDS_SITE_ORIGIN ?? '', RUNNER_URL, ...hashes].join('|')).digest('hex').slice(0, 16);
   const root = join(ROOT, 'build', `deployed-${DEPLOYED}`, key);
   const pair = { site: join(root, 'out-site'), runner: join(root, 'out-runner') };
   if (existsSync(join(pair.runner, 'release.json'))) return pair;
@@ -109,6 +109,18 @@ function deployedRelease(): Pair {
   renameSync(making, root);
   return pair;
 }
+
+// A control that is not there fails its step, not the whole test's time.
+test.use({ actionTimeout: 60_000 });
+
+/** What `ask` says of the page's own runner frame; `otherwise` until the frame is there. */
+const ofRunner = async <T>(page: Page, ask: (frame: Frame) => Promise<T>, otherwise: T): Promise<T> => {
+  try {
+    return await ask(runnerFrame(page));
+  } catch {
+    return otherwise;
+  }
+};
 
 test.beforeAll(() => {
   test.setTimeout(400_000);
@@ -491,7 +503,7 @@ async function pythonBookRuns(page: Page): Promise<void> {
 /** The release the site's record of `book` names. */
 const siteRecord = async (page: Page, book: string) => (await offlineRecords(page)).find((r) => r.book === book);
 
-test('the deployed release confirms books after this one has scanned: this one, activated by the browser, serves them offline from the old files, and completes its own on the next visit online', async ({ page, context, servers }) => {
+test('the deployed release confirms books after this one has scanned: this one, activated by the browser, serves them offline from the old files, and completes its own once online', async ({ page, context, servers }) => {
   test.setTimeout(900_000);
   const deployed = deployedRelease();
   const [idD, idA] = [idOf(deployed), idOf(A)];
@@ -505,7 +517,11 @@ test('the deployed release confirms books after this one has scanned: this one, 
   }
 
   // This release installs beside it, in another tab, with nothing downloaded: it completes nothing.
-  await serve(servers, over('late', deployed, A));
+  // The pages it serves are still the old ones: a download whose files came before the change, and
+  // whose record is written after it. (Later the old scripts are gone, and such a download fails.)
+  const late = over('late', A, deployed);
+  for (const origin of ['site', 'runner'] as const) for (const file of ['release.json', 'sw.js']) cpSync(join(A[origin], file), join(late[origin], file));
+  await serve(servers, late);
   const other = await context.newPage();
   await other.goto('/about/');
   const frame = await embed(other);
@@ -531,11 +547,14 @@ test('the deployed release confirms books after this one has scanned: this one, 
   expect(await cleanup(offline)).toEqual([]);
   expect(await cacheNames(offline)).toEqual(expect.arrayContaining([`shell-${idD}`, 'pyodide-0.27.8']));
 
-  // Online again, a visit completes this release's files.
+  // Online again, the old page confirms the book for this release, and the next visit's page, this
+  // release's, adds the packages it did not know of.
   await context.setOffline(false);
   await servers.start(A);
   await open.goto(`/${BOOK}/`);
-  await expect.poll(() => lacking(runnerFrame(open), A).catch(() => ['no runner yet']), { timeout: 300_000 }).toEqual([]);
+  await expect.poll(async () => (await siteRecord(open, BOOK))?.runner_release_id, { timeout: 300_000 }).toBe(idA);
+  await open.goto(`/${BOOK}/`);
+  await expect.poll(() => ofRunner(open, (f) => lacking(f, A), ['not yet']), { timeout: 300_000 }).toEqual([]);
   await available(open);
   const last = await reopenOffline(context, servers, `/${BOOK}/`);
   await aioCodeRuns(last);
@@ -582,7 +601,7 @@ test('an update cut off between the origins: the new pages beside the old runner
   await context.setOffline(false);
   await servers.start(A);
   await tab.goto(`/${BOOK}/`);
-  await expect.poll(() => workerUrl(runnerFrame(tab), 'waiting').catch(() => ''), { timeout: 300_000 }).toContain(idA);
+  await expect.poll(() => ofRunner(tab, (f) => workerUrl(f, 'waiting'), ''), { timeout: 300_000 }).toContain(idA);
   await tab.close();
   await new Promise((r) => setTimeout(r, 1500));
   const last = await context.newPage();
