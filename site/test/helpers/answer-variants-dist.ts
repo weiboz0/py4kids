@@ -113,13 +113,16 @@ function isLisp(line: string): boolean {
 }
 
 /**
- * A line of the Python that ACSL's programs use: small names, one capital letter for a list, whole
- * numbers and signs, with one space at most between two of them, and two names or numbers side by
- * side only at a keyword. A list may go on in the next line, so its brackets are not matched.
+ * A line of the Python that ACSL's programs use: small names, one capital letter for a list or a
+ * text, whole numbers, texts in double quotes and signs, with one space at most between two of them,
+ * and two names, numbers or texts side by side only at a keyword. A list may go on in the next line, so
+ * its brackets are not matched.
  */
 function isPython(line: string): boolean {
-  if (!/^ *(?:(?:(?:[a-z][a-z0-9]*|[A-Z]|\d+)(?!\w)|<=|>=|==|\/\/|[-+*%=<>()[\],.:]) ?)+(?<! )$/.test(line)) return false;
-  return !/\b(?!(?:def|for|if|in|return|while) )\w+ (?!in )\w/.test(line);
+  const text = /(?<![\w"])"(?:[A-Za-z@+]+(?: [A-Za-z@+]+)*)?"(?![\w"])/g;
+  const bare = line.replace(text, '0');
+  if (!/^ *(?:(?:(?:[a-z][a-z0-9]*|[A-Z]|\d+)(?!\w)|<=|>=|==|!=|\/\/|[-+*%=<>()[\],.:]) ?)+(?<! )$/.test(bare)) return false;
+  return !/\b(?!(?:and|def|elif|for|if|import|in|not|or|return|while) )\w+ (?!(?:and|in|or) )\w/.test(bare);
 }
 
 /**

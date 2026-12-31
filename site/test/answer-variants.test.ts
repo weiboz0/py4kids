@@ -278,19 +278,45 @@ describe('visibleText', () => {
     expect(text(`\`\`\`text\n${program}\n\`\`\`\n\n**Input.** \`n = 11\`\n\nWhat **exactly** is output?\n`)).toBe(`${program}\nInput. n = 11\nWhat exactly is output?`);
   });
 
+  // `test_the_visible_text_of_a_python_fence_with_texts` in the same file, its values drawn.
+  it('reads the texts of a highlighted Python program, and a word as its input, as the export does', () => {
+    const program = 'import math\n\nS = "HAPPY OTTER"\nout = ""\nif not (S[0] != "a") or "AN" in S and len(S) > 3:\n    out = S[1:].lower() + "@"\nelif S[0] >= "N":\n    out = S.replace("A", "+")\nprint(out, -7)';
+    const md = `\`\`\`python\n${program}\n\`\`\`\n\n**Input**\n\n\`\`\`text\nTiger\n\`\`\`\n\nWhat is printed?\n`;
+    expect(renderStatement(md).split('<span class="sh-').length).toBeGreaterThan(20);
+    expect(text(md)).toBe(`${program}\nInput\nTiger\nWhat is printed?`);
+  });
+
+  // `test_an_input_of_several_names_is_placed` in the same file, its values drawn.
+  it.each(['Input:', 'Input.'])('reads an input of two names, a signed number and a text, after `**%s**`, as the export does', (label) => {
+    const program = 'INPUT x, S\nOUTPUT x';
+    expect(text(`\`\`\`text\n${program}\n\`\`\`\n\n**${label}** \`x = -12\`, \`S = "OTTER"\`\n`)).toBe(`${program}\n${label} x = -12, S = "OTTER"`);
+  });
+
+  // `test_an_array_above_the_program_is_placed` in the same file, its values drawn.
+  it('reads an array above the program, as the export does', () => {
+    const md = 'The array `A` holds\n`A(1) = 4`, `A(2) = 7`.\n\n```text\nOUTPUT A(1)\n```\n\n**Input.** None: the array is given above.\n';
+    expect(text(md)).toBe('The array A holds A(1) = 4, A(2) = 7.\nOUTPUT A(1)\nInput. None: the array is given above.');
+  });
+
   const fence = (line: string) => `<pre class="shiki x" tabindex="0"><code><span class="line">${line}</span></code></pre>`;
   const token = (part: string) => `<span class="sh-1">${part}</span>`;
 
   it('takes several tokens in a Python line, side by side', () => {
     expect(visibleText(fence(token('    x') + token(' =') + token(' A[i') + token(' + 1]')))).toBe('    x = A[i + 1]');
+    expect(visibleText(fence(token('if') + token(' "A B"') + token(' != S') + token(' or') + token(' x:')))).toBe('if "A B" != S or x:');
     for (const line of [
       token('x =') + token('  2'), // two spaces
       token('x = 2') + token(' '), // a space at the end
       token('x = ') + token('2y'), // a number and a name run together
       token('x = ') + token('y 2'), // no sign between them
-      token('x = ') + token('"a"'), // a string
+      token('x = ') + token("'a'"), // a text in single quotes
+      token('x = ') + token('"a'), // a text that does not end
+      token('x = ') + token('" a"'), // a space at the start of a text
+      token('x = ') + token('"a1"'), // a number in a text
+      token('x = ') + token('"a" "b"'), // two texts side by side
+      token('x = y') + token('"a"'), // a name and a text run together
       token('x = 2') + token('  # two'), // a comment
-      token('x ') + token('!= 2'), // a sign that no program has
+      token('x ') + token('! 2'), // a sign that no program has
       token('x = ') + token('FOO'), // a long name in capitals
       token('x =' + token(' 2')), // one token inside another
       `${token('x =')} ${token('2')}`, // text outside the tokens
@@ -317,7 +343,7 @@ describe('visibleText', () => {
   });
 
   it('throws on a construct no variant uses', () => {
-    for (const md of ['```python\nprint("a")\n```', '```lisp\n(add 1 2)\n```', '# Title', '> quoted', '[a link](https://example.org)', '$x$', '::: {.notice}\nNote.\n:::', '| A |\n|---|\n| ~~1~~ |']) {
+    for (const md of ["```python\nprint('a')\n```", '```lisp\n(add 1 2)\n```', '# Title', '> quoted', '[a link](https://example.org)', '$x$', '::: {.notice}\nNote.\n:::', '| A |\n|---|\n| ~~1~~ |']) {
       expect(() => text(md), md).toThrow(/visibleText/);
     }
   });
@@ -380,12 +406,13 @@ describe.skipIf(!built)('the variants in site/dist', () => {
     expect(variantsFindings(items, delivered)).toEqual([]);
   });
 
-  it('covers every registered ACSL item (plans sav-001 to sav-007)', () => {
+  it('covers every registered ACSL item (plans sav-001 to sav-008)', () => {
     const count: Record<string, number> = {};
     for (const i of withVariants) count[`${i.book}/${i.entry}`] = (count[`${i.book}/${i.entry}`] ?? 0) + 1;
     expect(count).toEqual({
       'acsl/unit-01-computer-number-systems': 19,
       'acsl/unit-02-recursive-functions': 11,
+      'acsl/unit-03-wdtpd-branching': 18,
       'acsl/unit-04-prefix-infix-postfix': 20,
       'acsl/unit-05-bit-string-flicking': 18,
       'acsl/unit-06-wdtpd-looping': 16,
@@ -396,9 +423,10 @@ describe.skipIf(!built)('the variants in site/dist', () => {
       'acsl/unit-11-fsas-regular-expressions': 11,
       'acsl/unit-12-graph-theory': 23,
       'acsl/unit-13-digital-electronics': 12,
+      'acsl/unit-14-wdtpd-strings': 15,
       'acsl/unit-15-assembly-language': 12,
     });
-    expect(withVariants).toHaveLength(208);
+    expect(withVariants).toHaveLength(241);
   });
 
   /** The export's visible text of every variant, by `<item key>#v<n>`. */
