@@ -409,6 +409,92 @@ describe('a release that waited while an older one confirmed a book', () => {
       expect(await origin.get('/', 'navigate')).toBe('the old page');
     }
   });
+  /** Release A active with a downloaded book, and B waiting: its site is B's already. */
+  async function halfUpdated(deployed = false): Promise<{ a: FakeWorker; b: FakeWorker }> {
+    const withWorker = (id: string, dir: string): Server => {
+      const s = runnerRelease(id, dir);
+      const worker = `/assets/worker-${id[0]}.js`;
+      (s.release.shell as { files: object[] }).files.push(file(worker));
+      s.files.add(worker);
+      return s;
+    };
+    const old = withWorker(A, '1');
+    if (deployed) {
+      delete old.release.packages;
+      Object.assign(old.release.pyodide as object, { cache: 'pyodide-1' });
+    }
+    origin.server = old;
+    const a = await origin.register(deployed);
+    await a.installed;
+    await origin.activate(a);
+    expect((await precache(a, deployed ? undefined : ['numpy'])).answer).toMatchObject({ ok: true });
+    const next = withWorker(B, '2');
+    origin.server = { ...next, files: new Set([...old.files, ...next.files]) };
+    const b = await origin.register();
+    expect(await b.installed).toBe(true);
+    return { a, b };
+  }
+  /** The runner's step of a takeover, as the page's `prepare-activate` ends in it. */
+  const takeOver = async (b: FakeWorker) => {
+    b.postMessage({ type: 'skip-waiting' });
+    await until(() => origin.registration.active === b && b.state === 'activated');
+  };
+
+  for (const deployed of [false, true]) {
+    const which = deployed ? 'the deployed release' : 'a release since aio-005';
+    it(`before a takeover the old runner (${which}) refuses every download the new site's pages ask for, so none can be running`, async () => {
+      const { a } = await halfUpdated(deployed);
+      const before = [...origin.fetched];
+      const answer = (await a.ask({ type: 'precache', book: 'acsl', content_hash: HEX('2'), files: [], release_id: B })).answer;
+      expect(answer).toMatchObject({ ok: false, error: 'release' });
+      expect(origin.fetched).toEqual(before);
+    });
+    it(`a takeover cuts off only what a closed page of the old release (${which}) had begun: the finished book stays, and the other downloads again`, async () => {
+      const { a, b } = await halfUpdated(deployed);
+      const hold = deferred();
+      origin.server.files.add('/late');
+      origin.delay = (url) => (url === '/late' ? hold.promise : Promise.resolve());
+      const second = a.ask({ type: 'precache', book: 'acsl', content_hash: HEX('2'), files: ['/late'], release_id: A });
+      await until(() => origin.fetched.includes('/late'));
+      await takeOver(b);
+      hold.resolve();
+      const { answer } = await second;
+      // (The deployed release's worker writes its record even then; its files are whole.)
+      expect(answer.ok).toBe(deployed);
+      expect((await records(origin)).map((r) => r.book).sort()).toEqual(deployed ? ['acsl', 'aio-ml'] : ['aio-ml']);
+      origin.offline = true;
+      expect(await origin.get('/assets/worker-a.js')).toBe('/assets/worker-a.js');
+      origin.offline = false;
+      expect((await b.ask({ type: 'precache', book: 'acsl', content_hash: HEX('2'), files: ['/late'], release_id: B })).answer).toMatchObject({ ok: true });
+      expect((await records(origin)).find((r) => r.book === 'acsl')).toMatchObject({ release_id: B });
+    });
+    it(`a second tab opened just before a takeover keeps its old runner page (${which}): what its Runs and Checks load is served, and kept until it closes`, async () => {
+      const { b } = await halfUpdated(deployed);
+      // The second tab's runner page came from the old worker, after the first one counted the tabs.
+      const theirs = { release_id: A, ...(deployed ? {} : { script: '/assets/main-a.js' }) };
+      await takeOver(b);
+      const mine = { release_id: B, script: '/assets/main-b.js' };
+      expect((await precache(b, ['numpy'])).answer).toMatchObject({ ok: true });
+      // A Run starts a worker, and so does every Check: its script, Python and packages.
+      const loads = ['/assets/worker-a.js', '/pyodide/1/core', ...(deployed ? [] : wheels('1', 'lock', 'numpy'))];
+      const allThere = async () => {
+        for (const offline of [false, true]) {
+          origin.offline = offline;
+          for (const url of loads) expect(await origin.get(url), url).toBe(url);
+        }
+        origin.offline = false;
+      };
+      origin.windows = [mine, theirs];
+      expect(await cleanup(b)).toEqual([]);
+      await allThere();
+      // The same when that page was opened during the takeover, and takes the new worker's release for its own.
+      origin.windows = [mine, { ...theirs, release_id: B }];
+      expect(await cleanup(b)).toEqual([]);
+      await allThere();
+      origin.windows = [mine];
+      expect(await cleanup(b)).toEqual(expect.arrayContaining(deployed ? [`shell-${A}`, 'pyodide-1'] : [`shell2-${A}`, 'pyodide2-1', 'packages2-1']));
+    });
+  }
   it('cleanup leaves the old shell while one of its pages is open, though this release\'s worker served it', async () => {
     const { a } = await begun();
     expect((await precache(a, ['pandas'])).answer).toMatchObject({ ok: true });
