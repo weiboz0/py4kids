@@ -212,8 +212,10 @@ Branch `feature/sav-008-variants-units-03-14`, stacked on sav-007.
 ### Verification
 
 - Before full CI: 1,019 tests of the family, 754 of the mechanism, the site answer model's audit of the 241 items, vitest (38 passed; the 13 checks of a built site run in CI), tsc. The versions of Units 02, 06 and 10 are the same as before, and a digest pins them.
-- `scripts/ci-local.sh --all-books`: _pending_.
-- Comparison with the deployed build: _pending_.
+- `scripts/ci-local.sh --all-books` (one run for sav-007, sav-008 and sav-009, on `e33967cf`, 2026-12-31 03:24 to 05:40): ALL GREEN.
+  7,447 unit tests and 82 runner harness tests passed; vitest 773 and 43; browser 456, offline 26 (9 skipped) and hooks 10; solvers 1,682 cases with 0 mismatches.
+  The first run, on `f5c9d71b`, failed in one outdated browser test (sav-009, deviation 3).
+- Comparison with the deployed build: in the four Python and contest books, only `variants` on the 71 ACSL items of the three plans and the release fields (`pdfs`, `content_hash`, `tag`) differ.
 
 ### Deviations from the plan
 
