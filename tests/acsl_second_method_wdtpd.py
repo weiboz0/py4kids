@@ -3,8 +3,9 @@
 `solve(statement)` lets Python itself run the program that the statement shows, with the input that
 it shows. ACSL pseudocode is first translated line by line with the lesson's table: `int` is
 `floor`, `FOR` includes its end, `S[a:b]` includes both ends, `S[n:]` is the last n characters, and
-an array is a dictionary, so a box without a value stops the run. The programs run in one other process, in an empty folder and with a time limit. Only the
-standard library is imported, and nothing is taken from `acsl/variants/` or from `tools/`.
+an array is a dictionary, so a box without a value stops the run. Division is exact. The programs
+run in one other process, in an empty folder and with a time limit. Only the standard library is
+imported, and nothing is taken from `acsl/variants/` or from `tools/`.
 """
 
 from __future__ import annotations
@@ -34,7 +35,11 @@ for program, given in json.load(sys.stdin):
     shown.append(out.getvalue())
 json.dump(shown, sys.stdout)
 """
-PRELUDE = """from math import floor
+PRELUDE = """from fractions import Fraction
+from math import floor
+exact = Fraction(1)
+def written(value):
+    return float(value) if isinstance(value, Fraction) else value
 def including(start, end, step=1):
     return range(start, end + (1 if step > 0 else -1), step)
 class Text(str):
@@ -75,7 +80,8 @@ def python_lines(line: str) -> tuple[int, list[str], int]:
     """A line of pseudocode in Python, and how the indentation changes before and after it."""
     line = re.sub(r"\bint\(", "floor(", line)
     line = re.sub(r'"[^"]*"', lambda text: f"Text({text[0]})", line)
-    line = line.replace("&&", "and").replace("||", "or").replace("^", "**")
+    for sign, python in (("&&", "and"), ("||", "or"), ("^", "**"), (" / ", " * exact / ")):
+        line = line.replace(sign, python)
     if match := FOR.fullmatch(line):
         name, *bounds = match.groups()
         return 0, [f"for {name} in including({boxes(', '.join(filter(None, bounds)))}):"], 1
@@ -92,7 +98,7 @@ def python_lines(line: str) -> tuple[int, list[str], int]:
     if line.startswith("INPUT "):
         return 0, [f"{name} = given()" for name in line[6:].split(", ")], 0
     if line.startswith("OUTPUT "):
-        return 0, [f"print({boxes(line[7:])})"], 0
+        return 0, [f"print(*map(written, ({boxes(line[7:])},)))"], 0
     return 0, [boxes(part) for part in FILLS.split(line)], 0
 
 
