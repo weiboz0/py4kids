@@ -2,7 +2,7 @@
 # Run every lesson block and practice solution of the aio books that the site offers to run, under
 # Node with the runner's own Pyodide, packages and harness (plan aio-005; tools/aio/site_runnable.py
 # decides what runs, runner/scripts/browser-runs.ts runs it).
-#   --check (default): compare with the committed rows, tools/aio/browser_runs.json; change nothing.
+#   --check (default): compare with the committed rows, tools/aio/browser_runs.json; change no tracked file.
 #   --check --report: the same, and write the reports.
 #   --write: write the rows and the reports, for a change that is meant to alter them. Read the reports afterwards.
 # The jobs hold solutions, so they and the reports (what failed, and which blocks print something else
