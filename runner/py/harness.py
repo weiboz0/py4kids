@@ -264,7 +264,9 @@ class Harness:
         self.packages = request.get("packages")
         if check is not None and check["kind"] == "cases" and request.get("program") is not None:
             tools = types.SimpleNamespace(Capture=_Capture, traceback=_student_traceback, not_provided=_advice, wide=_LIBRARY.get("wide_ints"))
-            return _library("program_runs", "case_program").run(self, request, case_done, tools)
+            programs = _library("program_runs", "case_program")
+            self.restore()  # before the check, and not only before its runs: the grader is restored too
+            return programs.run(self, request, case_done, tools)
         if check is not None and check["kind"] == "cases":
             return self.run_cases(request, case_done)
         if request.get("isolate"):
