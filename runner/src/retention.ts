@@ -4,7 +4,9 @@
  *
  * **Invariant: every installing, waiting or active worker holds the complete files of every
  * confirmed record.** A browser may activate a waiting worker by itself when the last tab closes,
- * so nothing may depend on the update handshake having run. Three steps decide together under one
+ * so nothing may depend on the update handshake having run. (One exception: the release before
+ * aio-005 may confirm a book after this one's scan. Its caches then serve the book, and cleanup keeps
+ * them until this release's files are complete.) Three steps decide together under one
  * exclusive Web Lock per origin, and the long downloads between them run outside it:
  * - an **install**'s scan of the records (`completeInstall`). It also takes and releases the lock
  *   before its first cache write, so a cleanup already running finishes first;

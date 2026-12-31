@@ -63,6 +63,7 @@ The Python books download nothing new and behave as before.
 - `precache` gains `packages`, the book's sets, sent by the site only for a book that has any. Its confirmed record stores them (records without the field mean none).
 - An installing worker completes the package files of the sets that confirmed records name, and no others.
   **Invariant: every installing, waiting or active worker holds the complete shell, Pyodide and package sets of every confirmed record.** A browser may activate a waiting worker by itself when the last tab closes, so nothing may depend on `prepare-activate` running.
+  The first upgrade is the one exception: the release live before this plan cannot be changed, and may confirm a book after this release's last scan; that is safe because this release then serves the book from the old release's caches, which cleanup keeps until this release's own files are complete, as the next visit online makes them.
   - *Install:* after completing the sets, the worker re-reads the records and repeats until none is new; if it cannot finish, the install fails and the old release stays.
   - *Download:* `precache` completes the files for the active worker, then asks any installing or waiting worker to complete its own, and only then writes the record. If the other worker cannot finish, the download reports failure and nothing is confirmed. Progress counts both.
   - **One lock.** The final record scan of an install, the "is another worker installing or waiting?" check plus the record write of a download, and cleanup each run under one exclusive Web Lock (`navigator.locks`, shared by every worker of the origin).
@@ -175,7 +176,7 @@ The Python books download nothing new and behave as before.
 
 **Phase C: decisions beyond the text** (confirmed by the coordinator, 2026-12-30):
 1. The site's own worker keeps the same rules for its shell.
-2. A release that waits while an older one confirms a book it knows nothing of reports itself as still installing, completes its files in the background, and only then takes part in the handshake. A worker of an older release (a rollback) is let through, because it answers `release` but not `ready`; one that is only slow is not ready yet.
+2. A release that waits while an older one confirms a book it knows nothing of reports itself as still installing, completes its files in the background, and only then takes part in the handshake. A worker of an older release (a rollback) is let through, because its answer to `release` does not name `ready`; one that is only slow is not ready yet.
 3. Cleanup copies a matching old Pyodide to its new name before it deletes the old cache.
 4. An install skips a package that its release no longer serves; cleanup keeps every package cache while a record names such a package.
 5. Records that cannot be read make an install fail and a cleanup do nothing.
