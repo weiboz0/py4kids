@@ -1,6 +1,6 @@
 # Plan aio-005 — The runner: scientific packages, plots and data files; runnable aio code
 
-**Status:** plan gate CLOSED on v6 (2026-12-30; [codex] APPROVE, [opus] APPROVE WITH NITS). v2 folded round 1 (both REJECT); v3 folds round 2 ([opus] APPROVE WITH NITS, [codex] REJECT on one MUST).
+**Status:** content gate CLOSED (2026-12-30), full gate run pending. Plan gate CLOSED on v6 (2026-12-30; [codex] APPROVE, [opus] APPROVE WITH NITS). v2 folded round 1 (both REJECT); v3 folds round 2 ([opus] APPROVE WITH NITS, [codex] REJECT on one MUST).
 **Spec:** design 019 v6 D1, D2, D11, and §3 row aio-005 (it replaces design 014's aio-003b).
 **Repository:** py4kids (runner, site, export); the shared `tools/aio/` part is mirrored to py4aio.
 **Autopilot** per AGENTS.md. **Depends on:** aio-004 (the shipping inventory). Rebase on runner-001 (stop signal), which edits `runner/src/worker.ts`.
@@ -160,6 +160,15 @@ The Python books download nothing new and behave as before.
 
 ## Content Review
 
+`[codex]` is gpt-6.1-terra, `[opus]` is Opus 5.6. Five review steps before the last one carry the letters A to E; the numbered round 2 below is the second round on the offline fix.
+
+**A, the whole branch** (`a2aea528`): `[codex]` REJECT in three areas, `[opus]` APPROVE WITH NITS. All `[FIXED]`, or settled by a stated decision that `[codex]` accepted in B:
+a busy kept worker could be retired for a lesson's Run; lists such as `numpy.__all__` stayed changed between cases; the first upgrade, missing Web Locks, dropped package sets and a slow `ready` answer in the offline files; a stale record written by the page; Reset missed the sessions of an aio lesson's parts; a hidden solution's text could reach an error message; the browser run had no time limit, guessable digests, and wrote its report in `--check`.
+**B** (`00bb01e4`): `[codex]` REJECT on two SHOULD, `[opus]` APPROVE WITH NITS. `[FIXED]`: a waiting worker says itself that it can be asked whether it is ready; `--check` writes its report only when asked to; a browser test that the new import messages broke.
+**C** (`5607b38a`): `[codex]` REJECT on the wording of `--check`. `[FIXED]`: it says exactly what it leaves alone.
+**D** (`f3c53f9b`): `[codex]` APPROVE. `[opus]` read the commits since B in the next step and had no finding.
+**E, round 1 on the offline fix** (`3f953c2d`): `[codex]` REJECT, `[opus]` APPROVE WITH NITS. `[FIXED]`: a partly stored older shell could be served; a download in the half-updated state gave a wrong advice for ever, and now finishes the update or says to close every tab; an old runner page was counted as current; Stop during the switch to version 3; tests that could not tell the shells apart; `deploy/` in the browser run's scope.
+
 **Round 2, on `d379e264`** (2026-12-30): `[codex]` REJECT, `[opus]` APPROVE WITH NITS.
 1. `[WONTFIX]` `[codex]` MUST: taking over the waiting runner can interrupt another download in the same tab. → Shown not to happen, by tests with this release's and the deployed release's own workers (`site/test/offline-workers.test.ts`).
    The page takes over only when the site is already of the new release, and then the old runner refuses every download its pages ask for, so none runs.
@@ -171,7 +180,33 @@ The Python books download nothing new and behave as before.
 4. `[FIXED]` `[opus]` NIT: a browser test with a second tab: the sentence shows, the runner's update goes on waiting, and closing both tabs finishes it.
 5. `[FIXED]` `[opus]` NIT: the lock test counts the waiting requests right before the install registers, and again after it has looked at the caches.
 
+**Round 3, on `2c536031`** (2026-12-30): `[codex]` APPROVE: both points of round 2 closed on the evidence of the tests. `[opus]` APPROVE WITH NITS stands from round 2, its nits fixed. CONSENSUS.
+Afterwards only the merge of runner-001 (reviewed in its own plan), the refreshed rows of the browser run, one pinned slide count and this plan changed.
+
 ## Post-Execution Report
+
+**Shipped** (2026-12-31, before the full CI):
+- **A, B.** The runner serves numpy, pandas, scipy, scikit-learn and matplotlib from its own origin, speaks envelope 4 (and 3), draws plots, mounts data files and runs a Check's cases in one worker.
+- **C.** A downloaded book holds its packages, and stays whole across releases, the first upgrade and an update cut off halfway included.
+- **D, E.** 514 lesson blocks and 245 practice items of the two aio books run on their pages, each proven in the browser's own Python; the rest say what is missing.
+- **F.** Verified as listed under "Results on the final code".
+
+**Not done:** the full CI, the deployment and the check of one block live.
+Cases and scoring for these items are aio-006, Try-its aio-007.
+
+**Results on the final code** (`e1c2021f`: py4aio `488a919f` mirrored, runner-001 merged; one worker, no browser test retried; the browser run just before runner-001 was merged):
+
+| Suite | Result |
+|---|---|
+| Runner vitest; site vitest | 100 passed; 835 passed, after one pinned slide count followed the errata |
+| `tests/test_site_*`, `test_ci_*`, `test_runner_*`, `test_aio_mirror.py` (without the slow ones) | 875 passed |
+| `test_site_export.py`, `test_site_outputs.py`, `test_site_runnable.py` | 133 passed |
+| Offline suites; the same on the test-hooks build | 38 passed; 10 passed |
+| `aio-runs`, `packages`, `runner`, `runner-unisolated`, `isolation`, `envelope-version`, `headers`, `aio` | 77 passed |
+| `scripts/browser-runs.sh --write` | 759 of 767 run; 31 solutions show no contamination |
+| `tools.aio_mirror` against `488a919f` | 1,618 files equal |
+
+The Python books' suites, the reference solvers and Lighthouse last ran on `3f953c2d` (below); the full CI runs them on the final code.
 
 **Phases A and B: deviations** (confirmed by the coordinator, 2026-12-30):
 1. The worker checks each package file's SHA-256 itself, over the bytes it streams, instead of leaving it to `fetch`: a browser hands over a response with an `integrity` value only once it is complete, which rules out byte progress.
@@ -243,15 +278,15 @@ Item p11 of F1 ran before the errata of aio-009 and does not since, for the same
     A new runner shell that is only begun does not take the place of the old whole one offline.
     A download then has the waiting runner take over when this is the only tab; otherwise the page asks to close every tab.
 
-**Latency** (design 019 D11; `site/e2e/packages.spec.ts` in Chromium, warm, 2026-12-30, before the review's fixes):
+**Latency** (design 019 D11; `site/e2e/packages.spec.ts` in Chromium, warm, 2026-12-31, on the final code):
 
 | | Target | numpy | All five packages |
 |---|---|---|---|
-| Boot | none | 4.2 s | 17.0 s |
-| Ten cases | under 5 s; under 10 s for all five | 0.13 s | 0.54 s |
-| Second practice Run | under 2 s | 0.01 s | 0.26 s |
+| Boot | none | 2.3 s | 10.4 s |
+| Ten cases | under 5 s; under 10 s for all five | 0.08 s | 0.37 s |
+| Second practice Run | under 2 s | 0.01 s | 0.16 s |
 
-The machine was under load from other work.
+On 2026-12-30, with the machine under load, the boots took 4.2 s and 17.0 s; the targets held then too.
 
 **The Python books' browser suites** (2026-12-30, before the review's fixes): 262 tests in the `site` and `site-sw` projects passed, as did Lighthouse (4) and the offline suites (34 passed, then 10 of 10 on the test-hooks build).
 After the merge of main (`3f953c2d`), with one worker: 356 tests of the Python books, the reference solvers (`e2e:solvers`, 314 solvers and 1,682 cases), Lighthouse (4) and every offline suite (36, and 10 on the test-hooks build) passed.
