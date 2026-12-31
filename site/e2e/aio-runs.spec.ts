@@ -172,20 +172,37 @@ test('an earlier block that never ends: the page says so and runs nothing on its
   await openAndRun(page, block);
 });
 
-test('scratch work from before an exercise could run is shown beside its editor, until there is an attempt', async ({ page }) => {
+test('scratch work from before an exercise could run is shown beside its editor, until an attempt of their own or its button removes it', async ({ page }) => {
   test.setTimeout(180_000);
   const found = fileItem();
   const mine = 'rows = 90  # my own notes';
-  await page.addInitScript(([key, text]) => localStorage.setItem(`py4kids-scratch:${key}`, text!), [found.item.key, mine]);
+  const reload = async () => {
+    await page.reload();
+    await page.locator('body[data-checks-ready]').waitFor({ state: 'attached' });
+  };
+  const keep = () => page.evaluate(([key, text]) => localStorage.setItem(`py4kids-scratch:${key}`, text!), [found.item.key, mine]);
   const item = await open(page, found);
   const earlier = item.locator('[data-earlier-scratch]');
+  await expect(earlier).toHaveCount(0);
+  await keep();
+  await reload();
   await expect(earlier).toContainText('Your earlier scratch work');
   await expect(earlier.locator('code')).toHaveText(mine);
-  // The program itself is the starter still.
+  // The program itself is the starter still, and running it changes nothing.
+  await item.locator('[data-work][data-editor-ready]').waitFor();
   await expect(item.locator('.cm-content')).not.toContainText('my own notes');
+  await item.locator('[data-run-item]').click();
+  await expect(item.locator('[data-run-item]')).toBeEnabled({ timeout: 90_000 });
+  await reload();
+  await expect(earlier).toHaveCount(1);
+
+  await earlier.getByRole('button', { name: 'Delete this scratch work' }).click();
+  await expect(earlier).toHaveCount(0);
+  await reload();
+  await expect(earlier).toHaveCount(0);
+  await keep();
   await runInItem(page, found, 'print(1)\n');
-  await page.reload();
-  await page.locator('body[data-checks-ready]').waitFor({ state: 'attached' });
+  await reload();
   await expect(earlier).toHaveCount(0);
 });
 

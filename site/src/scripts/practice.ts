@@ -1245,7 +1245,7 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
     }
   }
 
-  if (code) showEarlierScratch(code, key, attempts.some((a) => a.code !== undefined));
+  if (code) showEarlierScratch(code, key, attempts.flatMap((a) => a.code ?? []));
 
   const scratch = section.querySelector<HTMLTextAreaElement>('textarea[data-scratch]');
   if (scratch) keepScratch(scratch, key);
@@ -1288,17 +1288,28 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
 const SCRATCH_PREFIX = 'py4kids-scratch:';
 
 /** An exercise that could not run here before, and now can: what was written in its scratch space, below the editor. */
-function showEarlierScratch(code: HTMLTextAreaElement, key: string, attempted: boolean): void {
+function showEarlierScratch(code: HTMLTextAreaElement, key: string, attempts: string[]): void {
   let saved: string | null = null;
   try {
     saved = localStorage.getItem(SCRATCH_PREFIX + key);
   } catch (error) {
     warn(error);
   }
-  const text = earlierScratch(saved, code.defaultValue, attempted);
+  const text = earlierScratch(saved, code.defaultValue, attempts);
   if (text === null) return;
   const block = textBlock('Your earlier scratch work', text);
   block.dataset.earlierScratch = '';
+  const remove = el('button', 'button', 'Delete this scratch work');
+  remove.type = 'button';
+  remove.addEventListener('click', () => {
+    try {
+      localStorage.removeItem(SCRATCH_PREFIX + key);
+    } catch (error) {
+      warn(error);
+    }
+    block.remove();
+  });
+  block.append(remove);
   code.closest('[data-work]')?.append(block);
 }
 

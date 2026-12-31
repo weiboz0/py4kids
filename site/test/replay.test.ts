@@ -29,9 +29,10 @@ describe('replay', () => {
   });
 });
 
-it('shows scratch work only when it is the student\'s own and there is no attempt yet', () => {
-  expect(earlierScratch('x = 1\n', '# starter', false)).toBe('x = 1\n');
-  expect(earlierScratch('x = 1\n', '# starter', true)).toBeNull();
-  expect(earlierScratch('# starter\r\n', '# starter', false)).toBeNull();
-  for (const nothing of [null, '', '  \n']) expect(earlierScratch(nothing, '# starter', false)).toBeNull();
+it('shows scratch work only when it is the student\'s own, until an attempt is a program of their own', () => {
+  expect(earlierScratch('x = 1\n', '# starter', [])).toBe('x = 1\n');
+  expect(earlierScratch('x = 1\n', '# starter', ['# starter\n', '# starter'])).toBe('x = 1\n');
+  expect(earlierScratch('x = 1\n', '# starter', ['# starter', 'print(1)'])).toBeNull();
+  expect(earlierScratch('# starter\r\n', '# starter', [])).toBeNull();
+  for (const nothing of [null, '', '  \n']) expect(earlierScratch(nothing, '# starter', [])).toBeNull();
 });

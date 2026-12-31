@@ -25,10 +25,12 @@ export const replayFailed = (r: Outcome): string =>
 
 /**
  * What a student wrote in the scratch space of an exercise that could not run here, now that it can:
- * shown beside the editor until there is an attempt. Null when there is nothing of their own.
+ * shown beside the editor until one of the `attempts` is a program of their own, not the untouched
+ * starter. Null when there is nothing to show.
  */
-export function earlierScratch(saved: string | null, starter: string, attempted: boolean): string | null {
-  if (saved === null || attempted) return null;
+export function earlierScratch(saved: string | null, starter: string, attempts: string[]): string | null {
+  if (saved === null) return null;
   const text = (s: string) => s.replace(/\r\n?/g, '\n').trim();
+  if (attempts.some((code) => text(code) !== text(starter))) return null;
   return text(saved) === '' || text(saved) === text(starter) ? null : saved;
 }
