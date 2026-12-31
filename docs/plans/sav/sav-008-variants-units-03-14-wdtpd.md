@@ -44,43 +44,43 @@ A student on a "What does this program do?" question in Unit 03 or 14 can press 
    - **More faults of the draw:** a quotient that is whole or has more than three decimals, when it is printed (the lessons leave open whether ACSL prints `2` or `2.0`); a remainder of a number below 0 that is used for anything but a comparison with 0; a piece of a text past either end, or longer than the text; a printed text that is empty, or starts, ends or doubles up on a space; a text longer than 30.
    - **More defects:** comparing or adding a number and a text; a power that is not a whole numeral.
 3. **Words** stand in `params["words"]`, a list per item, written for this book: about 70 friendly nouns of 7 to 11 letters (animals, food, places, games), no brand, no name of a person, no word whose piece is rude. The content gate reads the lists and every piece that a version prints.
-4. **Items.** The versions were counted with the second method from 250 draws, after the own-answer guard. "At least" counts are lower bounds.
+4. **Items.** Every rule but the "often" ones was run against the authored questions. The versions were counted with the second method from 400 draws, after those rules and the own-answer guard, the authored question included; they are lower bounds. "Often" and `weights` are those of sav-007 and of the earlier families: they steer the draw, and the authored question need not follow them.
 
    | Item | Varies | Rules besides `runs_cleanly` and `in_range` | Versions |
    |---|---|---|---|
-   | 52d47c0a "First True Branch" | score 60–99 | often: the bonus lifts the sum to 90 or more | 39 |
-   | 0c40ee09 "Nested Decisions" | `x` −9 to 12, `y` −9 to 12, neither 0 | the four branches come up evenly | 170 |
-   | 30181550 "Shuffled Digits" | 101–999 | no digit is 0; the branches come up evenly | 200 |
-   | b396abfe "Quotient and Leftover" | `a` 20–99, `b` 4–12 | the last two branches three times as often as the first | 180 |
-   | f16600e9 "Counting the True Tests" | `a` −3 to 9, `b` −6 to 9, `c` 0–9 | the fourth and the fifth test differ often, so the brackets matter | 200 |
-   | 27f14698 "One IF After Another" | `x` 8–24, 3–9, 2–5; the 4 stays | reading the second `IF` as `ELSE IF` often changes the answer | 180 |
-   | a74edd6f "Stepping Down" | start 14–30, end 1–4, step 3–5 | both parities; often "End" | 130 |
-   | 35c9216d "Digit Sums Until One Digit" | 5 digits | 2 or 3 steps | 250 |
-   | 0a2a8241 "Round Down, Even Below Zero" | `a` −60 to −5, `b` 2, 4, 5, 8 | the quotient is not whole | 100 |
-   | 56c02bd7 "One Pass of Swaps" | six different values 1–9 | 2 to 4 swaps; a full sort would print other values | 200 |
-   | ccbad0f3 "Checkerboard Total" | twelve values 0–9 | a value above 5 stands on a square that is not added | 250 |
+   | 52d47c0a "First True Branch" | score 60–99 | often: the bonus lifts the sum to 90 or more | 40 |
+   | 0c40ee09 "Nested Decisions" | `x` −9 to 12, `y` −9 to 12, neither 0 | the four branches come up evenly | 232 |
+   | 30181550 "Shuffled Digits" | 101–999 | no digit is 0; the branches come up evenly | 252 |
+   | b396abfe "Quotient and Leftover" | `a` 20–99, `b` 4–12 | the last two branches three times as often as the first | 281 |
+   | f16600e9 "Counting the True Tests" | `a` −3 to 9, `b` −6 to 9, `c` 0–9 | the fourth and the fifth test differ often, so the brackets matter | 329 |
+   | 27f14698 "One IF After Another" | `x` 8–24, 3–9, 2–5; the 4 stays | reading the second `IF` as `ELSE IF` often changes the answer | 261 |
+   | a74edd6f "Stepping Down" | start 14–30, end 1–4, step 3–5 | both parities; often "End" | 169 |
+   | 35c9216d "Digit Sums Until One Digit" | 5 digits | 2 or 3 steps | 392 |
+   | 0a2a8241 "Round Down, Even Below Zero" | `a` −60 to −5, `b` 2, 4, 5, 8 | the quotient is not whole | 144 |
+   | 56c02bd7 "One Pass of Swaps" | six different values 1–9 | 2 to 4 swaps; a full sort would print other values | 302 |
+   | ccbad0f3 "Checkerboard Total" | twelve values 0–9 | a value above 5 stands on a square that is not added | 380 |
    | db28ebbe "Filling a Grid" | the factor 2–9 | — | 8 |
-   | d0ccc2d3 "Slices and Swaps" | a word of 7 to 10 letters with a capital first | often: an `a` in the middle piece and in the code | 64 |
-   | e640753c "Backwards and Pieces" | the first word (4 to 7 letters), the second word, the cut | the cut or the last piece crosses the space, and no space is printed at an end | 60 |
-   | d6b8b0c8 "Perfect Squares Only" | start 1–4, end 20–40, step 2–5, the constant 1–60 | the root of the sum is whole; two squares at least are met | 200 |
-   | 4bb2c8a5 "A Walk on the Grid" | a word of six different letters, factors 1–5 | at least four different letters are printed | 100 |
-   | u03t01 "Three Kinds of Division" | `m` 10–99, `n` 2, 4, 5, 8 | the quotient is not whole | 120 |
-   | u03t02 "Stop at the First True" | `p` 5–30, `q` 5–30 | often: a later test is true too | 200 |
-   | a54da589 "Three Pieces" | a word, the three cuts | Python's slices would give another answer | 240 |
-   | 024cedca "Python's Own Slices" | a word, the three cuts | ACSL's pieces would give another answer | 240 |
-   | a7c48e1b "From the Middle" | a word of 8 to 11 letters | — | 56 |
-   | ac3b3788 "Esses and Eyes" | the two words | the count is 3 or more | 100 |
-   | 80d8b772 "Backwards, Then Pieces" | a word, two cuts 2–4 | — | 190 |
-   | c604a077 "Mirror Pairs" | a string of 6 to 11 letters | both counts are 1 or more | 150 |
-   | 494f6d6e "The Latest Letter" | a word | the latest letter is not the first one | 60 |
-   | 892676fa "Chopping From the Front" | a word | — | 70 |
-   | b7462ec6 "Two-Letter Pieces" | the first and the last word | the count is 1 to 6, spread evenly | 60 |
-   | 8724e18e "Front or Back" | a word | — | 67 |
-   | c8e717c9 "Front Equals Back" | a string of `A`, `B`, `C`, 6 to 9 long | the count is 1 or more | 40 |
+   | d0ccc2d3 "Slices and Swaps" | a word of 7 to 10 letters with a capital first | often: an `a` in the middle piece and in the code | 67 |
+   | e640753c "Backwards and Pieces" | the first word (4 to 7 letters), the second word, the cut | the printed line has no space at an end and no two together | 289 |
+   | d6b8b0c8 "Perfect Squares Only" | start 1–4, end 20–40, step 2–5, the constant 1–60 | the root of the sum is whole (`choices` of the four numbers together, 1,196 of them); two squares at least are met | 1,196 |
+   | 4bb2c8a5 "A Walk on the Grid" | a word of six different letters, factors 1–5 | at least four different letters are printed | 154 |
+   | u03t01 "Three Kinds of Division" | `m` 10–99, `n` 2, 4, 5, 8 | the quotient is not whole | 182 |
+   | u03t02 "Stop at the First True" | `p` 5–30, `q` 5–30 | often: a later test is true too | 296 |
+   | a54da589 "Three Pieces" | a word, the three cuts | Python's slices would give another answer | 376 |
+   | 024cedca "Python's Own Slices" | a word, the three cuts | ACSL's pieces would give another answer | 377 |
+   | a7c48e1b "From the Middle" | a word of 8 to 11 letters | — | 57 |
+   | ac3b3788 "Esses and Eyes" | the two words | the count is 3 or more | 73 |
+   | 80d8b772 "Backwards, Then Pieces" | a word, two cuts 2–4 | — | 270 |
+   | c604a077 "Mirror Pairs" | a string of 6 to 11 letters | both counts are 1 or more; `weights`, so that no line is common | 195 |
+   | 494f6d6e "The Latest Letter" | a word | the latest letter is not the first one | 65 |
+   | 892676fa "Chopping From the Front" | a word | — | 73 |
+   | b7462ec6 "Two-Letter Pieces" | the first and the last word | `weights` over the counts 1 to 5, since most pairs of words give 3 | 65 |
+   | 8724e18e "Front or Back" | a word | — | 73 |
+   | c8e717c9 "Front Equals Back" | a string of `A`, `B`, `C`, 6 to 9 long | the count is 1 or more; `weights` over the lines | 36 |
    | a960a37a "Closing In From Both Ends" | a string of 7 to 15 letters | 1 step or more, and it stops before the middle | 150 |
-   | 6200941c "Pairs in Order" | a word of 8 or 10 letters | a pair is turned round and a pair is not | 30 |
-   | e9797ad7 "Hidden Palindromes" | a string of 5 to 8 letters | the count is 1 to 8, spread evenly; it is no digit of the program | 40 |
-   | 73827ea2 "The Perfect Shuffle" | 6, 8 or 10 different letters | they do not all stand in the order of the alphabet, or the length differs | 250 |
+   | 6200941c "Pairs in Order" | a word of 8 or 10 letters | a pair is turned round; often: a pair is not | 33 |
+   | e9797ad7 "Hidden Palindromes" | a string of 5 to 8 letters | `weights` over the counts 3 to 8 (0, 1 and 2 stand in the program) | 221 |
+   | 73827ea2 "The Perfect Shuffle" | 6, 8 or 10 different letters | — | 401 |
 
    `count` is 10, and 8 for db28ebbe.
    The strings of c604a077, a960a37a, c8e717c9, e9797ad7 and 73827ea2 need not be words; the authored ones are no words either, but for two.
