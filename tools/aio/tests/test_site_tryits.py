@@ -272,6 +272,13 @@ def test_a_program_that_does_not_run_in_the_browser_is_a_finding(book: TryItBook
     assert "FAIL: t-centre: this Try-it does not run in the browser" in found
 
 
+def test_a_program_needs_the_browser_run_of_its_cases(book: TryItBook) -> None:
+    book.document()
+    asked = [line for line in book.made.report["browser_runs"] if "its test cases" in line]
+    assert {line.split(":")[1].strip() for line in asked} >= {KEYS["t-rank"], KEYS["t-centre"]}
+    assert not [line for line in asked if "t-spread" in line]
+
+
 @pytest.mark.parametrize("break_", ["no item", "no panel", "two items", "wrong block"])
 def test_a_panel_and_its_item_match_across_the_parts(book: TryItBook, break_: str) -> None:
     document = book.document()
