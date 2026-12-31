@@ -150,3 +150,4 @@ books:
   dependency_group: aio
   publication: true
   site: true
+  test_cases: true
