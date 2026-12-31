@@ -1,6 +1,7 @@
 # Plan sav-008 — Short-answer variants for ACSL Units 03 and 14 (branching and strings)
 
-**v1** (2026-12-30), the first draft.
+**v2** (2026-12-30) folded plan-review round 1 (both REJECT): exact literals and inputs, the open cases, "Two-Letter Pieces", word lists per item, the tests that change.
+**v1** (2026-12-30) was the first draft.
 
 **Origin:** the author's rollout choice of 2026-12-17 and answer of 2026-12-29 (small interpreters).
 **Design:** design 018 D9.3 (a), with a v20 amendment (Part 0).
@@ -20,18 +21,25 @@ A student on a "What does this program do?" question in Unit 03 or 14 can press 
 
 ## Part 0: design amendment v20
 
-- **Text literals.** A second kind of literal in the two languages: a **word** of a text in double quotes, 1 to 12 capital letters, whole. A text of several words has one literal per word, and its spaces stay. A text that the program compares with or puts in (`"S"`, `"a"`, `"@"`, `"A"`, `""`) is a literal only when it is the whole right side of an assignment to a name.
-- **Signed literals.** Where a number is the whole right side of an assignment, or a number of the input, the literal includes its minus sign (`a = -17`, `y = -9`), so a value can change sign. Everywhere else a minus sign stays outside, as in v19.
-- **The input** may give several names (`` `x = -4`, `y = -9` ``), a text (`` `S = "PROGRAMMING"` ``), and, in a Try-it, starts with `**Input:**`. For Python it may be one line that is one word.
-- **The array above the program** (56c02bd7): one paragraph before the fence may fill the program's array in code spans, `` `A(1) = 4`, … ``, positions going up one by one. Its numbers are literals. It counts as the program's first line.
-- The other rules of v19 hold: one place for each part, whole literals only, nothing else changes.
+- **Numerals.** A program may hold numerals of five digits (`count + 10000`); a slot in a program stays at four.
+- **Text literals.** A program may hold a text in double quotes: letters, `@`, `+` and single spaces between words, or nothing. A **slot** is one whole word of a text that is the whole right side of an assignment to a name: 1 to 15 capital letters. A text of several words has one literal per word. Every other text is fixed: one that is compared, joined, replaced or put in (`"AN"`, `"a"`, `"@"`, `"+"`), a grade (`"A"` inside an `IF`), and `""`. Quotes and spaces never vary, and a word that is a lexicon keyword (`AND`) stays.
+- **Signed literals.** Where a number is the whole right side of an assignment, or a number of a pseudocode input, the literal is the numeral **with** its minus sign (`a = -17`, `y = -9`), and a slot covers all of it. `-0` is refused. Everywhere else (`STEP -3`, a subtraction, a comparison) a minus sign stays outside, as in v19. No program of sav-007 has a signed right side, so none of its slots changes.
+- **The input,** once and after the program, as in v19, with these additions:
+  - `wdtpd`: one code span for each name of the `INPUT` line, in its order, separated by a comma and a space: `` `x = -4`, `y = -9` ``. A capital name takes a text, `` `S = "PROGRAMMING"` ``, and a small name a number. In a Try-it the paragraph starts with `**Input:**`.
+  - `python`: the one line may be one word, `[A-Z]{1,15}` or `[A-Z][a-z]{1,14}`, for a program with `input()` alone. The word keeps its form.
+- **The array above the program** (56c02bd7). One paragraph before the fence may end with an array in code spans, `` `A(1) = 4`, `A(2) = 9`, … ``: one array, positions 1, 2, 3 …, whole numbers, and an array that the program uses and does not fill itself. Slots are the numbers after the `=`. The program is then checked as if the array stood on its first line. With it, and only with it, the input paragraph is `**Input.** None: the array is given above.`, in exactly these words.
+- The number, order and kind of the inputs and of the array's boxes never change. Every slot is one whole literal of the program, its input or that array, before and after substitution.
 
 ## Part 1: mechanism
 
-1. **`wdtpd`** adds: `ELSE IF c THEN`; conditions with `&&` and `||`; `!=`; `^` with a whole exponent as a numeral; `/` outside `int( … )`; texts, `len(S)`, `S[e]`, `S[:e]`, `S[e:]`, `S[e:e]`, `+` between texts; `INPUT` of several names; an array filled above the program. A capital letter names an array where `(` follows and a text elsewhere, one or the other throughout a program. `OUTPUT` stands as the last line, or once in every branch of a last `IF` (b396abfe). `!` and ACSL's `sqrt` occur in no question and stay refused.
-2. **`python`** adds: `elif`, `and`, `or`, `not`, `in`, `!=`, a negative numeral, texts, `S[e]`, `S[e:]`, `S[:e]`, `S[e:e]`, `+` between texts, `.upper()`, `.lower()`, `.replace(t, t)`, `len` of a text, `for ch in S`, `input()` as a whole text, `import math` as the first line with `math.sqrt` and `math.floor`.
-3. **Lexicon:** Units 03 and 14 add the keywords, function names and operators of both languages except `-`. `AND` in `"HANNAH AND ANNA"` is a book keyword: it stays, and the word on each side is a slot.
-4. **`markdown.py`, `build.py`:** the new forms of the input and the array above the program, checked together with the program as in sav-007.
+1. **`wdtpd`** adds:
+   - `ELSE IF c THEN`, any number of them; conditions with `&&` and `||`, no brackets in them (none is needed); `!=`; `^` with a numeral 2 or 3 as exponent; `/` outside `int( … )`; `INPUT` of several names; the array above the program.
+   - Texts: `"…"`, `len(S)`, `S[e]`, `S[:e]`, `S[e:]`, `S[e:e]`, `+` between two texts, `==` and `!=` between two texts, `<` and `>` between two single letters.
+   - Names: a capital letter is an array where `(` follows it everywhere, and a text otherwise. A small name holds a number or a text, one kind throughout (`out`, `first`). A name that is both is refused.
+   - `OUTPUT` is the last line, or the last line of every branch of a last `IF` that has an `ELSE` (b396abfe). A way through the program without an `OUTPUT` is refused.
+   - `!` and ACSL's `sqrt` occur in no question and stay refused.
+2. **`python`** adds: `elif`; `and`, `or` and `not` with brackets; `!=`; `in` between two texts; a negative numeral on the right of an assignment; texts; `S[e]`, `S[e:]`, `S[:e]`, `S[e:e]`; `+` between texts; `.upper()`, `.lower()`, `.replace(text, text)`; `len` of a text or of an item (`len(grid[0])`, which counts `grid` as sized for the loop rule); `for ch in S`; `input()` as a text; `import math` as the first line, with `math.sqrt(e)` and `math.floor(name)`. `/` stays refused: no question has it. Texts side by side, escapes, single quotes and f-texts are refused.
+3. **Lexicon:** Units 03 and 14 add the keywords, function names and operators of both languages except `-`. 4. **`markdown.py`, `build.py`:** the new forms of the input and the array above the program, checked together with the program as in sav-007.
 5. No schema, runner or production site change.
 
 ## Part 2: content
@@ -39,42 +47,56 @@ A student on a "What does this program do?" question in Unit 03 or 14 can press 
 1. **Who writes what** follows design D10: a packet without answers.
 2. **Generator:** `acsl/variants/wdtpd.py` grows; the family stays `output`, with the interpreter's meanings of Unit 03's and 14's lessons:
    - `S[:n]` is the first n characters, `S[n:]` the **last** n, `S[a:b]` positions a **through** b; positions start at 0. Python's slices are Python's. Letters compare by the alphabet.
-   - `&&` binds before `||`. `^` is a power. `/` is exact; a quotient is printed as a decimal that ends.
-   - Python's `/` and `math.sqrt` make floats, printed as Python prints them. The one item with a float (d6b8b0c8) has a whole root.
-   - **More faults of the draw:** a quotient that is whole or has more than three decimals, when it is printed (the lessons leave open whether ACSL prints `2` or `2.0`); a remainder of a number below 0 that is used for anything but a comparison with 0; a piece of a text past either end, or longer than the text; a printed text that is empty, or starts, ends or doubles up on a space; a text longer than 30.
-   - **More defects:** comparing or adding a number and a text; a power that is not a whole numeral.
-3. **Words** stand in `params["words"]`, a list per item, written for this book: about 70 friendly nouns of 7 to 11 letters (animals, food, places, games), no brand, no name of a person, no word whose piece is rude. The content gate reads the lists and every piece that a version prints.
-4. **Items.** Every rule but the "often" ones was run against the authored questions. The versions were counted with the second method from 400 draws, after those rules and the own-answer guard, the authored question included; they are lower bounds. "Often" and `weights` are those of sav-007 and of the earlier families: they steer the draw, and the authored question need not follow them.
+   - `&&` binds before `||`, and the right side is not worked out when the left side decides, as in Python; no question depends on it. `/` is exact; a quotient is printed as a decimal that ends.
+   - `S[a:b]` with b = a is one letter. `S[0:]` is the empty text, as the lesson says (892676fa meets it with every word of even length).
+   - `math.sqrt` makes a float, printed as Python prints it.
+   - **More faults of the draw:** a printed quotient that is whole or has more than three decimals (the lessons leave open whether ACSL prints `2` or `2.0`); a remainder of a number below 0, unless the program compares it at once with 0 by `==` or `!=`; a position, or either end of a piece, outside the text; `S[a:b]` with b below a; a fraction as a position, a bound or under `^`; the root of a number below 0; a printed root that is not whole; a printed line that is empty, or starts, ends or doubles up on a space; a text longer than 30.
+   - **More defects:** comparing or adding a number and a text; `<` or `>` between texts that are not single capital letters; the wrong kind for a name.
+   - Python's own slices never fail; an index outside the text is a fault of the draw.
+   - No answer, run or rule of the items of sav-007 changes.
+3. **Words** stand in `params["words"]`, one list per slot, written for this book by the active session and put in the packet. They are friendly nouns (animals, food, places, games): no brand, no person's name (HANNAH and ANNA stay in the authored question alone), nothing rude in a word or in any piece that is printed. Each list holds the authored word only where it is no name. The strings of c604a077, a960a37a, c8e717c9, e9797ad7 and 73827ea2 are built by rule and need not be words. The content gate reads every version for rude pieces, those strings included.
+
+   | List | Need | Least number |
+   |---|---|---|
+   | long words | 7 to 11 letters | 70 |
+   | for 6200941c | 8 or 10 letters | 30 |
+   | for 494f6d6e | the latest letter is not the first one; at least 15 have it twice | 50 |
+   | for ac3b3788 | the first word has an `S` and an `I` between them with the second (`RIVER` and others of 4 to 7 letters) | 30 and 10 |
+   | for e640753c | two lists, of 4 to 7 letters | 25 and 10 |
+   | for 4bb2c8a5 | six different letters | 25 |
+   | for b7462ec6 | `AN` none, once or twice, about evenly; 4 to 8 letters | 12 each |
+
+4. **Items.** Every rule but the "often" ones was run against the authored questions. The versions were counted with the second method from 400 draws, after those rules and the own-answer guard, the authored question included; they are lower bounds, but for a74edd6f, db28ebbe and d6b8b0c8, which were counted in full, and for the items that need a word list, whose counts hold for a list of the planner's own of 70 words. "Often" and `weights` are those of sav-007 and of the earlier families: they steer the draw, and the authored question need not follow them.
 
    | Item | Varies | Rules besides `runs_cleanly` and `in_range` | Versions |
    |---|---|---|---|
-   | 52d47c0a "First True Branch" | score 60–99 | often: the bonus lifts the sum to 90 or more | 40 |
-   | 0c40ee09 "Nested Decisions" | `x` −9 to 12, `y` −9 to 12, neither 0 | the four branches come up evenly | 232 |
-   | 30181550 "Shuffled Digits" | 101–999 | no digit is 0; the branches come up evenly | 252 |
-   | b396abfe "Quotient and Leftover" | `a` 20–99, `b` 4–12 | the last two branches three times as often as the first | 281 |
-   | f16600e9 "Counting the True Tests" | `a` −3 to 9, `b` −6 to 9, `c` 0–9 | the fourth and the fifth test differ often, so the brackets matter | 329 |
+   | 52d47c0a "First True Branch" | score 60–99 | often: the bonus lifts the sum from below 90 to 90 or more | 40 |
+   | 0c40ee09 "Nested Decisions" | `x` −9 to 12, `y` −9 to 12, neither 0 | `branches`: each of the four is aimed for equally often | 232 |
+   | 30181550 "Shuffled Digits" | 101–999 | no digit is 0; `branches`, equally | 252 |
+   | b396abfe "Quotient and Leftover" | `a` 20–99, `b` 4–12 | `branches`: the first once, the others three times each | 281 |
+   | f16600e9 "Counting the True Tests" | `a` −3 to 9, `b` −6 to 9, `c` 0–9 | `weights` over the nine lines, so that none is common; `c` is 0 in about a third of the draws | 329 |
    | 27f14698 "One IF After Another" | `x` 8–24, 3–9, 2–5; the 4 stays | reading the second `IF` as `ELSE IF` often changes the answer | 261 |
-   | a74edd6f "Stepping Down" | start 14–30, end 1–4, step 3–5 | both parities; often "End" | 169 |
+   | a74edd6f "Stepping Down" | start 14–30, end 1–4, step 3 or 5 | both parities; often "End" | 130 |
    | 35c9216d "Digit Sums Until One Digit" | 5 digits | 2 or 3 steps | 392 |
    | 0a2a8241 "Round Down, Even Below Zero" | `a` −60 to −5, `b` 2, 4, 5, 8 | the quotient is not whole | 144 |
    | 56c02bd7 "One Pass of Swaps" | six different values 1–9 | 2 to 4 swaps; a full sort would print other values | 302 |
    | ccbad0f3 "Checkerboard Total" | twelve values 0–9 | a value above 5 stands on a square that is not added | 380 |
    | db28ebbe "Filling a Grid" | the factor 2–9 | — | 8 |
-   | d0ccc2d3 "Slices and Swaps" | a word of 7 to 10 letters with a capital first | often: an `a` in the middle piece and in the code | 67 |
-   | e640753c "Backwards and Pieces" | the first word (4 to 7 letters), the second word, the cut | the printed line has no space at an end and no two together | 289 |
-   | d6b8b0c8 "Perfect Squares Only" | start 1–4, end 20–40, step 2–5, the constant 1–60 | the root of the sum is whole (`choices` of the four numbers together, 1,196 of them); two squares at least are met | 1,196 |
-   | 4bb2c8a5 "A Walk on the Grid" | a word of six different letters, factors 1–5 | at least four different letters are printed | 154 |
+   | d0ccc2d3 "Slices and Swaps" | a word of 7 to 10 letters with a capital first | two out of three have an `a` in the middle piece and in the code | 67 |
+   | e640753c "Backwards and Pieces" | the two words; `S[5:7]` as `a` and a + 2, `a` 3 to 7 | the printed line has no space at an end and no two together | 289 |
+   | d6b8b0c8 "Perfect Squares Only" | start 1–4, end 20–40, step 2–5, the constant 1–60 | the generator works out a constant that makes the root whole and above 0; two squares at least are met; `key`: the values of the loop and the constant | 457 |
+   | 4bb2c8a5 "A Walk on the Grid" | a word of six different letters, factors 1–5 | at least four different letters are printed; often: leaving out `A(r, c) = v - 1` changes the answer | 154 |
    | u03t01 "Three Kinds of Division" | `m` 10–99, `n` 2, 4, 5, 8 | the quotient is not whole | 182 |
-   | u03t02 "Stop at the First True" | `p` 5–30, `q` 5–30 | often: a later test is true too | 296 |
-   | a54da589 "Three Pieces" | a word, the three cuts | Python's slices would give another answer | 376 |
-   | 024cedca "Python's Own Slices" | a word, the three cuts | ACSL's pieces would give another answer | 377 |
+   | u03t02 "Stop at the First True" | `p` 5–30, `q` 5–30 | `branches`, equally; often: a later test is true too | 296 |
+   | a54da589 "Three Pieces" | a word, the 4, the 3, and the 2 with the 5 as `a` and `b` (2 or 3 apart) | reading `S[n:]` as Python does changes the answer, and so does reading `S[a:b]`, each alone | 300 |
+   | 024cedca "Python's Own Slices" | as before, for its own 4, 4, 2 and 5 | the same, with ACSL's rules | 300 |
    | a7c48e1b "From the Middle" | a word of 8 to 11 letters | — | 57 |
-   | ac3b3788 "Esses and Eyes" | the two words | the count is 3 or more | 73 |
-   | 80d8b772 "Backwards, Then Pieces" | a word, two cuts 2–4 | — | 270 |
+   | ac3b3788 "Esses and Eyes" | the two words | the count is 3 or more; both `S` and `I` occur | 70 |
+   | 80d8b772 "Backwards, Then Pieces" | a word, two cuts 2–4 | often: reading `R[n:]` as Python does changes the answer | 270 |
    | c604a077 "Mirror Pairs" | a string of 6 to 11 letters | both counts are 1 or more; `weights`, so that no line is common | 195 |
-   | 494f6d6e "The Latest Letter" | a word | the latest letter is not the first one | 65 |
-   | 892676fa "Chopping From the Front" | a word | — | 73 |
-   | b7462ec6 "Two-Letter Pieces" | the first and the last word | `weights` over the counts 1 to 5, since most pairs of words give 3 | 65 |
+   | 494f6d6e "The Latest Letter" | a word | the latest letter is not the first one; often it stands twice, so `>` and `>=` differ | 50 |
+   | 892676fa "Chopping From the Front" | a word | odd and even lengths equally often | 73 |
+   | b7462ec6 "Two-Letter Pieces" | the first and the last word; ` AND ` stays | `weights` over the counts 1 to 5, equally | 60 |
    | 8724e18e "Front or Back" | a word | — | 73 |
    | c8e717c9 "Front Equals Back" | a string of `A`, `B`, `C`, 6 to 9 long | the count is 1 or more; `weights` over the lines | 36 |
    | a960a37a "Closing In From Both Ends" | a string of 7 to 15 letters | 1 step or more, and it stops before the middle | 150 |
@@ -82,15 +104,20 @@ A student on a "What does this program do?" question in Unit 03 or 14 can press 
    | e9797ad7 "Hidden Palindromes" | a string of 5 to 8 letters | `weights` over the counts 3 to 8 (0, 1 and 2 stand in the program) | 221 |
    | 73827ea2 "The Perfect Shuffle" | 6, 8 or 10 different letters | — | 401 |
 
-   `count` is 10, and 8 for db28ebbe.
-   The strings of c604a077, a960a37a, c8e717c9, e9797ad7 and 73827ea2 need not be words; the authored ones are no words either, but for two.
-   The numbers that a title or the text above the program names stay ("rows 1 to 3").
+   `count` is 10, and 8 for db28ebbe. `branches` is new: a draw first picks which `OUTPUT` or which branch of the named `IF` is to run, as `weights` does for answers.
+   b7462ec6 declares `answer_in_prompt: {fixed: "small counts stand in the program"}` (design D3.1): 1 and 2 are possible answers and stand in `c + 1` and `len(S) - 2`. Without it only 3, 4 and 5 would be left.
+   The numbers that a title or the text around the program names stay ("rows 1 to 3").
 5. **No statement, title, hint or answer is changed.**
 
 ## Part 3: tests
 
-As in sav-007: a refusal for every new rule of Parts 0 and 1; all 34 programs parse, the exempt one included; parity with the site for each new form of input; the **second method** (`tests/acsl_second_method_wdtpd.py`, extended by the active session before the generator arrives; it gives the authored answer for all 34) on every row, every boundary fixture and 200 draws of each item; a second definition of every rule; every fault and defect; no safe guess (at most a third of an item's versions share an answer); the import scan. All tests of sav-007 pass unchanged, and no version of Units 02, 06 and 10 changes.
-**Pinned counts:** 208 becomes 241. **Browser:** two items (a signed input of two names; a word), at 390 px too.
+- **Grammar:** a refusal for every rule of Parts 0 and 1, among them part of a word, part of a signed number, a sign alone, a slot over `AND` or over a compared text, two texts side by side, an escape, inputs in another order, a name too many or too few, each `None:` sentence in the other's place, an array filled twice or with a position left out, a way without `OUTPUT`. All 34 programs parse, the exempt one included.
+- **Parity with the site** for the input of two names, the `**Input:**` form, a text input, the array above the program and a highlighted Python line with a text.
+- **Second method** (`tests/acsl_second_method_wdtpd.py`, extended by the active session before the generator arrives; it gives the authored answer for all 34): every row, every boundary fixture, 200 accepted draws of each item. Its own fixtures, worked out by hand: a quotient below 0, `S[0:]`, a piece of one letter, a divisibility test below 0, `&&` before `||`, two inputs in order, the array above the program, an `OUTPUT` in each branch.
+- **Rules:** a second definition of each, a refused value for each, every fault and every defect; fixtures at the edges that the table names (a repeated latest letter, a replacement that does and does not happen, odd and even lengths). No safe guess: at most a third of an item's versions share an answer.
+- **Sav-007 stays as it is:** a comparison of all built rows of Units 02, 06 and 10 before and after. Tests that pinned the new constructs as refused change: `tests/test_variants_programs_wdtpd.py` (`^`, texts, `!=`, `&&`, `||`, `ELSE IF`, `x = -3`, `/`, `and`, a negative input), `DEFECTS` and the counts in `tests/test_variants_acsl_wdtpd.py`, the lexicon's units in `tests/test_variants_spec.py` (11). Each keeps a nearby malformed case. The sweep in `tests/test_variants_markdown.py` takes in both units.
+- **Pinned counts:** 208 becomes 241 in `tests/test_site_answer_model.py` and `site/test/answer-variants.test.ts`; Unit 03 has 18, Unit 14 has 15 and one exempt.
+- **Browser:** two items (a signed input of two names; a word), at 390 px too.
 
 ## Phases
 
@@ -103,6 +130,21 @@ As in sav-007: A mechanism and B generator at the same time; C content and tests
 ## Dispatch record
 
 ## Plan Review
+
+### Round 1 (v1, faf13592)
+
+- [codex] gpt-6.3-astra: **REJECT** (6 Must Fix, 5 Should Fix, 1 Nit). [opus] Opus 5.6: **REJECT** (3 Must Fix, 8 Should Fix, 6 Nits). Both: the approach, the exemption and the other items hold.
+
+Folded, by subject:
+1. `[FIXED]` Five authored programs or inputs fell outside the grammar (10000, a word of 15 letters, `Panorama`, `len(grid[0])`, "the array is given above") → Part 0 and 1.
+2. `[FIXED]` "Two-Letter Pieces" had three possible answers for ten versions → the `fixed` declaration of design D3.1, and even weights.
+3. `[FIXED]` "Stepping Down" with step 4 keeps one parity → steps 3 and 5, counted in full.
+4. `[FIXED]` Literals of texts and signed numbers were loose → which are slots, which are fixed.
+5. `[FIXED]` Open cases without a class → listed; Python's `/` stays refused.
+6. `[FIXED]` "All tests of sav-007 pass unchanged" → the tests that change, and a comparison of the versions.
+7. `[FIXED]` Rules that test nothing or lose the point (a54da589, 024cedca, 494f6d6e, f16600e9, 4bb2c8a5, d6b8b0c8, u03t02) → as in the table.
+8. `[FIXED]` One list of words could not serve all items → a list for each need.
+9. `[FIXED]` Nits: names of texts, the cuts, `branches`, `swaps` without a variable (in the packet), `""`.
 
 ## Content Review
 
