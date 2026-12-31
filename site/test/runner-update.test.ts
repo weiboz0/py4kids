@@ -1,6 +1,6 @@
 /** Bringing the runner to the site's release before a download (src/lib/runner-update.ts). */
 import { expect, it, vi } from 'vitest';
-import { runnerFor } from '../src/lib/runner-update';
+import { afterRefusal, runnerFor } from '../src/lib/runner-update';
 
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
@@ -12,7 +12,7 @@ function client(...states: ReturnType<typeof state>[]) {
     prepareActivate: vi.fn(async () => ({})),
   };
 }
-const run = (c: ReturnType<typeof client>, alone = true) => runnerFor(B, c as never, async () => alone, { stepMs: 1000, capMs: 1000, pauseMs: 1 });
+const run = (c: ReturnType<typeof client>, alone = true) => runnerFor(B, c as never, async () => alone, { stateMs: 2000, stepMs: 1000, capMs: 1000, pauseMs: 1 });
 
 it('goes on when the runner is of this release', async () => {
   const c = client(state(B, null));
@@ -39,7 +39,11 @@ it('leaves it when another tab is open, when it does not take over, or when ther
 });
 it('lets the download itself decide when the runner cannot say', async () => {
   const c = client(state(null, null));
-  expect(await run(c)).toBe('ready');
+  expect(await run(c)).toBe('unsure');
+  expect(c.state).toHaveBeenCalledWith(null, 2000);
   c.state.mockRejectedValue(new Error('no answer'));
-  expect(await run(c)).toBe('ready');
+  expect(await run(c)).toBe('unsure');
+});
+it('asks for a reload only when the runner is known to be of this release now', () => {
+  expect((['ready', 'unsure', 'old'] as const).map(afterRefusal)).toEqual(['reload', 'tabs', 'tabs']);
 });

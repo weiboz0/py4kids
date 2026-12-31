@@ -29,7 +29,7 @@
  *   drops them from production builds; scripts/build-release.sh refuses a test build).
  */
 import { RunnerUnavailableError, RunnerVersionError, type PackageName, type RunnerClient } from './runner-client';
-import { runnerFor } from './runner-update';
+import { afterRefusal, runnerFor, type RunnerRelease } from './runner-update';
 import { getRecord, updateRecord } from '../../../runner/src/offline-store';
 import { bookStatus, lacksPackages, releaseOfScript, STEP_TIMEOUT_MS, workerScriptUrl, type BookStatus, type OfflineRecord } from '../../../runner/src/offline';
 
@@ -441,9 +441,11 @@ export async function downloadBook(
     { stallMs: stallTimeout() },
   ).catch((error: unknown) => ({ ok: false, stalled: error instanceof StalledError, error: String(error) }));
   const runner = (async () => {
+    let release: RunnerRelease = 'unsure';
     try {
       const client = await connect();
-      if ((await runnerFor(status.release_id, client, async () => (await windowCount()) === 1)) === 'old') {
+      release = await runnerFor(status.release_id, client, async () => (await windowCount()) === 1);
+      if (release === 'old') {
         return { ok: false, persisted: null, update: 'tabs' as const };
       }
       // Only a book that uses packages names any.
@@ -454,7 +456,7 @@ export async function downloadBook(
         onProgress({ ...progress });
       });
     } catch (error) {
-      if (error instanceof RunnerVersionError) return { ok: false, persisted: null, update: 'reload' as const };
+      if (error instanceof RunnerVersionError) return { ok: false, persisted: null, update: afterRefusal(release) };
       return { ok: false, persisted: null, error: error instanceof RunnerUnavailableError ? error.message : String(error) };
     }
   })();
