@@ -195,6 +195,8 @@ interface VariantControls extends FeedbackLine {
   givenBox: HTMLDetailsElement | null;
   givenWords: HTMLElement | null;
   givenText: string;
+  /** The Given code stands open over the example too (a Try-it). */
+  givenOpen: boolean;
   /** The Input or Called-with panel and its `<code>` (a stdin or expression item). */
   panel: HTMLElement | null;
   panelCode: HTMLElement | null;
@@ -879,7 +881,7 @@ function selectCase(ctx: ItemContext, n: number, check: CasesCheck | ProgramChec
   if (v.given) v.given.replaceChildren(...(shown?.values ? markedLines(shown.values) : [shown?.given ?? ctx.givenBlock ?? '']));
   if (v.givenBox && v.givenWords) {
     const names = shown?.values?.names ?? [];
-    v.givenBox.open = names.length > 0;
+    v.givenBox.open = names.length > 0 || v.givenOpen;
     v.givenWords.textContent = names.length > 0 ? givenWords(names) : v.givenText;
   }
   if (v.panel && v.panelCode) {
@@ -1134,6 +1136,7 @@ function variantControls(ctx: ItemContext): VariantControls | null {
     givenBox: q<HTMLDetailsElement>('details[data-given]'),
     givenWords: q<HTMLElement>('[data-given-words]'),
     givenText: q<HTMLElement>('[data-given-words]')?.textContent ?? '',
+    givenOpen: q<HTMLDetailsElement>('details[data-given]')?.open ?? false,
     panel,
     panelCode: panel?.querySelector<HTMLElement>('[data-variant-text] code') ?? null,
     book: document.body.dataset.book,
