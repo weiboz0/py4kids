@@ -234,9 +234,15 @@ export class RunnerClient {
     const pending = this.pending.get(reply.id);
     if (!pending) return 'unknown-id';
     if (reply.type === 'version-mismatch') {
-      if (reply.supported.includes(PREVIOUS) && pending.v !== PREVIOUS) {
+      if (pending.v === PREVIOUS) {
+        // The request has been sent again already: this one refuses its Stop, pressed before that.
+        this.interrupt(reply.id);
+        return 'accepted';
+      }
+      if (reply.supported.includes(PREVIOUS)) {
         // Again, as the runner of the release before knows it (`post` refuses what it does not).
         this.version = PREVIOUS;
+        pending.v = PREVIOUS;
         pending.restart();
         pending.send();
         return 'accepted';

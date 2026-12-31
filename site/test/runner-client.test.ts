@@ -225,6 +225,19 @@ describe('RunnerClient: envelope versions (plans 105, cases-001, aio-005)', () =
       expect(posted[3]!.message).toMatchObject({ v: 3, type: 'reset' });
       client.dispose();
     });
+    it('a Stop pressed before the first refusal does not fail the run, and reaches the runner', async () => {
+      const { client, frame, posted } = harness();
+      const run = client.run({ session: 's', code: 'while True: pass' });
+      await flush();
+      client.interrupt(run.id);
+      await flush();
+      // The runner refuses both, by the same id.
+      for (let n = 0; n < 2; n++) client.receive({ origin: ORIGIN, source: frame, data: mismatch('id-1') });
+      await flush();
+      expect(posted.map((p) => [p.message.type, p.message.v])).toEqual([['run', 4], ['interrupt', 4], ['run', 3], ['interrupt', 3]]);
+      client.receive({ origin: ORIGIN, source: frame, data: { ...resultFor('id-1', 's', { status: 'interrupted' }), v: 3 } });
+      await expect(run.result).resolves.toMatchObject({ status: 'interrupted' });
+    });
     it('refuses what only version 4 can say, at once: packages (even none), a folder', async () => {
       const { client, frame, posted } = harness();
       const run = client.run({ session: 's', code: 'import numpy', packages: ['numpy'], cwd: 'units/x' }).result;
