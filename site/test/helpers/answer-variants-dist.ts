@@ -137,8 +137,8 @@ export function visibleText(html: string): string {
     if (place === 'fence') {
       if (part === '</pre>') [place, block] = ['prose', true];
       else if (!part.startsWith('<')) {
-        // Between two lines there is their line break alone.
-        if (depth !== 2 && !(depth === 0 && part === '\n')) throw new Error(`visibleText: ${part} outside a token`);
+        // Between two lines there is only white space: a line break, or the comparison finds what else.
+        if (depth !== 2 && !(depth === 0 && part.trim() === '')) throw new Error(`visibleText: ${part} outside a token`);
         out += decode(part);
         line += decode(part);
       } else if (part === LINE && depth === 0) [depth, column, line] = [1, 0, ''];
