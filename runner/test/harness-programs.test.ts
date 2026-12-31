@@ -81,6 +81,12 @@ describe('program checks with the real packages', () => {
     expect(cases.map((c) => check(code, [c], GIVEN).texts[0])).toEqual(forward);
   });
 
+  it('lets every set import what adds a name to another module', () => {
+    const code = 'from sklearn.experimental import enable_halving_search_cv\nfrom sklearn.model_selection import HalvingGridSearchCV\nx = SEED';
+    const { texts } = check(code, [2, 3, 4].map((set) => seed(set, String(set), [part(0, 'x')])), GIVEN);
+    expect(texts).toEqual([['2'], ['3'], ['4']]);
+  });
+
   it('keeps one argument set apart from the next, and shares their run', () => {
     const code = 'np.set_printoptions(precision=3)\ndef f(v):\n    seen = np.get_printoptions()["precision"], np.geterr()["over"]\n    np.set_printoptions(precision=1)\n    np.seterr(over="ignore")\n    v += 1\n    return v.sum(), *seen';
     const args = (set: number): ProgramCase => ({ set, arguments: [{ target: 'v', source: `np.arange(${set})` }], parts: [part(0, 'f(v)[0]'), part(1, 'f(v)[1:]')] });

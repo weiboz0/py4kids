@@ -98,9 +98,13 @@ class ProcessState:
 
 def _restore_attributes(module, saved: dict) -> None:
     now = vars(module)
+    package = module.__name__.partition(".")[0]
     for name in [name for name in now if name not in saved]:
-        # A library submodule imported since stays loaded, so it stays an attribute too.
-        if sys.modules.get(f"{module.__name__}.{name}") is not now[name]:
+        # What the library itself put there stays: a submodule imported since, or what loading one adds
+        # to another (`sklearn.experimental` does), since a second import would not add it again.
+        value = now[name]
+        home = value.__name__ if isinstance(value, types.ModuleType) else getattr(value, "__module__", None)
+        if not (isinstance(home, str) and home.partition(".")[0] == package and home in sys.modules):
             del now[name]
     for name, value in saved.items():
         if now.get(name, _MISSING) is not value:

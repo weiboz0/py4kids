@@ -211,3 +211,19 @@ def test_a_part_keeps_the_builtins_that_a_student_took(h):
     _reply, seen = check(h, "double = [n, n]\nhalf = 1\nsum = 0\n", [
         {"set": 1, "parts": [part(0, "sum(double)")]}], given="n = 3\n")
     assert texts(seen) == [(0, 0, "value", "6")]
+
+
+def test_a_builtin_that_the_page_replaced_is_there_for_the_parts(h, monkeypatch):
+    # Pyodide's own `input` asks in a browser dialog; whatever stands there when a run starts is kept.
+    monkeypatch.setattr("builtins.input", lambda prompt="": "typed")
+    monkeypatch.setattr("builtins.open", lambda *_args: "a file")
+    code = "import builtins\ndouble = input()\nbuiltins.input = builtins.open = None\ndef half():\n    return input()\n"
+    cases = [{**case, "parts": [part(0, "double"), part(1, "half()"), part(2, "open('x')")]} for case in CASES]
+    _reply, seen = check(h, code, cases, given="n = 3\n")
+    assert [text for *_where, text in texts(seen)] == ['"typed"', '"typed"', '"a file"'] * 2
+
+
+def test_a_stop_during_a_run_does_not_mark_the_next_check(h):
+    limit = sys.getrecursionlimit()
+    reply, _seen = check(h, "import sys\nsys.setrecursionlimit(777)\nraise KeyboardInterrupt\n", CASES, given="n = 3\n")
+    assert reply["status"] == "interrupted" and sys.getrecursionlimit() == limit
