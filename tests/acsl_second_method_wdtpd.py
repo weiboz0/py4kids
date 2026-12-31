@@ -4,8 +4,8 @@
 it shows. ACSL pseudocode is first translated line by line with the lesson's table: `int` is
 `floor`, `FOR` includes its end, `S[a:b]` includes both ends, `S[n:]` is the last n characters, and
 an array is a dictionary, so a box without a value stops the run. Division is exact. The programs
-run in one other process, in an empty folder and with a time limit. Only the standard library is
-imported, and nothing is taken from `acsl/variants/` or from `tools/`.
+run in one other process, in an empty folder and with a time limit, and each has to read all of its
+input. Only the standard library is imported, and nothing is taken from `acsl/variants/` or from `tools/`.
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ for program, given in json.load(sys.stdin):
     sys.stdin, out = io.StringIO(given), io.StringIO()
     with contextlib.redirect_stdout(out):
         exec(compile(program, "<statement>", "exec"), {"__name__": "__main__"})
+    assert not sys.stdin.read(), "input is left over"
     shown.append(out.getvalue())
 json.dump(shown, sys.stdout)
 """

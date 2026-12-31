@@ -1,5 +1,5 @@
-"""The 66 pseudocode and Python items of ACSL Units 02, 03, 06, 10 and 14, for the tests
-`test_variants_acsl_wdtpd.py` and `test_variants_acsl_wdtpd_texts.py` (plans sav-007 and sav-008
+"""The 71 pseudocode and Python items of ACSL Units 00, 02, 03, 06, 10 and 14, for the tests
+`test_variants_acsl_wdtpd.py` and `test_variants_acsl_wdtpd_texts.py` (plans sav-007 to sav-009
 Part 3).
 
 Here are the items' ranges and rules, defined a second time from the plans' tables, and `run_of`: the
@@ -29,8 +29,8 @@ from tools.variants.spec import load_spec
 
 ROOT = Path(__file__).resolve().parents[1]
 UNITS = [ROOT / "acsl/units" / unit for unit in (
-    "unit-02-recursive-functions", "unit-06-wdtpd-looping", "unit-10-wdtpd-arrays",
-    "unit-03-wdtpd-branching", "unit-14-wdtpd-strings")]
+    "unit-00-acsl-foundations", "unit-02-recursive-functions", "unit-06-wdtpd-looping",
+    "unit-10-wdtpd-arrays", "unit-03-wdtpd-branching", "unit-14-wdtpd-strings")]
 SPECS = {unit.name[:7]: load_spec(unit / "variants.yaml")[0] for unit in UNITS}
 ENTRIES = {name: entry for spec in SPECS.values() for name, entry in spec.entries.items()
            if entry.generator == "wdtpd.output"}
@@ -79,7 +79,7 @@ def signed(name: str, slot: str) -> bool:
     """May the slot hold a number below 0? It is the whole right side of an assignment to a name, or
     a number of a pseudocode input."""
     text = STATEMENTS[name]
-    return all(re.search(r"(?:^ *|`)[a-z]\w* = $", text[:place.start], re.M)
+    return all(re.search(r"(?:^ *|`)[a-z]\w* = $", text[:place.start], re.MULTILINE)
                and text[place.end] in "`\n" for place in SLOTS[name] if place.name == slot)
 
 
@@ -129,6 +129,13 @@ def words(name: str, slot: str) -> list[str]:
 
 
 RANGES: dict[str, dict] = {
+    # Unit 00
+    "a19d52eb": {"a": span(10, 60), "b": span(3, 9)},
+    "19293a7c": {"a": span(10, 99), "b": span(1, 20)},
+    "cb202366": dict.fromkeys("abcd", span(1, 12)),
+    "7919fee6": dict.fromkeys("abc", span(1, 12)),
+    "97e2a653": dict.fromkeys("abcdef", span(1, 9)),
+    # Units 02, 06 and 10
     "e07cc1a2": {"n": span(1000, 9999)},
     "c9aeac8c": {"a": span(1, 9), "b": span(15, 30)},
     "d8eacfd1": {"a": span(1, 9), "b": span(20, 40), "s": [2, 4, 5]},
@@ -403,6 +410,8 @@ def run_of(statement: str, reading: str = "") -> SimpleNamespace | None:
         exec(compile(ast.fix_missing_locations(tree), "<statement>", "exec"), watcher.names)  # noqa: S102
     except (Open, AssertionError, NameError, LookupError, ZeroDivisionError, ValueError):
         return None
+    if watcher.given:  # input is left over
+        return None
     return SimpleNamespace(answer=watcher.answer, passes=watcher.passes)
 
 
@@ -530,8 +539,9 @@ def equals_position(slot, _run, _statement, _name):
 
 @rule
 def different(slot, _run, _statement, name):
-    """In "The Snake Grid" the row and the column."""
-    numbers = [slot["r"], slot["c"]] if name == "d8a8467a" else array(slot)
+    """In "The Snake Grid" the row and the column, in "Tuple Trouble" all three."""
+    numbers = ([slot["r"], slot["c"]] if name == "d8a8467a" else
+               list(slot.values()) if name == "7919fee6" else array(slot))
     return len(set(numbers)) == len(numbers)
 
 
@@ -591,13 +601,17 @@ def apart(slot, _run, _statement, name):
 def stored_within(_slot, run, _statement, name):
     """Limits of numbers that are printed, by their place in the line."""
     limits = {"35c9216d": {1: (2, 3)}, "ac3b3788": {0: (3, 30)}, "c604a077": {0: (1, 4), 1: (1, 4)},
-              "494f6d6e": {1: (1, 10)}, "c8e717c9": {0: (1, 4)}, "a960a37a": {0: (1, 7)}}[name]
+              "494f6d6e": {1: (1, 10)}, "c8e717c9": {0: (1, 4)}, "a960a37a": {0: (1, 7)},
+              "97e2a653": {0: (1, 15)}}[name]
     return all(low <= int(run.answer.split()[at]) <= high for at, (low, high) in limits.items())
 
 
 @rule
-def truths_within(slot, _run, _statement, _name):
-    """The swaps of the one pass: each time a number is not the largest one so far."""
+def truths_within(slot, _run, _statement, name):
+    """The swaps of the one pass: each time a number is not the largest one so far. In "Trace the
+    Sentinel Loop" the numbers that are added."""
+    if name == "cb202366":
+        return 1 <= sum(slot[letter] > at for at, letter in enumerate("abcd")) <= 3
     a = array(slot)
     return 2 <= sum(a[at] < max(a[:at]) for at in range(1, 6)) <= 4
 
@@ -702,7 +716,29 @@ def pair_kept(slot, _run, _statement, _name):
     return any(one <= other for one, other in zip(slot["s"][::2], slot["s"][1::2], strict=True))
 
 
+@rule
+def remainder_not_zero(slot, _run, _statement, _name):
+    return slot["a"] not in range(0, slot["a"] + 1, slot["b"])
+
+
+@rule
+def printed_differ(_slot, run, _statement, _name):
+    return re.search(r"(?<!\S)(\S+) (.* )?\1(?!\S)", run.answer) is None
+
+
+@rule
+def counts_two(_slot, run, statement, _name):
+    """Keeping the first pair, not the last one, would show."""
+    last = "last = (i + 1, j + 1)"
+    first = f"last = last if count > 1 else {last[7:]}"
+    return reads_otherwise(statement, run, without(statement, last, first))
+
+
 PLANNED = dict.fromkeys(ENTRIES, frozenset()) | {  # besides the two rules that every item has
+    "a19d52eb": {"remainder_not_zero", "printed_differ"},
+    "cb202366": {"truths_within"},
+    "7919fee6": {"different"},
+    "97e2a653": {"stored_within"},
     "e07cc1a2": {"digits_differ"},
     "c9aeac8c": {"end_is_hit", "end_matters"},
     "d8eacfd1": {"counts_some_passes"},
@@ -747,7 +783,8 @@ PLANNED = dict.fromkeys(ENTRIES, frozenset()) | {  # besides the two rules that 
 }
 OFTEN = {  # what two draws of three aim for, and the authored question need not pass
     **dict.fromkeys(("d8eacfd1", "fa934184"), "end_matters"),
-    **dict.fromkeys(("afe7eb96", "044994d3", "a6114ad2", "7c9c0e85", "b59b6dc0"), "equals_matter"),
+    "97e2a653": "counts_two",
+    **dict.fromkeys(("cb202366", "afe7eb96", "044994d3", "a6114ad2", "7c9c0e85", "b59b6dc0"), "equals_matter"),
     "b65b7a35": "ties_matter",
     "52d47c0a": "bonus_lifts",
     "27f14698": "else_if_matters",

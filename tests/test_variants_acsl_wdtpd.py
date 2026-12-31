@@ -1,8 +1,8 @@
-"""The variants of ACSL Units 03, 06, 10 and 14, and the Python item of Unit 02, against a second
-method (plans sav-007 and sav-008 Part 3).
+"""The variants of ACSL Units 00, 03, 06, 10 and 14, and the Python item of Unit 02, against a second
+method (plans sav-007 to sav-009 Part 3).
 
 `acsl_second_method_wdtpd.solve_all` lets Python run the programs that the statements show. Here it
-judges every shipped row and 200 more draws of each item. The ranges and the rules of the five
+judges every shipped row and 200 more draws of each item. The ranges and the rules of the six
 `variants.yaml` are defined a second time in `acsl_wdtpd_items`, the statements here. Both methods,
 case by case, and the interpreter's faults are at the end; those of texts, signed numbers and the
 other forms of input are in `test_variants_acsl_wdtpd_texts.py`.
@@ -21,10 +21,38 @@ from pathlib import Path
 
 import acsl_second_method_wdtpd as second
 import pytest
-from acsl_wdtpd_items import (AUTHORED, DRAWS, ENTRIES, GAPS, OFTEN, PLANNED, RANGES, ROOT, RULES,
-                              SPECS, STATEMENTS, UNITS, Strings, acsl, both, generator, is_a_fault,
-                              is_telling, judged_settings, made_items, params_of, pools_of, python,
-                              refusals, run_of, signed, span, statement_with, versions, whole)
+from acsl_wdtpd_items import (
+    AUTHORED,
+    DRAWS,
+    ENTRIES,
+    GAPS,
+    OFTEN,
+    PLANNED,
+    RANGES,
+    ROOT,
+    RULES,
+    SPECS,
+    STATEMENTS,
+    UNITS,
+    Strings,
+    acsl,
+    both,
+    generator,
+    is_a_fault,
+    is_telling,
+    judged_settings,
+    made_items,
+    params_of,
+    pools_of,
+    python,
+    refusals,
+    run_of,
+    signed,
+    span,
+    statement_with,
+    versions,
+    whole,
+)
 
 from tools.export.answers import canonical_text
 from tools.variants.check import generator_findings
@@ -50,18 +78,18 @@ def by_item(names=ENTRIES):
 # --- the answers ------------------------------------------------------------------------------------------
 
 
-def test_66_items_are_registered_and_every_unit_is_complete(made):
-    assert set(made) == set(RANGES) == set(STATEMENTS) and len(ENTRIES) == 66
+def test_71_items_are_registered_and_every_unit_is_complete(made):
+    assert set(made) == set(RANGES) == set(STATEMENTS) and len(ENTRIES) == 71
     for unit, spec in SPECS.items():
         registered = [name for name in spec.entries if name in ENTRIES]
         assert spec.complete and len(registered) == {
-            "unit-02": 1, "unit-03": 18, "unit-14": 15}.get(unit, 16)
+            "unit-00": 5, "unit-02": 1, "unit-03": 18, "unit-14": 15}.get(unit, 16)
         exempt = [name for name, entry in spec.entries.items() if entry.exempt]
         if unit != "unit-02":
             assert exempt == (["1f485ade"] if unit == "unit-14" else [])
             assert [name for name in spec.entries if name not in exempt] == registered
     assert Counter(entry.params["language"] for entry in ENTRIES.values()) == {
-        "wdtpd": 43, "python": 23}
+        "wdtpd": 43, "python": 28}
     assert {name: entry.count for name, entry in ENTRIES.items() if entry.count != 10} == {
         "cce0ac2b": 5, "7d665dc6": 6, "5290304a": 7, "c50d8794": 8, "59fd0235": 4, "1ee5e3e7": 4,
         "db28ebbe": 8}
@@ -97,10 +125,11 @@ def test_the_second_method_agrees_on_200_more_draws(wdtpd, name):
 
 
 @pytest.mark.parametrize(("unit", "digest"), [
-    ("unit-02", "27b6ddc45d49420b"), ("unit-06", "41bf496ca022ae92"), ("unit-10", "d5eab3960745d87f")])
-def test_the_versions_of_the_first_three_units_stay(made, unit, digest):
-    """Plan sav-008 changed the interpreter under them, and no row: these are the questions and
-    answers of commit 64051552. A change of one of these items on purpose changes its digest."""
+    ("unit-02", "27b6ddc45d49420b"), ("unit-06", "41bf496ca022ae92"), ("unit-10", "d5eab3960745d87f"),
+    ("unit-03", "726a7bd64c77b55c"), ("unit-14", "1f9aaaac07082af6")])
+def test_the_versions_of_the_earlier_units_stay(made, unit, digest):
+    """Plans sav-008 and sav-009 changed the interpreter under them, and no row: these are the questions
+    and answers of commits 64051552 and 40c0e847. A change of an item on purpose changes its digest."""
     rows = [(name, row.statement_md, row.answer) for name in sorted(SPECS[unit].entries)
             if name in ENTRIES for row in [*made[name].variants, *made[name].boundaries]]
     assert hashlib.sha256(json.dumps(rows).encode()).hexdigest()[:16] == digest
@@ -130,7 +159,9 @@ ABOVE = {  # what stands above the program
                 "each half in turn, until the word comes back to how it started.",
 }
 BELOW = {"0a2a8241": FLOOR}
-GIVEN = {"9b7f57ab": "{n}", "7d665dc6": "{n}", "30181550": "{n}", "35c9216d": "{n}",
+GIVEN = {"a19d52eb": "{a} {b}", "19293a7c": "{a} {b}", "cb202366": "{a}\n{b}\n{c}\n{d}\n0",
+         "7919fee6": "{a} {b} {c}", "97e2a653": "{a} {b} {c} {d} {e} {f}",
+         "9b7f57ab": "{n}", "7d665dc6": "{n}", "30181550": "{n}", "35c9216d": "{n}",
          "52d47c0a": "{s}", "d0ccc2d3": "{w}", "8724e18e": "{s}",
          **dict.fromkeys(("5435da91", "b65b7a35", "5290304a", "d58a828d"), "`n = {n}`"),
          "0c40ee09": "`x = {x}`, `y = {y}`", "b396abfe": "`a = {a}`, `b = {b}`",
@@ -177,6 +208,8 @@ def test_every_statement_is_its_template_filled(made, name):
     ("u03t01", "**Input:**", "**Input.**"), ("0c40ee09", "`y = -9`", "`y = 9`"),
     ("a7c48e1b", '"PROGRAMMING"', '"PROGRAMMER"'), ("b396abfe", "ELSE IF q > r", "ELSE IF q < r"),
     ("b7462ec6", '"AN"', '"NA"'), ("0a2a8241", "a = -17", "a = 17"),
+    ("a19d52eb", "\n17 5\n", "\n17 6\n"), ("cb202366", "\n9\n0\n", "\n9\n1\n0\n"),
+    ("cb202366", "\n2\n9\n", "\n2 9\n"), ("7919fee6", "a, b = b, a", "b, a = a, b"),
 ])
 def test_one_corrupted_place_is_not_the_template(wdtpd, name, old, new):
     source, entry = STATEMENTS[name], ENTRIES[name]
@@ -614,7 +647,7 @@ DEFECTS = [
     python("x = True"), python("x = None"), python("x = 'a'"), python("x = 2 * -3"), python("x = 6 / 2"),
     python("x = 2 ** 3"), python("x = 1  # one"), python("x = 1; y = 2"),
     python("x += 1"), python("x = y = 1"),
-    python("x, y = 1, 2"), python("x = A[0:1]"), python("x = A[-1]"), python("x = sum(A)"),
+    python("x, y = y, 1, 2"), python("x = A[0:1]"), python("x = A[-1]"), python("x = sum(A)"),
     python("x = max(1, 2)"), python("x = 1 if x > 2 else 3"),
     python("x = [k for k in A]"), python("A.sort()"),
     python("A.append(1, 2)"), python("if x:", "    x = 1"), python("if 1 < x < 9:", "    x = 1"),
@@ -689,7 +722,7 @@ def test_neither_method_reaches_for_the_other_or_for_the_traces():
     for path in (*parts, checker):
         assert not re.search(r"trace\d|assets|second_method", path.read_text(encoding="utf-8")), path
     traces = [path for unit in UNITS for path in unit.glob("assets/trace*.py")]
-    assert len(traces) == 65 and set().union(*map(imported, traces)) <= {"math"}
+    assert len(traces) == 70 and set().union(*map(imported, traces)) <= {"math"}
 
 
 @pytest.mark.parametrize("part", ["wdtpd", *PARTS])

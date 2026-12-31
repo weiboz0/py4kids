@@ -6,6 +6,7 @@ import pytest
 import yaml
 from variants_helpers import entry_data, only
 
+from tools.variants.build import short_answers
 from tools.variants.programs import OPCODES, RESERVED
 from tools.variants.spec import load_lexicon, load_spec, pattern_problem
 
@@ -271,6 +272,16 @@ def test_a_wrong_units_map_fails(tmp_path, units, message):
     lexicon, findings = lexicon_file(tmp_path, units)
     assert lexicon is None
     assert message in only(findings)
+
+
+def test_every_acsl_unit_with_short_answers_is_complete():
+    """Plan sav-009 registered the last ones."""
+    items = {unit: short_answers(ROOT, "acsl", unit)[0] for unit in (ROOT / "acsl/units").iterdir()}
+    units = {unit for unit, found in items.items() if found}
+    assert len(units) == 16
+    for unit in units:
+        spec, findings = load_spec(unit / "variants.yaml")
+        assert findings == [] and spec.complete and set(spec.entries) == set(items[unit]), unit.name
 
 
 def test_the_books_lexicon_has_entries_for_twelve_units():

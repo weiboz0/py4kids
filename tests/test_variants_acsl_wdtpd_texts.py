@@ -1,20 +1,43 @@
-"""Texts, signed numbers and the other forms of input in the programs of ACSL Units 03 and 14
-(plan sav-008 Part 3).
+"""Texts, signed numbers and the other forms of input in the programs of ACSL Units 03 and 14 (plan
+sav-008 Part 3), and the split lines, pairs and inputs of several lines of Unit 00 (plan sav-009
+Part 3).
 
 `test_variants_acsl_wdtpd.py` judges every item of the family. Here are the constructs, the faults
-and the defects that came with these two units, what a draw aims for (`branches`, `weights`, the
+and the defects that came with these units, what a draw aims for (`branches`, `weights`, the
 length of a word and a constant that makes a root whole), and the lists of words.
 """
 
 import re
+import subprocess
 from collections import Counter
 from math import isqrt
 
 import acsl_second_method_wdtpd as second
 import pytest
-from acsl_wdtpd_items import (DRAWS, ENTRIES, NAMES, RANGES, ROOT, STATEMENTS, UNITS, Strings, acsl,
-                              both, generator, is_a_fault, made_items, params_of, python, refusals, run_of,
-                              squares_total, statement_with, versions, worth)
+from acsl_wdtpd_items import (
+    DRAWS,
+    ENTRIES,
+    NAMES,
+    RANGES,
+    ROOT,
+    STATEMENTS,
+    UNITS,
+    Strings,
+    acsl,
+    both,
+    generator,
+    is_a_fault,
+    made_items,
+    params_of,
+    python,
+    refusals,
+    run_of,
+    squares_total,
+    statement_of,
+    statement_with,
+    versions,
+    worth,
+)
 
 from tools.export.answers import canonical_text
 from tools.variants.build import short_answers
@@ -66,6 +89,12 @@ for ch in S:
     else:
         out = out + "@"
 print(out, len(out))"""
+LAST = """\
+last = (0, 0)
+for i in range(3):
+    if i < 2:
+        last = (i + 1, 7 - i)
+print(last[0], last[1])"""
 ROOTS = """\
 import math
 
@@ -99,19 +128,42 @@ print(math.floor(root), math.sqrt(n - 1), math.sqrt(0))"""
     # `^` goes first.
     ("x = -3\nOUTPUT x ^ 2, 2 * x ^ 3, 10 - x ^ 2, (1 - x) ^ 2", "9 -54 1 16"),
     # Texts that are equal or not, letters in the order of the alphabet, and a small name for a text.
-    (f'{TIGER}out = ""\nIF S[1:2] == "IG" THEN\n   out = "A"\nEND IF\nIF S != "TIGERS" THEN\n'
+    ((f'{TIGER}out = ""\nIF S[1:2] == "IG" THEN\n   out = "A"\nEND IF\nIF S != "TIGERS" THEN\n'
      '   out = out + "@"\nEND IF\nIF S[0] > S[1] THEN\n   out = out + "+"\nEND IF\n'
-     'IF S[0] < "T" THEN\n   out = "z"\nEND IF\nOUTPUT out', "A@+"),
-    (f'{TIGER}c = 0\nfor j in range(len(S)):\n    if S[j] >= "I" and S[j] != "T":\n        c = c + 1\n'
-     'print(c, S.lower(), S.replace("G", "m") + "a".upper())', "2 tiger TImERA"),
+     'IF S[0] < "T" THEN\n   out = "z"\nEND IF\nOUTPUT out'), "A@+"),
+    ((f'{TIGER}c = 0\nfor j in range(len(S)):\n    if S[j] >= "I" and S[j] != "T":\n        c = c + 1\n'
+     'print(c, S.lower(), S.replace("G", "m") + "a".upper())'), "2 tiger TImERA"),
     (WALK, "nnb@@@ 6"), (ROOTS, "4 4.0 0.0"),
     ("grid = [[1, 2, 3], [4, 5, 6]]\nprint(len(grid), len(grid[0]), grid[1][2])", "2 3 6"),
+    # Both values are worked out before either name changes.
+    ("a, b = 1, 2\na, b = b, a + b\nprint(a, b)", "2 3"),
+    ("a = 1\nb = 2\nc = 3\na, b = b, a\nb, c = c, b + a\nprint(a, b, c)", "2 3 3"),
+    # After its loop a counter gets a value again.
+    ("s = 0\nfor i in range(3):\n    s = s + i\nx, i = s, 2\nprint(x, i)", "3 2"),
+    # The last pair stays.
+    (LAST, "2 6"),
 ])
 def test_each_construct(wdtpd, program, answer):
     assert both(wdtpd, program) == answer
 
 
+SPLIT = "line = input()\nparts = line.split()\na = int(parts[0])\nb = int(parts[1])\nprint(a - b)"
+JOINED = "parts = input().split()\nx = parts[1] + parts[0]\nprint(x, int(parts[0]) + 1)"
+EACH = "s = 0\nfor part in input().split():\n    s = s * 10 + int(part)\nprint(s)"
+SENTINEL = """\
+c = 0
+n = int(input())
+while n != 0:
+    c = c * 10 + n
+    n = int(input())
+print(c)"""
+TWO_LINES = "a = int(input())\nb = int(input())\nprint(a - b)"
+
+
 @pytest.mark.parametrize(("program", "given", "array", "answer"), [
+    # A split line, its items as numbers and as texts, and one number on each line.
+    (SPLIT, "17 5", "", "12"), (JOINED, "40 2", "", "240 41"), (EACH, "3 1 4", "", "314"),
+    (SENTINEL, "3\n1\n4\n0", "", "314"), (SENTINEL, "0", "", "0"),
     # Two names, in the order of the `INPUT` line.
     ("INPUT x, y\nOUTPUT x - y, y", "x = -4, y = -9", "", "5 -9"),
     ("INPUT S\nOUTPUT S[1:2], len(S)", 'S = "OTTER"', "", "TT 5"),
@@ -168,8 +220,15 @@ FAULTS = {
         'x = ?\nout = ""\nfor k in range(x):\n    out = out + "ABCDE"\nprint(len(out))', 6, 7),
     "a Python position past the end": pair(f"x = ?\n{TIGER}print(S[x])", 4, 5),
     "a Python position below 0": pair(f"x = ?\n{TIGER}print(S[x])", 0, -1),
-    "input of a word that runs out": tuple(
-        ("S = input()\nT = input()\nprint(S + T)", given) for given in ("CAT\nDOG", "CAT")),
+    "input of a word that runs out": tuple(("S = input()\nprint(S)", given) for given in ("CAT", "")),
+    "a second word": tuple(("S = input()\nprint(S)", given) for given in ("CAT", "CAT\nDOG")),
+    "a sentinel too early": ((SENTINEL, "3\n4\n0"), (SENTINEL, "3\n0\n4\n0")),
+    "a missing sentinel": ((SENTINEL, "3\n4\n0"), (SENTINEL, "3\n4")),
+    "a line too many": ((TWO_LINES, "3\n4"), (TWO_LINES, "3\n4\n5")),
+    "a pseudocode input that is left over": (("INPUT n\nOUTPUT n", "n = 3"),
+                                             ("INPUT n\nOUTPUT n", "n = 3, m = 4")),
+    "a split line that is too short": ((SPLIT, "3 4"), (SPLIT, "3")),
+    "an item to join that is not there": ((JOINED, "3 4"), (JOINED, "3")),
     "a text without a value": ((f"{TIGER}OUTPUT S",), (f"{TIGER}OUTPUT T",)),
     "a box that the array above does not have": tuple(
         (f"OUTPUT A({at})", "", "A(1) = 4, A(2) = 9") for at in (2, 3)),
@@ -181,12 +240,29 @@ def test_a_fault_makes_every_rule_false_and_raises_nothing(wdtpd, fault):
     assert is_a_fault(wdtpd, *FAULTS[fault])
 
 
+@pytest.mark.parametrize(("program", "given"), [
+    (TWO_LINES, "3\n4\n5"), (SENTINEL, "3\n0\n4\n0"), ("INPUT n\nOUTPUT n", "n = 3, m = 4")])
+def test_the_second_method_refuses_input_that_is_left_over(program, given):
+    """Python itself does not mind it."""
+    with pytest.raises(subprocess.CalledProcessError) as error:
+        second.solve(statement_of(program, given))
+    assert "input is left over" in error.value.stderr
+
+
 def cat(*lines: str) -> str:
     return acsl('S = "CAT"', *lines)
 
 
 def py_cat(*lines: str) -> str:
     return python('S = "CAT"', *lines)
+
+
+def items(*lines: str) -> str:
+    return python("parts = input().split()", *lines)
+
+
+def pairs(*lines: str) -> str:
+    return python("last = (1, 2)", *lines)
 
 
 def when(test: str) -> tuple[str, str, str]:
@@ -240,13 +316,53 @@ DEFECTS = [
     *(f"{head}\nx = 4\ny = {value}\nprint(x)" for head, value in (
         ("import math as m", "m.sqrt(x)"), ("from math import sqrt", "sqrt(x)"), ("import math", "math.pi"),
         ("import math", "math.ceil(x)"), ("import math", "math.floor(x // 2)"), ("import math", "math.sqrt()"))),
+    # The line that is split is used for nothing else, and split in one way.
+    *(python("line = input()", "parts = line.split()", more) for more in (
+        "x = len(line)", "S = line[0]", "x = line", "B = line.split()", "print(line)")),
+    python("line = input()", "parts = line.split(\",\")"), python("parts = input().split(\" \")"),
+    python("line = input()", "line = line.split()"), python("parts = S.split()"),
+    # An item of it is made a number, or two are joined.
+    *map(items, ("print(parts[0])", "S = parts[0]", "S = parts[0] * 2", "S = parts[0] + parts[1] + parts[0]",
+                 'S = parts[0] + "A"', "x = parts[0] + 1", "x = x + parts[0]", "print(parts[0] + parts[1])",
+                 "x = int(parts[0] + parts[1])", "x = int(parts[x])", "x = int(parts[-1])",
+                 "x = int(parts[0:1])", "x = len(parts[0])", "parts[0] = 3", "parts.append(3)")),
+    items("if parts[0] == parts[1]:", "    x = 1"), items("for k in range(2):", "    x = int(parts[k])"),
+    # `int(input())` stands alone, outside every block or in a `while`.
+    python("x = int(input()) + 1"), python("print(int(input()))"), python("A[0] = int(input())"),
+    python("x, y = int(input()), 2"), python("if x > 1:", "    x = int(input())"),
+    python("for k in range(3):", "    x = int(input())"), python("while int(input()) != 0:", "    x = x - 1"),
+    python("while x > 1:", "    if x > 2:", "        x = int(input())"),
+    "def f(n):\n    x = int(input())\n    return x\n\n\nprint(f(1))",
+    # One form of input, and only `int(input())` more than once.
+    items("x = int(input())"), items("B = input().split()"), items("S = input()"),
+    python("S = input()", "x = int(input())"), python("S = input()", "T = input()"),
+    python("while x > 1:", "    B = input().split()"), python("for k in range(2):", "    S = input()"),
+    # A double assignment: two different names, two numbers, outside every block.
+    *map(python, ("x, x = 1, 2", "x, y, z = 1, 2, 3", "x, y = 1", "x, y = A", "x, A[0] = 1, 2", "A[0], x = 1, 2",
+                  "(x, y), z = 1, 2", 'x, y = 1, "A"', "x, y = A, 1", "x, y = z = 1, 2")),
+    pairs("x, y = last"), python("for i in range(3):", "    x, i = i, x"),
+    python("n = 3", "for i in range(n):", "    n, x = 1, 2"), python("if x > 1:", "    x, y = 1, 2"),
+    python("while x > 1:", "    x, y = 1, 2"),
+    "def f(n):\n    x, y = n, 1\n    return x\n\n\nprint(f(1))",
+    python("for i in range(3):", "    x = i", "x, y = i, 2"), python("for i, j in A:", "    x = i"),
+    # A pair: two numbers in brackets, read as `last[0]` or `last[1]`, and nothing else.
+    *map(python, ("last = 1, 2", "last = (1, 2, 3)", "last = (1,)", "last = ()", "last = (1, (2, 3))",
+                  'last = (1, "A")', "last = (A, 1)", "x = (1, 2)[0]", "A.append((1, 2))", "A[0] = (1, 2)",
+                  "B = [(1, 2), (3, 4)]", "x = (1, 2)", "print((1, 2))")),
+    *map(pairs, ("last[0] = 5", "print(last)", "x = len(last)", "x = last[2]", "x = last[-1]", "x = last[x]",
+                 "x = last[0:1]", "x = last + last", "x = last", "other = last", "last = 3", "A[0] = last",
+                 "last.append(3)", "x = last[0][0]")),
+    pairs("if last == (1, 2):", "    x = 1"), pairs("for k in last:", "    x = k"),
+    pairs("if 1 in last:", "    x = 1"),
+    "def f(n):\n    return 1\n\n\nlast = (1, 2)\nprint(f(last))",
 ]
 
 
 @pytest.mark.parametrize("program", DEFECTS)
 def test_a_defect_raises(wdtpd, program):
     """Through a rule and through the answer too; without the wrong lines the frames are clean."""
-    for frame in (cat(), py_cat(), cat(*when('S[0] > "B"')), "import math\nx = 4\ny = math.sqrt(x)\nprint(x)"):
+    for frame in (cat(), py_cat(), cat(*when('S[0] > "B"')), pairs("x = last[0]"), python("x, y = 1, 2"),
+                  "import math\nx = 4\ny = math.sqrt(x)\nprint(x)"):
         assert wdtpd.output.answer({}, params_of(frame)) is not None
     for call in (wdtpd.RULES["runs_cleanly"], wdtpd.output.answer):
         with pytest.raises(wdtpd.ProgramError):
@@ -261,6 +377,8 @@ ONE_WORD, TWO_NAMES = "INPUT S\nOUTPUT S", "INPUT x, y\nOUTPUT x - y"
         "CAT", "'CAT'", '"cat"', '"TWO WORDS"', '"CAT', '""', "5", f'"{"A" * 16}"')),
     (ONE_WORD, 'T = "CAT"'), (TWO_NAMES, "y = 1, x = 2"), (TWO_NAMES, "x = 1, z = 2"),
     (TWO_NAMES, "x = 1,y = 2"), (TWO_NAMES, "x = -0, y = 2"), (TWO_NAMES, 'x = "CAT", y = 2'),
+    *((SPLIT, text) for text in ("3  4", " 3 4", "3 4 ", "3 x", "3 1.5", "3 04", "3,4", "-0 4")),
+    *((TWO_LINES, text) for text in ("3 4", "3\n4 5", "3\n\n4", "3\nx", "3\n4\n", "3\n 4", "3\n04")),
     *(("S = input()\nprint(S)", text) for text in ("cat", "CAt", "TWO WORDS", "7", '"CAT"', "A" * 16)),
 ])
 def test_an_input_of_another_form_raises(wdtpd, program, given):
@@ -317,7 +435,8 @@ def test_the_branches_are_drawn_by_their_weights(wdtpd, name):
 
 
 WEIGHTED = {  # the lines that a draw aims for
-    "f16600e9": "11 110 111 1010 1011 1110 1111 11110 11111".split(),
+    "cb202366": [f"4 {total}" for total in range(10, 31) if total != 14],
+    "f16600e9": ["11", "110", "111", "1010", "1011", "1110", "1111", "11110", "11111"],
     "c604a077": ["1 2", "1 3", "1 4", "2 1", "2 2", "2 3", "3 1", "3 2", "4 1"],
     "b7462ec6": list("12345"),
     "c8e717c9": ["1 1", "1 2", "1 3", "1 4", "2 2", "2 3", "2 4", "2 5", "2 6", "3 3", "3 5", "3 6",
@@ -364,6 +483,8 @@ def test_perfect_squares_only_is_solved_and_asked_once(wdtpd):
 
 
 PROBLEMS = {  # item -> changed params -> the first problem
+    ("cb202366", "input"): ("{a}\n{b}\n{c}\n{d}\n0\n0", "the program does not read all of its input"),
+    ("a19d52eb", "input"): ("{a}  {b}", "the program cannot be read: "),
     ("u03t02", "branches"): ([1, 1, 1], "branches needs a list, with a number for each branch"),
     ("0c40ee09", "branches"): ([1, 1, 1, 0], "weights and branches must hold positive whole numbers"),
     ("a74edd6f", "branches"): ([1, 1], "branches needs a list, with a number for each branch"),
@@ -483,3 +604,30 @@ def test_the_second_method_reads_the_exempt_program_too():
     item = short_answers(ROOT, "acsl", UNITS[-1])[0]["1f485ade"]
     assert second.solve(item.statement_md) == run_of(item.statement_md).answer
     assert canonical_text(item, "answer") == run_of(item.statement_md).answer == "BLUE 4 UEBE"
+
+
+# --- Unit 00 --------------------------------------------------------------------------------------------
+
+
+def test_one_fixture_of_quotient_and_remainder_ends_below_0():
+    """The pattern of the answer allows the sign, and fits every version."""
+    last = [int(row.answer.split()[-1]) for row in made_items()["a19d52eb"].boundaries]
+    assert sum(number < 0 for number in last) == 1
+    assert answer_to("a19d52eb", {"a": "11", "b": "9"}) == "1 2 -7"
+    entry = ENTRIES["a19d52eb"]
+    answers = [answer_to("a19d52eb", values) for values in versions("a19d52eb")]
+    assert all(re.fullmatch(entry.answer_pattern, answer) for answer in answers)
+
+
+@pytest.mark.parametrize("lines", [
+    ("a, b = b, a",), ("b, c = c, b + a",), ("a, b = b, a", "b, c = c, b + a")])
+def test_one_assignment_after_the_other_always_shows_in_tuple_trouble(lines):
+    """7919fee6: `a = b` and then `b = a`, for one line or for both."""
+    asked = [statement_with("7919fee6", values) for values in versions("7919fee6")]
+    misread = asked
+    for line in lines:
+        (one, other), (first, then) = (side.split(", ") for side in line.split(" = "))
+        assert line in asked[0]
+        misread = [text.replace(line, f"{one} = {first}\n{other} = {then}") for text in misread]
+    assert len(asked) == 1320
+    assert not any(map(str.__eq__, second.solve_all(asked), second.solve_all(misread)))
