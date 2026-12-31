@@ -1,5 +1,6 @@
 # Plan sav-009 — Short-answer variants for ACSL Unit 00 (foundations)
 
+**Plan gate CLOSED (consensus, round 2, 2026-12-30).** v2.1 folds its last points.
 **v2** (2026-12-30) folded plan-review round 1 ([codex] REJECT, [opus] APPROVE WITH NITS): the new forms as an exact list, the input tied to the program, both targets of a double assignment, the places in the design, the tests that change.
 **v1** (2026-12-30) was the first draft.
 
@@ -19,8 +20,8 @@ Unit 00 has five short answers, all Python programs that read an Input block. **
 
 - **`program.output` is not built.** Design 018 planned to run Unit 00's programs in a subprocess at build time. The language `python` of v19 and v20 reads and interprets them, under the same checks as the other units, so a second way is not needed; real Python in a subprocess remains the tests' second method. Marked as replaced: the paragraphs on it in D2 and D9, its sentence in D10 (so this unit's generator falls **under** the independence rule), and its tests in §3. D3.1's "designated Input fence" points to the input rule of v19 and v21. The requirement of §3 that all five items are found, with the line boundaries and the closing `0` of the Sentinel item kept, stays; the grammar and parity tests of Part 3 meet it.
 - **An input of several lines.** For `python`, the `text` fence after `**Input**` may hold several lines, each one whole number. The program decides the form, one per program:
-  - `int(input())` k times, all outside loops: exactly k lines;
-  - `int(input())` with one of them in a loop: one line or more, and the run decides whether they fit;
+  - `int(input())` k times, all outside every block: exactly k lines;
+  - `int(input())` with one of them in a `while` body: one line or more, and the run decides whether they fit;
   - `input().split()`, or `line = input()` with `line.split()`: one line of whole numbers with single spaces;
   - `input()` alone as a text: one word, as in v20.
   A program that mixes two of these, or reads twice in the last two forms, is refused. How many numbers and lines there are never changes, and every slot is one whole numeral, as before.
@@ -32,8 +33,8 @@ Unit 00 has five short answers, all Python programs that read an Input block. **
 
 1. **A split line.** `line = input()` where `line` is used once more, as `line.split()`, and for nothing else; `for part in input().split()`.
 2. **An item of a split line,** `parts[k]` with `k` a numeral, in two places only: `int(parts[k])`, and `parts[k] + parts[m]` as the whole right side of an assignment, which joins the two texts. Printing or comparing one, joining three, or joining one with anything else is refused.
-3. **`int(input())`** as the whole right side of an assignment to one name, several times, in a `while` body too.
-4. **A double assignment,** `a, b = x, y`: two different plain names, two number expressions, **outside every loop, `if` and function**. So no counter or bound of a loop can change through it, and `reading.py` needs no second target. `a, b = pair`, a box as a target, one name twice and three names are refused.
+3. **`int(input())`** as the whole right side of an assignment to one name, several times, outside every block or directly in a `while` body. In an `if`, a `for` or a function it is refused.
+4. **A double assignment,** `a, b = x, y`: two different plain names, two number expressions, **outside every loop, `if` and function**. So no counter or bound of a loop can change inside the loop through it. Both values are read before either name gets one, and then **both** names have a new value: after a loop over `i`, `x, i = 1, 2` makes `i` readable again. `a, b = pair`, a box as a target, one name twice and three names are refused.
 5. **A pair,** `last = (x, y)`: two number expressions, the whole right side of an assignment to one name. The name holds pairs throughout, and is used only as `last[0]` or `last[1]`, written so. Printing, measuring, comparing, joining or changing a pair, going through one, passing one to a function, and a pair inside anything are refused.
 
 The lexicon adds Unit 00 with the list of Unit 06. `INPUT_FORMS` and the docstrings that say "one line" are brought up to date.
@@ -57,14 +58,14 @@ No schema, runner or production site change.
    | 7919fee6 "Tuple Trouble" | three different numbers 1–12 | the three differ, so that two single assignments, one after the other, always give another answer (tested, not a rule of its own) | 1,320 |
    | 97e2a653 "Count the Tens" | six numbers 1–9 | one pair at least makes 10; often: two pairs or more, so that keeping the first pair would show | 429,181 |
 
-   `count` is 10 for all. The versions are all there are, counted in full by [codex] in round 1.
-   The third number of a19d52eb may be negative (`10 9` gives `1 1 -8`): the pattern allows the sign, and one such pair is a boundary fixture. The number of pairs in 97e2a653 may have two digits.
+   `count` is 10 for all. The versions are all there are after the own-answer guard, counted in full by both reviewers.
+   The third number of a19d52eb may be negative (`11 9` gives `1 2 -7`): the pattern allows the sign, and one such pair is a boundary fixture, which a parameter beside `tie_fixture` asks for. The number of pairs in 97e2a653 may have two digits.
    In cb202366 the first printed number is always 4, since the program reads four numbers. Should the fixed seeds give one answer to more than a third of the versions of an item, the remedy is `weights`, not a looser test.
 4. **No statement, title, hint or answer is changed.**
 
 ## Part 3: tests
 
-- **Grammar:** a refusal for each limit of Parts 0 and 1, among them `x, i = i, x` in a loop, `n, x = 1, 2` in a loop over `n`, `a, a = 1, 2`, `last[0] = 5`, `print(last)`, `len(last)`, `print(parts[0])`, `parts[0] * 2`, `line[0]` beside `line.split()`, three reads with two or four lines, two forms of input in one program. The five programs parse.
+- **Grammar:** a refusal for each limit of Parts 0 and 1, among them `x, i = i, x` in a loop, `n, x = 1, 2` in a loop over `n`, `a, a = 1, 2`, `last[0] = 5`, `print(last)`, `len(last)`, `print(parts[0])`, `parts[0] * 2`, `line[0]` beside `line.split()`, three reads with two or four lines, two forms of input in one program, a read in an `if`; `x, i = 1, 2` after a loop over `i` is accepted, and `x, y = i, 2` there is refused. The five programs parse.
 - **Faults and defects:** a sentinel too early and one that is missing, a split line that is too short, a number that is no numeral.
 - **Second method,** real Python in a subprocess, on every row, boundary fixture and 200 draws of each item. Python does not mind input that is left over, so the method checks that itself.
 - **Rules:** a second definition of each and a refused value for each. In the shipped versions of the Sentinel and the Tens items, at least three catch the mistake of their "often" rule. No safe guess.
@@ -83,6 +84,11 @@ A mechanism and B generator at the same time; C content and tests; D site tests;
 
 ## Dispatch record
 
+- Phase A (Parts 0 and 1 and their tests): an Opus 5.6 subagent, 2026-12-30, in this branch's worktree.
+- Phase B, the packet: written by the active session, 2026-12-30, outside the repository; it holds no authored answer.
+- Phase B, the generator: the Opus 5.6 subagent that wrote sav-008's, given only that folder. It has seen no answer of Unit 00.
+- Phase C, the second method: that of sav-007 and sav-008, which runs these five programs as they are and gives every authored answer.
+
 ## Plan Review
 
 ### Round 1 (v1, 4fa68960)
@@ -96,6 +102,13 @@ Folded, by subject:
 4. `[FIXED]` Left-over input, a short line, a missing sentinel → faults of the draw, with tests; the authored question keeps its own message.
 5. `[FIXED]` "Often" does not promise a version that catches the mistake → a test on the shipped versions.
 6. `[FIXED]` Places in the design, tests that change, exact counts, negative and two-digit numbers.
+
+### Round 2 (v2, a52e6451) — CONSENSUS
+
+- [codex] gpt-6.3-astra: **APPROVE WITH NITS** (1 Should Fix, 1 Nit). [opus] Opus 5.6: **APPROVE WITH NITS** (1 Should Fix, 2 Nits). All findings of round 1 are closed.
+  1. `[FIXED]` A double assignment after a loop must give both names a value again → said, with tests.
+  2. `[FIXED]` `10 9` breaks the item's own rule → `11 9`, and the parameter that asks for it.
+  3. `[FIXED]` Nits: a read inside an `if`; "after the own-answer guard".
 
 ## Content Review
 
