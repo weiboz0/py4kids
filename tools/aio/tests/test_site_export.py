@@ -703,7 +703,8 @@ def test_real_files_come_only_from_outputs_and_the_shipping_inventory(real):
             if (real[book][1] / "files").is_dir() else []
         ships = {f"files/{name.removeprefix('units/')}" for name in shipping_inventory(ROOT / book)}
         data = {f for f in files if not re.fullmatch(r"files/[^/]+/_outputs/[0-9a-f]{64}\.png", f)}
-        assert data and data <= ships
+        assert data <= ships
+        assert bool(data) == (ROOT / "runner" / "packages.json").is_file()  # py4aio runs no page
 
 
 def test_real_bundles_ship_no_notebook_links_or_provenance_lines(real):
