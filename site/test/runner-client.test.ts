@@ -239,6 +239,40 @@ describe('RunnerClient: envelope versions (plans 105, cases-001, aio-005, aio-00
       client.receive({ origin: ORIGIN, source: frame, data: { ...resultFor('id-1', 's', { status: 'interrupted' }), v } });
       await expect(run.result).resolves.toMatchObject({ status: 'interrupted' });
     });
+    it('a Stop pressed after another request was refused, and before the run itself was, reaches the run', async () => {
+      const { client, frame, posted } = harness();
+      const refuse = async (id: string) => {
+        expect(client.receive({ origin: ORIGIN, source: frame, data: mismatch(id) })).toBe('accepted');
+        await flush();
+      };
+      client.state(null, 1000).catch(() => {});
+      const run = client.run({ session: 's', code: 'while True: pass' });
+      const other = client.run({ session: 't', code: 'print(1)' });
+      await flush();
+      await refuse('id-1'); // the client speaks the older version now, and the runner has no run yet
+      client.interrupt(run.id);
+      await flush();
+      const before = posted.length;
+      await refuse(run.id);
+      expect(posted.slice(before).map((p) => [p.message.type, p.message.id, p.message.v])).toEqual([['run', run.id, v], ['interrupt', run.id, v]]);
+      await refuse(other.id); // nobody stopped this one
+      expect(posted.slice(before + 2).map((p) => [p.message.type, p.message.id, p.message.v])).toEqual([['run', other.id, v]]);
+      client.receive({ origin: ORIGIN, source: frame, data: { ...resultFor(run.id, 's', { status: 'interrupted' }), v } });
+      await expect(run.result).resolves.toMatchObject({ status: 'interrupted' });
+      other.result.catch(() => {});
+      client.dispose();
+    });
+    it('a stopped run that the older version cannot say is refused, and no Stop is sent for it', async () => {
+      const { client, frame, posted } = harness();
+      const run = client.run({ session: 's', code: 'x', check: { kind: 'cases' }, cases: [{ set: 1, parts: [{ index: 0, observe: 'x' }] }], program: { given: '' } });
+      await flush();
+      client.interrupt(run.id);
+      await flush();
+      client.receive({ origin: ORIGIN, source: frame, data: mismatch(run.id) });
+      await expect(run.result).rejects.toBeInstanceOf(RunnerVersionError);
+      await flush();
+      expect(posted.map((p) => [p.message.type, p.message.v])).toEqual([['run', 5], ['interrupt', 5]]);
+    });
     it('sends again each request that was on its way', async () => {
       const { client, frame, posted } = harness();
       const both = [client.ping(), client.state(null, 1000)];
