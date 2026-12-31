@@ -38,7 +38,8 @@ import {
 import { packageSet, type PackageName } from '../../../runner/src/envelope';
 import { lessonBlocks, lessonParts } from './lesson-blocks';
 import { itemRevision } from './revision';
-import { focusableMath, renderMarkdown } from './markdown';
+import { focusableMath, renderInline, renderMarkdown } from './markdown';
+import type { ProgramCheck } from './program-check';
 import { turtleSvg } from './turtle';
 import type { AnswerFormat, Block, BundlePath, Case, Item } from './types';
 
@@ -206,11 +207,50 @@ export function casesProjection(book: string, item: Item): CasesCheck {
   };
 }
 
+/**
+ * An aio item's program check (plan aio-006): what runs and each case's hash. A value's source is under
+ * `value` here, since no projection has a `source`, an `answer_md` or a `program` (the dist test).
+ */
+export function programProjection(book: string, item: Item): ProgramCheck {
+  const program = item.program!;
+  const bound = (list: readonly { target: string; source: string }[]) => list.map(({ target, source }) => ({ target, value: source }));
+  return {
+    kind: 'program-cases',
+    key: item.key,
+    revision: itemRevision(item),
+    given: program.given,
+    placeholders: bound(program.placeholders),
+    sets: program.sets.map((one) => ({
+      set: one.set,
+      ...(one.replace !== undefined ? { replace: one.replace.map(({ target, expected, source }) => ({ target, expected, value: source })) } : {}),
+      ...(one.arguments !== undefined ? { arguments: bound(one.arguments) } : {}),
+      ...(one.setup !== undefined ? { setup: one.setup } : {}),
+    })),
+    parts: program.parts.map((part) => ({
+      index: part.index,
+      what: renderInline(part.what),
+      observe: part.observe,
+      ...(part.rounding !== undefined ? { rounding: part.rounding } : {}),
+      ...(part.strict !== undefined ? { strict: part.strict } : {}),
+      ...(part.container !== undefined ? { container: part.container } : {}),
+      ...(part.raises !== undefined ? { raises: part.raises } : {}),
+    })),
+    cases: item.cases!.map((c) => ({ n: c.n, set: c.set!, part: c.part!, hash: c.hash })),
+    ...(program.forbid !== undefined ? { forbid: program.forbid } : {}),
+    ...(program.presence !== undefined ? { presence: program.presence } : {}),
+    budget_ms: budgetFor(item.packages),
+    files: item.files.map((f) => clientFile(book, f, item.cwd)),
+    packages: item.packages ?? [],
+    ...(item.cwd !== undefined ? { cwd: item.cwd } : {}),
+  };
+}
+
 /** An aio item's or block's run fields and budget; none of them for a py4kids one. */
 const budgetFor = (packages: PackageName[] | undefined): number => (packages !== undefined && packages.length > 0 ? PACKAGES_BUDGET_MS : DEFAULT_BUDGET_MS);
 
 /** What the item's check island needs (see the module comment). Cases take precedence. */
 export function checkProjection(book: string, item: Item): ClientCheck {
+  if (item.check.kind === 'program-cases') return programProjection(book, item);
   if (hasCases(item)) return casesProjection(book, item);
   const check = item.check;
   const files = item.files.map((f) => clientFile(book, f, item.cwd));
@@ -251,7 +291,6 @@ export function checkProjection(book: string, item: Item): ClientCheck {
         ...(item.packages !== undefined && item.cwd !== undefined ? { packages: item.packages, cwd: item.cwd } : {}),
       };
     case 'stdin-cases':
-    case 'program-cases':
       // The schema requires its cases, so `hasCases` has already taken it.
       return casesProjection(book, item);
   }

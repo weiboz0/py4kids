@@ -89,6 +89,9 @@ function wireSteps(storeReady: Promise<ProgressStore>): void {
   }, { capture: true });
 }
 
+const sectionOf = (key: string): HTMLElement | undefined =>
+  [...document.querySelectorAll<HTMLElement>('section.practice-item[data-item-key]')].find((s) => s.dataset.itemKey === key);
+
 const REVISION = /^sha256:[0-9a-f]{64}$/;
 
 /**
@@ -96,8 +99,7 @@ const REVISION = /^sha256:[0-9a-f]{64}$/;
  * from its practice section's `data-revision`; none when the page has no revision for it.
  */
 function revisionOf(key: string): string | undefined {
-  const section = [...document.querySelectorAll<HTMLElement>('section.practice-item[data-item-key]')].find((s) => s.dataset.itemKey === key);
-  const revision = section?.dataset.revision;
+  const revision = sectionOf(key)?.dataset.revision;
   return revision !== undefined && REVISION.test(revision) ? revision : undefined;
 }
 
@@ -105,6 +107,9 @@ function revisionOf(key: string): string | undefined {
  * Self-check checklists: restore each item's last saved boxes, and record every change. The change
  * listener is attached at once, before the store opens and the saved states load, so a box ticked
  * early is recorded (once the store is ready) and is not overwritten by the restore.
+ *
+ * A `data-completion` item's ticks count toward passing it (plan aio-006), so ticks of another
+ * revision are not restored: a changed item asks for them again.
  */
 function wireChecklists(storeReady: Promise<ProgressStore>, contentHash: string): void {
   const boxes = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"][data-item-key]')];
@@ -128,8 +133,10 @@ function wireChecklists(storeReady: Promise<ProgressStore>, contentHash: string)
   storeReady
     .then(async (store) => {
       for (const key of keys) {
-        const saved = (await store.latestEvent(key, 'self-check'))?.detail.checklist;
+        const last = await store.latestEvent(key, 'self-check');
         if (touched.has(key)) continue;
+        if (sectionOf(key)?.dataset.completion !== undefined && last?.revision !== revisionOf(key)) continue;
+        const saved = last?.detail.checklist;
         const mine = boxes.filter((b) => b.dataset.itemKey === key);
         if (saved && saved.length === mine.length) mine.forEach((box, i) => (box.checked = saved[i]!));
       }

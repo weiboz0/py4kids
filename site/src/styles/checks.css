@@ -103,6 +103,39 @@
   outline-offset: 2px;
 }
 
+/* What an aio problem bans (plan aio-006), beside the editor before any Check. */
+.bans {
+  margin: 0 0 0.6rem;
+  padding: 0.5rem 0.8rem;
+  border-left: 4px solid var(--panel-error-edge);
+  background: var(--surface);
+}
+
+.bans-label {
+  margin: 0;
+  font-weight: 700;
+}
+
+.bans ul {
+  margin: 0.2rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.case-group {
+  margin: 0.5rem 0 0.2rem;
+  font-weight: 700;
+}
+
+/* What an aio case item still needs to be passed. */
+.completion {
+  margin: 0.75rem 0 0;
+  font-weight: 700;
+}
+
+.completion:empty {
+  display: none;
+}
+
 /* Question variants (plan variants-001, design 017): the values in use, the case n panels (the
    Given panel's classes), a variant Run's case heading and the on-device feedback line. Colours
    are the site's tokens, so light and dark follow them. */

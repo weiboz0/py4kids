@@ -1,0 +1,1012 @@
+{
+ "cards": [
+  {
+   "concept": "aggregation-axis",
+   "definition_md": "The axis a reduction such as `sum` or `mean` collapses: `axis=0` combines rows, `axis=1` combines columns.",
+   "distractors": [
+    "Broadcasting",
+    "Class inheritance",
+    "Elementwise operation"
+   ],
+   "key": "aio-ml/back-matter/glossary/aggregation-axis",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Aggregation axis"
+  },
+  {
+   "concept": "broadcasting",
+   "definition_md": "NumPy's rule for combining arrays of different shapes by stretching size-1 axes, so `X - m` subtracts a row from every row.",
+   "distractors": [
+    "Class inheritance",
+    "Elementwise operation",
+    "Indexing and slicing"
+   ],
+   "key": "aio-ml/back-matter/glossary/broadcasting",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Broadcasting"
+  },
+  {
+   "concept": "elementwise-ops",
+   "definition_md": "An operation applied entry by entry to arrays of the same (or broadcast) shape, such as `a * b` or `np.exp(a)`.",
+   "distractors": [
+    "Indexing and slicing",
+    "Matplotlib basics",
+    "NumPy array"
+   ],
+   "key": "aio-ml/back-matter/glossary/elementwise-ops",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Elementwise operation"
+  },
+  {
+   "concept": "array-indexing-slicing",
+   "definition_md": "Selecting entries, rows, columns, or blocks of an array with `a[i]`, `a[i, j]`, `a[start:stop]`, masks, or index lists.",
+   "distractors": [
+    "Matplotlib basics",
+    "NumPy array",
+    "Random seed"
+   ],
+   "key": "aio-ml/back-matter/glossary/array-indexing-slicing",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Indexing and slicing"
+  },
+  {
+   "concept": "matplotlib-basics",
+   "definition_md": "Making line, scatter, and histogram plots on an explicit figure and axes, with labels and titles.",
+   "distractors": [
+    "NumPy array",
+    "Random seed",
+    "Seaborn plotting"
+   ],
+   "key": "aio-ml/back-matter/glossary/matplotlib-basics",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Matplotlib basics"
+  },
+  {
+   "concept": "numpy-arrays",
+   "definition_md": "A grid of numbers of one type with a fixed shape, such as `(n, d)`, that supports fast whole-array arithmetic.",
+   "distractors": [
+    "Random seed",
+    "Seaborn plotting",
+    "Vectorization"
+   ],
+   "key": "aio-ml/back-matter/glossary/numpy-arrays",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "NumPy array"
+  },
+  {
+   "concept": "random-seeding",
+   "definition_md": "A starting value for a random number generator; fixing it makes every run produce the same random numbers.",
+   "distractors": [
+    "Seaborn plotting",
+    "Vectorization",
+    "Aggregation axis"
+   ],
+   "key": "aio-ml/back-matter/glossary/random-seeding",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Random seed"
+  },
+  {
+   "concept": "seaborn-programming",
+   "definition_md": "Statistical plots such as `sns.histplot` and `sns.scatterplot`, drawn onto a given matplotlib axes with named arguments.",
+   "distractors": [
+    "Vectorization",
+    "Aggregation axis",
+    "Broadcasting"
+   ],
+   "key": "aio-ml/back-matter/glossary/seaborn-programming",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Seaborn plotting"
+  },
+  {
+   "concept": "vectorization",
+   "definition_md": "Replacing a Python loop with whole-array operations, which is shorter and much faster.",
+   "distractors": [
+    "Aggregation axis",
+    "Broadcasting",
+    "Class inheritance"
+   ],
+   "key": "aio-ml/back-matter/glossary/vectorization",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Vectorization"
+  }
+ ],
+ "entry": {
+  "concepts": {
+   "introduces": [
+    "numpy-arrays",
+    "array-indexing-slicing",
+    "broadcasting",
+    "vectorization",
+    "elementwise-ops",
+    "aggregation-axis",
+    "random-seeding",
+    "matplotlib-basics",
+    "seaborn-programming"
+   ],
+   "practices": []
+  },
+  "id": "01-F1-scientific-python",
+  "kind": "unit",
+  "title": "Scientific Python and NumPy"
+ },
+ "files": [],
+ "intro": [],
+ "items": [
+  {
+   "also_check": [
+    "the predicted and the printed shape of `weekend_mornings`",
+    "I kept to this problem's rules: its allowed and banned tools, and the methods it asks for"
+   ],
+   "answer_md": "```python\nimport numpy as np\n\nSEED = 20260804\nrng = np.random.default_rng(SEED)\n```\n\n```python\n# Given: one temperature reading per hour, for 7 days (rows) x 24 hours (columns).\ntemps = 10 + (np.arange(7 * 24).reshape(7, 24) * 7) % 13    # degrees Celsius\nprint(temps.shape)\n```\n\n**Task A — building arrays.** Create three arrays:\n\n- **`hours`** — the integers 0 through 23, using `np.arange`\n- **`markers`** — exactly 5 evenly spaced values from 0 to 23 (both ends\n  included), using `np.linspace`\n- **`blank`** — a 7×24 array of zeros\n\n```python\nhours = np.arange(24)\nmarkers = np.linspace(0, 23, 5)\nblank = np.zeros((7, 24))\nprint(hours)\nprint(markers)\nprint(blank.shape)\n```\n\n`np.arange(24)` excludes its stop, giving 0..23. `np.linspace` includes both endpoints and takes a *count* of points, so 5 points from 0 to 23 land 5.75 apart. `np.zeros` takes the shape as a tuple.\n\n**Task B — one row.** Extract all 24 of Tuesday's readings (day index 1) as\n**`tuesday`**.\n\n```python\ntuesday = temps[1]\nprint(tuesday)\n```\n\nIndexing a 2-D array with a single index selects that whole row, shape `(24,)`.\n\n**Task C — one column.** Extract the reading at noon (hour index 12) for every\nday of the week as **`noon`**.\n\n```python\nnoon = temps[:, 12]\nprint(noon)\n```\n\nA `:` in the row slot means every row; fixing the column to 12 gives one value per day, shape `(7,)`.\n\n**Task D — a block.** Extract the weekend-morning block — days 5 and 6, hours\n6 through 11 inclusive — as **`weekend_mornings`**. Predict its shape before\nrunning, then print the shape to check.\n\n```python\nweekend_mornings = temps[5:, 6:12]\nprint(weekend_mornings.shape)\nprint(weekend_mornings)\n```\n\nSlicing both axes gives a rectangular block. Rows `5:` keeps days 5-6; columns `6:12` keeps hours 6-11 (the stop is excluded), so the shape is `(2, 6)`.\n\n**Task E — boolean mask.** Build **`warm_mask`**, a True/False array marking\nreadings of 18 degrees or more. Then use it to build **`warm_values`** (the\nreadings themselves) and **`warm_count`** (how many there are).\n\n```python\nwarm_mask = temps >= 18\nwarm_values = temps[warm_mask]\nwarm_count = warm_mask.sum()\nprint(warm_count, \"warm readings\")\nprint(warm_values[:10])\n```\n\nThe comparison runs elementwise, producing a mask the same shape as `temps`. Indexing with it keeps the True positions as a 1-D array, and a mask's `.sum()` counts its True entries.\n\n**Task F — integer-array indexing.** Create:\n\n- **`mwf`** — the full rows for Monday, Wednesday, Friday (days 0, 2, 4), in\n  that order\n- **`picked`** — the two individual readings at (day 0, hour 8) and\n  (day 3, hour 20), fetched in a single indexing expression\n\n```python\nmwf = temps[[0, 2, 4]]\npicked = temps[[0, 3], [8, 20]]\nprint(mwf.shape)\nprint(picked)\n```\n\nA list of row indices selects those whole rows in the order listed. Two parallel lists pair up: the result is `[temps[0, 8], temps[3, 20]]`.\n\n##### Answer check\n\n```python\n# Checks: the arrays, slices and masks from Tasks A-F\nassert hours.shape == (24,) and hours[0] == 0 and hours[-1] == 23\nassert markers.shape == (5,) and np.allclose(markers, [0, 5.75, 11.5, 17.25, 23], atol=1e-9, rtol=0)\nassert blank.shape == (7, 24) and blank.sum() == 0\nassert tuesday.shape == (24,) and np.array_equal(tuesday, temps[1])\nassert noon.shape == (7,) and np.array_equal(noon, temps[:, 12])\nassert weekend_mornings.shape == (2, 6)\nassert np.array_equal(weekend_mornings, temps[5:7, 6:12])\nassert warm_mask.dtype == bool and warm_mask.shape == (7, 24)\nassert warm_count == (temps >= 18).sum() and warm_values.shape == (warm_count,)\nassert mwf.shape == (3, 24) and np.array_equal(mwf[1], temps[2])\nassert picked.shape == (2,)\nassert picked[0] == temps[0, 8] and picked[1] == temps[3, 20]\nprint(\"all checks passed\")\n```\n",
+   "answer_visibility": "after-attempt",
+   "before": [],
+   "cases": [
+    {
+     "hash": "sha256:91b2dbfc5973824092ce20ed096b556969cfd407e790874e1869495fac0f1df4",
+     "n": 1,
+     "part": 0,
+     "set": 1
+    },
+    {
+     "hash": "sha256:910a05d3e40fdf35cfda7514c7349f3a1e3c0a637b4c6444446ae3e056a11bb7",
+     "n": 2,
+     "part": 1,
+     "set": 1
+    },
+    {
+     "hash": "sha256:1f7aadfd8813c9fa1355a96ca2c957e7718b67425f4c0e29f463a65250bcfcd7",
+     "n": 3,
+     "part": 2,
+     "set": 1
+    },
+    {
+     "hash": "sha256:586f993b431cc0cd23c53a782772e8f7c4b7a68705c78aeb0d970a2fe2623bf6",
+     "n": 4,
+     "part": 3,
+     "set": 2
+    },
+    {
+     "hash": "sha256:b1adea9ece6cf11800b64c1a4834eee273453ea27ddd954a315ff9b38d7af021",
+     "n": 5,
+     "part": 4,
+     "set": 2
+    },
+    {
+     "hash": "sha256:55ca6612f81a13c1ae7fed33199985427bb335ad72adfa3ad77749b6b99579cc",
+     "n": 6,
+     "part": 5,
+     "set": 2
+    },
+    {
+     "hash": "sha256:d96d890d58ef8d3adcaf1c650944556a1417befdecb23a372ab15b31ec4dd418",
+     "n": 7,
+     "part": 6,
+     "set": 2
+    },
+    {
+     "hash": "sha256:4687b49f84c21c680d6194dee1526add6545aab2274cf51ef57cbfc1b1584722",
+     "n": 8,
+     "part": 7,
+     "set": 2
+    },
+    {
+     "hash": "sha256:53526b78a2e01cf5ffd1a70de76b8a13ceadd2a043cd733b2b1c3c85e7ec4093",
+     "n": 9,
+     "part": 8,
+     "set": 2
+    },
+    {
+     "hash": "sha256:28575ba6cf1f7f4e99fb747b91e87a35b82955465399c61b2a8e6c81edaf1c7e",
+     "n": 10,
+     "part": 9,
+     "set": 2
+    },
+    {
+     "hash": "sha256:12185ea9c17158d7b19654d281cec8702abd7eaf39428100fb27945d6c97c719",
+     "n": 11,
+     "part": 10,
+     "set": 2
+    },
+    {
+     "hash": "sha256:c87ed92c01f0077aac7e6fd18900ff1e7a66dc9a24847826e0a283b74f46fac3",
+     "n": 12,
+     "part": 3,
+     "set": 3
+    },
+    {
+     "hash": "sha256:85fd27950e895093f285228a2cbf3f7d635f89b621c16b0d7991734239fcbab7",
+     "n": 13,
+     "part": 4,
+     "set": 3
+    },
+    {
+     "hash": "sha256:993fc85f8c3922048838b350e225c8917af5661906831d5d1b9ecebbdb30bd3c",
+     "n": 14,
+     "part": 5,
+     "set": 3
+    },
+    {
+     "hash": "sha256:071986dc4c00424b1f317cb882cbbaf115b0e2c749a2fefd98db64cdd9c5e1c9",
+     "n": 15,
+     "part": 6,
+     "set": 3
+    },
+    {
+     "hash": "sha256:245838a1d83272ccd9779c9486170909a472b7f87c7c49e5f3f43a79cc352f26",
+     "n": 16,
+     "part": 7,
+     "set": 3
+    },
+    {
+     "hash": "sha256:66259d3242a052f54613b6740a7f1d24c7afcea69d9712f0d9aed027041c3fa8",
+     "n": 17,
+     "part": 8,
+     "set": 3
+    },
+    {
+     "hash": "sha256:6151e002f93990ba6f66d502cf49190e544dc9fda3a6b2a98d9dae13254af34c",
+     "n": 18,
+     "part": 9,
+     "set": 3
+    },
+    {
+     "hash": "sha256:a7b080e79dae0d12058bff71ea57e5a662d926b153b58067953db8cad977722c",
+     "n": 19,
+     "part": 10,
+     "set": 3
+    }
+   ],
+   "check": {
+    "confirmed": false,
+    "kind": "program-cases",
+    "turtle": false
+   },
+   "completion": "cases+checklist",
+   "concepts": [
+    "numpy-arrays",
+    "array-indexing-slicing"
+   ],
+   "cwd": "units/01-F1-scientific-python/practice",
+   "difficulty": "intro",
+   "division": [],
+   "files": [],
+   "key": "aio-ml/01-F1-scientific-python/p01/c358a477",
+   "kind": "practice",
+   "label": "F1-p01",
+   "number": 1,
+   "packages": [
+    "numpy"
+   ],
+   "program": {
+    "editor": "# YOUR CODE HERE\n\n# YOUR CODE HERE\n\n# YOUR CODE HERE\n\n# YOUR CODE HERE\n\n# YOUR CODE HERE\n\n# YOUR CODE HERE\n",
+    "given": "import numpy as np\n\n# Given: one temperature reading per hour, for 7 days (rows) x 24 hours (columns).\ntemps = 10 + (np.arange(7 * 24).reshape(7, 24) * 7) % 13    # degrees Celsius\nprint(temps.shape)\n",
+    "parts": [
+     {
+      "index": 0,
+      "observe": "hours",
+      "what": "hours"
+     },
+     {
+      "index": 1,
+      "observe": "markers",
+      "what": "markers"
+     },
+     {
+      "index": 2,
+      "observe": "blank",
+      "what": "blank"
+     },
+     {
+      "index": 3,
+      "observe": "tuesday",
+      "what": "tuesday"
+     },
+     {
+      "index": 4,
+      "observe": "noon",
+      "what": "noon"
+     },
+     {
+      "index": 5,
+      "observe": "weekend_mornings",
+      "what": "weekend_mornings"
+     },
+     {
+      "index": 6,
+      "observe": "warm_mask",
+      "what": "warm_mask"
+     },
+     {
+      "index": 7,
+      "observe": "warm_values",
+      "what": "warm_values"
+     },
+     {
+      "index": 8,
+      "observe": "warm_count",
+      "what": "warm_count"
+     },
+     {
+      "index": 9,
+      "observe": "mwf",
+      "what": "mwf"
+     },
+     {
+      "index": 10,
+      "observe": "picked",
+      "what": "picked"
+     }
+    ],
+    "placeholders": [],
+    "sets": [
+     {
+      "set": 1
+     },
+     {
+      "replace": [
+       {
+        "expected": "10 + (np.arange(7 * 24).reshape(7, 24) * 7) % 13",
+        "source": "5 + (np.arange(7 * 24).reshape(7, 24) * 11) % 17",
+        "target": "temps"
+       }
+      ],
+      "set": 2
+     },
+     {
+      "replace": [
+       {
+        "expected": "10 + (np.arange(7 * 24).reshape(7, 24) * 7) % 13",
+        "source": "12 + (np.arange(168).reshape(7, 24) * 5) % 11",
+        "target": "temps"
+       }
+      ],
+      "set": 3
+     }
+    ]
+   },
+   "runnable": true,
+   "set": "A",
+   "starter": "import numpy as np\n\n\n# Given: one temperature reading per hour, for 7 days (rows) x 24 hours (columns).\ntemps = 10 + (np.arange(7 * 24).reshape(7, 24) * 7) % 13    # degrees Celsius\nprint(temps.shape)\n\n\n# YOUR CODE HERE\n\n\n# YOUR CODE HERE\n\n\n# YOUR CODE HERE\n\n\n# YOUR CODE HERE\n\n\n# YOUR CODE HERE\n\n\n# YOUR CODE HERE\n",
+   "statement_md": "A weather station logs one temperature reading every hour, for one full week.\nThe given cell below builds the readings as a 2-D array `temps` with shape\n`(7, 24)`: row = day (0 = Monday ... 6 = Sunday), column = hour of the day.\n\nComplete each task in the starter cell that follows it. Use the exact variable\nnames given in **bold** — later cells and the checker rely on them.\n\n```python\nimport numpy as np\n```\n\n```python\n# Given: one temperature reading per hour, for 7 days (rows) x 24 hours (columns).\ntemps = 10 + (np.arange(7 * 24).reshape(7, 24) * 7) % 13    # degrees Celsius\nprint(temps.shape)\n```\n\n**Task A — building arrays.** Create three arrays:\n\n- **`hours`** — the integers 0 through 23, using `np.arange`\n- **`markers`** — exactly 5 evenly spaced values from 0 to 23 (both ends\n  included), using `np.linspace`\n- **`blank`** — a 7×24 array of zeros\n\n```python\n# YOUR CODE HERE\n```\n\n**Task B — one row.** Extract all 24 of Tuesday's readings (day index 1) as\n**`tuesday`**.\n\n```python\n# YOUR CODE HERE\n```\n\n**Task C — one column.** Extract the reading at noon (hour index 12) for every\nday of the week as **`noon`**.\n\n```python\n# YOUR CODE HERE\n```\n\n**Task D — a block.** Extract the weekend-morning block — days 5 and 6, hours\n6 through 11 inclusive — as **`weekend_mornings`**. Predict its shape before\nrunning, then print the shape to check.\n\n```python\n# YOUR CODE HERE\n```\n\n**Task E — boolean mask.** Build **`warm_mask`**, a True/False array marking\nreadings of 18 degrees or more. Then use it to build **`warm_values`** (the\nreadings themselves) and **`warm_count`** (how many there are).\n\n```python\n# YOUR CODE HERE\n```\n\n**Task F — integer-array indexing.** Create:\n\n- **`mwf`** — the full rows for Monday, Wednesday, Friday (days 0, 2, 4), in\n  that order\n- **`picked`** — the two individual readings at (day 0, hour 8) and\n  (day 3, hour 20), fetched in a single indexing expression\n\n```python\n# YOUR CODE HERE\n```",
+   "stretch": false,
+   "title": "Practice p01",
+   "type": "drill"
+  },
+  {
+   "also_check": [
+    "same_a",
+    "same_b",
+    "close_count",
+    "cheap_fraction",
+    "I kept to this problem's rules: its allowed and banned tools, and the methods it asks for"
+   ],
+   "answer_visibility": "none",
+   "before": [],
+   "cases": [
+    {
+     "hash": "sha256:4c5e2a4a002c8f646258efd472330a7ecf2e0a876e54351a152c9596bf9be618",
+     "n": 1,
+     "part": 0,
+     "set": 2
+    },
+    {
+     "hash": "sha256:da9e7253167899a53f57902a683a90fd5a6c720c7d911130ee397505bd89471e",
+     "n": 2,
+     "part": 1,
+     "set": 2
+    },
+    {
+     "hash": "sha256:c2b84c70ed96c1cfa247e669318d104854b6fa5461b19fe7b3a4669f5f122cbf",
+     "n": 3,
+     "part": 0,
+     "set": 3
+    },
+    {
+     "hash": "sha256:41a2394d5c02ddcbb00b038aca4f5508af202e22fb70ae520e492c09eb1eb458",
+     "n": 4,
+     "part": 1,
+     "set": 3
+    },
+    {
+     "hash": "sha256:93162963154ae1f06690660149b848339cc1bb7b2a8bf4d4ba3d482ca435a50f",
+     "n": 5,
+     "part": 0,
+     "set": 4
+    },
+    {
+     "hash": "sha256:da8a1ccc8194a2182131d272cb9b707d2e520276f438414454b4b908c0febb2d",
+     "n": 6,
+     "part": 1,
+     "set": 4
+    },
+    {
+     "hash": "sha256:532c186da49480dac371eb0873317f9f8c832cedeb515095324e2a912270e461",
+     "n": 7,
+     "part": 0,
+     "set": 5
+    },
+    {
+     "hash": "sha256:58f5e31b1ca70bc46277971c55dd0bb5312375ee136fdd1e1b2eeba2e4dc6208",
+     "n": 8,
+     "part": 1,
+     "set": 5
+    },
+    {
+     "hash": "sha256:cdd0eca8b4487d49684d88ac0aa9e4f3a2cd269d62bf508cc3cf367fb9f77fde",
+     "n": 9,
+     "part": 0,
+     "set": 6
+    },
+    {
+     "hash": "sha256:a6a673c33db2102b4c72f31fd880ee8269fba791a205d85dae87ccc38413311d",
+     "n": 10,
+     "part": 1,
+     "set": 6
+    }
+   ],
+   "check": {
+    "confirmed": false,
+    "kind": "program-cases",
+    "turtle": false
+   },
+   "completion": "cases+checklist",
+   "concepts": [
+    "broadcasting",
+    "vectorization"
+   ],
+   "cwd": "units/01-F1-scientific-python/practice",
+   "difficulty": "core",
+   "division": [],
+   "files": [],
+   "key": "aio-ml/01-F1-scientific-python/p03/72b848d8",
+   "kind": "practice",
+   "label": "F1-p03",
+   "number": 8,
+   "packages": [
+    "numpy"
+   ],
+   "program": {
+    "bans": [
+     "Your code may not use a `for` loop, a `while` loop or a comprehension (a loop inside brackets)."
+    ],
+    "editor": "# YOUR CODE HERE\n\n# YOUR CODE HERE\n\n# YOUR CODE HERE\n",
+    "forbid": [
+     {
+      "banned": [
+       "for",
+       "while",
+       "comprehension"
+      ],
+      "scope": "editor"
+     }
+    ],
+    "given": "import numpy as np\n\n# Given: loop version 1 — a table of gaps between two sets of readings.\na = np.array([2.0, 9.0, 4.0, 7.0])\nb = np.array([1.0, 3.0, 8.0])\n\ngaps_loop = np.zeros((4, 3))\nfor i in range(4):\n    for j in range(3):\n        gaps_loop[i, j] = abs(a[i] - b[j])\nprint(gaps_loop)\n\n# Given: loop version 2 — shipping cost per parcel.\n# Flat 5.00 up to 2 kg; heavier parcels add 2.00 per kg above 2 kg.\nweights = np.array([0.5, 1.0, 2.0, 3.5, 6.0, 0.25])\n\ncosts_loop = []\nfor w in weights:\n    if w <= 2.0:\n        costs_loop.append(5.0)\n    else:\n        costs_loop.append(5.0 + 2.0 * (w - 2.0))\ncosts_loop = np.array(costs_loop)\nprint(costs_loop)\n",
+    "parts": [
+     {
+      "index": 0,
+      "observe": "gaps",
+      "what": "gaps"
+     },
+     {
+      "index": 1,
+      "observe": "costs",
+      "what": "costs"
+     }
+    ],
+    "placeholders": [],
+    "presence": [
+     {
+      "kind": "bool",
+      "name": "same_a"
+     },
+     {
+      "kind": "bool",
+      "name": "same_b"
+     },
+     {
+      "kind": "number",
+      "name": "close_count"
+     },
+     {
+      "kind": "number",
+      "name": "cheap_fraction"
+     }
+    ],
+    "sets": [
+     {
+      "replace": [
+       {
+        "expected": "np.array([2.0, 9.0, 4.0, 7.0])",
+        "source": "np.array([1.5, 6.25, 3.0, 8.75])",
+        "target": "a"
+       },
+       {
+        "expected": "np.array([1.0, 3.0, 8.0])",
+        "source": "np.array([0.5, 4.75, 9.0])",
+        "target": "b"
+       },
+       {
+        "expected": "np.array([0.5, 1.0, 2.0, 3.5, 6.0, 0.25])",
+        "source": "np.array([2.65, 0.75, 4.15, 1.5, 7.35, 3.0])",
+        "target": "weights"
+       }
+      ],
+      "set": 2
+     },
+     {
+      "replace": [
+       {
+        "expected": "np.array([2.0, 9.0, 4.0, 7.0])",
+        "source": "np.array([3.25, 0.5, 5.0, 11.75])",
+        "target": "a"
+       },
+       {
+        "expected": "np.array([1.0, 3.0, 8.0])",
+        "source": "np.array([7.5, 2.25, 1.0])",
+        "target": "b"
+       },
+       {
+        "expected": "np.array([0.5, 1.0, 2.0, 3.5, 6.0, 0.25])",
+        "source": "np.array([1.0, 5.55, 2.25, 0.5, 2.0, 6.85])",
+        "target": "weights"
+       }
+      ],
+      "set": 3
+     },
+     {
+      "replace": [
+       {
+        "expected": "np.array([2.0, 9.0, 4.0, 7.0])",
+        "source": "np.array([10.0, 2.75, 6.5, 0.25])",
+        "target": "a"
+       },
+       {
+        "expected": "np.array([1.0, 3.0, 8.0])",
+        "source": "np.array([5.25, 8.0, 3.5])",
+        "target": "b"
+       },
+       {
+        "expected": "np.array([0.5, 1.0, 2.0, 3.5, 6.0, 0.25])",
+        "source": "np.array([3.15, 2.0, 0.4, 9.65, 1.25, 2.45])",
+        "target": "weights"
+       }
+      ],
+      "set": 4
+     },
+     {
+      "replace": [
+       {
+        "expected": "np.array([2.0, 9.0, 4.0, 7.0])",
+        "source": "np.array([4.5, 7.75, 1.25, 9.5])",
+        "target": "a"
+       },
+       {
+        "expected": "np.array([1.0, 3.0, 8.0])",
+        "source": "np.array([2.0, 6.75, 11.25])",
+        "target": "b"
+       },
+       {
+        "expected": "np.array([0.5, 1.0, 2.0, 3.5, 6.0, 0.25])",
+        "source": "np.array([0.9, 8.35, 2.0, 2.15, 5.95, 1.75])",
+        "target": "weights"
+       }
+      ],
+      "set": 5
+     },
+     {
+      "replace": [
+       {
+        "expected": "np.array([2.0, 9.0, 4.0, 7.0])",
+        "source": "np.array([8.25, 5.5, 12.0, 3.75])",
+        "target": "a"
+       },
+       {
+        "expected": "np.array([1.0, 3.0, 8.0])",
+        "source": "np.array([9.75, 1.5, 6.0])",
+        "target": "b"
+       },
+       {
+        "expected": "np.array([0.5, 1.0, 2.0, 3.5, 6.0, 0.25])",
+        "source": "np.array([6.45, 1.0, 3.85, 2.0, 0.6, 4.75])",
+        "target": "weights"
+       }
+      ],
+      "set": 6
+     }
+    ]
+   },
+   "runnable": true,
+   "set": "B",
+   "starter": "import numpy as np\n\n\n# Given: loop version 1 — a table of gaps between two sets of readings.\na = np.array([2.0, 9.0, 4.0, 7.0])\nb = np.array([1.0, 3.0, 8.0])\n\ngaps_loop = np.zeros((4, 3))\nfor i in range(4):\n    for j in range(3):\n        gaps_loop[i, j] = abs(a[i] - b[j])\nprint(gaps_loop)\n\n\n# Given: loop version 2 — shipping cost per parcel.\n# Flat 5.00 up to 2 kg; heavier parcels add 2.00 per kg above 2 kg.\nweights = np.array([0.5, 1.0, 2.0, 3.5, 6.0, 0.25])\n\ncosts_loop = []\nfor w in weights:\n    if w <= 2.0:\n        costs_loop.append(5.0)\n    else:\n        costs_loop.append(5.0 + 2.0 * (w - 2.0))\ncosts_loop = np.array(costs_loop)\nprint(costs_loop)\n\n\n# YOUR CODE HERE\n\n\n# YOUR CODE HERE\n\n\n# YOUR CODE HERE\n",
+   "statement_md": "**Banned (zero points): `for` and `while` anywhere in the solution cells.**\n\nSome USAAIO exam tasks forbid `for` and `while` entirely — your code must be\npure array operations. This problem is that drill: each given cell below shows\nworking *loop* code; your job is to reproduce its result **with no loops\nanywhere**, then prove the two versions agree.\n\n```python\nimport numpy as np\n```\n\n```python\n# Given: loop version 1 — a table of gaps between two sets of readings.\na = np.array([2.0, 9.0, 4.0, 7.0])\nb = np.array([1.0, 3.0, 8.0])\n\ngaps_loop = np.zeros((4, 3))\nfor i in range(4):\n    for j in range(3):\n        gaps_loop[i, j] = abs(a[i] - b[j])\nprint(gaps_loop)\n```\n\n```python\n# Given: loop version 2 — shipping cost per parcel.\n# Flat 5.00 up to 2 kg; heavier parcels add 2.00 per kg above 2 kg.\nweights = np.array([0.5, 1.0, 2.0, 3.5, 6.0, 0.25])\n\ncosts_loop = []\nfor w in weights:\n    if w <= 2.0:\n        costs_loop.append(5.0)\n    else:\n        costs_loop.append(5.0 + 2.0 * (w - 2.0))\ncosts_loop = np.array(costs_loop)\nprint(costs_loop)\n```\n\n**Task A — kill the nested loop.** Recompute the `(4, 3)` gap table as\n**`gaps`** in a single loop-free expression. Hint: give `a` a size-1 column\naxis with `[:, None]` so it broadcasts against `b`. Then set **`same_a`** to\n`np.array_equal(gaps_loop, gaps)`.\n\n```python\n# YOUR CODE HERE\n```\n\n**Task B — kill the if/else loop.** Recompute the shipping costs as\n**`costs`** with one `np.where` expression, and set **`same_b`** to\n`np.array_equal(costs_loop, costs)`.\n\n```python\n# YOUR CODE HERE\n```\n\n**Task C — loop-free counting.** Without any loop, set:\n\n- **`close_count`** — how many entries of `gaps` are smaller than 2\n- **`cheap_fraction`** — the fraction of parcels costing at most 6.00\n\n```python\n# YOUR CODE HERE\n```",
+   "stretch": false,
+   "title": "Practice p03",
+   "type": "constrained-coding"
+  },
+  {
+   "also_check": [
+    "lonely",
+    "crowded",
+    "quiet_empty",
+    "I kept to this problem's rules: its allowed and banned tools, and the methods it asks for"
+   ],
+   "answer_visibility": "none",
+   "before": [],
+   "cases": [
+    {
+     "hash": "sha256:8ec2ae1a2b1c6cc00c4ec2e8d50c476578ce4480cba9fd8c4d04ea3740c87bd8",
+     "n": 1,
+     "part": 0,
+     "set": 1
+    },
+    {
+     "hash": "sha256:ce87b5b2f2899673a09c9edfcf5383f11b4f6cdc6072b70bade20288000500f6",
+     "n": 2,
+     "part": 1,
+     "set": 2
+    },
+    {
+     "hash": "sha256:1d67268039f84a14bc5ddf4b1a83ee553927d9b6d9873d2176a73bba7afaeb5c",
+     "n": 3,
+     "part": 1,
+     "set": 3
+    },
+    {
+     "hash": "sha256:15044c52d2b37e532c8519f5ec079fc8b1ee401c83d0a70ba469e7ab4ee0bea2",
+     "n": 4,
+     "part": 1,
+     "set": 4
+    },
+    {
+     "hash": "sha256:5d36a7ff7ffab0e0bc9b008da3f763481c7d0379a95fbd27293453eea54cd265",
+     "n": 5,
+     "part": 1,
+     "set": 5
+    },
+    {
+     "hash": "sha256:4287372a58dccf3c5539fc88af7655edf087be344f4b30f4664cf4047051dcd0",
+     "n": 6,
+     "part": 1,
+     "set": 6
+    },
+    {
+     "hash": "sha256:1c367bc5ef87fed42a867fa9dc2b67d84ce91b1b9c2d88c584ddb0c5b5e9d4bc",
+     "n": 7,
+     "part": 1,
+     "set": 7
+    },
+    {
+     "hash": "sha256:e04d1f029c9bad5b2cba2304b2a2c391b109a1969e15fa3f7593edc2a8135b90",
+     "n": 8,
+     "part": 1,
+     "set": 8
+    },
+    {
+     "hash": "sha256:801431aeb29561862aa9e27c31f8ef2c38b5a6c27e2a469cccd4bb0142ecb2ce",
+     "n": 9,
+     "part": 1,
+     "set": 9
+    },
+    {
+     "hash": "sha256:dbf20dea9c54f03e02de68ab6a38bc096f4fa063564c7ed8de168aeb89d89ca7",
+     "n": 10,
+     "part": 1,
+     "set": 10
+    },
+    {
+     "hash": "sha256:628334fa68f74a3768dee1493935da482a23dcb7c7c156bbfd14e2e660718176",
+     "n": 11,
+     "part": 1,
+     "set": 11
+    }
+   ],
+   "check": {
+    "confirmed": false,
+    "kind": "program-cases",
+    "turtle": false
+   },
+   "completion": "cases+checklist",
+   "concepts": [
+    "vectorization",
+    "array-indexing-slicing",
+    "elementwise-ops"
+   ],
+   "cwd": "units/01-F1-scientific-python/practice",
+   "difficulty": "advanced",
+   "division": [],
+   "files": [],
+   "key": "aio-ml/01-F1-scientific-python/p13/536cb172",
+   "kind": "practice",
+   "label": "F1-p13",
+   "number": 21,
+   "packages": [
+    "numpy"
+   ],
+   "program": {
+    "bans": [
+     "Your code may not use a `for` loop, a `while` loop or a comprehension (a loop inside brackets)."
+    ],
+    "editor": "# YOUR CODE HERE\n\n# YOUR CODE HERE\n\n# YOUR CODE HERE\n",
+    "forbid": [
+     {
+      "banned": [
+       "for",
+       "while",
+       "comprehension"
+      ],
+      "scope": "editor"
+     }
+    ],
+    "given": "import numpy as np\n\nSEED = 20260804\nrng = np.random.default_rng(SEED)\ngrid = (rng.random((12, 16)) < 0.35).astype(np.int64)   # ~35% of seats taken\nprint(grid.shape, \"taken seats:\", grid.sum())\n",
+    "parts": [
+     {
+      "index": 0,
+      "observe": "padded.shape == (14, 18) and np.array_equal(padded[1:-1, 1:-1], grid) and padded.sum() == grid.sum()",
+      "what": "padded"
+     },
+     {
+      "index": 1,
+      "observe": "neighbor_counts(seats)",
+      "strict": "integer",
+      "what": "neighbor_counts"
+     }
+    ],
+    "placeholders": [],
+    "sets": [
+     {
+      "set": 1
+     },
+     {
+      "arguments": [
+       {
+        "source": "np.pad((np.random.default_rng(1).random((12, 16)) < 0.4).astype(int), 1)",
+        "target": "seats"
+       }
+      ],
+      "set": 2
+     },
+     {
+      "arguments": [
+       {
+        "source": "np.pad((np.random.default_rng(2).random((12, 16)) < 0.4).astype(int), 1)",
+        "target": "seats"
+       }
+      ],
+      "set": 3
+     },
+     {
+      "arguments": [
+       {
+        "source": "np.pad((np.random.default_rng(3).random((12, 16)) < 0.4).astype(int), 1)",
+        "target": "seats"
+       }
+      ],
+      "set": 4
+     },
+     {
+      "arguments": [
+       {
+        "source": "np.pad((np.random.default_rng(4).random((12, 16)) < 0.4).astype(int), 1)",
+        "target": "seats"
+       }
+      ],
+      "set": 5
+     },
+     {
+      "arguments": [
+       {
+        "source": "np.pad((np.random.default_rng(5).random((12, 16)) < 0.4).astype(int), 1)",
+        "target": "seats"
+       }
+      ],
+      "set": 6
+     },
+     {
+      "arguments": [
+       {
+        "source": "np.pad((np.random.default_rng(6).random((12, 16)) < 0.4).astype(int), 1)",
+        "target": "seats"
+       }
+      ],
+      "set": 7
+     },
+     {
+      "arguments": [
+       {
+        "source": "np.pad((np.random.default_rng(7).random((12, 16)) < 0.4).astype(int), 1)",
+        "target": "seats"
+       }
+      ],
+      "set": 8
+     },
+     {
+      "arguments": [
+       {
+        "source": "np.pad((np.random.default_rng(8).random((12, 16)) < 0.4).astype(int), 1)",
+        "target": "seats"
+       }
+      ],
+      "set": 9
+     },
+     {
+      "arguments": [
+       {
+        "source": "np.pad((np.random.default_rng(9).random((12, 16)) < 0.4).astype(int), 1)",
+        "target": "seats"
+       }
+      ],
+      "set": 10
+     },
+     {
+      "arguments": [
+       {
+        "source": "np.pad((np.random.default_rng(10).random((12, 16)) < 0.4).astype(int), 1)",
+        "target": "seats"
+       }
+      ],
+      "set": 11
+     }
+    ]
+   },
+   "runnable": true,
+   "set": "C",
+   "starter": "import numpy as np\n\n\nSEED = 20260804\nrng = np.random.default_rng(SEED)\ngrid = (rng.random((12, 16)) < 0.35).astype(np.int64)   # ~35% of seats taken\nprint(grid.shape, \"taken seats:\", grid.sum())\n\n\n# YOUR CODE HERE\n\n\n# YOUR CODE HERE\n\n\n# YOUR CODE HERE\n",
+   "statement_md": "**Banned (zero points): `for`, `while`, and list comprehensions in the solution cells.**\n\n**Set C (challenge)** — advanced tier, and a constrained coding task: exact\ncontracts, and **your solution cells must not contain `for`, `while`, or list\ncomprehensions — the zero-points register applies.** Everything you need is\nslicing, elementwise addition, and masks.\n\n**The setting.** `grid` (given below) is a `(12, 16)` array of 0s and 1s — a\nseating chart where 1 means the seat is taken. For every seat we want to know\nhow many of its (up to 8) neighboring seats are taken.\n\n```python\nimport numpy as np\n```\n\n```python\nSEED = 20260804\nrng = np.random.default_rng(SEED)\ngrid = (rng.random((12, 16)) < 0.35).astype(np.int64)   # ~35% of seats taken\nprint(grid.shape, \"taken seats:\", grid.sum())\n```\n\n**Task A — pad.** Build **`padded`**, a `(14, 18)` array of zeros with `grid`\nsitting in its center (one extra border row/column of zeros on every side).\nUse slice **assignment** — create the zeros, then assign `grid` into the\nmiddle block.\n\nWhy this helps: with a zero border, every original seat has a full 3×3\nneighborhood inside `padded`, so no edge cases remain.\n\n```python\n# YOUR CODE HERE\n```\n\n**Task B — count neighbors, loop-free.** Implement exactly\n`def neighbor_counts(padded):` returning a `(12, 16)` integer array whose\nentry `(i, j)` is the number of taken seats among the 8 neighbors of seat\n`(i, j)` in the original grid.\n\nHint: each of the 8 neighbor directions is one **shifted `(12, 16)` slice** of\n`padded` (for example, the \"up\" neighbors of every seat at once are\n`padded[0:12, 1:17]`). Add the eight slices elementwise. No loops.\n\n```python\n# YOUR CODE HERE\n```\n\n**Task C — mask questions, loop-free.** Using `neighbors` and `grid`:\n\n- **`lonely`** — how many *taken* seats have zero taken neighbors\n- **`crowded`** — how many *taken* seats have 4 or more taken neighbors\n- **`quiet_empty`** — how many *empty* seats have no taken neighbors at all\n\n```python\n# YOUR CODE HERE\n```",
+   "stretch": false,
+   "title": "Practice p13",
+   "type": "challenge-constrained"
+  }
+ ],
+ "lesson": {
+  "parts": [
+   {
+    "blocks": [
+     {
+      "concepts": [],
+      "files": [],
+      "key": "aio-ml/01-F1-scientific-python/lesson/9f7cc597",
+      "md": "**The first unit of the course.** It teaches the two workhorse tools of\nscientific Python — **NumPy** (fast math on whole collections of numbers) and\n**matplotlib** (plots) — from zero. Every later unit builds on this one.\n\n## What you are assumed to know\n\nOnly the course baseline:\n\n- **Math:** Calculus AB (algebra, functions and graphs, basic trig, limits,\n  derivatives and integrals in one variable, exponentials and logs).\n- **Python:** variables and types, lists/dicts/sets, `if`/`for`/`while`,\n  functions, basic classes, reading and writing files.\n\nNothing else. If you have never imported a library before: `import numpy as\nnp` at the top of a notebook makes NumPy available under the short name `np`,\nand that line opens every notebook in this unit.\n\n## Concepts taught\n\n`numpy-arrays`, `array-indexing-slicing`, `elementwise-ops`, `broadcasting`,\n`vectorization`, `aggregation-axis`, `random-seeding`, `matplotlib-basics`,\n`seaborn-programming`.\n\n## Session map\n\nThe lesson runs as four class sessions, in order, in `lessons/`:\n\n| Session | Notebook | ~Minutes | Covers |\n| --- | --- | --- | --- |\n| 01 | `lessons/01-arrays-and-indexing.ipynb` | 75 | why arrays; creating; dtype; shape/reshape; indexing, slicing, masks, integer-array indexing; pitfalls I; exam-style example |\n| 02 | `lessons/02-broadcasting-and-vectorization.ipynb` | 90 | elementwise ops; `np.where`/`np.maximum`; broadcasting rules; grid building; vectorization; constrained-task example; axis aggregations; `keepdims`; pitfalls II |\n| 03 | `lessons/03-randomness-and-plotting.ipynb` | 75 | `default_rng`; seeding discipline; seeded experiments; line/scatter/histogram; figure checklist; exam connections; going deeper |\n| 04 | `lessons/04-seaborn-with-arrays.ipynb` | 70 | array-oriented `histplot` and `scatterplot`; explicit axes; fixed bins; semantic legends; deterministic checks; justified matplotlib boundary |\n\nEvery section ends with a **Checkpoint** (do it before moving on); each\nsession's answers are collected at the end of that session's notebook.\n\n## Practice sets\n\nPractice lives in `practice/` as 24 problems in three sets (the manifest tags\neach problem with its set and difficulty):\n\n- **Set A — fundamentals** (p01, p02, p04, p05, p06, p15, p22): drills, one or two\n  concepts each. Do them alongside the sessions: p01 after Session 01; p02,\n  p04, p15 after Session 02; p05, p06 after Session 03; p22 after Session 04.\n- **Set B — exam register** (p03, p08, p09, p10, p14, p16, p17, p18, p19, p23):\n  five-option multiple choice, constrained coding with API bans, and\n  reasoning-required shape derivations. Do them after finishing all four\n  sessions.\n- **Set C — integration and challenge** (p07, p11, p12, p13, p20, p21, p24):\n  multi-part arcs, scenario analyses, and two challenge problems. Do them\n  last; budget the most time here.\n\nEach problem `pNN.ipynb` has a worked `pNN_solution.ipynb` — attempt honestly\nbefore opening it.\n\n## How to study this unit\n\n1. Work each session notebook top to bottom, **running every cell yourself**\n   and doing every checkpoint before reading its answer.\n2. After the mapped sessions, do the Set A problems for that material.\n3. After Session 04, work Sets B and C in order.\n4. Finish with `review.ipynb` (summary tables, idiom sheet, self-quiz); use\n   its redo pointers on anything shaky.\n\nBudget roughly: 5 hours of sessions + 8.5 hours of practice + 50 minutes of review.\n\n## After this unit\n\n`F2-vectors` (requires F1) continues directly; `C1-ml-fundamentals` also\nbuilds on F1. The `review.ipynb` self-quiz is a good readiness check before\nstarting either.",
+      "needs_prelude": false,
+      "prelude": [],
+      "probe": null,
+      "tags": [],
+      "type": "prose"
+     }
+    ],
+    "title": "Unit Overview"
+   }
+  ]
+ },
+ "outro": [],
+ "packages": [
+  "matplotlib",
+  "numpy"
+ ],
+ "review": {
+  "blocks": [
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/01-F1-scientific-python/review/daf04e8c",
+    "md": "Use this notebook **after** the four sessions and the practice sets: skim the\nsummary table, keep the idiom sheet handy, take the self-quiz cold (no notes),\nthen use the redo pointers on anything you missed.",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "code": "import numpy as np\nimport matplotlib.pyplot as plt\nimport seaborn as sns",
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/01-F1-scientific-python/review/07ff8135",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "runnable": false,
+    "tags": [],
+    "type": "code"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/01-F1-scientific-python/review/83c074b7",
+    "md": "## Concept summary\n\n| Concept | One-line summary | Key API | Session |\n| --- | --- | --- | --- |\n| `numpy-arrays` | One shared dtype, a shape tuple per axis; whole-array math is fast and readable | `np.array`, `zeros`, `ones`, `full`, `arange`, `linspace`, `.dtype`, `.shape`, `.reshape`, `.astype` | 01 |\n| `array-indexing-slicing` | `[row, col]`; slices are **views**; masks filter; index lists pick positions | `a[i, j]`, `a[1:3, ::2]`, `a[mask]`, `a[[2, 0]]`, `a[[i...], [j...]]`, `.copy()` | 01 |\n| `elementwise-ops` | Arithmetic, comparisons, and math functions apply per element | `+ - * / **`, `np.sqrt`, `np.abs`, `np.where`, `np.maximum` | 02 |\n| `broadcasting` | Compare shapes from the right; pad left with 1s; size-1 axes stretch; else ERROR | `a[:, None]`, `b[None, :]`, `reshape` | 02 |\n| `vectorization` | Replace loops with whole-array operations (exam tasks may ban loops outright) | masks + `.sum()`, `np.where`, broadcasting, shifted slices | 02 |\n| `aggregation-axis` | The axis you pass is the axis that disappears; `keepdims` keeps it as size 1 | `.sum/mean/max/min(axis=...)`, `argmax`, `keepdims=True` | 02 |\n| `random-seeding` | One `SEED`, one generator, every draw from it → identical results every run | `np.random.default_rng(SEED)`, `.random`, `.integers`, `.choice`, `.shuffle` | 03 |\n| `matplotlib-basics` | Line = ordered, scatter = observations, hist = value spread; always label | `plt.plot`, `scatter`, `hist`, `title`, `xlabel`, `ylabel`, `legend`, `show` | 03 |\n| `seaborn-programming` | Pass arrays through named arguments onto an explicit axes; pin bins and test axes semantics | `sns.histplot`, `sns.scatterplot`, `ax=`, `hue=`, `style=`, `ax.patches`, `get_offsets` | 04 |",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/01-F1-scientific-python/review/296aca8d",
+    "md": "## Idiom sheet\n\nThe fifteen expressions this unit wants in your fingers:\n\n| Goal | Idiom |\n| --- | --- |\n| how many pass a test | `(a > t).sum()` |\n| what fraction pass | `(a > t).mean()` |\n| keep the passers | `a[a > t]` |\n| per-element if/else | `np.where(cond, x, y)` |\n| elementwise larger-of-two | `np.maximum(a, b)` |\n| floor/cap values | `np.maximum(a, lo)` / `np.minimum(a, hi)` |\n| every pairing of two 1-D arrays | `a[:, None] OP b[None, :]` |\n| one summary per column / per row | `g.OP(axis=0)` / `g.OP(axis=1)` |\n| which position, not which value | `.argmax()` / `.argmin()` |\n| divide rows by their totals | `g / g.sum(axis=1, keepdims=True)` |\n| consecutive differences | `x[1:] - x[:-1]` |\n| reproducible randomness | `SEED = ...; rng = np.random.default_rng(SEED)` |\n| array histogram on explicit axes | `sns.histplot(x=values, bins=edges, ax=ax)` |\n| grouped scatter semantics | `sns.scatterplot(x=x, y=y, hue=groups, style=groups, ax=ax)` |\n| check histogram meaning | `[patch.get_height() for patch in ax.patches]` |\n\nA quick demo of a few, runnable:",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "code": "g = np.arange(12).reshape(3, 4).astype(np.float64)\nprint((g > 5).sum(), (g > 5).mean())\nprint(g / g.sum(axis=1, keepdims=True))\nprint(np.arange(1, 5)[:, None] * np.arange(1, 5)[None, :])",
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/01-F1-scientific-python/review/24e9f00f",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "runnable": false,
+    "tags": [],
+    "type": "code"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/01-F1-scientific-python/review/6c7c885f",
+    "md": "## Self-quiz\n\nFifteen items covering every concept. **Closed book, by hand** — write your\nanswers down, *then* open the answers section at the very end. Items marked\n(MC) have exactly one correct option.\n\n1. **(numpy-arrays)** What are the shape and dtype of\n   `np.array([[1, 2], [3, 4.0]])`? Why that dtype?\n2. **(numpy-arrays)** Produce exactly 9 evenly spaced values from 0 to 2 —\n   which builder, and why not `np.arange(0, 2.25, 0.25)`?\n3. **(array-indexing-slicing)** For `g = np.arange(20).reshape(4, 5)`, predict\n   `g[::2, -1]`.\n4. **(array-indexing-slicing)** After `r = g[0]` then `r[:] = -1`, what\n   happened to `g`, and how would you have prevented it?\n5. **(elementwise-ops)** Predict `np.where(np.array([1, 6, 3]) > 2, \"big\",\n   \"small\")`.\n6. **(elementwise-ops, MC)** `np.maximum(a, 0)` computes: (A) the largest\n   element of `a` (B) `a` with negatives replaced by 0 (C) True where `a > 0`\n   (D) the position of the maximum (E) an error for 2-D `a`.\n7. **(broadcasting)** Result shape or ERROR: `(4, 1) + (6,)`; `(2, 3) + (2,)`;\n   `(5, 2) + (1, 2)`.\n8. **(broadcasting + vectorization)** In one line, the `(3, 4)` table of\n   `|a[i] - b[j]|` for 1-D arrays `a` (length 3) and `b` (length 4).\n9. **(vectorization)** Loop-free: the fraction of values in integer array `n`\n   divisible by 3.\n10. **(aggregation-axis)** For a `(12, 31)` months×days array: the expression\n    for one average per month, its shape, and why dividing the array by\n    per-month totals needs `keepdims=True`.\n11. **(random-seeding)** Name the three-step seeding discipline, and explain\n    what `rng.shuffle(deck)` does to `deck` that surprises people.\n12. **(matplotlib-basics)** You have one array of 300 reaction times: which\n    plot type shows where they cluster, and which four labeling elements does\n    the figure-quality checklist demand?\n13. **(seaborn-programming)** State the five-step array-to-axes contract.\n14. **(seaborn-programming)** Why must two overlaid histograms use one shared\n    edge array, and what axes property lets you verify their bar heights?\n15. **(seaborn-programming)** In a grouped scatter plot, distinguish `hue=`\n    from a fixed `color=`, and justify adding `style=` for the same groups.",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/01-F1-scientific-python/review/143ae05a",
+    "md": "## Self-quiz answers",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/01-F1-scientific-python/review/143ae05a#2",
+    "md": "**Click to reveal all answers — only after writing yours down.**\n\n1. Shape `(2, 2)`, dtype `float64` — the single `4.0` promotes every element\n   to the more general shared type.\n2. `np.linspace(0, 2, 9)` — you know the *count*, and linspace includes both\n   endpoints; decimal-step `arange` risks rounding surprises at the stop.\n3. Rows 0 and 2, last column → `[4, 14]`.\n4. Row 0 of `g` is now all `-1` — `r` was a **view**. Prevention:\n   `r = g[0].copy()`.\n5. `[\"small\", \"big\", \"big\"]` — elementwise test, elementwise pick.\n6. **(B)** — elementwise larger-of-each-pair against 0; it works fine on 2-D\n   arrays too.\n7. `(4, 1) + (6,)` → `(4, 6)` (both stretch); `(2, 3) + (2,)` → ERROR (3 vs 2\n   from the right); `(5, 2) + (1, 2)` → `(5, 2)`.\n8. `np.abs(a[:, None] - b[None, :])`\n9. `(n % 3 == 0).mean()`\n10. `m.mean(axis=1)`, shape `(12,)`; without `keepdims` the totals have shape\n    `(12,)`, which compares its 12 against the 31 from the right and fails —\n    `keepdims=True` gives `(12, 1)`, which broadcasts row-by-row.\n11. One `SEED` constant at the top; one `rng = np.random.default_rng(SEED)`;\n    every draw from that `rng`. `shuffle` reorders `deck` **in place** and\n    returns `None` — shuffle a `.copy()` if you need the original.\n12. A histogram; title, x-axis label, y-axis label, and a legend whenever two\n    or more things share the axes.\n13. Create `fig, ax`; pass arrays through named arguments; pass `ax=ax`; label\n    with axes methods; return or inspect the axes and show only at the boundary.\n14. Shared edges make corresponding bars count the same intervals; inspect\n    heights through `ax.patches`.\n15. `hue` maps group values to colors and builds legend semantics, while fixed\n    color carries no group meaning; `style` adds marker-shape redundancy so the\n    grouping survives grayscale and color-vision differences.\n\nA code check for the computable ones (run after committing to answers):\n\n```python\ng = np.arange(20).reshape(4, 5)\nassert np.array_equal(g[::2, -1], np.array([4, 14]))                        # Q3\nassert list(np.where(np.array([1, 6, 3]) > 2, \"big\", \"small\")) == [\"small\", \"big\", \"big\"]  # Q5\nassert (np.ones((4, 1)) + np.ones(6)).shape == (4, 6)                       # Q7\nassert (np.ones((5, 2)) + np.ones((1, 2))).shape == (5, 2)                  # Q7\na = np.array([1.0, 5.0, 9.0]); b = np.array([2.0, 4.0, 6.0, 8.0])\nassert np.abs(a[:, None] - b[None, :]).shape == (3, 4)                      # Q8\nn = np.arange(10)\n# np.isclose: True if the two numbers differ by at most atol (rtol=0)\nassert np.isclose((n % 3 == 0).mean(), 0.4, atol=1e-12, rtol=0)                                 # Q9\nm = np.ones((12, 31))\nassert m.mean(axis=1).shape == (12,)                                        # Q10\nprint(\"all quiz checks passed\")\n```",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "summary": "Answers",
+    "tags": [],
+    "type": "answer-reveal"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/01-F1-scientific-python/review/d89ede00",
+    "md": "## Redo pointers\n\nMissed a quiz item (or felt shaky)? Redo the matching practice, weakest set\nfirst:\n\n| Weak spot | Redo (Set A first, then B/C) |\n| --- | --- |\n| creating arrays, dtype, shape (Q1–Q2) | p01 → p08, p14 |\n| indexing, slicing, views (Q3–Q4) | p01 → p09, p18 → p13 |\n| elementwise ops, where/maximum (Q5–Q6) | p02, p15 → p09, p17 |\n| broadcasting rules and grids (Q7–Q8) | p02 → p03, p08, p14, p19 → p21 |\n| vectorization / loop bans (Q8–Q9) | p15 → p03, p10, p17 → p07, p13, p21 |\n| axis aggregations, keepdims (Q10) | p04 → p10, p18 → p07, p11, p12 |\n| seeding discipline (Q11) | p05 → p16 → p11, p12, p20 |\n| plotting and figure quality (Q12) | p06 → p11, p20, p21 |\n| seaborn arrays, bins, semantics, axes checks (Q13–Q15) | p22 → p23 → p24 |\n\nIf a whole *session* felt shaky, rerun it top to bottom before redoing\npractice — the sessions are `lessons/01`–`04`, and every checkpoint has\nanswers at its session's end.",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/01-F1-scientific-python/review/api-card-91dac511",
+    "md": "## Code you met in this unit\n\nA quick reference for the library calls in this unit's code. Each one is explained in a comment (or in the text beside the code) where it first appears.\n\n**New in this unit:**\n\n- `np.arange` — `np.arange(n)` gives the integers `0, 1, ..., n-1`; `np.arange(start, stop, step)` stops before `stop`\n- `time.perf_counter` — a clock reading in seconds; subtract two readings to time code\n- `np.array` — builds an array from a list (or a list of lists for a 2-D grid)\n- `.sum` — adds up the entries; `axis=0` sums down the columns, `axis=1` along the rows\n- `np.zeros` — an array of zeros with the given shape\n- `np.ones` — an array of ones with the given shape, e.g. `(2, 3)`\n- `np.full` — an array of the given shape with every entry equal to one value\n- `np.linspace` — `np.linspace(a, b, n)`: `n` evenly spaced points from `a` to `b`, both ends included\n- `np.pad` — a new array with extra entries (zeros by default) added around the edges\n- `.astype` — a copy converted to another dtype (float to int drops the decimals)\n- `.reshape` — the same entries read in a new shape, e.g. `(3, 4)`\n- `.copy` — a new array with its own data, so changes do not reach the original\n- `.mean` — the average of the entries (of a boolean array: the fraction that is True)\n- `np.sqrt` — the square root of each entry\n- `np.maximum` — the larger of two values, entry by entry\n- `.max` — the largest entry (per column or row with `axis=`)\n- `np.where` — `np.where(cond, a, b)`: entry from `a` where `cond` is True, else from `b`\n- `np.abs` — the absolute value of each entry\n- `np.array_equal` — True when two arrays have the same shape and the same entries\n- `.argmax` — the position of the largest entry\n- `.argmin` — the position of the smallest entry\n- `.round` — each entry rounded to the given number of decimals\n- `np.minimum` — the smaller of two values, entry by entry\n- `np.random.default_rng` — a random generator `rng` started from a seed, so draws repeat exactly\n- `.random` — `rng.random(n)`: `n` uniform decimals in `[0, 1)`\n- `.integers` — `rng.integers(low, high, size=n)`: random whole numbers from `low` up to `high - 1`\n- `.choice` — `rng.choice(a, size=n)`: `n` random picks from the entries of `a`\n- `.shuffle` — `rng.shuffle(a)`: puts the entries of `a` in a random order, in place\n- `plt.figure` — starts a new figure; `figsize=(w, h)` sets its size in inches\n- `plt.plot` — draws a line through the points `(x, y)`\n- `plt.title` — sets the plot's title\n- `plt.xlabel` — labels the x-axis\n- `plt.ylabel` — labels the y-axis\n- `plt.legend` — shows a key naming each `label=` curve\n- `plt.show` — displays the finished figure\n- `plt.scatter` — draws one dot per `(x, y)` point\n- `plt.hist` — a histogram: one bar per bin, its height the count of values in it\n- `sns.set_theme` — sets seaborn's plot style, e.g. a light grid\n- `plt.subplots` — makes a figure `fig` and axes `ax` to draw on\n- `sns.histplot` — seaborn histogram of an array; `bins=` sets the bin edges, `ax=` the axes\n- `.set` — `ax.set(title=..., xlabel=..., ...)`: sets several axes properties at once\n- `np.histogram` — the histogram counts (and bin edges) as arrays, without drawing\n- `.get_height` — one bar's height, i.e. its count\n- `.get_xlabel` — the x-axis label string\n- `.get_ylabel` — the y-axis label string\n- `sns.scatterplot` — seaborn scatter plot; `hue=` and `style=` color and shape points by group\n- `.get_text` — the string of one text item, such as one legend entry\n- `.get_texts` — the text items of a legend\n- `.get_legend` — the axes' legend box\n- `.get_offsets` — the plotted `(x, y)` points of a scatter, shape `(n, 2)`\n- `np.allclose` — True when every pair of entries differs by at most the tolerance (`atol`, `rtol`)\n- `.get_title` — the axes' title string\n- `.normal` — `rng.normal(loc, scale, size)`: bell-curve draws with mean `loc` and spread `scale`\n- `.legend` — `ax.legend()`: shows a key naming each label on these axes\n- `.axvline` — a vertical line across the axes at `x`\n- `np.isclose` — True when two numbers differ by at most the tolerance (`atol`, `rtol`)\n- `np.sort` — a sorted copy of the array, smallest first\n- `.min` — the smallest entry (per column or row with `axis=`)\n- `.set_title` — sets the axes' title\n- `.set_xlabel` — labels the x-axis of these axes\n- `.set_ylabel` — labels the y-axis of these axes\n- `.set_xlim` — the x-range shown on these axes\n\n**Also used here (met earlier):** none, since this is the first unit.",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "notice"
+   }
+  ],
+  "title": "Review"
+ },
+ "schema_version": "3.5.0"
+}

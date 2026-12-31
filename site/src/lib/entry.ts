@@ -22,6 +22,7 @@ import { buildLessonSlides } from './slides';
 import { renderStatement, variantsFile, variantsUrl } from './answer-variants';
 import { answerProjection, answerUrl, checkUrl, fileUrl, hasCases, isRunnable, itemAnchors, itemRoutes, lessonPackages, runUrl, shipsAnswer } from './checks';
 import { eventKindOf, type CheckKind, type EventKind } from './check-model';
+import { hasOtherSets, setCount } from './program-check';
 import { wordList } from './words';
 import { groupLabels, saysChallenge } from './pager';
 import { lessonBlocks, lessonParts } from './lesson-blocks';
@@ -30,7 +31,7 @@ import { chips as conceptChips, contentModel, lessonTree, stepBadges, tocOf, typ
 import { isTryit, TRYIT_LABEL, tryitAnchorsOf } from './tryits';
 import { scoringOf, type Scoring } from './mastery-score';
 import { packageSet, type PackageName } from '../../../runner/src/envelope';
-import type { Block, Case, Check, ConceptRef, EntryKind, Item } from './types';
+import type { Block, Case, Check, ConceptRef, EntryKind, Item, ItemProgram } from './types';
 
 export { ISSUES_URL, REPORT_LABEL, reportHref };
 
@@ -396,7 +397,7 @@ function readOnlyNote(blocks: readonly Block[]): string | null {
 
 /** The contents' Try-it entries by panel block key (design 015 D8). */
 function tocTryits(tryits: readonly TryitPanel[]): Map<string, TocTryit> {
-  return new Map(tryits.map((t) => [t.blockKey, { id: t.anchor, title: t.label, key: t.key, revision: t.revision, scoring: t.scoring, ...(t.cases !== null ? { cases: t.cases } : {}) }]));
+  return new Map(tryits.map((t) => [t.blockKey, { id: t.anchor, title: t.label, key: t.key, revision: t.revision, scoring: t.scoring, ...(t.cases !== null ? { cases: t.cases } : {}), ...(t.item.singleSet ? { singleSet: true } : {}) }]));
 }
 
 /** A lesson part's heading in the reading view (aio). */
@@ -544,6 +545,7 @@ export interface PracticeItem {
   /**
    * The item's locked Given block (plan cases-001, design 015 D2): the starter's given lines,
    * case 1's values, shown above the editor and sent as the Run's prelude; null without givens.
+   * An aio case item's Given code (plan aio-006): everything above its editor's first line.
    */
   givenBlock: string | null;
   /** A typed answer (answer, predict); `exact`: whitespace is kept, Tab types a tab. */
@@ -560,13 +562,24 @@ export interface PracticeItem {
   checkHref: string;
   /** The item's check revision (`revision.ts`, plan cases-001 D.1): status and checklist events read it. */
   revision: string;
+  /** An aio case item whose input sets give the Given code other values. */
+  givenVaries: boolean;
   /** A case item's number of cases (plan acsl-cases-002), for the scores read from the page; null otherwise. */
   cases: number | null;
+  /** An aio case item whose data cannot vary: it may have fewer than ten cases (plan aio-006). */
+  singleSet: boolean;
+  /** Passed only with its checklist and required answers too: aio case items alone (plan aio-006). */
+  completion: Item['completion'] | null;
+  /** An aio case item's bans in words, shown beside the editor before any Check; `[]` without. */
+  bans: string[];
   /**
    * A case item's form (design 017 D2), from its case 1: `given` (given-values), `stdin` or
-   * `expr` (expression); it picks the variant panel. Null for an item without cases.
+   * `expr` (expression), or `program` (an aio item); it picks the variant panel. Null for an item
+   * without cases.
    */
-  caseForm: 'given' | 'stdin' | 'expr' | null;
+  caseForm: 'given' | 'stdin' | 'expr' | 'program' | null;
+  /** The variants' count, the worked example included: its cases, or an aio item's input sets. */
+  variantTotal: number;
   /**
    * The item offers its other cases as variants (design 017 D1): a case exercise or Try-it with an
    * editor; never a checkpoint or project item.
@@ -644,6 +657,7 @@ export function casesCheckLine(item: Item): string {
   const count = plural(cases.length, 'case');
   const first = cases[0];
   if (item.check.kind === 'stdin-cases') return checkLine(item.check, cases.length);
+  if (item.program !== undefined) return programCheckLine(item.program, cases.length);
   const names = (item.given?.names ?? []).map((n) => `\`${n}\``);
   if (first?.expr !== undefined)
     return `Checked by running your code, then trying it on ${count} and comparing what comes back with the expected results.`;
@@ -651,6 +665,14 @@ export function casesCheckLine(item: Item): string {
     return `Checked by running your program on ${count}, each with its own typed input, and comparing what it prints with the expected output.`;
   const given = names.length === 0 ? 'its own given values' : `its own value${names.length === 1 ? '' : 's'} for ${names.join(', ')}`;
   return `Checked by running your code on ${count}, each with ${given} in the Given panel's place, and comparing what it prints with the expected output.`;
+}
+
+/** An aio case item's line (plan aio-006): its answers, its sets, and what the student ticks. */
+export function programCheckLine(program: ItemProgram, cases: number): string {
+  const compares = `comparing ${plural(cases, 'answer')} with the expected ${cases === 1 ? 'one' : 'ones'}`;
+  return program.sets.length > 1
+    ? `Checked by running your program on ${plural(program.sets.length, 'set')} of values, and ${compares}. What it prints is not checked.`
+    : `Checked by running your program and ${compares}. What it prints is not checked.`;
 }
 
 /** The "How this is checked" line for a check kind. Reads no hidden field. */
@@ -698,6 +720,7 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
   // Test cases (plan cases-001) take precedence over the item's single check.
   const cased = hasCases(item);
   const checkKind: CheckKind = cased || check.kind === 'program-cases' ? 'cases' : check.kind;
+  const program = item.program;
   const given = cased && item.given !== undefined && item.given.names.length > 0 ? item.given : null;
   // A read-only item has no Run: its starter opens in a scratch editor instead (when it has one).
   const editor = !readOnly && EDITOR_KINDS.has(checkKind);
@@ -728,8 +751,8 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     alsoCheck,
     checkKind,
     editor,
-    starterCode: editor && given ? given.body : editor || scratch ? item.starter : '',
-    givenBlock: editor && given ? given.block : null,
+    starterCode: editor && program ? program.editor : editor && given ? given.body : editor || scratch ? item.starter : '',
+    givenBlock: editor && program ? program.given || null : editor && given ? given.block : null,
     typed: typedFormat !== null,
     exact: typedFormat?.whitespace === 'exact',
     turtle: check.turtle,
@@ -737,8 +760,13 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     checkHref: checkUrl(book, entry, anchor),
     revision: itemRevision(item),
     cases: cased ? item.cases!.length : null,
-    caseForm: cased ? caseFormOf(item.cases![0]!) : null,
-    variants: editor && checkKind === 'cases' && eventKindOf(item.kind) === 'exercise',
+    givenVaries: program !== undefined && program.sets.some((one) => (one.replace ?? []).length > 0),
+    singleSet: item.single_set === true,
+    completion: item.completion ?? null,
+    bans: (program?.bans ?? []).map((text) => renderInline(text)),
+    caseForm: program ? 'program' : cased ? caseFormOf(item.cases![0]!) : null,
+    variantTotal: program ? setCount(program.sets) : (item.cases ?? []).length,
+    variants: editor && checkKind === 'cases' && eventKindOf(item.kind) === 'exercise' && (program === undefined || hasOtherSets(program.sets)),
     answerVariants: generated && {
       href: variantsUrl(book, entry, anchor, generated.version),
       version: generated.version,

@@ -37,6 +37,11 @@
  *   same controls in its answer form. A switch replaces the whole statement; the form's one submit
  *   handler sends a variant's answer to `onAnswerVariant`, which is practice only in the same way,
  *   and variant 1's to `onAnswer`.
+ * - plan aio-006 (design 019 D3, D5, D9): an aio item with test cases (`program-cases`) is checked by one
+ *   `run` with all its input sets (`program-item.ts`), a row per answer; a changed input line is not
+ *   scored, a banned tool scores zero. Its variants step over the sets. It is passed only with its
+ *   checklist and its required answers too (`data-completion`): the line under the checklist says
+ *   what is open, from the function that the pager and the unit status read (`mastery-score.ts`).
  */
 
 import { answerHash } from '../lib/normalise';
@@ -63,7 +68,9 @@ import {
   type FixturesCheck,
   type Outcome,
 } from '../lib/check-model';
-import { CHECK_EVENT, CHECK_START_EVENT, checklistOf, notify, type CheckEventDetail, type CheckStartDetail } from '../lib/dom-events';
+import { CHECK_EVENT, CHECK_START_EVENT, CHECKLIST_EVENT, checklistOf, notify, PROGRESS_IMPORTED_EVENT, type CheckEventDetail, type CheckStartDetail } from '../lib/dom-events';
+import { itemProgress, scoredItem, scoringOf } from '../lib/mastery-score';
+import { completionText, programOutcome, setCount, setValues, type ClientSet, type ProgramCheck } from '../lib/program-check';
 import { recordCheck, sharedProgress, type Attempt, type ProgressStore } from '../lib/progress';
 import type { ResultReply, RunCase, RunFile, RunnerClient } from '../lib/runner-client';
 import {
@@ -81,7 +88,9 @@ import {
   type CaseForm,
   type RunReplyView,
   type VariantsFile,
+  type VariantUnit,
 } from '../lib/variants';
+import { checkSets, runSet, type ProgramRun, type Start } from './program-item';
 import { mountEditor, tabInserts, textareaEditor, type CodeEditor } from './editor';
 import {
   drawing,
@@ -169,7 +178,9 @@ interface AnswerVariantControls extends FeedbackLine {
  * the projection's; `revision` is `data-revision`, then the projection's (`revisionOf`).
  */
 interface VariantControls extends FeedbackLine {
-  form: CaseForm;
+  form: CaseForm | 'program';
+  /** What a variant is one of: a case, or an aio item's input set. */
+  unit: VariantUnit;
   next: HTMLButtonElement;
   back: HTMLButtonElement;
   check: HTMLButtonElement;
@@ -598,6 +609,66 @@ async function checkProgram(ctx: ItemContext, check: ClientCheck, client: Runner
   return cases;
 }
 
+/**
+ * The item's check and a booted Python. On a page with packages the first one takes ten seconds and
+ * more: what is loading is shown, and Stop ends the wait (null) while Python goes on loading.
+ */
+async function ready(ctx: ItemContext): Promise<[ClientCheck, RunnerClient] | null> {
+  const loaded = startingPanel(ctx.result);
+  const starting = Promise.all([fetchJson<ClientCheck>(ctx.checkHref), runner()]);
+  if (!loaded) return starting;
+  try {
+    const started = await Promise.race([starting, new Promise<null>((resolve) => (ctx.stopWaiting = () => resolve(null)))]);
+    if (started === null) {
+      starting.catch(warn);
+      status(ctx, 'Stopped. Python is still loading in the background, so the next Run starts sooner.');
+    }
+    return started;
+  } finally {
+    loaded();
+    ctx.stopWaiting = null;
+  }
+}
+
+/** Runs an aio item's `sets`, or null when it was stopped before Python was asked. */
+async function checkProgramSets(ctx: ItemContext, check: ProgramCheck, sets: readonly ClientSet[], client: RunnerClient, code: string): Promise<ProgramRun | null> {
+  const files = await fetchRunFiles(check.files);
+  if (ctx.stopped) return null;
+  const start: Start = (options) => startRun(ctx, client, options);
+  return checkSets(ctx.result, check, sets, code, files, start, () => ctx.stopped);
+}
+
+/** An aio item's full Check: its cases, and its result with the required answers that are not scored. */
+async function checkItemProgram(ctx: ItemContext, check: ProgramCheck, client: RunnerClient, code: string): Promise<{ cases: Case[]; outcome: Outcome; scored: boolean }> {
+  const run = await checkProgramSets(ctx, check, check.sets, client, code);
+  if (run === null) {
+    status(ctx, 'Stopped.');
+    return { cases: [], outcome: 'error', scored: false };
+  }
+  if (run.end === 'not-scored') return { cases: [], outcome: 'error', scored: false };
+  const total = check.cases.length;
+  const outcome = programOutcome(run.cases, total, run.presence, (check.presence ?? []).length);
+  if (run.cases.length > 0) {
+    const passed = run.cases.filter((c) => c.pass).length;
+    const open = passed === total && outcome !== 'pass' ? ' An answer that is needed but not scored is missing.' : '';
+    ctx.result.prepend(el('p', `verdict verdict-${outcome}`, casesVerdictText(passed, total) + open));
+  }
+  return { cases: run.cases, outcome, scored: true };
+}
+
+/** Under the checklist: what the item still needs to be passed (only a `data-completion` item has the line). */
+async function showCompletion(ctx: ItemContext): Promise<void> {
+  const line = ctx.section.querySelector<HTMLElement>('[data-completion-status]');
+  if (!line) return;
+  try {
+    const item = scoredItem({ ...ctx.section.dataset, scoring: scoringOf(ctx.kind) });
+    const text = completionText(itemProgress(await (await storeReady).events(ctx.key), item), item.checklist ?? 0);
+    if (line.textContent !== text) line.textContent = text;
+  } catch (error) {
+    warn(error);
+  }
+}
+
 async function onCheck(ctx: ItemContext): Promise<void> {
   if (ctx.busy || !ctx.editor) return;
   // Design 017 D2: a full Check from a variant first returns to the example, then runs as before.
@@ -609,11 +680,26 @@ async function onCheck(ctx: ItemContext): Promise<void> {
   const code = ctx.editor.getValue();
   status(ctx, startingText());
   try {
-    const [check, client] = await Promise.all([fetchJson<ClientCheck>(ctx.checkHref), runner()]);
+    const got = await ready(ctx);
+    if (got === null) {
+      end = { result: 'stopped', saved: true };
+      return;
+    }
+    const [check, client] = got;
     if (check.key !== ctx.key) throw new Error(`check for ${check.key}, not ${ctx.key}`);
     status(ctx, 'Checking…');
     let cases: Case[];
-    if (check.kind === 'cases') {
+    let programmed: Outcome | null = null;
+    if (check.kind === 'program-cases') {
+      const ran = await checkItemProgram(ctx, check, client, code);
+      if (!ran.scored) {
+        // A changed input line, or a Stop before anything ran: no event, no attempt.
+        end = { result: ctx.stopped ? 'stopped' : 'error', saved: true };
+        return;
+      }
+      cases = ran.cases;
+      programmed = ran.outcome;
+    } else if (check.kind === 'cases') {
       const ran = await checkCases(ctx, check, client, code);
       if (ran.redefined !== null) {
         // D2: reported, not scored: no event, no attempt.
@@ -630,7 +716,7 @@ async function onCheck(ctx: ItemContext): Promise<void> {
     }
     // A multi-case Check's outcome is over all its cases: a stopped one (fewer results than its
     // cases, check-model.ts) is recorded with the cases it ran, and progress never scores it.
-    const outcome = check.kind === 'cases' ? casesOutcome(cases, check.cases.length) : outcomeOf(cases);
+    const outcome = programmed !== null ? programmed : check.kind === 'cases' ? casesOutcome(cases, check.cases.length) : outcomeOf(cases);
     // Plan cases-001 D.1: the event records the item's check revision (from the projection it was
     // checked against), so bests are derived per revision; the multi-case and single Checks both.
     const saved = await withStore((store) =>
@@ -656,6 +742,9 @@ async function onCheck(ctx: ItemContext): Promise<void> {
   } finally {
     setBusy(ctx, false);
     checkEnded(ctx, end);
+    void showCompletion(ctx);
+    // The pressed button was disabled while busy: keyboard focus goes back to it.
+    if (ctx.section.dataset.completion !== undefined) refocus(ctx.section.querySelector<HTMLButtonElement>('[data-check-item]')!);
   }
 }
 
@@ -675,16 +764,11 @@ async function onRun(ctx: ItemContext): Promise<void> {
   if (ctx.selected !== 1) return onVariantRun(ctx, ctx.selected);
   setBusy(ctx, true);
   const code = ctx.editor.getValue();
-  const loaded = startingPanel(ctx.result);
   let working = () => {};
-  if (!loaded) status(ctx, runnerBooted() ? 'Running…' : 'Starting Python (the first run takes a few seconds)…');
+  status(ctx, runnerBooted() ? 'Running…' : 'Starting Python (the first run takes a few seconds)…');
   try {
-    const starting = Promise.all([fetchJson<ClientCheck>(ctx.checkHref), runner()]);
-    const started = loaded ? await Promise.race([starting, new Promise<null>((resolve) => (ctx.stopWaiting = () => resolve(null)))]) : await starting;
-    if (started === null) {
-      starting.catch(warn);
-      return void status(ctx, 'Stopped. Python is still loading in the background, so the next Run starts sooner.');
-    }
+    const started = await ready(ctx);
+    if (started === null) return;
     const [check, client] = started;
     working = workingPanel(ctx.result, 'Running…');
     const files = 'files' in check ? await fetchRunFiles(check.files) : [];
@@ -699,7 +783,7 @@ async function onRun(ctx: ItemContext): Promise<void> {
       check: { kind: 'output', turtle: false },
       budget_ms: 'budget_ms' in check ? check.budget_ms : DEFAULT_BUDGET_MS,
       // An aio item (plan aio-005): its packages, even when none, and its notebook's folder.
-      ...(check.kind === 'self-check' && check.packages !== undefined ? { packages: check.packages, cwd: check.cwd } : {}),
+      ...((check.kind === 'self-check' || check.kind === 'program-cases') && check.packages !== undefined ? { packages: check.packages, cwd: check.cwd } : {}),
       ...runPrelude(ctx, check),
     });
     const parts = runOutput(result, { drawingLabel: `Your drawing for ${ctx.label}` });
@@ -715,9 +799,7 @@ async function onRun(ctx: ItemContext): Promise<void> {
       status(ctx, 'Something went wrong while running. Try again, or reload the page.');
     }
   } finally {
-    loaded?.();
     working();
-    ctx.stopWaiting = null;
     setBusy(ctx, false);
   }
 }
@@ -726,17 +808,29 @@ async function onRun(ctx: ItemContext): Promise<void> {
 // Variants (plan variants-001, design 017): practice only, so nothing here calls `checkStarted`,
 // `checkEnded`, `addAttempt` or `recordCheck`.
 
-/** The item's `cases` projection (fetched once per page); the feedback line takes its revision and count. */
-async function loadCases(ctx: ItemContext): Promise<CasesCheck> {
+/** The item's check (fetched once per page); the feedback line takes its revision and count. */
+async function loadVariants(ctx: ItemContext): Promise<CasesCheck | ProgramCheck> {
   const check = await fetchJson<ClientCheck>(ctx.checkHref);
-  if (check.key !== ctx.key || check.kind !== 'cases') throw new Error(`no cases for ${ctx.key}`);
+  if (check.key !== ctx.key || (check.kind !== 'cases' && check.kind !== 'program-cases')) throw new Error(`no cases for ${ctx.key}`);
   const v = ctx.variants;
   if (v) {
-    v.total = check.cases.length;
+    v.total = check.kind === 'program-cases' ? setCount(check.sets) : check.cases.length;
     v.revision = revisionOf(ctx, check);
     showFeedback(ctx);
   }
   return check;
+}
+
+async function loadCases(ctx: ItemContext): Promise<CasesCheck> {
+  const check = await loadVariants(ctx);
+  if (check.kind !== 'cases') throw new Error(`no cases for ${ctx.key}`);
+  return check;
+}
+
+function setOf(check: ProgramCheck, n: number): ClientSet {
+  const one = check.sets.find((s) => s.set === n);
+  if (!one) throw new Error(`no set ${n} for ${check.key}`);
+  return one;
 }
 
 function caseOf(check: CasesCheck, n: number): ClientTestCase {
@@ -760,24 +854,35 @@ function showFeedback(ctx: ItemContext, v: FeedbackLine | null = ctx.variants): 
  * Shows case `n`'s values (the one renderer for "Try other values", "Back to the example", the
  * wrap from N to 1 and full Check). Case 1 restores the server-rendered Given block and Run label
  * exactly and hides the variant panel and actions; case n >= 2 (from `check`) shows its values in
- * full. Every switch clears the result region; the editor is never touched.
+ * full; so does an aio item's input set (plan aio-006), in the Given code where they stand there and
+ * else in the panel below it. Every switch clears the result region; the editor is never touched.
  */
-function selectCase(ctx: ItemContext, n: number, check: CasesCheck | null): void {
+function selectCase(ctx: ItemContext, n: number, check: CasesCheck | ProgramCheck | null): void {
   const v = ctx.variants;
-  if (!v) return;
-  const c = n === 1 || check === null ? null : caseOf(check, n);
-  if (n !== 1 && c === null) return;
+  if (!v || (n !== 1 && check === null)) return;
+  const shown = n === 1 || check === null ? null : variantTexts(check, n, v.form);
   ctx.selected = n;
   ctx.result.replaceChildren();
-  v.values.textContent = valuesLabel(n, v.total);
-  v.run.textContent = runLabel(n, v.runText);
-  v.check.hidden = c === null;
-  v.back.hidden = c === null;
-  if (v.given) v.given.textContent = c === null ? (ctx.givenBlock ?? '') : panelText(c, 'given');
+  v.values.textContent = valuesLabel(n, v.total, v.unit);
+  v.run.textContent = runLabel(n, v.runText, v.unit);
+  v.check.hidden = shown === null;
+  v.back.hidden = shown === null;
+  if (v.given) v.given.textContent = shown?.given ?? ctx.givenBlock ?? '';
   if (v.panel && v.panelCode) {
-    v.panel.hidden = c === null;
-    v.panelCode.textContent = c === null ? '' : panelText(c, v.form);
+    v.panel.hidden = !shown?.panel;
+    v.panelCode.textContent = shown?.panel ?? '';
   }
+}
+
+/** Variant `n`'s two panels: the Given block's text, and the other panel's (null: not shown). */
+function variantTexts(check: CasesCheck | ProgramCheck, n: number, form: CaseForm | 'program'): { given: string | null; panel: string | null } {
+  if (check.kind === 'program-cases') {
+    const { given, more } = setValues(check.given, setOf(check, n));
+    return { given, panel: more === '' ? null : more };
+  }
+  const c = caseOf(check, n);
+  if (form === 'program') throw new Error(`no input sets for ${check.key}`);
+  return form === 'given' ? { given: panelText(c, 'given'), panel: null } : { given: null, panel: panelText(c, form) };
 }
 
 /** "Try other values": the next case (fetching the projection the first time; Stop keeps the current one). */
@@ -785,9 +890,9 @@ async function onNextValues(ctx: ItemContext): Promise<void> {
   if (ctx.busy || !ctx.variants) return;
   setBusy(ctx, true);
   try {
-    const check = await loadCases(ctx);
+    const check = await loadVariants(ctx);
     if (ctx.stopped) return;
-    selectCase(ctx, nextCase(ctx.selected, check.cases.length), check);
+    selectCase(ctx, nextCase(ctx.selected, ctx.variants.total), check);
   } catch (error) {
     warn(error);
     status(ctx, 'Something went wrong while loading the other values. Try again, or reload the page.');
@@ -818,7 +923,7 @@ function onBackToExample(ctx: ItemContext): void {
  * restart note when stopping it cost one.
  */
 function caseStopped(ctx: ItemContext, n: number, options: { row: boolean; reply?: ResultReply }): void {
-  const text = `Case ${n}: stopped`;
+  const text = `${ctx.variants?.unit === 'set' ? 'Set' : 'Case'} ${n}: stopped`;
   const line = options.row ? el('li', 'case case-stopped', text) : el('p', 'variant-case-heading', text);
   if (options.row) line.dataset.case = String(n);
   const note = options.reply ? restartNote(options.reply) : null;
@@ -849,6 +954,7 @@ async function onVariantRun(ctx: ItemContext, n: number): Promise<void> {
   const code = ctx.editor.getValue();
   status(ctx, runnerBooted() ? 'Running…' : 'Starting Python (the first run takes a few seconds)…');
   try {
+    if (v.form === 'program') return await runVariantSet(ctx, n, code);
     const [check, client] = await Promise.all([loadCases(ctx), runner()]);
     const c = caseOf(check, n);
     status(ctx, 'Running…');
@@ -869,6 +975,47 @@ async function onVariantRun(ctx: ItemContext, n: number): Promise<void> {
   }
 }
 
+/** An aio item's input set and a booted Python; null when it was stopped (which the page then says). */
+async function readySet(ctx: ItemContext, n: number): Promise<{ check: ProgramCheck; client: RunnerClient; one: ClientSet } | null> {
+  const got = await ready(ctx);
+  if (got === null) return null;
+  const check = await loadVariants(ctx);
+  if (check.kind !== 'program-cases') throw new Error(`no input sets for ${ctx.key}`);
+  return { check, client: got[1], one: setOf(check, n) };
+}
+
+/** Run on another input set (design 019 D9): what it prints and each answer's value, never judged. */
+async function runVariantSet(ctx: ItemContext, n: number, code: string): Promise<void> {
+  const got = await readySet(ctx, n);
+  if (got === null) return;
+  const files = await fetchRunFiles(got.check.files);
+  if (ctx.stopped) return caseStopped(ctx, n, { row: false });
+  const working = workingPanel(ctx.result, 'Running…');
+  try {
+    await runSet(ctx.result, got.check, got.one, code, files, (options) => startRun(ctx, got.client, options));
+  } finally {
+    working();
+  }
+}
+
+/** "Check these values" on an input set: every answer of it, graded as Check grades them. Whether all passed. */
+async function checkVariantSet(ctx: ItemContext, n: number, code: string): Promise<boolean> {
+  const got = await readySet(ctx, n);
+  if (got === null) return false;
+  const run = await checkProgramSets(ctx, got.check, [got.one], got.client, code);
+  if (run === null) {
+    caseStopped(ctx, n, { row: false });
+    return false;
+  }
+  const total = got.check.cases.filter((c) => c.set === n).length;
+  const passed = run.cases.filter((c) => c.pass).length;
+  if (run.end !== 'not-scored' && run.end !== 'banned' && run.end !== 'stopped') {
+    ctx.result.prepend(el('p', `verdict verdict-${passed === total ? 'pass' : 'fail'}`, `Set ${n}: ${casesVerdictText(passed, total)}`));
+    ctx.result.append(el('p', 'run-note', 'This is practice: it does not count toward your score.'));
+  }
+  return run.end === 'finished' && passed === total && !ctx.stopped;
+}
+
 /**
  * "Check these values" (design 017 D3-D4): Check's request for case n, judged as Check judges it,
  * shown as its row. Only a completed, passing, unstopped check is stored (cancellation is checked
@@ -882,6 +1029,13 @@ async function onVariantCheck(ctx: ItemContext): Promise<void> {
   const code = ctx.editor.getValue();
   status(ctx, startingText());
   try {
+    if (v.form === 'program') {
+      if ((await checkVariantSet(ctx, n, code)) && v.book !== undefined) {
+        recordVariantPass(v.book, ctx.key, v.revision, n);
+        showFeedback(ctx);
+      }
+      return;
+    }
     const [check, client] = await Promise.all([loadCases(ctx), runner()]);
     const c = caseOf(check, n);
     status(ctx, 'Checking…');
@@ -941,11 +1095,12 @@ function variantControls(ctx: ItemContext): VariantControls | null {
   const feedback = q<HTMLElement>('[data-variant-feedback]');
   if (!next || !back || !check || !run || !values || !feedback) return null;
   const form = values.dataset.caseForm;
-  if (form !== 'given' && form !== 'stdin' && form !== 'expr') return null;
+  if (form !== 'given' && form !== 'stdin' && form !== 'expr' && form !== 'program') return null;
   const panel = q<HTMLElement>('[data-variant-panel]');
-  const total = Number(ctx.section.dataset.cases);
+  const total = Number(form === 'program' ? values.dataset.total : ctx.section.dataset.cases);
   return {
     form,
+    unit: form === 'program' ? 'set' : 'case',
     next,
     back,
     check,
@@ -1273,6 +1428,13 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
       ctx.history.checklistDone = list.length > 0 && list.every(Boolean);
       void maybeReveal(ctx);
     });
+  }
+  if (section.dataset.completion !== undefined) {
+    document.addEventListener(CHECKLIST_EVENT, (event) => {
+      if ((event as CustomEvent<{ key: string }>).detail?.key === key) void showCompletion(ctx);
+    });
+    document.addEventListener(PROGRESS_IMPORTED_EVENT, () => void showCompletion(ctx));
+    await showCompletion(ctx);
   }
   await maybeReveal(ctx);
 }
