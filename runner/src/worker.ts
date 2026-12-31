@@ -24,6 +24,7 @@ import HARNESS from '../py/harness.py';
 import FAKE_TURTLE from '../py/fake_turtle.py';
 import CASE_NORM from '../py/case_norm.py';
 import type { Check, Observation, RunCase, RunFile } from './envelope';
+import { signalBuffer, type SignalBuffer } from './interrupt';
 
 // Build-time constants (scripts/build.ts).
 declare const PYODIDE_INDEX: string;
@@ -86,6 +87,8 @@ export interface HarnessOut {
 
 const LIB = '/home/pyodide/py4kids-runner';
 let handle: ((request: string) => string) | null = null;
+/** The stop signal's buffer; null on a page that is not isolated. */
+let signals: SignalBuffer | null = null;
 
 // Captured before any student code runs: `seal` removes `postMessage` from the global scope.
 const postToPage = self.postMessage.bind(self);
@@ -139,7 +142,11 @@ async function boot(interrupt: Int32Array | null, packages: PackageName[]): Prom
       stderr: () => {},
     });
     if (pyodide.version !== PYODIDE_VERSION) throw new Error(`Pyodide ${pyodide.version}, expected ${PYODIDE_VERSION}`);
-    if (interrupt) pyodide.setInterruptBuffer(interrupt);
+    if (interrupt) {
+      signals = signalBuffer(interrupt);
+      // Typed as a TypedArray; Pyodide uses only `[0]` and whether there is one (interrupt.ts).
+      pyodide.setInterruptBuffer(signals.buffer as unknown as Int32Array);
+    }
     pyodide.FS.mkdirTree(LIB);
     pyodide.FS.writeFile(`${LIB}/harness.py`, HARNESS);
     pyodide.FS.writeFile(`${LIB}/fake_turtle.py`, FAKE_TURTLE);
@@ -194,6 +201,8 @@ function run(job: Job): void {
     post({ type: 'crashed', error: 'Python is not booted' });
     return;
   }
+  // A signal the last job read but never acted on must not stop this one.
+  signals?.reset();
   try {
     post({ type: 'done', out: JSON.parse(job.cases ? handleCases!(JSON.stringify(job), caseDone) : handle(JSON.stringify(job))) as HarnessOut });
   } catch (error) {
