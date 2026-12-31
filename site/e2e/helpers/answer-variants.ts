@@ -1,5 +1,5 @@
 /**
- * The short answers the variant tests use (plans sav-001 Part 5, sav-002 to sav-006 Part 3), and their
+ * The short answers the variant tests use (plans sav-001 Part 5, sav-002 to sav-007 Part 3), and their
  * answers, worked out from each statement: the bundle and the site hold only salted hashes.
  */
 import { readFileSync } from 'node:fs';
@@ -200,6 +200,26 @@ function lispValue(lines: string[]): string {
   return String(last);
 }
 
+/** The largest of n, 2n, ... 8n modulo 11, and the first multiple that gives it, from the input `n = 7`. */
+function bestRemainder(input: string): string {
+  const n = Number(/^n = (\d+)$/.exec(input)![1]);
+  const remainders = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => (n * k) % 11);
+  const best = Math.max(...remainders);
+  return `${best} ${remainders.indexOf(best) + 1}`;
+}
+
+/** One pass of swaps of neighbours over a line such as `A = [6, 2, 8]`: items 0, 2 and 5, and the number of swaps. */
+function onePass(line: string): string {
+  const a = line.match(/\d+/g)!.map(Number);
+  let swaps = 0;
+  for (let i = 0; i + 1 < a.length; i++) {
+    if (a[i]! <= a[i + 1]!) continue;
+    [a[i], a[i + 1]] = [a[i + 1]!, a[i]!];
+    swaps++;
+  }
+  return `${a[0]} ${a[2]} ${a[5]} ${swaps}`;
+}
+
 /** A fence's line with its columns closed up (`exportedText` keeps them). */
 const closedUp = (line: string) => line.replace(/\s+/g, ' ').trim();
 
@@ -269,6 +289,15 @@ const SOLVERS: Record<string, Solver> = {
   },
   // The lines of the program.
   'unit-07-lisp/1c562367': { values: /^\(.*\)$/gm, answer: lispValue },
+  // The input span.
+  'unit-06-wdtpd-looping/5435da91': { values: /(?<=^\*\*Input\.\*\* `)[^`]+(?=`)/gm, answer: ([input]) => bestRemainder(input!) },
+  // The line of the Input block: its digits backwards, and how many are odd.
+  'unit-06-wdtpd-looping/9b7f57ab': {
+    values: /^\d+$/gm,
+    answer: ([number]) => `${[...number!].reverse().join('')} ${number!.replace(/[02468]/g, '').length}`,
+  },
+  // The line that fills the array.
+  'unit-10-wdtpd-arrays/b59b6dc0': { values: /^A = \[.*\]$/gm, answer: ([line]) => onePass(line!) },
 };
 
 function solver(f: Found): Solver {
@@ -290,11 +319,11 @@ export const valuesIn = (f: Found, n: number): string[] => [...new Set(allValues
 /** The answer to the values a page shows. */
 export const answerFrom = (f: Found, shown: string[]): string => solver(f).answer(shown);
 
-/** A wrong answer of the right one's kind: the other choice, or the next number. */
+/** A wrong answer of the right one's kind: the other choice, or the next number (after a last one of several). */
 export function wrongFor(right: string): string {
   if (right === 'YES' || right === 'NO') return right === 'YES' ? 'NO' : 'YES';
-  if (!/^-?\d+$/.test(right)) throw new Error(`no wrong answer for ${right}`);
-  return String(Number(right) + 1);
+  if (!/^-?\d+(?: -?\d+)*$/.test(right)) throw new Error(`no wrong answer for ${right}`);
+  return right.replace(/-?\d+$/, (last) => String(Number(last) + 1));
 }
 
 /** Version `n`'s answer. */

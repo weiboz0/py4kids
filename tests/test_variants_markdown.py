@@ -13,12 +13,12 @@ from tools.variants.spec import Binding
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def place(source: str, *bindings: tuple):
+def place(source: str, *bindings: tuple, language: str | None = None):
     """`(text, name, at[, keep])` bindings placed in `source`."""
     made = [Binding(text, name, tuple(at), "x", tuple(*keep)) for text, name, at, *keep in bindings]
     slots, problems = bind_slots(source, made)
     assert not problems, problems
-    return Statement(source).place(slots)
+    return Statement(source, language).place(slots)
 
 
 def owned(rendered) -> list[str]:
@@ -289,6 +289,31 @@ def test_the_visible_text_of_a_lisp_fence():
     assert owned(rendered) == ["GREEN", "-3", "40"]
 
 
+PYTHON = ("def f(n):\n    if n <= 12:\n        return n % 5\n    return f(n // 2)\n\n\n"
+          "A = [[1, 2],\n     [3, 4]]\nfor i in range(9, 0, -2):\n    A[0][1] = A[1][0] + f(i)\n"
+          "print(len(A), A[0][1])")
+
+
+def test_the_visible_text_of_a_python_fence_and_its_input():
+    """The indents and the empty lines stay, and the input is a line of its own, as the site's
+    `visibleText` reads its own page (plan sav-007 Part 3, parity)."""
+    source = f"```python\n{PYTHON}\n```\n\n**Input**\n\n```text\n3 1 4\n```\n\nWhat is\nprinted?\n"
+    rendered = place(source, ("12", "limit", [1]), ("9", "start", [1]), ("4", "last", [2], [1]),
+                     language="python").render({"limit": "20", "start": "7", "last": "60"})
+    program = PYTHON.replace("12", "20").replace("9", "7")
+    assert rendered.text == f"{program}\nInput\n3 1 60\nWhat is printed?"
+    assert owned(rendered) == ["20", "7", "60"]
+
+
+def test_the_visible_text_of_pseudocode_and_its_input_span():
+    program = "INPUT n\nWHILE n < 40\n   n = n * 3\nEND WHILE\nOUTPUT n"
+    source = f"```text\n{program}\n```\n\n**Input.** `n = 7`\n\nWhat **exactly** is output?\n"
+    rendered = place(source, ("40", "limit", [1]), ("7", "n", [1]), language="wdtpd").render(
+        {"limit": "50", "n": "11"})
+    assert rendered.text == f"{program.replace('40', '50')}\nInput. n = 11\nWhat exactly is output?"
+    assert owned(rendered) == ["50", "11"]
+
+
 @pytest.mark.parametrize(("info", "language"), [
     ("lisp", None), ("lisp", "assembly"), ("lisp", "recursion"), ("text", "lisp"), ("", "lisp"),
     ("LISP", "lisp"), ("lisp x", "lisp"), ("python", "lisp"), ("python", "wdtpd"), ("text", "python"),
@@ -384,31 +409,31 @@ def test_an_input_fence_stands_after_the_program_and_its_paragraph(source, const
 
 
 def test_every_statement_of_the_units_with_variants_is_supported():
-    """Every short answer of the eleven units, the exempt ones too, but for three of Unit 08 and the
-    Python program of Unit 02, which waits for a later plan. Units 02 and 07 are read
-    with their declared fences, the exempt items of Unit 07 too: a definition holds `<`, and a LISP
-    program has its own info string."""
+    """Every short answer of the thirteen units, the exempt ones too, but for three of Unit 08.
+    Units 02, 06, 07 and 10 are read with their declared fences, the exempt items of Unit 07 too: a
+    definition and a program hold `<`, and LISP and Python have their own info strings."""
     seen, refused = 0, {}
-    languages = {"unit-02": "recursion", "unit-07": "lisp"}
+    languages = {"unit-02": "recursion", "unit-06": "wdtpd", "unit-07": "lisp", "unit-10": "wdtpd"}
     for unit in ("unit-01-computer-number-systems", "unit-02-recursive-functions",
                  "unit-04-prefix-infix-postfix", "unit-05-bit-string-flicking",
-                 "unit-07-lisp", "unit-08-boolean-algebra", "unit-09-data-structures",
-                 "unit-11-fsas-regular-expressions",
+                 "unit-06-wdtpd-looping", "unit-07-lisp", "unit-08-boolean-algebra",
+                 "unit-09-data-structures", "unit-10-wdtpd-arrays", "unit-11-fsas-regular-expressions",
                  "unit-12-graph-theory", "unit-13-digital-electronics",
                  "unit-15-assembly-language"):
         items, _ids = short_answers(ROOT, "acsl", ROOT / "acsl/units" / unit)
         for name, item in items.items():
+            python = "```python" in item.statement_md
             try:
-                statement = Statement(item.statement_md, languages.get(unit[:7]))
+                statement = Statement(item.statement_md, "python" if python else languages.get(unit[:7]))
             except MarkdownError as error:
                 refused[unit[:7], name] = str(error).rsplit(": ", 1)[1]
                 continue
             assert statement.place(()).render({}).source == item.statement_md
             seen += 1
-    assert seen == 98 + 21 + 16 + 18 + 14 + 10 + 18  # sav-002's five units, then 08, 11, 13, 15, 02, 07
+    # sav-002's five units, then 08, 11, 13, 15, 02, 07, 06, 10
+    assert seen == 98 + 21 + 16 + 18 + 14 + 11 + 18 + 16 + 16
     assert refused == {("unit-08", "e-002"): "a `<`", ("unit-08", "e-020"): "`$` math",
-                       ("unit-08", "e-034"): "`$` math",
-                       ("unit-02", "e07cc1a2"): "a fence with the info string 'python'"}
+                       ("unit-08", "e-034"): "`$` math"}
 
 
 def test_every_fence_of_unit_09_holds_commands_alone():
