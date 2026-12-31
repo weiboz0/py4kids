@@ -115,8 +115,9 @@ details.given > summary {
   text-decoration: underline;
 }
 
-/* An aio item's results: each answer, with its cases inside. */
-.answers {
+/* An aio item's results: each answer, with its cases inside, and the required ones; ✓ and ✗ are their marks. */
+.answers,
+.marked {
   padding-left: 0;
   list-style: none;
 }

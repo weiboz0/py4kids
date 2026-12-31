@@ -197,6 +197,7 @@ test('Try other values steps over the sets; Run and "Check these values" on one 
   const sets = Math.max(...f.item.program!.sets.map((s) => s.set));
   await setCode(page, item, RIGHT['F1-p03']);
   await expect(item.locator('[data-variant-values]')).toHaveText("Values: the problem's own (set 1)");
+  await expect(item.locator('[data-variant-feedback]')).toBeHidden();
   await item.locator('[data-variant-next]').click();
   await expect(item.locator('[data-variant-values]')).toHaveText(`Values: set 2 of ${sets}`);
   await expect(given).toContainText(f.item.program!.sets.find((s) => s.set === 2)!.replace![0]!.source);
@@ -209,7 +210,7 @@ test('Try other values steps over the sets; Run and "Check these values" on one 
   await item.locator('[data-variant-check]').click();
   await expect(verdict(item)).toHaveText('Set 2: 2/2 cases passed (100%).', { timeout: 90_000 });
   await expect(rows(item)).toHaveCount(f.item.cases!.filter((c) => c.set === 2).length);
-  await expect(item.locator('[data-variant-feedback]')).toHaveText(`passed 1 of ${sets - 1} variants`);
+  await expect(item.locator('[data-variant-feedback]')).toHaveText(`Practised with other values: 1 of ${sets - 1} sets right`);
   await setCode(page, item, 'gaps = a[:, None] - b\n');
   await item.locator('[data-variant-check]').click();
   await expect(verdict(item)).toContainText('Set 2: 0/2');
@@ -218,6 +219,7 @@ test('Try other values steps over the sets; Run and "Check these values" on one 
   // A full Check goes back to the problem's own values first.
   await setCode(page, item, RIGHT['F1-p03']);
   expect(await check(item)).toContain('(100%)');
+  await expect(item.locator('[data-result]')).toContainText('Your own output with other values (set 2)');
   await expect(item.locator('[data-variant-values]')).toHaveText("Values: the problem's own (set 1)");
   expect(await given.textContent()).toBe(printed);
 });

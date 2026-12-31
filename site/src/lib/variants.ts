@@ -275,6 +275,34 @@ export function recordVariantPass(book: string, key: string, revision: string | 
   }
 }
 
+/**
+ * An aio item's line (plan aio-006): nothing until "Check these values" was used once, which
+ * `recordSetsTried` keeps as an entry without passes. The words tell it from the scored cases above it.
+ */
+export function recordSetsTried(book: string, key: string, revision: string | undefined, store?: VariantStorage): void {
+  if (revision === undefined) return;
+  try {
+    const storage = storageOf(store);
+    const map = readBook(storage, book);
+    const entry: StoredItem = { revision, passed: passedOf(map[key], revision) };
+    storage.setItem(VARIANTS_PREFIX + book, JSON.stringify({ ...map, [key]: entry }));
+  } catch {
+    // The line stays as it was.
+  }
+}
+
+export function setsSummary(book: string, key: string, revision: string | undefined, total: number, store?: VariantStorage): string | null {
+  const passed = variantPasses(book, key, revision, store);
+  if (passed === null || total < 2) return null;
+  try {
+    // `variantPasses` has just dropped an entry of another revision.
+    if (readBook(storageOf(store), book)[key] === undefined) return null;
+  } catch {
+    return null;
+  }
+  return `Practised with other values: ${passed.filter((n) => n <= total).length} of ${total - 1} ${total === 2 ? 'set' : 'sets'} right`;
+}
+
 /** The feedback line over an item's `total` cases: "passed 3 of 9 variants" (cases 2..N). */
 export function variantSummary(passed: number[], total: number): string {
   const variants = Math.max(0, total - 1);
