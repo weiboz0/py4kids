@@ -1,6 +1,6 @@
 # Plan aio-014 — Pages that fit a phone: long formulas, checklists and long words
 
-**Status:** plan gate, v3.
+**Status:** plan gate CLOSED on v4 (2026-12-31).
 **Origin:** the site part of plan aio-008. Its phone-width test covers each lesson that has a Try-it, and F2, F4 and F5 failed it. The fault is older than that plan, and it is live.
 **Repository:** py4kids only (page, styles, tests). No book content, runner or bundle schema. The plan file is mirrored to py4aio.
 **Order:** the branch stands on the combined release of aio-006, 007 and 010. It merges before, or together with, aio-008's site part, whose full CI needs it.
@@ -22,7 +22,7 @@ Tried by the reviewer on 110 real aio pages at 360 px, all answers open: 23 too 
 
 **One formula for the reader, pieces for the eye.** A long inline formula is rendered as KaTeX's own default output does it, in two layers inside its `span.katex`:
 
-- the **whole, unchanged `<math>`** with its annotation, visually hidden (clipped, `user-select: none`): the only thing that assistive technology and the search index see, as today;
+- the **whole, unchanged `<math>`** with its annotation, visually hidden (the site's `.visually-hidden`, with `user-select: none`): the only thing that assistive technology and the search index see, as today;
 - the **pieces**, `aria-hidden="true"` and `data-pagefind-ignore`: several `<math>` elements with `<wbr>` between them, without `xmlns` and without annotation. The browser wraps them like words, only where a line needs it.
 
 So there is no script, no scroll box and no tab stop. Selecting and copying takes the pieces, whose text is the formula's glyphs, once.
@@ -34,11 +34,13 @@ So there is no script, no scroll box and no tab stop. Selecting and copying take
 - KaTeX writes fences as flat siblings, so the splitter balances them itself: `(…)`, `[…]`, `\{…\}`, `\big(…\big)` (which has `fence="false" stretchy="true"`), `\lVert…\rVert`, `|x|` (written `<mi>∣</mi>`), closing fences that are the base of a script (`(x+y)^2`, `\|w\|_2^2`), and `\mid` and `\|` as separators (`KL(q\|p)`). **If a row does not balance, it is not split.**
 - Every operator whose place in its row changes, at both ends of a piece, a sign after a comma included, gets the `form` that it had in the whole row.
 
-**Which formulas:** those above an estimate of width (glyph count, scripts smaller). The limit is the largest one that leaves no page too wide; the reviewer's trials point to 14 to 22 glyphs. Shorter formulas, formulas in table cells (they scroll in their box) and all of ACSL's stay byte-identical.
+**Which formulas:** those above an estimate of width: glyphs, with weights (a relation or binary operator counts about 2, a root sign adds about 1), because a plain count misses short but wide formulas such as `\lVert B\rVert_F^2 = 1+4+4+0+9+0 = 18`. The limit is the largest one that leaves no page too wide (by plain count at most 18, where F6 grows by 5.4% raw and 2.9% gzipped). Shorter formulas, formulas in table cells (they scroll in their box) and all of ACSL's stay byte-identical.
 
 **Context.** `renderMath` sees only the TeX and is cached by it. Whether a formula stands in a table cell, and which punctuation follows it, is decided by a markdown-it rule on the tokens, outside that cache. The rule puts the last piece and the closing punctuation right after it into one `white-space: nowrap` span: today a full stop can fall alone onto the next line.
 
 **What is left.** With the second level, the trials left one checklist label over by 2 px in isolation, and no page. There is no scroll box: if a later formula cannot break, the width test names it, and its author rewrites it or makes it a display formula.
+
+**Script that reads a heading's text** (`practice.ts`, the item titles) must not see a split formula twice: titles stay unsplit.
 
 ## Phase B — checklists and long words
 
@@ -48,14 +50,14 @@ So there is no script, no scroll box and no tab stop. Selecting and copying take
 ## Phase C — verification (named)
 
 - **Splitter, unit tests:** every kind of break and every fence above, with KaTeX's real output of rows 3, 61, 94, 191 and 244 of the measured table; refusal of unbalanced rows; the pieces joined give the old row; the hidden formula is byte-identical to today's; short formulas, table cells and the ACSL pages' four with math unchanged; punctuation.
-- **Width, `e2e/phone-width.spec.ts`:** every page of the six books (lessons, reviews, practice with every item shown, overviews, cards, glossaries, references, notation, mock tests; slides in their reading form) at 360 and 390 px, `<details>` open and every answer file that carries mathematics put into the page. It fails on a page wider than the screen, **and on any visible inline formula that sticks out of the box of its line**, which a page can hide: every piece, and every formula that was not split, taken as one piece; without the hidden copies and without tables, which scroll. The limit of Phase A is chosen against this assertion and the weight limit together (rows 137, 237 and 243 of the table, with 14 to 16 glyphs, are too wide today).
+- **Width, `e2e/phone-width.spec.ts`:** every page of the six books (lessons, reviews, practice with every item shown, overviews, cards, glossaries, references, notation, mock tests; slides in their reading form) at 360 and 390 px, `<details>` open and every answer file that carries mathematics put into the page. It fails on a page wider than the screen, **and on any visible inline formula that sticks out of the box of its line**, which a page can hide: every piece, and every formula that was not split, taken as one piece; without the hidden copies and without tables, which scroll. It compares the right edges of what is drawn (`mo`, `mi`, `mn`, `mtext`, `msqrt`), because a `<math>` box can be narrower than its glyphs. The limit of Phase A is chosen against this assertion and the weight limit together (rows 137, 237 and 243 of the table, with 14 to 16 glyphs, are too wide today).
   Cards are rendered by a script: the test puts **every** card definition with mathematics into the real card, front and back, at both widths, and asserts how many it saw; the same count guards the answer files. Its own timeout, sharded by book; measured in the trials at 20 s for 110 pages and one width.
 - **Tables:** the CSS changes the height of no table at 360 px.
-- **Nothing moved:** at 1280 px, against the unsplit rendering of the same build in the same page, every formula that stays on one line has the same width, height and baseline within 1 px, and so has each of its glyphs.
+- **Nothing moved:** at 1280 px, against the unsplit rendering of the same build in the same page, every formula that stays on one line has the same width, height and baseline within 1 px, and so has each of its glyphs. Both versions are put in by the same script: Chromium draws upright single letters now and then in italics while a page loads, today already.
 - **Other engines, by hand and recorded here:** the splitter's fixtures in Playwright's Firefox and WebKit: they wrap, keep the baseline, and lose nothing. Firefox may be narrower by some pixels in a few formulas (its operator spacing beside `\text`), which is accepted. A real Safari, a real iPhone and a real screen reader are not available here; the report says so.
 - **Accessibility:** the accessibility tree has one math node for each formula, with the content of today; a checklist box keeps its name; axe is clean on one page with many split formulas; search finds and shows the same text for three formulas.
 - **Python books and ACSL:** after the names of fingerprinted files are normalized, their HTML is the same as before.
-- **Weight:** the HTML of the largest lesson (F6) grows by at most 5% raw and 3% gzipped.
+- **Weight:** the HTML of the largest lesson (F6) grows by at most 5.5% raw and 3% gzipped.
 - **Print and slides:** one printed page and the B2-023 deck are looked at; so are screenshots at 360 px of F5, B2-023, C10, `r2-001` and a practice page with a long label.
 - vitest, tsc, the site suites, `ci-local.sh --all-books` (with aio-008's site part if both are ready), then deployment with it and one live look at phone width.
 
@@ -74,3 +76,7 @@ So there is no script, no scroll box and no tab stop. Selecting and copying take
 
 ### Round 2 (914133af, v2)
 - **[codex] gpt-6.3-astra: REJECT.** Accessibility, operators and fences, byte identity: closed. Two gaps in the tests, `[FIXED]` in v3: formulas that were not split must be measured too; cards must be rendered one by one and counted.
+- **[opus] Opus 5.6: APPROVE WITH NITS**, after a trial of the two layers on 85 pages: accessibility tree, label names and copied text as today, no overflow from the hidden layer, 0 pages too wide. N1 to N5 `[FIXED]` in v4: weights in the estimate and the weight limit, glyph edges in the width test, how to compare, headings read by a script, the existing hidden class.
+
+### Round 3 (e4991e53, v3): CONSENSUS
+- **[codex] gpt-6.3-astra: APPROVE.** Both blockers closed.
