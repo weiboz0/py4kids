@@ -1,6 +1,6 @@
 # Plan aio-014 — Pages that fit a phone: long formulas, checklists and long words
 
-**Status:** plan gate CLOSED on v4 (2026-12-31).
+**Status:** plan gate CLOSED on v4, content gate CLOSED (2026-12-31).
 **Origin:** the site part of plan aio-008. Its phone-width test covers each lesson that has a Try-it, and F2, F4 and F5 failed it. The fault is older than that plan, and it is live.
 **Repository:** py4kids only (page, styles, tests). No book content, runner or bundle schema. The plan file is mirrored to py4aio.
 **Order:** the branch stands on the combined release of aio-006, 007 and 010. It merges before, or together with, aio-008's site part, whose full CI needs it.
@@ -99,6 +99,9 @@ So there is no script, no scroll box and no tab stop. Selecting and copying take
 - **[codex] gpt-6.1-terra: REJECT.** Points 1 and 2 closed. 3 `[FIXED]`: "nothing moved" did not compare the formula's own box, so a space at the end of a formula that ends its paragraph would have passed.
   It now compares the sides, top, bottom and baseline of the whole formula, by the visible span around it and an empty inline block on each side.
   Proof that it bites: with a temporary space of 3 px at the end of each of the 162 split formulas that end their paragraph on one line, the new check reports all 162, at 3.00 px. Without it, 0.00 px everywhere.
+
+### Round 3 (36cf5794): CONSENSUS
+- **[codex] gpt-6.1-terra: APPROVE.** Point 3 closed.
 
 ## Post-Execution Report
 
