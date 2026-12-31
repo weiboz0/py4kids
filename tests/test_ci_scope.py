@@ -111,6 +111,8 @@ def test_ci_local_step_5_builds_pdfs_for_every_book_and_scopes_renders():
     loop = step5.index('while read -r book flags')
     assert step5.index('bash scripts/build-pdf.sh --book "$book"') > loop
     assert step5.index('bash scripts/build-pdf.sh --book "$book"') < step5.index('has_flag publication')
+    # Plan ci-003: an aio book is skipped before either PDF command.
+    assert loop < step5.index('is_aio "$book" && continue') < step5.index('bash scripts/build-pdf.sh')
     # D7: the render and the audit follow the scope decision, and both are reported.
     decision = step5.index('uv run python -m tools.ci_scope --book "$book" "${scope_args[@]}"')
     assert decision < step5.index('bash scripts/build-book.sh') < step5.index('py4kids-tools --book "$book" publish-audit')

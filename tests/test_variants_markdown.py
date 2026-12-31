@@ -1,9 +1,11 @@
 """Slots and the visible text of a statement (design 018 D3.1; plan sav-001 Part 1.4)."""
 
+import re
 from pathlib import Path
 
 import pytest
 
+from tools.variants import commands
 from tools.variants.build import short_answers
 from tools.variants.markdown import MarkdownError, Statement, bind_slots
 from tools.variants.spec import Binding
@@ -74,7 +76,18 @@ def test_a_value_may_change_only_the_slots_text(source, text, value):
 
 @pytest.mark.parametrize(("source", "construct"), [
     ("See [the graph](https://x.org/57).", "link"),
-    ("```text\n57\n```", "fence"),
+    ("```python\n57\n```", "a fence with the info string 'python'"),
+    ("```\n57\n```", "a fence with the info string ''"),
+    ("```text x\n57\n```", "a fence with the info string 'text x'"),
+    # The site strips the opening line's indent from the content, so an indented fence's lines are
+    # not the source's; this one's content line has none to strip.
+    ("Run:\n\n  ```text\n57\n  ```", "a fence that does not start at the left edge"),
+    ("- Run:\n\n  ```text\n  57\n  ```", "a fence that does not start at the left edge"),
+    ("```text\n57\n  ```", "a fence that is not closed at the left edge"),
+    ("```text\n57\n", "a fence that is not closed at the left edge"),
+    ("```text", "a fence that is not closed at the left edge"),
+    ("```text\n5 < 7\n```", "a `<`"),
+    ("    57", "code_block"),
     ("Find $57$.", "`\\$` math"),
     ("Find \\*57.", "a backslash escape"),
     ("Find &amp; 57.", "an entity"),
@@ -82,7 +95,11 @@ def test_a_value_may_change_only_the_slots_text(source, text, value):
     ("::: {.notice}\n57\n:::", "a `:::` container"),
     ("Find `57`{=latex}.", "a raw `{=…}` span"),
     ("Is 3 < 57?", "a `<`"),
-    ("| a |\n|---|\n| 57 |", "table"),
+    ("| a | b |\n|---|---|\n| 57 |", "a table row with 1 cells under a header with 2"),
+    ("| a | b |\n|---|---|\n| 5 | 7 | 9 |", "a table row with 3 cells under a header with 2"),
+    ("| a | b |\n|---|---|\n| 5 | 7 |\nAsk.", "a table row with 1 cells under a header with 2"),
+    ("| a |\n|---|\n| 5\\|7 |", "a `\\\\\\|` in a table"),
+    ("| a\\|b |\n|---|\n| 57 |", "a `\\\\\\|` in a table"),
     ("# 57", "heading"),
     ("Is ~~57~~ it?", "strikethrough"),
     ("![57](a.png)", "image"),
@@ -91,6 +108,203 @@ def test_a_value_may_change_only_the_slots_text(source, text, value):
 def test_unsupported_constructs_fail_by_name(source, construct):
     with pytest.raises(MarkdownError, match=f"unsupported Markdown in the statement: {construct}"):
         Statement(source)
+
+
+FENCE = "Run it.\n\n```text\nPUSH(5)\nPUSH(12)\nPUSH(5)\n```\n\nWhat is on top?"
+
+
+def test_a_fence_is_one_run_with_its_line_breaks():
+    placed = place(FENCE, ("5", "x", [2], [1]))
+    assert [run.content for run in placed.statement.fences] == ["PUSH(5)\nPUSH(12)\nPUSH(5)"]
+    rendered = placed.render({"x": "40"})  # the second of two equal lines
+    assert rendered.source == FENCE.replace("PUSH(5)\n```", "PUSH(40)\n```")
+    # The site drops the fence's last line break, so the paragraph follows after one.
+    assert rendered.text == "Run it.\nPUSH(5)\nPUSH(12)\nPUSH(40)\nWhat is on top?"
+    assert owned(rendered) == ["40"]
+
+
+@pytest.mark.parametrize("value", ["5)\n```", "5)\n```\n(", "5)\n\n```\n\n- (7"])
+def test_a_value_that_closes_the_fence_fails(value):
+    with pytest.raises(MarkdownError, match="change more than the slots' text"):
+        place(FENCE, ("5", "x", [2], [1])).render({"x": value})
+
+
+def test_an_origin_is_the_authored_offset_of_a_fixed_character():
+    source = "Say `57` or **no**.\n\n| a |\n|---|\n| 57 |"
+    rendered = place(source, ("57", "n", [1], [2])).render({"n": "123"})
+    assert rendered.text == "Say 123 or no.\na\n57"
+    for char, owner, origin in zip(rendered.text, rendered.owners, rendered.origins, strict=True):
+        assert origin is None if owner is not None or char == "\n" else source[origin] == char
+
+
+TABLE = """Look:
+
+| M | A | `B` |
+|---|:---:|---|
+|**A**|  0 | 1 |
+| | 1 |   |
+B | `1` | **0**
+
+Then stop."""
+
+
+def test_a_tables_cells_are_placed_one_by_one():
+    placed = place(TABLE, ("1", "x", [2], [1, 3]), ("0", "y", [1, 2]))
+    rendered = placed.render({"x": "7", "y": "9"})
+    assert rendered.source == TABLE.replace("| | 1", "| | 7").replace("0", "9")
+    # An empty cell still has its separators.
+    assert rendered.text == "Look:\nM A B\nA 9 1\n 7 \nB 1 9\nThen stop."
+    assert owned(rendered) == ["9", "7", "9"]
+
+
+@pytest.mark.parametrize("table", ["| | a |\n|---|---|\n| b | 57 |", "|| a |\n|---|---|\n| b | 57 |"])
+def test_an_empty_first_header_cell_may_not_open_the_statement(table):
+    """The site's visible text has one space less there. After other text the two agree."""
+    message = "a table with an empty first header cell at the statement's start"
+    with pytest.raises(MarkdownError, match=message):
+        Statement(table)
+    rendered = place(f"Look:\n\n{table}", ("57", "n", [1])).render({"n": "8"})
+    assert rendered.text == "Look:\n a\nb 8"
+    assert place("| a | |\n|---|---|\n| | 57 |", ("57", "n", [1])).render({"n": "8"}).text == "a \n 8"
+
+
+def test_a_header_cell_may_hold_a_slot():
+    rendered = place("| M | 57 |\n|---|---|\n| 1 | 2 |", ("57", "n", [1])).render({"n": "8"})
+    assert rendered.text == "M 8\n1 2"
+
+
+@pytest.mark.parametrize("value", ["1 | 2", "|", "1|", "|1", "1\\"])
+def test_a_value_that_splits_a_cell_fails(value):
+    for source in ("| a | b |\n|---|---|\n|57|3|", "| a | b |\n|---|---|\n|3|57|"):
+        with pytest.raises(MarkdownError):
+            place(source, ("57", "n", [1])).render({"n": value})
+
+
+def test_the_matrix_of_unit_12_varies_cell_by_cell():
+    """Unit 12 e-026: the `1` of the rule text is kept, and each row's cells are told apart."""
+    unit = ROOT / "acsl/units/unit-12-graph-theory"
+    source = short_answers(ROOT, "acsl", unit)[0]["e-026"].statement_md
+    zero, one = ([m.start() for m in re.finditer(digit, source)] for digit in "01")
+    assert (len(zero), len(one)) == (10, 7)
+    cells = sorted([(at, "0", n) for n, at in enumerate(zero, 1)]
+                   + [(at, "1", n) for n, at in enumerate(one[1:], 2)])
+    names = [row + column for row in "ABCD" for column in "ABCD"]
+    others = {"0": range(1, 11), "1": range(1, 8)}
+    bindings = [(digit, name, [n], [k for k in others[digit] if k != n])
+                for name, (_at, digit, n) in zip(names, cells, strict=True)]
+    placed = place(source, *bindings)
+    authored = {name: digit for name, (_at, digit, _n) in zip(names, cells, strict=True)}
+    assert placed.render(authored).source == source
+    rendered = placed.render({**authored, "AD": "0", "DA": "1"})
+    assert "is 1 when" in rendered.text
+    assert "\nM A B C D\nA 0 1 0 0\nB 0 0 1 0\nC 1 0 0 1\nD 1 1 0 0\nHow" in rendered.text
+
+
+@pytest.mark.parametrize(("source", "slot", "value", "shown"), [
+    ("Simplify `~(A ⊕ B) ⊙ C`.", "⊕", "⊙", "Simplify ~(A ⊙ B) ⊙ C."),
+    ("Run:\n\n```text\nINPUTS A B\nout = NOR(B, B)\n```\n\nWhen is `out` 1?", "B, B", "A, B",
+     "Run:\nINPUTS A B\nout = NOR(A, B)\nWhen is out 1?"),
+    (("The FSA starts in `q0`:\n\n| state | a | b |\n|---|---|---|\n| **q0** | `q1` | — |\n\n"
+      "Which are accepted?\n\n- **(A)** `ab`\n- **(B)** λ"), "`ab`", "`ba`",
+     "The FSA starts in q0:\nstate a b\nq0 q1 —\nWhich are accepted?\n(A) ba\n(B) λ"),
+])
+def test_the_visible_text_of_units_08_11_and_13(source, slot, value, shown):
+    """As the site's `visibleText` reads its own page (plan sav-003 Part 3, parity)."""
+    bound = (slot.strip("`"), "x", [1])
+    rendered = place(source, bound).render({"x": value.strip("`")})
+    assert rendered.text == shown and owned(rendered) == [value.strip("`")]
+
+
+def test_the_visible_text_of_an_assembly_fence():
+    """The columns stay, spaces at a line's start included, as the site's `visibleText` reads its
+    own page (plan sav-004 Part 3, parity)."""
+    source = ("After it runs, what is `N`?\n\n```text\nN     DC    20\nLOOP  LOAD  N\n"
+              "      SUB   =6\n      STORE N\n      BG    LOOP\n      END\n```\n")
+    rendered = place(source, ("20", "n", [1]), ("6", "step", [1])).render({"n": "-7", "step": "12"})
+    assert rendered.text == ("After it runs, what is N?\nN     DC    -7\nLOOP  LOAD  N\n"
+                             "      SUB   =12\n      STORE N\n      BG    LOOP\n      END")
+    assert owned(rendered) == ["-7", "12"]
+
+
+CASES = ("f(x) = { f(x - 2) + 3        if x > 4 and x != 7\n"
+         "       { x * x - 1           if x <= 4\n"
+         "       { 0                   if x < 9 and x = 7")
+
+
+def test_the_visible_text_of_a_recursive_definition():
+    """`<`, `<=` and `!=` as written, and the columns stay, as the site's `visibleText` reads its own
+    page (plan sav-005 Part 3, parity)."""
+    source = f"```text\n{CASES}\n```\n\nFind `f(11)`.\n"
+    slots, problems = bind_slots(source, [Binding("4", "limit", (1, 2), "x"),
+                                          Binding("11", "asked", (1,), "x")])
+    assert not problems
+    rendered = Statement(source, "recursion").place(slots).render({"limit": "6", "asked": "-20"})
+    assert rendered.text == ("f(x) = { f(x - 2) + 3        if x > 6 and x != 7\n"
+                             "       { x * x - 1           if x <= 6\n"
+                             "       { 0                   if x < 9 and x = 7\nFind f(-20).")
+    assert owned(rendered) == ["6", "6", "-20"]
+
+
+@pytest.mark.parametrize(("source", "construct"), [
+    (f"Is 3 < 4?\n\n```text\n{CASES}\n```", "a `<`"),  # in the prose, before or after
+    (f"```text\n{CASES}\n```\n\nIs `3 < 4`?", "a `<`"),
+    (f"```text\n{CASES}\n```\n\n```text\n{CASES}\n```", "a `<`"),  # two fences
+    (f"```text\n{CASES}\n```\n\n```text\nx\n```", "a `<`"),
+    ("Is 3 < 4?", "a `<`"),  # no fence
+    ("    3 < 4", "a `<`"),
+    (f"```text <\n{CASES}\n```", "a `<`"),
+    (f"```text\n{CASES}", "a `<`"),  # its last line is not a closing one
+    (f"```cases\n{CASES}\n```", "a fence with the info string 'cases'"),
+    (f"  ```text\n{CASES}\n  ```", "a fence that does not start at the left edge: '  ```text'"),
+    (f"```text\n{CASES}\n$x\n```", "`$` math"),
+    (f"```text\n{CASES}\n<!-- x -->\n```", "an HTML comment"),
+    (f"```text\n{CASES}\n:::\n```", "a `:::` container"),
+    (f"```text\n{CASES}\n{{=x}}\n```", "a raw `{=…}` span"),
+    (f"```text\n{CASES}\r\n```", "a carriage return"),
+])
+def test_a_declared_program_fence_allows_an_angle_bracket_inside_it_alone(source, construct):
+    with pytest.raises(MarkdownError) as error:
+        Statement(source, "recursion")
+    assert str(error.value) == f"unsupported Markdown in the statement: {construct}"
+
+
+def test_an_undeclared_fence_with_an_angle_bracket_is_refused():
+    source = f"```text\n{CASES}\n```"
+    assert Statement(source, "recursion").fences[0].content == CASES
+    with pytest.raises(MarkdownError, match="unsupported Markdown in the statement: a `<`"):
+        Statement(source)
+
+
+def test_the_visible_text_of_a_lisp_fence():
+    """A quote, a list and a negative number as written, as the site's `visibleText` reads its own
+    page (plan sav-006 Part 3, parity)."""
+    source = ("Consider the following program.\n\n```lisp\n(SETQ A '(RED (7 -12)))\n"
+              "(CONS 'X (CDR A))\n```\n\nWhat is the value?\n")
+    slots, problems = bind_slots(source, [Binding("7", "n", (1,), "x"), Binding("-12", "m", (1,), "x"),
+                                          Binding("RED", "word", (1,), "x")])
+    assert not problems
+    rendered = Statement(source, "lisp").place(slots).render({"n": "-3", "m": "40", "word": "GREEN"})
+    assert rendered.text == ("Consider the following program.\n(SETQ A '(GREEN (-3 40)))\n"
+                             "(CONS 'X (CDR A))\nWhat is the value?")
+    assert owned(rendered) == ["GREEN", "-3", "40"]
+
+
+@pytest.mark.parametrize(("info", "language"), [
+    ("lisp", None), ("lisp", "assembly"), ("lisp", "recursion"), ("text", "lisp"), ("", "lisp"),
+    ("LISP", "lisp"), ("lisp x", "lisp"), ("python", "lisp")])
+def test_a_fence_has_the_info_string_of_its_language(info, language):
+    with pytest.raises(MarkdownError) as error:
+        Statement(f"```{info}\n(ADD 1 2)\n```", language)
+    assert str(error.value) == ("unsupported Markdown in the statement: a fence with the info string "
+                                f"{info!r}")
+
+
+def test_a_lisp_fence_stands_closed_at_the_left_edge():
+    assert Statement("```lisp\n(ADD 1 2)\n```", "lisp").fences[0].content == "(ADD 1 2)"
+    for source, construct in (("  ```lisp\n(ADD 1 2)\n  ```", "does not start at the left edge"),
+                              ("```lisp\n(ADD 1 2)", "is not closed at the left edge")):
+        with pytest.raises(MarkdownError, match=f"a fence that {construct}"):
+            Statement(source, "lisp")
 
 
 def test_a_slot_across_two_runs_fails():
@@ -118,12 +332,38 @@ def test_overlapping_and_missing_occurrences_fail():
     assert problems == ["binding 'l': 'ab' has no occurrence 2 in the statement (1 found)"]
 
 
-def test_every_pilot_statement_is_supported():
-    seen = 0
-    for unit in ("unit-01-computer-number-systems", "unit-05-bit-string-flicking"):
+def test_every_statement_of_the_units_with_variants_is_supported():
+    """Every short answer of the eleven units, the exempt ones too, but for three of Unit 08 and the
+    Python program of Unit 02, which waits for a later plan. Units 02 and 07 are read
+    with their declared fences, the exempt items of Unit 07 too: a definition holds `<`, and a LISP
+    program has its own info string."""
+    seen, refused = 0, {}
+    languages = {"unit-02": "recursion", "unit-07": "lisp"}
+    for unit in ("unit-01-computer-number-systems", "unit-02-recursive-functions",
+                 "unit-04-prefix-infix-postfix", "unit-05-bit-string-flicking",
+                 "unit-07-lisp", "unit-08-boolean-algebra", "unit-09-data-structures",
+                 "unit-11-fsas-regular-expressions",
+                 "unit-12-graph-theory", "unit-13-digital-electronics",
+                 "unit-15-assembly-language"):
         items, _ids = short_answers(ROOT, "acsl", ROOT / "acsl/units" / unit)
-        for item in items.values():
-            statement = Statement(item.statement_md)
+        for name, item in items.items():
+            try:
+                statement = Statement(item.statement_md, languages.get(unit[:7]))
+            except MarkdownError as error:
+                refused[unit[:7], name] = str(error).rsplit(": ", 1)[1]
+                continue
             assert statement.place(()).render({}).source == item.statement_md
             seen += 1
-    assert seen == 37
+    assert seen == 98 + 21 + 16 + 18 + 14 + 10 + 18  # sav-002's five units, then 08, 11, 13, 15, 02, 07
+    assert refused == {("unit-08", "e-002"): "a `<`", ("unit-08", "e-020"): "`$` math",
+                       ("unit-08", "e-034"): "`$` math",
+                       ("unit-02", "e07cc1a2"): "a fence with the info string 'python'"}
+
+
+def test_every_fence_of_unit_09_holds_commands_alone():
+    items, _ids = short_answers(ROOT, "acsl", ROOT / "acsl/units/unit-09-data-structures")
+    fences = {name: fence.content for name, item in items.items()
+              for fence in Statement(item.statement_md).fences}
+    assert set(fences) == {"e-002", "e-004", "e-006", "e-018", "e-020", "u09t01"}
+    assert {name: commands.grammar_problems(text) for name, text in fences.items()} == {
+        name: [] for name in fences}

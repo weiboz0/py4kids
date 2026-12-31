@@ -12,13 +12,14 @@ import os
 import shutil
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from tools import cli
 from tools.export import answer_model, answers, bundle
-from tools.export.answer_model import AnswerModel, Bundle, load_bundle
+from tools.export.answer_model import AnswerModel, load_bundle
 from tools.export.bundle import (
     ExportError,
     _shippable_source,
@@ -28,7 +29,7 @@ from tools.export.bundle import (
     write_variant_text,
 )
 from tools.publish import allowed_source, is_hidden_solution_file
-from tools.variants.build import ItemVariants, Variant
+from tools.variants.build import Variant
 from tools.variants.markdown import Slot
 
 REPO = Path(__file__).resolve().parents[1]
@@ -433,67 +434,57 @@ def test_a_book_without_the_flag_builds_no_projection(root, spoiled, monkeypatch
 # --- the audit: slot edges ------------------------------------------------------------------------
 
 
-STATEMENT = "Shift `LCIRC-5 7` in base 10, then `7/8`."
+OTHER = "demo/x/exercises/op"
 
 
-def _slots(source: str, *values: tuple[str, str]) -> tuple[Slot, ...]:
-    return tuple(Slot(name, source.index(text), source.index(text) + len(text))
-                 for name, text in values)
-
-
-def straddles(source: str, slots: tuple[Slot, ...], hidden: str) -> int:
-    """How often check 2 counts `hidden` in one shipped variant `source` of `STATEMENT`."""
-    model = AnswerModel.__new__(AnswerModel)
-    authored = _slots(STATEMENT, ("k", "-5"), ("f", "7/8"))
-    variant = Variant(2, {}, source, slots, "", "x")
-    model.variant_build = ({"k": ItemVariants("k", "", STATEMENT, authored, {}, [variant])}, [])
-    model.canonicals = {"other": ("answer", hidden, "insensitive")}
-    documents = {"book.json": {"entries": [{"id": "u", "file": "entries/u.json"}]},
-                 "entries/u.json": {"items": [{"key": "k", "variants": [
-                     {"n": 2, "statement_md": source, "hash": ""}]}]}}
-    where = model._straddles(Bundle(Path(), documents, {})).get("other", [])
-    assert set(where) <= {"entries/u.json:items/0/variants/0/statement_md"}
-    return len(where)
-
-
-@pytest.mark.parametrize(("hidden", "count"), [
-    ("-2", 0),  # wholly inside a slot: an operand
-    ("7/16", 0),
-    ("base 10", 0),  # fixed text, which the baseline already holds
-    ("LCIRC-2", 1),  # across the start of `k`
-    ("lcirc-2", 1),  # in the answer's own case mode
-    ("2 7", 1),  # across its end
-    ("then `7/16", 1),
-    ("then `7", 0),  # the authored `7/8` has it across the same edge
-    ("then", 0),
-])
-def test_a_hidden_text_across_a_slot_edge_is_counted(hidden, count):
-    source = "Shift `LCIRC-2 7` in base 10, then `7/16`."
-    assert straddles(source, _slots(source, ("k", "-2"), ("f", "7/16")), hidden) == count
-
-
-def test_a_straddle_the_authored_statement_has_too_is_allowed():
-    source = "Shift `LCIRC-5 7` in base 10, then `7/16`."
-    slots = _slots(source, ("k", "-5"), ("f", "7/16"))
-    assert straddles(source, slots, "LCIRC-5") == 0
-    assert straddles(source, slots, "5 7") == 0
-    # The same text across another edge earns nothing.
-    moved = "Shift `LCIRC-2 7` in base 10, then `LCIRC-5`."
-    assert straddles(moved, _slots(moved, ("k", "-2"), ("f", "LCIRC-5")), "`LCIRC-5") == 1
-
-
-def test_check_2_counts_a_straddle_and_names_it(made, monkeypatch):
-    variant = made.variant(FLIP)
-    operand = variant.values["x"]
-    hidden = {**made.model.canonicals, "demo/x/exercises/op": ("answer", operand, "sensitive")}
+def across_an_edge(made, bundle_dir: Path, statement: str, values: tuple[str, ...], hidden: str
+                   ) -> AnswerModel:
+    """A model in which `FLIP`'s variant 2 is `statement`, with `values` in its slots, and another
+    item's hidden answer is `hidden`; the bundle's row is the same statement."""
     model = AnswerModel(made.root, BOOK)
-    model.canonicals = hidden
-    before = {key: counts for key, *counts in model.canonical_counts(load_bundle(made.bundle))}
-    assert before["demo/x/exercises/op"] == [0, 0]  # another item's answer as an operand
-    model.canonicals = {**hidden, "demo/x/exercises/op": ("answer", f"NOT {operand}", "sensitive")}
-    found = model._text_findings(load_bundle(made.bundle), [])
-    assert has(found, "demo/x/exercises/op: hidden answer text leaked", "(1 occurrence(s), 0 in",
-               "items/0/variants/0/statement_md across a slot edge")
+    variants, findings = copy.deepcopy(made.model.variant_build)
+    slots = tuple(Slot(f"v{n}", statement.index(value), statement.index(value) + len(value))
+                  for n, value in enumerate(values))
+    first, *rest = variants[FLIP].variants
+    variants[FLIP].variants = [replace(first, statement_md=statement, slots=slots), *rest]
+    model.variant_build = (variants, findings)
+    model.canonicals = {**made.model.canonicals, OTHER: ("answer", hidden, "sensitive")}
+    edit(bundle_dir, lambda d: item_of(d, FLIP)["variants"][0].update(statement_md=statement))
+    return model
+
+
+EDGES = pytest.mark.parametrize(("statement", "values", "hidden"), [
+    ("Evaluate `9 - 5 - 2`.", ("9", "5", "2"), "-5"),
+    ("Simplify `A + B * C`.", ("A", "B", "C"), "A + B"),
+    ("Evaluate `NOT 0110`.", ("0110",), "NOT 0110"),
+    ("Evaluate `NOT 0110`.", ("0110",), "0110"),  # wholly inside a slot: an operand
+])
+
+
+@EDGES
+def test_a_hidden_text_across_a_slot_edge_is_not_counted(made, spoiled, statement, values, hidden):
+    found = across_an_edge(made, spoiled, statement, values, hidden).findings(spoiled)
+    # The one finding is about the stand-in item itself, which the book does not have.
+    assert found == [f"FAIL: {OTHER}: canonical text for an item the bundle does not hash"]
+
+
+@EDGES
+def test_the_same_text_added_to_a_variant_statement_fails(made, spoiled, statement, values, hidden):
+    model = across_an_edge(made, spoiled, statement, values, hidden)
+    edit(spoiled, lambda d: item_of(d, FLIP)["variants"][0].update(
+        statement_md=f"{statement} ({hidden})"))
+    assert has(model.findings(spoiled),
+               f"FAIL: {FLIP}: variant 2's statement_md is not its reconstruction")
+
+
+@EDGES
+def test_the_same_text_in_another_items_hint_fails(made, spoiled, statement, values, hidden):
+    model = across_an_edge(made, spoiled, statement, values, hidden)
+    edit(spoiled, lambda d: item_of(d, ROUND)["check"]["answer_format"].update(
+        hint=f"Like {hidden}."))
+    found = model.findings(spoiled)
+    assert has(found, f"FAIL: {BOOK}: {OTHER}: hidden answer text leaked", "answer_format/hint")
+    assert has(found, "answer_format/hint: " + NOT_EQUAL)
 
 
 def test_variant_statements_are_tied_not_counted(made):

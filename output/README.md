@@ -2,13 +2,12 @@
 
 This folder collects every PDF the repository builds.
 The PDFs are built artifacts: git ignores them (`output/**/*.pdf` in `.gitignore`), and only this README is committed.
-Rebuild them with the scripts below; `scripts/ci-local.sh` runs both.
-`build-pdf.sh` runs for every book on every CI run.
+Rebuild them with the scripts below; `scripts/ci-local.sh` runs `scripts/build-pdf.sh` and `scripts/build-book.sh`.
+`build-pdf.sh` runs for every book but the `aio` ones on every CI run.
 A book's editions (`build-book.sh`, then `publish-audit`) render only when the change touches that book, `tools/`, `scripts/`, `books.yaml`, `pyproject.toml` or `uv.lock`; otherwise CI prints `SKIP` for them.
-An `aio` book's editions (`scripts/aio/build-book.sh`, then `python -m tools.aio.publish_audit`, both under `uv run --group aio`; design 014 D6) are routed by `tools/aio/ci_scope.py` instead.
-They render in full when the change touches `tools/aio/` (not `tools/aio/tests/`), `scripts/aio/`, `books.yaml`, `pyproject.toml`, `uv.lock`, `scripts/ci-local.sh` or `.python-version`, or the book's `publication.yaml`, `front-matter/` or `back-matter/`.
-A change to one unit or mock test renders a scoped check of just that unit or test into `<id>/build/publish-check/` and leaves these PDFs alone; an unchanged book prints `INFO build-book: <id> unchanged (change-routed)`.
-`scripts/ci-local.sh --all-books` renders every book's editions.
+The `aio` books' PDFs are not built here by CI: `weiboz0/py4aio` builds and audits them (plan ci-003).
+By hand, `scripts/aio/build-pdf.sh` and `scripts/aio/build-book.sh`, then `python -m tools.aio.publish_audit`, still make them, all under `uv run --group aio`.
+`scripts/ci-local.sh --all-books` renders every other book's editions.
 
 Each script owns its own files and replaces only those, so running one never deletes the other's PDFs.
 `<id>/build/` keeps the intermediate files (Quarto projects, logs, TeX).
@@ -112,7 +111,13 @@ Both scripts run under `uv run --group aio`.
 The PDFs are published as GitHub Releases on `weiboz0/py4kids`, never committed.
 
 1. Run `bash scripts/ci-local.sh --all-books` on the commit you release, on its own (never alongside another `ci-local.sh` run, which shares the build folders).
-   It must end `ci-local: ALL GREEN`, with every book's editions rendered and audited.
+   It must end `ci-local: ALL GREEN`, with the editions of every py4kids-model book rendered and audited.
+   The PDFs of the `aio` books come from `weiboz0/py4aio` (plan ci-003):
+   - Take a clean checkout of py4aio at the commit whose books this repository holds, and check that they are equal: `AIO_VERIFIED_IN=<full SHA> uv run python -m tools.aio_mirror --all`, here.
+   - In that checkout, look at `output/aio-ml/` and `output/aio-dl/` and remove the PDFs in them, so that every PDF there afterwards is new.
+   - Run `bash scripts/ci-local.sh --all-books` there. It must end ALL GREEN, with no `SKIP` line for a PDF or an edition.
+   - Compare the result with this inventory, for each `aio` book: `syllabus.pdf`; one `handouts/<unit>.pdf` for each folder of `<id>/units/`; one `mocktests/<test>-paper.pdf` for each folder of `<id>/mocktests/`; and every `<id>-student*.pdf` that this page lists. A missing file stops the release.
+   - Stage from that `output/`, by the allowlist of step 2.
 2. Stage copies of the release PDFs outside the repository, each name prefixed with its book id, because handout names repeat across books.
    Stage only this allowlist:
    - every py4kids-model book's PDFs: `<id>-handout-<unit>.pdf`, `<id>-syllabus.pdf`, `python-projects-patterns.pdf`; the editions already start with the id (`<id>-<edition>.pdf`);
