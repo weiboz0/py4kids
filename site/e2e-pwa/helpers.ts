@@ -33,6 +33,11 @@ export interface Entry {
   outcome: 'pending' | 'served-by-sw' | 'network' | 'failed';
   status: number | null;
   failure: string | null;
+  /** A failed request that a service worker had answered before it failed. */
+  answeredBySw: boolean;
+  /** When it failed (ms), and, for the document of a frame inside a page, when that frame left. */
+  failedAt: number | null;
+  frameLeftAt: (() => number | undefined) | null;
 }
 
 export class NetLog {
@@ -47,8 +52,9 @@ export class NetLog {
   private byRequest = new Map<Request, Entry>();
   private frames = new Map<Frame, { id: number; load: number }>();
   private nextFrame = 0;
+  private leftAt = new Map<Frame, number>();
 
-  constructor(private readonly context: BrowserContext) {
+  constructor(private readonly context: BrowserContext, private readonly now: () => number = Date.now) {
     context.on('request', (request) => this.onRequest(request));
     // The response (not the request's end): a worker that is terminated mid-body (a fresh check
     // worker is dropped after its case) never reports the end of its requests.
@@ -61,8 +67,10 @@ export class NetLog {
     context.on('requestfailed', (request) => {
       const e = this.byRequest.get(request);
       if (!e) return;
-      e.outcome = 'failed';
       e.failure = request.failure()?.errorText ?? 'failed';
+      e.answeredBySw = e.outcome === 'served-by-sw';
+      e.failedAt = this.now();
+      e.outcome = 'failed';
     });
     context.on('console', (message) => {
       if (this.recording && message.type() === 'error') this.errors.push(`console: ${message.text()} (${message.location().url})`);
@@ -70,7 +78,8 @@ export class NetLog {
     context.on('weberror', (error) => {
       if (this.recording) this.errors.push(`page error: ${error.error().message}`);
     });
-    const watch = (page: Page) =>
+    const watch = (page: Page) => {
+      page.on('framedetached', (frame) => this.leftAt.set(frame, this.now()));
       page.on('framenavigated', (frame) => {
         const f = this.frameInfo(frame);
         f.load += 1;
@@ -79,6 +88,7 @@ export class NetLog {
           this.loads[origin] = (this.loads[origin] ?? 0) + 1;
         }
       });
+    };
     context.pages().forEach(watch);
     context.on('page', watch);
   }
@@ -103,8 +113,11 @@ export class NetLog {
   private onRequest(request: Request): void {
     if (!this.recording) return;
     let doc = '(worker)';
+    let frameLeftAt: Entry['frameLeftAt'] = null;
     try {
-      const f = this.frameInfo(request.frame());
+      const frame = request.frame();
+      if (request.isNavigationRequest() && frame.parentFrame() !== null) frameLeftAt = () => this.leftAt.get(frame);
+      const f = this.frameInfo(frame);
       // A navigation request belongs to the document it is about to load.
       doc = `${f.id}#${request.isNavigationRequest() ? f.load + 1 : f.load}`;
     } catch {
@@ -120,6 +133,9 @@ export class NetLog {
       outcome: 'pending',
       status: null,
       failure: null,
+      answeredBySw: false,
+      failedAt: null,
+      frameLeftAt,
     };
     this.entries.push(e);
     this.all.push(e);
@@ -137,8 +153,19 @@ export class NetLog {
   }
 }
 
+/**
+ * The document of a frame that left the page: a service worker had answered it (200), and the
+ * browser dropped the rest when it removed the frame (a runner frame of a page that was left).
+ * The two events must fall together: a frame that is removed later excuses nothing.
+ */
+const TOGETHER_MS = 1_000;
+const leftBehind = (e: Entry) => {
+  const left = e.frameLeftAt?.();
+  return e.outcome === 'failed' && e.failure === 'net::ERR_ABORTED' && e.answeredBySw && e.status === 200
+    && e.failedAt !== null && left !== undefined && Math.abs(left - e.failedAt) <= TOGETHER_MS;
+};
 const isHttp = (url: string) => /^https?:/.test(url);
-const describe = (e: Entry) => `${e.method} ${e.url} [${e.bySw ? 'service worker' : e.doc}] ${e.outcome}${e.status ? ` ${e.status}` : ''}${e.failure ? ` (${e.failure})` : ''}`;
+const describe = (e: Entry) => `${e.method} ${e.url} [${e.bySw ? 'service worker' : e.doc}] ${e.outcome}${e.status ? ` ${e.status}` : ''}${e.failure ? ` (${e.failure})` : ''}${e.answeredBySw ? ', after a service worker had answered' : ''}`;
 
 /** Paths each origin's service worker never intercepts (network only): what a page can send past it. */
 export const NOT_INTERCEPTED = { [SITE_ORIGIN]: ['/release.json', '/sw.js', '/_offline/'], [RUNNER_ORIGIN]: ['/release.json', '/sw.js'] };
@@ -152,7 +179,8 @@ const bypasses = (url: URL) => (NOT_INTERCEPTED[url.origin] ?? []).some((p) => (
  * - a service worker makes no request of its own (it served everything from its caches);
  * - no page, frame or worker request goes past it but the update checks: `GET /release.json` from
  *   a document, failing, at most one per document load on each origin;
- * - no request a service worker answered failed, and none came from the network;
+ * - no request a service worker answered failed, and none came from the network; the one exception
+ *   is the document of a frame that was dropped together with its page (`leftBehind`);
  * - no console error and no uncaught page error.
  * (A request whose end Playwright never reports, as when a check's worker is dropped mid-body, is
  * one the service worker intercepted: had it gone to the network, its own fetch would be recorded.)
@@ -166,7 +194,7 @@ export function assertOfflineContract(log: NetLog): Record<string, number> {
   const checks = past.filter((e) => new URL(e.url).pathname === '/release.json');
   expect(past.filter((e) => !checks.includes(e)).map(describe), 'requests sent past the service workers').toEqual([]);
   const intercepted = http.filter((e) => !past.includes(e));
-  expect(intercepted.filter((e) => e.outcome === 'failed' || e.outcome === 'network').map(describe), 'requests not answered from the caches').toEqual([]);
+  expect(intercepted.filter((e) => (e.outcome === 'failed' && !leftBehind(e)) || e.outcome === 'network').map(describe), 'requests not answered from the caches').toEqual([]);
   expect(intercepted.filter((e) => e.outcome === 'served-by-sw').length, 'requests answered from the caches').toBeGreaterThan(0);
   for (const e of checks) {
     expect(e.method, describe(e)).toBe('GET');
