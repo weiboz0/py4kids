@@ -1,6 +1,6 @@
 # Plan aio-014 — Pages that fit a phone: long formulas, checklists and long words
 
-**Status:** plan gate, v2.
+**Status:** plan gate, v3.
 **Origin:** the site part of plan aio-008. Its phone-width test covers each lesson that has a Try-it, and F2, F4 and F5 failed it. The fault is older than that plan, and it is live.
 **Repository:** py4kids only (page, styles, tests). No book content, runner or bundle schema. The plan file is mirrored to py4aio.
 **Order:** the branch stands on the combined release of aio-006, 007 and 010. It merges before, or together with, aio-008's site part, whose full CI needs it.
@@ -48,7 +48,8 @@ So there is no script, no scroll box and no tab stop. Selecting and copying take
 ## Phase C — verification (named)
 
 - **Splitter, unit tests:** every kind of break and every fence above, with KaTeX's real output of rows 3, 61, 94, 191 and 244 of the measured table; refusal of unbalanced rows; the pieces joined give the old row; the hidden formula is byte-identical to today's; short formulas, table cells and the ACSL pages' four with math unchanged; punctuation.
-- **Width, `e2e/phone-width.spec.ts`:** every page of the six books (lessons, reviews, practice with every item shown, overviews, cards, glossaries, references, notation, mock tests; slides in their reading form) at 360 and 390 px, `<details>` open and every answer file that carries mathematics put into the page. It fails on a page wider than the screen, **and on any formula piece that sticks out of its own line box**, which a page can hide. Its own timeout, sharded by book; measured in the trials at 20 s for 110 pages and one width.
+- **Width, `e2e/phone-width.spec.ts`:** every page of the six books (lessons, reviews, practice with every item shown, overviews, cards, glossaries, references, notation, mock tests; slides in their reading form) at 360 and 390 px, `<details>` open and every answer file that carries mathematics put into the page. It fails on a page wider than the screen, **and on any visible inline formula that sticks out of the box of its line**, which a page can hide: every piece, and every formula that was not split, taken as one piece; without the hidden copies and without tables, which scroll. The limit of Phase A is chosen against this assertion and the weight limit together (rows 137, 237 and 243 of the table, with 14 to 16 glyphs, are too wide today).
+  Cards are rendered by a script: the test puts **every** card definition with mathematics into the real card, front and back, at both widths, and asserts how many it saw; the same count guards the answer files. Its own timeout, sharded by book; measured in the trials at 20 s for 110 pages and one width.
 - **Tables:** the CSS changes the height of no table at 360 px.
 - **Nothing moved:** at 1280 px, against the unsplit rendering of the same build in the same page, every formula that stays on one line has the same width, height and baseline within 1 px, and so has each of its glyphs.
 - **Other engines, by hand and recorded here:** the splitter's fixtures in Playwright's Firefox and WebKit: they wrap, keep the baseline, and lose nothing. Firefox may be narrower by some pixels in a few formulas (its operator spacing beside `\text`), which is accepted. A real Safari, a real iPhone and a real screen reader are not available here; the report says so.
@@ -70,3 +71,6 @@ So there is no script, no scroll box and no tab stop. Selecting and copying take
 - **[codex] gpt-6.3-astra: REJECT.** `[FIXED]` pieces alone break a formula apart for a screen reader (the whole formula stays, hidden); fences and operator forms in KaTeX's flat output; formulas that stick out while the page does not; table cells and the cache; engines other than Chromium; page kinds, fetched answers and timeouts; byte identity only after normalizing file names.
   `[WONTFIX]` a scroll box on every long formula instead: it moves baselines (all 17,026 formulas measured, up to 13.6 px, when put on every one), adds hundreds of tab stops, and cuts formulas in print.
 - **[opus] Opus 5.6: REJECT**, after building a trial splitter; "the splitting idea is sound". `[FIXED]` M1 breaks one parenthesis level down; M2 `break-word`, not `anywhere`; M3 punctuation. S1 to S7 `[FIXED]`: no scroll box, weight, Firefox spacing, the sign after a comma, annotation and search, fetched answers, table cells.
+
+### Round 2 (914133af, v2)
+- **[codex] gpt-6.3-astra: REJECT.** Accessibility, operators and fences, byte identity: closed. Two gaps in the tests, `[FIXED]` in v3: formulas that were not split must be measured too; cards must be rendered one by one and counted.
