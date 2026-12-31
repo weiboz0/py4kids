@@ -154,6 +154,8 @@ def _safe_join(root: str, relative: str) -> str:
 
 def _student_traceback(exc: BaseException, filenames: set[str]) -> str:
     """CPython's report of an uncaught exception, without the harness's own frames."""
+    if "wide_ints" in _LIBRARY:
+        _LIBRARY["wide_ints"].without_frames(exc)
     tb = exc.__traceback__
     while tb is not None and tb.tb_frame.f_code.co_filename not in filenames:
         tb = tb.tb_next
@@ -169,6 +171,12 @@ def _not_provided(exc: BaseException) -> str:
     if top not in PROVIDED_BY or top in sys.modules:
         return ""
     return f"This exercise does not provide {PROVIDED_BY[top]}.\n"
+
+
+def _advice(exc: BaseException) -> str:
+    """What an error in a book with packages gets after its traceback, or nothing."""
+    wide = _LIBRARY["wide_ints"].hint(exc) if "wide_ints" in _LIBRARY else ""
+    return _not_provided(exc) + wide
 
 
 def _split_echo(code: str, filename: str):
@@ -255,7 +263,7 @@ class Harness:
         check = request["check"]
         self.packages = request.get("packages")
         if check is not None and check["kind"] == "cases" and request.get("program") is not None:
-            tools = types.SimpleNamespace(Capture=_Capture, traceback=_student_traceback, not_provided=_not_provided)
+            tools = types.SimpleNamespace(Capture=_Capture, traceback=_student_traceback, not_provided=_advice, wide=_LIBRARY.get("wide_ints"))
             return _library("program_runs", "case_program").run(self, request, case_done, tools)
         if check is not None and check["kind"] == "cases":
             return self.run_cases(request, case_done)
@@ -563,7 +571,7 @@ class Harness:
                 status = "error"
                 err.write(_student_traceback(exc, filenames))
                 if self.packages is not None:
-                    err.write(_not_provided(exc))
+                    err.write(_advice(exc))
         except KeyboardInterrupt:
             status = "interrupted"
         finally:
@@ -700,6 +708,8 @@ def prepare(modules_json: str, imported=None, root: str = _ROOT) -> None:
         # The harness shows the open figures itself, after the run.
         pyplot.show = lambda *args, **kwargs: None
         figure.Figure.show = lambda self, *args, **kwargs: None
+    if "numpy" in sys.modules:
+        _library("wide_ints").install()  # before the clean process is recorded, as NumPy's own
     _library("program_runs", "case_program")  # the books that use packages have program checks
     _HARNESS = Harness(root, modules)
 

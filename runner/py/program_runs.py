@@ -108,8 +108,11 @@ class _Hooks(case_program.Hooks):
                 sys.modules["matplotlib.pyplot"].close("all")
 
 
-def _outcome(outcome) -> dict:
+def _outcome(outcome, wide) -> dict:
+    """An outcome's fields; ``wide`` is ``wide_ints`` where it is loaded."""
     fields = dataclasses.asdict(outcome)
+    if wide is not None and wide.refused(fields["detail"]):
+        fields["detail"] = f"{fields['detail']}. {wide.HINT}"
     return {**fields, "text": fields["text"][:TEXT_CAP], "detail": fields["detail"][:DETAIL_CAP]}
 
 
@@ -120,7 +123,7 @@ def _problem(problem) -> dict:
 
 def run(harness, request: dict, emit, tools) -> dict:
     """A program check's reply. ``tools`` are the harness's own ``Capture``, ``traceback`` and
-    ``not_provided``."""
+    ``not_provided``, and ``wide_ints`` where it is loaded."""
     reply = {"stdout": "", "stderr": "", "status": "ok", "results": [], "session_new": True,
              "truncated": False, "segments": []}
     program = request["program"]
@@ -140,7 +143,7 @@ def run(harness, request: dict, emit, tools) -> dict:
                 hooks.settle()
             outcomes = []
             for outcome in session.grade(started, case):
-                outcomes.append(_outcome(outcome))
+                outcomes.append(_outcome(outcome, tools.wide))
                 emit(json.dumps({"index": index, "outcome": outcomes[-1]}))
             emit(json.dumps({"index": index, "out": {
                 **reply, "stdout": hooks.out.getvalue(), "stderr": hooks.err.getvalue(),
@@ -148,7 +151,7 @@ def run(harness, request: dict, emit, tools) -> dict:
                 "truncated": hooks.out.truncated or hooks.err.truncated, "outcomes": outcomes}}))
         hooks.begin()
         return {**reply, "presence": [
-            _outcome(outcome) for outcome in session.presence(program.get("presence", []))]}
+            _outcome(outcome, tools.wide) for outcome in session.presence(program.get("presence", []))]}
     except case_program.InputError as error:  # the program put an input's printed value back
         return {**reply, "problems": [_problem(problem) for problem in error.problems[:PROBLEM_CAP]]}
     except case_program.CaseError as error:  # an authored case that cannot be used: never graded
