@@ -39,7 +39,6 @@ from tools.aio import parity_audit as audit
 from tools.aio import site_cases, site_runnable
 from tools.aio.books import load_book_catalog
 
-SUFFIX = "#cases"
 _CHANGE = '''
 
 def __aio_module__():
@@ -164,7 +163,7 @@ def write_jobs(repo_root: Path, book: str, out: Path, *, jobs: int | None = None
             cc.read_independent(tests / cc.INDEPENDENT / file).get(cased.id, []), key=key, hashes=facts["cases"]))
         folder_name = cased.statement.parent.relative_to(exporter.root).as_posix()
         names = exporter.runnable.files(Path(folder_name).parent.as_posix())
-        items.append({"key": key + SUFFIX, "salt": key, "packages": facts["packages"], "cwd": folder_name,
+        items.append({"key": key + site_runnable.CASES, "salt": key, "packages": facts["packages"], "cwd": folder_name,
                       "files": site_runnable._mounted(exporter.root, names), "program": cased.program(),
                       "cases": cased.fields(facts["cases"])["cases"]})
     found = cc.supervise(tasks, _work, cc.default_jobs() if jobs is None else jobs, timeout=300)

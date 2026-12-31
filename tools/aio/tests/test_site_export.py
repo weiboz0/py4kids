@@ -686,7 +686,8 @@ def test_real_answer_visibility(real):
             for item in entry["items"]:
                 if item["kind"] == "mocktest" or item["set"] in ("B", "C"):
                     assert item["answer_visibility"] == "none", item["key"]
-                    assert "answer_md" not in item and item["check"]["kind"] == "self-check"
+                    assert "answer_md" not in item
+                    assert item["check"]["kind"] in ("self-check", "program-cases")  # never a typed answer's hash
                 else:
                     assert item["answer_visibility"] == "after-attempt" and item["answer_md"]
 

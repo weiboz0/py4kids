@@ -5,7 +5,7 @@ export interface Row {
 }
 export type Rows = Record<string, Row>;
 
-/** The key of an item's test cases (tools/aio/case_runs.py `SUFFIX`). */
+/** The key of an item's test cases (tools/aio/site_runnable.py `CASES`). */
 const isCaseKey = (key: string): boolean => key.endsWith('#cases');
 
 /** The two scripts' rows apart: each writes and compares its own, and keeps the other's. */
