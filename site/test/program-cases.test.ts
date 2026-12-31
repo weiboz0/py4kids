@@ -322,8 +322,24 @@ describe('when an item with a checklist is passed (design 019 D5)', () => {
 
   it('needs the required answers that are not scored: all cases right without them is not passed', () => {
     const progress = itemProgress([checked(10, 10, 'partial'), ticks([true, true])], ITEM);
-    expect([progress.best, itemPassed(progress), progress.open]).toEqual([1, false, { checklist: false, answers: true }]);
+    expect([progress.best, itemPassed(progress), progress.open]).toEqual([1, false, { checklist: false, answers: true, complete: 0 }]);
     expect(completionText(progress, 2)).toBe('To pass: set the answers that are needed but not scored.');
+  });
+
+  it("does not meet the unit's 80% while a required answer is blank", () => {
+    const blank = [checked(10, 10, 'partial'), ticks([true, true])];
+    expect(done(...blank)).toBe(false);
+    expect(done(...blank, checked(10))).toBe(true);
+    // A Check records its required answers beside its cases: with some cases wrong its result is `partial` either way.
+    const found = (event: ScoreEvent, answers: boolean[]): ScoreEvent => ({ ...event, detail: { ...event.detail, checklist: answers } });
+    expect(done(found(checked(9), [true, false]), ticks([true, true]))).toBe(false);
+    expect(done(found(checked(8), [true, true]), ticks([true, true]))).toBe(true);
+    expect(done(found(checked(9), [true, false]), found(checked(8), [true, true]), ticks([true, true]))).toBe(true);
+    expect(done(found(checked(9), [true, false]), found(checked(7), [true, true]), ticks([true, true]))).toBe(false);
+    // The same for "passed": one Check has it all.
+    expect(passed(found(checked(10, 10, 'partial'), [false]), found(checked(9), [true]), ticks([true, true]))).toBe(false);
+    expect(completionText(itemProgress([found(checked(9), [false]), ticks([true, true])], ITEM), 2)).toBe(
+      'To pass: get every case right (your best so far is 90%) and set the answers that are needed but not scored.');
   });
 
   it("meets the unit's 80% with the checklist too", () => {
@@ -392,6 +408,8 @@ describe('an item with fewer than ten cases (single_set)', () => {
     await recordCheck(store, { ...event, result: 'pass', cases: [{ n: 1, pass: true }, { n: 2, pass: true }] }, new Date(2000));
     await recordChecklist(store, key, Array(lines).fill(true), REV, new Date(3000), item.revision);
     expect(stepStatus(await store.events(key), item).state).toBe('passed');
+    const blank = await recordCheck(new MemoryProgress(), { ...event, result: 'partial', cases: [{ n: 1, pass: true }], answers: [true, false] });
+    expect(blank.detail).toEqual({ cases: [{ n: 1, pass: true }], checklist: [true, false] });
     // An exported and imported log says the same: the rule reads events alone.
     const again = parseExport(JSON.stringify(buildExport(await store.records())));
     expect(stepStatus(again.events, item).state).toBe('passed');
