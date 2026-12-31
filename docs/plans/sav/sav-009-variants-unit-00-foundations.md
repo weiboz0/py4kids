@@ -114,4 +114,16 @@ Folded, by subject:
 
 ## Content Review
 
+### Round 1 (97e3e240) and confirmation — CONSENSUS
+
+- **Blind solve,** every version and boundary fixture (56 rows): [codex] 56 of 56, [opus] 56 of 56.
+- [opus] Opus 5.6: **APPROVE WITH NITS** (1 Nit). Its evaluator agrees on 36,621 value sets and 3,005 random programs; 178 bad programs and inputs, 170 refused by the mechanism, 6 stopped by the generator, 2 the nit below; 44 slot cases right; the 76 items of the other units unchanged. 5 of 9 shipped Sentinel versions and 7 of 9 Tens versions catch the mistake of their "often" rule.
+- [codex] gpt-6.1-terra: **REJECT** (1 Must Fix, 1 Should Fix), then **APPROVE** on the answers below.
+  1. `[WONTFIX]` The generator's reader alone accepts `last[(0)]` → the mechanism refuses it, and a program must pass both.
+  2. `[FIXED]` The packet did not show what a slot may cover → shown; no change of code.
+  3. `[WONTFIX]` [opus] Nit: `p = ((1, 2))` and `p = (1, 2,)` pass both readers → the same pair in Python, with the right answer.
+  4. `[WONTFIX]` Notes that ask for another number of inputs or for easier and harder values → the number of inputs never varies, and every item has versions that catch its mistake.
+
+**Content gate closed.** No `[OPEN]` items.
+
 ## Post-Execution Report
