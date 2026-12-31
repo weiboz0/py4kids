@@ -52,6 +52,15 @@ export interface ProgramRun {
   end: 'finished' | 'time-limit' | 'crashed' | 'stopped' | 'not-scored' | 'banned';
 }
 
+/**
+ * What "Check these values" on a set of `total` cases counts as in the practice line: nothing when it was
+ * stopped, or when nothing was run or scored.
+ */
+export function practised({ end, cases }: Pick<ProgramRun, 'end' | 'cases'>, total: number): 'right' | 'not right' | null {
+  if (end === 'stopped' || end === 'not-scored' || end === 'banned') return null;
+  return end === 'finished' && cases.filter((c) => c.pass).length === total ? 'right' : 'not right';
+}
+
 /** Text with its `code` in code elements. */
 export function withCode(text: string): Node[] {
   return text.split(/`([^`]*)`/).map((piece, i) => (i % 2 === 1 ? el('code', undefined, piece) : document.createTextNode(piece)));

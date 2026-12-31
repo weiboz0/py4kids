@@ -58,6 +58,16 @@ describe('what a screen reader is told of a Check', () => {
   });
 });
 
+describe('what "Check these values" adds to the practice line', () => {
+  it('is nothing unless the set was judged', () => {
+    const got = (end: string, passed = 2, total = 2) => page.practised({ end, cases: Array.from({ length: total }, (_, i) => ({ n: i, pass: i < passed })) } as never, total);
+    expect([got('finished'), got('finished', 1), got('finished', 0)]).toEqual(['right', 'not right', 'not right']);
+    expect([got('time-limit', 0), got('crashed', 0)]).toEqual(['not right', 'not right']);
+    expect([got('time-limit'), got('crashed')]).toEqual(['not right', 'not right']); // it did not finish
+    for (const end of ['stopped', 'not-scored', 'banned']) expect([got(end), got(end, 0)], end).toEqual([null, null]);
+  });
+});
+
 describe('what stands there at the end', () => {
   it('has a line for each answer, and keeps the first set that is wrong in sight', async () => {
     const run = await check('F1-p03', () => ({ text: 'number[1] [7]' }));
