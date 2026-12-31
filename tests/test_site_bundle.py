@@ -367,6 +367,24 @@ def test_site_check_cache(site_root, monkeypatch):
         site_check_findings(site_root, "demo")
 
 
+def test_a_former_runs_findings_are_no_part_of_the_bundle(site_root, monkeypatch):
+    """The cache file stands in the bundle's folder: after a commit, the next run must not see the old one."""
+    seen = []
+
+    def compute(_root, _book, out_dir):
+        seen.append((out_dir / "findings.json").exists())
+        return []
+
+    keys = iter(["one", "one", "two", "two"])  # read before and after each run
+    monkeypatch.setattr("tools.export.check.cache_key", lambda _root, _book: next(keys))
+    monkeypatch.setattr("tools.export.check._compute", compute)
+    cache = site_root / "build" / "site-check" / "demo" / "findings.json"
+    for key in ("one", "two"):
+        site_check_findings(site_root, "demo")
+        assert json.loads(cache.read_text())["key"] == key
+    assert seen == [False, False]
+
+
 def test_site_check_cache_key_covers_the_case_module(site_root):
     """Plan cases-001 B.4: the findings cache is keyed by `runner/py/` too (the case module and
     the fake turtle run every case observation), so a committed change to `case_norm.py` (or

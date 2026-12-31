@@ -158,6 +158,7 @@ def site_check_findings(root: Path, book: str) -> list[str]:
             cached = {}
         if cached.get("key") == key and isinstance(cached.get("findings"), list):
             return cached["findings"]
+    cache.unlink(missing_ok=True)  # it stands in the bundle's folder, where only the bundle may be
     findings = _compute(root, book, out_dir)
     if key is not None and key == cache_key(root, book):
         out_dir.mkdir(parents=True, exist_ok=True)
