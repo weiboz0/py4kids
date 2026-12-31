@@ -91,7 +91,7 @@ function deployedRelease(): Pair {
   const making = `${root}.part`;
   rmSync(making, { recursive: true, force: true });
   mkdirSync(making, { recursive: true });
-  const tar = spawnSync('bash', ['-c', `git -C "${ROOT}" archive ${DEPLOYED} site runner deploy | tar x -C "${making}"`], { encoding: 'utf-8' });
+  const tar = spawnSync('bash', ['-c', `git -C "${ROOT}" archive ${DEPLOYED} site runner deploy tools/export/schema books.yaml | tar x -C "${making}"`], { encoding: 'utf-8' });
   expect(tar.status, tar.stderr).toBe(0);
   for (const app of ['site', 'runner']) symlinkSync(join(ROOT, app, 'node_modules'), join(making, app, 'node_modules'));
   deployedContent(join(making, 'site', 'content'));
