@@ -97,8 +97,9 @@ describe('operators keep their form', () => {
   it('a sign after a comma has the spacing of today', () => {
     expect(split('a, -b')[1]).toBe('<mo form="infix">−</mo><mi>b</mi>');
   });
-  it('a bar too, and no bracket, which has one form', () => {
+  it('a bar too, but not as the base of a script, and no bracket, which has one form', () => {
     expect(split('a, \\lVert b \\rVert')[1]).toBe('<mo form="infix" stretchy="false">∥</mo><mi>b</mi><mo stretchy="false">∥</mo>');
+    expect(split('\\lVert b \\rVert^2 = c')[0]).toBe('<mo stretchy="false">∥</mo><mi>b</mi><msup><mo stretchy="false">∥</mo><mn>2</mn></msup>');
     expect(split('a, (b)')[1]).toBe('<mo stretchy="false">(</mo><mi>b</mi><mo stretchy="false">)</mo>');
   });
 });

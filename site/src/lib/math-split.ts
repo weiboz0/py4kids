@@ -205,6 +205,8 @@ export const LIMIT = 24;
 /**
  * An operator's form (prefix, infix, postfix) follows from its place in its row, and its spacing from its form.
  * One that the cut moves to an end of a piece keeps the form it had in the middle. A bracket has one form only.
+ * The base of a script (`‖w‖²`) is left alone: WebKit would add space that the whole formula does not have there.
+ * Firefox does have it, so there such a piece is 9 px narrower for each bar.
  */
 function infix(node: MathNode): string {
   if (node.tag !== 'mo' || node.text in PAIRS || CLOSERS.has(node.text)) return node.html;
