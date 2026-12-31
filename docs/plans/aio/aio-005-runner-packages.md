@@ -1,6 +1,6 @@
 # Plan aio-005 — The runner: scientific packages, plots and data files; runnable aio code
 
-**Status:** plan gate CLOSED on v6 (2026-12-30; [codex] APPROVE, [opus] APPROVE WITH NITS). v2 folded round 1 (both REJECT); v3 folds round 2 ([opus] APPROVE WITH NITS, [codex] REJECT on one MUST).
+**Status:** content gate CLOSED (2026-12-30), full gate run pending. Plan gate CLOSED on v6 (2026-12-30; [codex] APPROVE, [opus] APPROVE WITH NITS). v2 folded round 1 (both REJECT); v3 folds round 2 ([opus] APPROVE WITH NITS, [codex] REJECT on one MUST).
 **Spec:** design 019 v6 D1, D2, D11, and §3 row aio-005 (it replaces design 014's aio-003b).
 **Repository:** py4kids (runner, site, export); the shared `tools/aio/` part is mirrored to py4aio.
 **Autopilot** per AGENTS.md. **Depends on:** aio-004 (the shipping inventory). Rebase on runner-001 (stop signal), which edits `runner/src/worker.ts`.
@@ -160,6 +160,15 @@ The Python books download nothing new and behave as before.
 
 ## Content Review
 
+`[codex]` is gpt-6.1-terra, `[opus]` is Opus 5.6. Five review steps before the last one carry the letters A to E; the numbered round 2 below is the second round on the offline fix.
+
+**A, the whole branch** (`a2aea528`): `[codex]` REJECT in three areas, `[opus]` APPROVE WITH NITS. All `[FIXED]`, or settled by a stated decision that `[codex]` accepted in B:
+a busy kept worker could be retired for a lesson's Run; lists such as `numpy.__all__` stayed changed between cases; the first upgrade, missing Web Locks, dropped package sets and a slow `ready` answer in the offline files; a stale record written by the page; Reset missed the sessions of an aio lesson's parts; a hidden solution's text could reach an error message; the browser run had no time limit, guessable digests, and wrote its report in `--check`.
+**B** (`00bb01e4`): `[codex]` REJECT on two SHOULD, `[opus]` APPROVE WITH NITS. `[FIXED]`: a waiting worker says itself that it can be asked whether it is ready; `--check` writes its report only when asked to; a browser test that the new import messages broke.
+**C** (`5607b38a`): `[codex]` REJECT on the wording of `--check`. `[FIXED]`: it says exactly what it leaves alone.
+**D** (`f3c53f9b`): `[codex]` APPROVE. `[opus]` read the commits since B in the next step and had no finding.
+**E, round 1 on the offline fix** (`3f953c2d`): `[codex]` REJECT, `[opus]` APPROVE WITH NITS. `[FIXED]`: a partly stored older shell could be served; a download in the half-updated state gave a wrong advice for ever, and now finishes the update or says to close every tab; an old runner page was counted as current; Stop during the switch to version 3; tests that could not tell the shells apart; `deploy/` in the browser run's scope.
+
 **Round 2, on `d379e264`** (2026-12-30): `[codex]` REJECT, `[opus]` APPROVE WITH NITS.
 1. `[WONTFIX]` `[codex]` MUST: taking over the waiting runner can interrupt another download in the same tab. → Shown not to happen, by tests with this release's and the deployed release's own workers (`site/test/offline-workers.test.ts`).
    The page takes over only when the site is already of the new release, and then the old runner refuses every download its pages ask for, so none runs.
@@ -170,6 +179,9 @@ The Python books download nothing new and behave as before.
 3. `[FIXED]` `[opus]` NIT: the runner gets 20 s to report its state, and "Reload this page" shows only when the runner is known to be of the site's release; otherwise the page asks to close every tab.
 4. `[FIXED]` `[opus]` NIT: a browser test with a second tab: the sentence shows, the runner's update goes on waiting, and closing both tabs finishes it.
 5. `[FIXED]` `[opus]` NIT: the lock test counts the waiting requests right before the install registers, and again after it has looked at the caches.
+
+**Round 3, on `2c536031`** (2026-12-30): `[codex]` APPROVE: both points of round 2 closed on the evidence of the tests. `[opus]` APPROVE WITH NITS stands from round 2, its nits fixed. CONSENSUS.
+Afterwards only the merge of runner-001 (reviewed in its own plan), the refreshed rows of the browser run, one pinned slide count and this plan changed.
 
 ## Post-Execution Report
 
