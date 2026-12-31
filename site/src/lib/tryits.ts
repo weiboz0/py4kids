@@ -27,6 +27,11 @@ export const isTryit = (item: Item): boolean => item.kind === 'try-it';
 /** The label of a Try-it's panel in the reading view and of its slide (design 015 D7). */
 export const TRYIT_LABEL = 'Try it';
 
+/** An aio item's Given code: closed under its statement, which shows the same code. */
+export const GIVEN_ABOVE = 'Given code, as above; it runs before yours';
+/** A Try-it's statement shows no code, so its Given code stands open, and is not "above". */
+export const GIVEN_HERE = 'Given code; it runs before yours';
+
 /**
  * Each Try-it's anchor on its entry's reading view, by item key, in item order: its route anchor
  * (`itemAnchors(items)[i]`, given as `routeAnchors`), with `-2`, `-3`, … when a band or card of the

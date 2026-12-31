@@ -377,7 +377,7 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
     toc: tree === null ? null : tocOf(tree, tocTryits(tryits)),
     hasLesson: lesson !== null,
     readOnlyNote: runs ? null : readOnlyNote(all),
-    packages: lessonPackages(entry) ?? null,
+    packages: readingPackages(lessonPackages(entry), tryits),
     reviewHref: data.review !== undefined ? reviewHref(book.id, entryId) : null,
     runHref: lesson !== null && runs ? runUrl(book.id, entryId) : null,
     // Exactly the entries `slideDecks` builds a deck for (the slide route set).
@@ -387,6 +387,12 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
     ...neighbours(book, entryId),
     reportHref: reportHref(`${book.id}/${entryId}`, book.book.release.content_hash),
   };
+}
+
+/** The packages that the page's Python starts with: the lesson's and its Try-its'; null when neither says. */
+function readingPackages(lesson: PackageName[] | undefined, tryits: readonly TryitPanel[]): PackageName[] | null {
+  const named = [lesson, ...tryits.map((t) => t.item.packages)].filter((one) => one !== undefined && one !== null);
+  return named.length === 0 ? null : packageSet(named.flat());
 }
 
 /** The one line for a page whose code is all read-only: what it needs between it; null without code. */
@@ -538,6 +544,8 @@ export interface PracticeItem {
   alsoCheck: Requirement[] | null;
   /** The check kind (the island's controls follow it). */
   checkKind: CheckKind;
+  /** An in-class Try-it: its panel stands in the lesson, and its statement does not show its Given code. */
+  tryit: boolean;
   /** The student writes code (an editor prefilled with `starterCode`, Run and Check). */
   editor: boolean;
   /** The editor's initial text: the item's starter (below its Given block, when it has one). */
@@ -758,6 +766,7 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     selfCheck,
     alsoCheck,
     checkKind,
+    tryit: isTryit(item),
     editor,
     starterCode,
     givenBlock: editor && program ? program.given || null : editor && given ? given.block : null,

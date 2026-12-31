@@ -22,17 +22,20 @@
  * An aio item with test cases (plan aio-006; `caseForm` `program`) lists the problem's bans beside the
  * editor, steps its variants over input sets, and, since it is passed only with its checklist and its
  * required answers too (`data-completion`), says under the checklist what is still open.
+ * A Try-it's Given code stands open, since its statement does not show it, and it has no such line: it has
+ * nothing to tick, and its result says all (plan aio-007).
  * All bundle data comes through the PracticeItem view model (site/src/lib/entry.ts).
  */
 import type { PracticeItem } from '../lib/entry';
 import { REPORT_LABEL } from '../lib/entry';
+import { GIVEN_ABOVE, GIVEN_HERE } from '../lib/tryits';
 import { valuesLabel } from '../lib/variants';
 
 interface Props {
   item: PracticeItem;
   /**
    * The heading level: 2 on the practice page, 3 under a mock test's day heading, 4 for an
-   * in-class Try-it inside its concept card (plan tryit-001 C.1).
+   * in-class Try-it inside its concept card (plan tryit-001 C.1), 3 where that card is an aio `##`.
    */
   level?: 2 | 3 | 4;
 }
@@ -85,8 +88,8 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
     <div class="work" data-work>
       {item.variants && <p class="variant-values" data-variant-values data-case-form={item.caseForm} data-total={program ? item.variantTotal : undefined} aria-live="polite">{valuesLabel(1, item.variantTotal, program ? 'set' : 'case')}</p>}
       {item.givenBlock !== null && program && (
-        <details class="given" data-given>
-          <summary class="given-label" id={`${item.anchor}-given`} data-given-words>Given code, as above; it runs before yours</summary>
+        <details class="given" data-given open={item.tryit}>
+          <summary class="given-label" id={`${item.anchor}-given`} data-given-words>{item.tryit ? GIVEN_HERE : GIVEN_ABOVE}</summary>
           <pre class="given-code" tabindex="0" aria-labelledby={`${item.anchor}-given`} data-given-block><code>{item.givenBlock}</code></pre>
         </details>
       )}
@@ -224,7 +227,7 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
       </ul>
     </fieldset>
   )}
-  {item.completion && <p class="completion" data-completion-status aria-live="polite"></p>}
+  {item.completion && !item.tryit && <p class="completion" data-completion-status aria-live="polite"></p>}
   {item.answerHref && <div class="item-answer" data-answer-slot hidden></div>}
   <p class="report"><a href={item.reportHref}>{REPORT_LABEL}</a></p>
 </section>
