@@ -75,8 +75,9 @@ class _Reader:
         self.pieces: set[str] = set()  # and of its parts, in the loops over it
 
     def program(self) -> list[Step]:
-        for self.line in self.lines:
-            if not self.line.isascii():
+        for line in self.lines:
+            self.line = line
+            if not line.isascii():
                 raise Fault("it has a sign that is not ASCII")
         try:
             self.tree = ast.parse(self.text)

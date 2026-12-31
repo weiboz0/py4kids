@@ -127,3 +127,26 @@ Folded, by subject:
 **Content gate closed.** No `[OPEN]` items.
 
 ## Post-Execution Report
+
+Branch `feature/sav-009-variants-unit-00`, which holds sav-007 and sav-008 too. One full CI run and one PR cover the three.
+
+### What shipped
+
+- **5 more short answers with variants,** in ACSL Unit 00. The book now has 246, and all 16 units with short answers are complete: the rollout of design 018 is done.
+- **Mechanism and interpreter:** split lines and their items, `int(input())` several times, a double assignment, pairs, and an input of several lines (design 018 v21). `program.output` was not needed.
+- **Tests:** the five items in every table of the family (71 items), one item in the browser test, and a test that every unit with short answers is complete. No statement, title, hint or authored answer changed, and no production site file.
+
+### Verification
+
+- Before full CI: all 4,264 tests of `tests/test_variants_*.py`, the site answer model's audit of the 246 items, vitest (38 passed; the 13 checks of a built site run in CI), tsc. The versions of the other units are the same as before, and digests pin them.
+- `scripts/ci-local.sh --all-books`: _pending_.
+- Comparison with the deployed build: _pending_.
+
+### Deviations from the plan
+
+1. The negative boundary fixture is `10 6` (`1 4 -2`), which the generator finds first; `11 9` is tested with the second method.
+2. "Trace the Sentinel Loop" has `weights`, as Part 2 foresaw.
+
+### Follow-ups
+
+- The work folder and the worktrees of the rollout can go after the deploy.
