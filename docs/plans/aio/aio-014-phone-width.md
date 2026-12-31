@@ -1,6 +1,6 @@
 # Plan aio-014 — Pages that fit a phone: long formulas, checklists and long words
 
-**Status:** plan gate pending (v1).
+**Status:** plan gate, v2.
 **Origin:** the site part of plan aio-008. Its phone-width test covers each lesson that has a Try-it, and F2, F4 and F5 failed it. The fault is older than that plan, and it is live.
 **Repository:** py4kids only (page, styles, tests). No book content, runner or bundle schema. The plan file is mirrored to py4aio.
 **Order:** the branch stands on the combined release of aio-006, 007 and 010. It merges before, or together with, aio-008's site part, whose full CI needs it.
@@ -18,29 +18,45 @@ Display formulas and tables already scroll in their own box and stay as they are
 
 ## Phase A — inline formulas break where printed mathematics breaks
 
-- `renderMath` (site/src/lib/markdown.ts) gives an inline formula **break opportunities at build time**: its top-level row is split into several `<math>` elements with `<wbr>` between them, inside the one `span.katex`. The browser then wraps it like words, only where the line needs it. No script, no scroll box, no tab stop, and it works in print and without JavaScript.
-- **Where:** before a top-level relation (`=`, `≈`, `≤`, `∈`, `→`, `∣` and the like), after a top-level comma, and before a top-level `+`, `−`, `·` or `×` between two operands. Never inside a fraction, root, script, table or fence, never after a prefix sign, and never so that a piece is only an operator.
-- **Only long formulas.** A formula is split only when a build-time estimate of its width (glyph count, scripts counted smaller) passes a limit. The limit is set by measurement so that every formula wider than 200 px is above it; short ones stay byte-identical.
-- **Spacing:** an operator that now begins a piece keeps its infix spacing (`form="infix"`). On a wide screen the formula looks as before: total width within 1 px, same baseline.
-- **Punctuation** that follows the formula in the text sticks to its last piece, as today.
-- **Accessibility:** the pieces are read one after another. The full TeX stays available once, in the first piece's `annotation` or on the span, whichever today's output and its tests use; axe stays clean.
-- **What cannot break** (a matrix, a long fraction, a single name) and is still wider than its line at 360 px: listed by the test of Phase C. If any is left, it gets the scroll box of display formulas, `tabindex="0"` included, by a build-time mark; formulas in table cells never get one. If more than ten are left, stop and return to the plan.
+Tried by the reviewer on 110 real aio pages at 360 px, all answers open: 23 too wide today, 0 with this phase and Phase B; on a wide line 0.00 px of change in Chromium.
+
+**One formula for the reader, pieces for the eye.** A long inline formula is rendered as KaTeX's own default output does it, in two layers inside its `span.katex`:
+
+- the **whole, unchanged `<math>`** with its annotation, visually hidden (clipped, `user-select: none`): the only thing that assistive technology and the search index see, as today;
+- the **pieces**, `aria-hidden="true"` and `data-pagefind-ignore`: several `<math>` elements with `<wbr>` between them, without `xmlns` and without annotation. The browser wraps them like words, only where a line needs it.
+
+So there is no script, no scroll box and no tab stop. Selecting and copying takes the pieces, whose text is the formula's glyphs, once.
+
+**Where it breaks**
+
+- At the top level: before a relation, after a comma, before a binary `+`, `−`, `·` (KaTeX writes `⋅`) or `×`. A piece is never only an operator, and never begins with a prefix sign that belongs to what stands before it.
+- If a piece is still longer than the limit: the same places, one level down, inside plain parentheses or brackets. Never inside a fraction, root, script or matrix.
+- KaTeX writes fences as flat siblings, so the splitter balances them itself: `(…)`, `[…]`, `\{…\}`, `\big(…\big)` (which has `fence="false" stretchy="true"`), `\lVert…\rVert`, `|x|` (written `<mi>∣</mi>`), closing fences that are the base of a script (`(x+y)^2`, `\|w\|_2^2`), and `\mid` and `\|` as separators (`KL(q\|p)`). **If a row does not balance, it is not split.**
+- Every operator whose place in its row changes, at both ends of a piece, a sign after a comma included, gets the `form` that it had in the whole row.
+
+**Which formulas:** those above an estimate of width (glyph count, scripts smaller). The limit is the largest one that leaves no page too wide; the reviewer's trials point to 14 to 22 glyphs. Shorter formulas, formulas in table cells (they scroll in their box) and all of ACSL's stay byte-identical.
+
+**Context.** `renderMath` sees only the TeX and is cached by it. Whether a formula stands in a table cell, and which punctuation follows it, is decided by a markdown-it rule on the tokens, outside that cache. The rule puts the last piece and the closing punctuation right after it into one `white-space: nowrap` span: today a full stop can fall alone onto the next line.
+
+**What is left.** With the second level, the trials left one checklist label over by 2 px in isolation, and no page. There is no scroll box: if a later formula cannot break, the width test names it, and its author rewrites it or makes it a display formula.
 
 ## Phase B — checklists and long words
 
-- `.self-check`: `min-inline-size: 0` on the fieldset and the label, `overflow-wrap: anywhere` on the label.
-- `.statement`: `overflow-wrap: anywhere`, as `.block` has.
+- `.self-check`: `min-inline-size: 0` on the fieldset and the label; `overflow-wrap: break-word` on the label.
+- `.statement`: `overflow-wrap: break-word`. Not `anywhere`: that lets the columns of a table shrink to one letter (seen on `r2-001`).
 
 ## Phase C — verification (named)
 
-- Unit tests of the splitter: each kind of break; none inside a fraction, script, root, fence or table; prefix minus; short formulas unchanged; nothing lost (the pieces joined give the old row).
-- **A width test over all pages:** a Playwright spec visits every lesson, review, practice and overview page of the six books at 360 and 390 px, answers opened, and fails on any page wider than the screen. It replaces no existing test. If it takes more than three minutes, it runs on all aio pages and on one page of each kind in the other books, and the full sweep is run once by hand and recorded here.
-- **Nothing moved on a wide screen:** for every inline formula of both aio books at 1280 px, height, baseline and width (within 1 px) are the same as before, except where a line now breaks.
-- The Python and ACSL pages change in no byte of HTML; their styles change only in checklists and statements. Screenshots of one checklist in each, before and after.
-- Slides, cards and print: one deck with long formulas (B2-023) fits as before or better; one printed page is looked at.
-- Search index and offline bundle: no new file; the page weight of the largest lesson grows by less than 2%.
-- Screenshots at 360 px of F5, B2-023, C10 and a practice page with a long checklist label, looked at by the coordinator.
-- vitest, tsc, the site suites, `ci-local.sh --all-books` (with aio-008's site part if both are ready), then deployment with it and one live look on a phone width.
+- **Splitter, unit tests:** every kind of break and every fence above, with KaTeX's real output of rows 3, 61, 94, 191 and 244 of the measured table; refusal of unbalanced rows; the pieces joined give the old row; the hidden formula is byte-identical to today's; short formulas, table cells and the ACSL pages' four with math unchanged; punctuation.
+- **Width, `e2e/phone-width.spec.ts`:** every page of the six books (lessons, reviews, practice with every item shown, overviews, cards, glossaries, references, notation, mock tests; slides in their reading form) at 360 and 390 px, `<details>` open and every answer file that carries mathematics put into the page. It fails on a page wider than the screen, **and on any formula piece that sticks out of its own line box**, which a page can hide. Its own timeout, sharded by book; measured in the trials at 20 s for 110 pages and one width.
+- **Tables:** the CSS changes the height of no table at 360 px.
+- **Nothing moved:** at 1280 px, against the unsplit rendering of the same build in the same page, every formula that stays on one line has the same width, height and baseline within 1 px, and so has each of its glyphs.
+- **Other engines, by hand and recorded here:** the splitter's fixtures in Playwright's Firefox and WebKit: they wrap, keep the baseline, and lose nothing. Firefox may be narrower by some pixels in a few formulas (its operator spacing beside `\text`), which is accepted. A real Safari, a real iPhone and a real screen reader are not available here; the report says so.
+- **Accessibility:** the accessibility tree has one math node for each formula, with the content of today; a checklist box keeps its name; axe is clean on one page with many split formulas; search finds and shows the same text for three formulas.
+- **Python books and ACSL:** after the names of fingerprinted files are normalized, their HTML is the same as before.
+- **Weight:** the HTML of the largest lesson (F6) grows by at most 5% raw and 3% gzipped.
+- **Print and slides:** one printed page and the B2-023 deck are looked at; so are screenshots at 360 px of F5, B2-023, C10, `r2-001` and a practice page with a long label.
+- vitest, tsc, the site suites, `ci-local.sh --all-books` (with aio-008's site part if both are ready), then deployment with it and one live look at phone width.
 
 ## Out of scope
 
@@ -49,3 +65,8 @@ Display formulas and tables already scroll in their own box and stay as they are
 - Rewriting formulas in the books.
 
 ## Plan Review
+
+### Round 1 (v1)
+- **[codex] gpt-6.3-astra: REJECT.** `[FIXED]` pieces alone break a formula apart for a screen reader (the whole formula stays, hidden); fences and operator forms in KaTeX's flat output; formulas that stick out while the page does not; table cells and the cache; engines other than Chromium; page kinds, fetched answers and timeouts; byte identity only after normalizing file names.
+  `[WONTFIX]` a scroll box on every long formula instead: it moves baselines (all 17,026 formulas measured, up to 13.6 px, when put on every one), adds hundreds of tab stops, and cuts formulas in print.
+- **[opus] Opus 5.6: REJECT**, after building a trial splitter; "the splitting idea is sound". `[FIXED]` M1 breaks one parenthesis level down; M2 `break-word`, not `anywhere`; M3 punctuation. S1 to S7 `[FIXED]`: no scroll box, weight, Firefox spacing, the sign after a comma, annotation and search, fetched answers, table cells.
