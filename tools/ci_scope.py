@@ -17,7 +17,7 @@ on a book id).
 
 `--browser-runs` (plan aio-005) scopes the two-runtime run of the aio books' code
 (`scripts/browser-runs.sh --check`): it runs when the change touches `tools/aio/`, `runner/` (its
-packages and harness included), the run's own script, `books.yaml` or the root of an `aio` book with
+packages and harness included), `deploy/` (which package files a set needs), the run's own script, `books.yaml` or the root of an `aio` book with
 `site: true`.
 
 Usage: python -m tools.ci_scope (--book <id> | --site | --browser-runs) [--all-books]
@@ -36,7 +36,7 @@ BASE = 'origin/main'
 SHARED_DIRS = ('tools/', 'scripts/')
 SHARED_FILES = ('books.yaml', 'pyproject.toml', 'uv.lock')
 SITE_DIRS = ('site/', 'runner/', *SHARED_DIRS)
-BROWSER_DIRS = ('tools/aio/', 'runner/')
+BROWSER_DIRS = ('tools/aio/', 'runner/', 'deploy/')
 BROWSER_FILES = ('books.yaml', 'scripts/browser-runs.sh')
 SITE_FILES = ('books.yaml', '.nvmrc', 'pyproject.toml', 'uv.lock')
 

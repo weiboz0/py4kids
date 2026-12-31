@@ -229,10 +229,10 @@ def test_browser_runs_scope_is_the_aio_books_their_tools_and_the_runner(repo, ca
     for path in ('alpha/a.md', 'site/x.ts', 'tools/other.py', 'scripts/other.sh'):
         assert ci_scope.decide_browser_runs(['beta'], [path])[0] is False, path
     for path in ('beta/units/x.ipynb', 'tools/aio/site_export.py', 'runner/packages.json',
-                 'runner/py/harness.py', 'scripts/browser-runs.sh', 'books.yaml'):
+                 'runner/py/harness.py', 'deploy/package-sets.mjs', 'scripts/browser-runs.sh', 'books.yaml'):
         assert ci_scope.decide_browser_runs(['beta'], [path])[0] is True, path
     assert ci_scope.main(['--browser-runs', '--repo', str(repo)]) == 0
-    assert capsys.readouterr().out.startswith('skip: no change under tools/aio/, runner/, beta/')
+    assert capsys.readouterr().out.startswith('skip: no change under tools/aio/, runner/, deploy/, beta/')
 
 
 def test_ci_local_browser_runs_step():
