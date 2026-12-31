@@ -164,6 +164,16 @@ def test_a_program_has_its_cases_and_a_short_answer_its_hash(book: TryItBook) ->
     assert report["cases"] == {"items": 4, "cases": 11 + 1 + 20}
 
 
+def test_the_spaces_in_a_tuple_do_not_count(book: TryItBook) -> None:
+    book.find("s3")["source"] = f"#### Try it: a range by hand\n\nCount {HIDDEN}.\n\n**Answer:** `(90, 5)`"
+    book.find("s4")["source"] = "import numpy as np\ntable = np.ones(450).reshape(90, -1)\nassert str(table.shape) == '(90, 5)'"
+    check = by_key(book.document()["items"])["t-spread"]["check"]
+    assert check["answer_format"]["aliases"] == {", ": ","}
+    given = {"case": "insensitive", "aliases": {", ": ","}}
+    assert check["hash"] == answer_hash(KEYS["t-spread"], "(90,5)", **given)
+    assert check["hash"] != answer_hash(KEYS["t-spread"], "(5, 90)", **given)
+
+
 def test_a_tryits_hashes_are_those_of_the_same_program_as_an_item(book: TryItBook) -> None:
     items = by_key(book.document()["items"])
     entry = book.entries["t-centre"]
