@@ -74,7 +74,7 @@ Every program prints one line of whole numbers. Seven have an input: four in a c
    | e7c1fdf0 "Biggest Jump" | `prev` 1–22, factor 3–9 | reading `>=` as `>` changes the answer | 22 |
    | a6114ad2 | `a` 1–4, `b` 50–150 | 4 to 6 passes; often "Equal" | 281 |
    | 5290304a | `n` 6–14 | — | 7 |
-   | 63d63e74 | start 85–120, end 50–65, step 6–9 | 4 to 7 passes; both parities occur; often "End" | 357 |
+   | 63d63e74 | start 85–120, end 50–65, step 6–9 | 4 to 7 passes; both parities occur | 357 |
    | d58a828d "Squares Minus Threes" | `n` 5–8, the box printed 1–5 | — | 20 |
    | c91c1886 | seven values 1–9 | some value equals its position | 347 |
    | b7d59c39 | five different values 1–9 | — | 686 |
@@ -174,5 +174,16 @@ By subject:
 8. `[WONTFIX]` "Equal Neighbours" with modulus 4, equal answers for neighbouring bounds of "Marking Multiples", and answers with a pattern ("Shifting the Wrong Way", "Mirror Differences") → they come from the authored programs, whose text does not change. The same holds for the notes that ask for another operator, output line or title.
 9. `[WONTFIX]` Boundary fixtures repeat drawn versions → fixtures are for the tests and are not shown.
 10. `[FIXED]` [opus] Nits: capitals in names, a tab before `elif`, letters that Python reads as others, indentation. `[WONTFIX]` The pattern of 5435da91 also matches multiples of 11, which `in_range` refuses; `__Input.__` stands where no slot can.
+
+### Round 2 (548a98fa)
+
+- **Blind solve 2,** the 11 changed items (122 rows): [codex] 122 of 122, [opus] 122 of 122.
+- [codex] gpt-6.1-terra: **REJECT** (1 Should Fix).
+  1. `[WONTFIX]` "The Snake Grid" may print a box of the other diagonal → so does the authored question, `A(3, 2)`. The rule is there because a box with equal row and column hides filling the grid by columns.
+- [opus]'s notes: `[FIXED]` the "often" rule of "Odd Digit Sums" made its answers alike → removed, which gives back its versions of round 1. `[WONTFIX]` fewer versions with a tie or an exact power than the best possible, equal answers in a few versions, repeated fixtures: every item has versions that catch its mistake.
+
+### Round 3 — CONSENSUS
+
+- [codex] gpt-6.1-terra: **APPROVE**; the open finding is closed as `[WONTFIX]`.
 
 ## Post-Execution Report

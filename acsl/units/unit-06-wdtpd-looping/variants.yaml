@@ -389,7 +389,6 @@ items:
         OUTPUT count, best
       ranges: {a: [85, 120], b: [50, 65], s: [6, 9]}
       passes: [[4, 7]]
-      often: [end_matters]
       rules: [runs_cleanly, in_range, passes_within, counts_some_passes]
     bind:
       - {text: "100", as: a, at: [1], pattern: '8[5-9]|9[0-9]|1[01][0-9]|120'}
