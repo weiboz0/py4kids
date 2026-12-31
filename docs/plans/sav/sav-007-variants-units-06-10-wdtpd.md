@@ -20,7 +20,7 @@ Every program prints one line of whole numbers. Seven have an input: four in a c
 ## Part 0: design amendment v19
 
 - Two languages, `wdtpd` (ACSL pseudocode, info string `text`) and `python` (info string `python`). D2's list of info strings and D3.1's sentence on other fences are updated.
-- The literals of both are the whole numbers in decimal digits, `0|[1-9][0-9]*`, at most four digits. A minus sign is never part of a slot, so a direction or a sign never changes. Digits inside a name (`d1`) are no literal.
+- The literals of both are the whole numbers in decimal digits, `0|[1-9][0-9]*`, at most four digits in a program and five in an input (`40721`). A minus sign is never part of a slot, so a direction or a sign never changes. Digits inside a name (`d1`) are no literal.
 - **The input.** Slots may stand in one more place, after the program:
   - `wdtpd`: a paragraph that is `**Input.**` and one code span `name = number`, where `name` is the program's `INPUT` name;
   - `python`: the paragraph `**Input**` followed at once by one `text` fence with one line of whole numbers separated by single spaces.
@@ -41,7 +41,7 @@ Every program prints one line of whole numbers. Seven have an input: four in a c
    - Statements: an assignment to one name or one item; `for name in range(1 to 3 arguments)`; `for name in name`; `while`; `if` with or without `else`; one `def` at the top with plain parameters, whose body is `if` and `return`; a last line `print(e, …)`; `name.append(e)`.
    - Expressions: whole numbers, names, items `A[e]` and `A[e][e]`, list literals (nested ones too), `+ - * // %`, a minus sign before a numeral as the third argument of `range`, one comparison, and the calls `len(name)`, `abs(e)`, `int(input())`, `input().split()`, `int(name)` for a loop variable over the split input, and the defined function with as many arguments as it has parameters.
    - Refused by a test each: keyword, default and starred arguments, decorators, chained comparisons, `True`, `False` and `None` (constants that are no plain `int`), `1.5`, `1e3`, `3j`, `0x10`, `1_000`, strings, comments.
-3. **Both:** a loop's bounds may not change inside it: no name in them is assigned there, and no list whose `len` they use is appended to. Assigning to an item is fine (b59b6dc0). A counter is not assigned in its loop, and is not read after it before it has a new value. Using its name again for a later loop is fine.
+3. **Both:** the bounds of a counted loop (`FOR`, `range`, and the list that a `for` goes through) may not change inside it: no name in them is assigned there, and no list whose `len` they use is appended to. Assigning to an item is fine (b59b6dc0). A counter is not assigned in its loop, and is not read after it before it has a new value. Using its name again for a later loop is fine. None of this concerns `WHILE`: its condition is worked out again before every pass, the first included, and what it names usually changes (a6114ad2).
 4. **`markdown.py`** places the input and lets `<` stand in the program's fence when there are two fences (`_outside_fence`, `Statement.info`). **`build.py`:** `_fence_problems` and `_changed_problems`, which assume one fence, take the program and the input together, and refuse a slot that is not one numeral of either. The generator gets both templates in `params` (`program`, `input`), and `check_params` compares them with the statement in full.
 5. **Lexicon:** Units 06 and 10 add their keywords, function names and operators except `-`.
 6. No schema, runner or production site change: the site highlights `python` fences today. The site's **test helper** `visibleText` changes in Phase D: a highlighted Python line has several tokens.
@@ -98,7 +98,7 @@ Every program prints one line of whole numbers. Seven have an input: four in a c
 
 ## Part 3: tests
 
-- **Grammar:** a refusal for every rule of Parts 0 and 1, among them `x -20`, `- 20`, a slot over part of a numeral, a name, an operator, a sign or a number in the prose; an input missing, doubled, misplaced, of the other language's form or with another count of numbers. All 33 programs parse.
+- **Grammar:** a refusal for every rule of Parts 0 and 1, among them `x -20`, `- 20`, a slot over part of a numeral, a name, an operator, a sign or a number in the prose; an input missing, doubled, misplaced, of the other language's form or with another count of numbers. All 33 programs parse. An input of five digits is accepted and one of six is refused.
 - **Parity with the site** for a `python` fence, an input code span and an Input block; a test of the changed helper, which still refuses malformed markup.
 - **Second method** (`tests/acsl_second_method_wdtpd.py`), written by the active session before the generator arrives, from the rendered statement alone, its input included. ACSL is translated to Python line by line with the lesson's table; Python runs as it is. Both run in a subprocess, in an empty folder, with a time limit, and the output is compared character by character after its final newline. It must agree with every authored answer, every row and boundary fixture, and 200 accepted draws of each item (a refused draw is drawn again and not compared).
 - **Fixtures against its own mistakes:** an inclusive end, a negative step, floor against chopping, a tie, the order of the input, an update in place, two names for one list, separate calls.
@@ -109,7 +109,7 @@ Every program prints one line of whole numbers. Seven have an input: four in a c
 
 ## Phases
 
-As in sav-004 to sav-006: A mechanism and B generator at the same time; C content and tests; D site tests and the helper; E content gate with a blind solve of every version and boundary fixture; F **verification and release**: `scripts/ci-local.sh --all-books`, comparison with the deployed site, PR, guard, merge, redeploy, `e2e:live`, one version of each unit checked live.
+As in sav-004 to sav-006: A mechanism and B generator at the same time; C content and tests; D site tests and the helper; E content gate with a blind solve of every version and boundary fixture, and the dispatch record that D10 asks for; F **verification and release**: `scripts/ci-local.sh --all-books`, comparison with the deployed site, PR, guard, merge, redeploy, `e2e:live`, one version of each unit checked live.
 
 ## Out of scope
 
@@ -132,6 +132,13 @@ Folded, by subject:
 7. `[FIXED]` Rules of 7c9c0e85, b59b6dc0, 8825c521, 1e554a86, 044994d3, d8eacfd1, fa934184 → as in the table.
 8. `[FIXED]` A bound "changed" by assigning to an item; reuse of a counter's name → defined.
 9. `[FIXED]` The site's test helper, the existing tests, the lexicon, the second method's limits, the design's sentences → named.
+
+### Round 2 (v2, c3f4040e)
+
+- [codex] gpt-6.3-astra: **REJECT** (1 Must Fix, 1 Should Fix, 1 Nit). [opus] Opus 5.6: **REJECT** (1 Must Fix, the same), and APPROVE once that word is changed. Every other round-1 finding is closed; both enumerated the small items and reach every count.
+  1. `[FIXED]` Four digits refuse the input `40721` → five in an input.
+  2. `[FIXED]` The rule on changing bounds read as if it covered `WHILE` → counted loops only.
+  3. `[FIXED]` Nit: the dispatch record → Phase E.
 
 ## Content Review
 
