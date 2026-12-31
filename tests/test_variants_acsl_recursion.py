@@ -1,7 +1,8 @@
 """The variants of ACSL Unit 02 against a second method (plan sav-005 Part 3).
 
 `acsl_second_method_recursion.solve` works each question out from its statement alone. Here it judges
-every shipped row and 200 more draws of each item. The ranges, the rules and the questions of
+every shipped row and 200 more draws of each item, but for e07cc1a2: that one holds a Python program,
+and tests/test_variants_acsl_wdtpd.py has it. The ranges, the rules and the questions of
 `variants.yaml` are defined a second time, from the plan's table and the statement's own text. The
 interpreter itself is at the end.
 """
@@ -32,7 +33,8 @@ from tools.variants.spec import load_spec
 ROOT = Path(__file__).resolve().parents[1]
 UNIT = ROOT / "acsl/units/unit-02-recursive-functions"
 SPEC = load_spec(UNIT / "variants.yaml")[0]
-ENTRIES = {name: entry for name, entry in SPEC.entries.items() if entry.exempt is None}
+ENTRIES = {name: entry for name, entry in SPEC.entries.items()
+           if entry.generator.startswith("recursion.")}
 AUTHORED = short_answers(ROOT, "acsl", UNIT)[0]
 STATEMENTS = {name: item.statement_md for name, item in AUTHORED.items()}
 SLOTS = {name: bind_slots(STATEMENTS[name], entry.bind)[0] for name, entry in ENTRIES.items()}
@@ -159,10 +161,11 @@ def run_of(statement: str) -> SimpleNamespace | None:
 # --- the answers ------------------------------------------------------------------------------------------
 
 
-def test_10_items_are_registered_and_one_waits(made):
-    """The unit is not complete: e07cc1a2 holds a Python program."""
-    assert set(made) == set(ENTRIES) == set(RANGES) == set(SPEC.entries) and len(ENTRIES) == 10
-    assert SPEC.complete is False and set(AUTHORED) - set(ENTRIES) == {"e07cc1a2"}
+def test_11_items_are_registered_and_one_is_of_another_family(made):
+    """The unit is complete: e07cc1a2, which holds a Python program, came with plan sav-007."""
+    assert set(made) == set(AUTHORED) == set(SPEC.entries) == set(ENTRIES) | {"e07cc1a2"}
+    assert SPEC.complete is True and set(ENTRIES) == set(RANGES) and len(ENTRIES) == 10
+    assert SPEC.entries["e07cc1a2"].generator == "wdtpd.output"
     assert variants_findings(ROOT, "acsl", UNIT.name) == []
     assert {name: entry.count for name, entry in ENTRIES.items() if entry.count != 10} == {
         "8a598b28": 5, "3151445d": 8}
