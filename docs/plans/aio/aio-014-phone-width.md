@@ -80,3 +80,55 @@ So there is no script, no scroll box and no tab stop. Selecting and copying take
 
 ### Round 3 (e4991e53, v3): CONSENSUS
 - **[codex] gpt-6.3-astra: APPROVE.** Both blockers closed.
+
+## Content Review
+
+### Round 1 (788e8e02)
+
+- **[codex] gpt-6.1-terra: REJECT.** All `[FIXED]`:
+  1 a lone bar at the start or end of a row was taken for a separator; it separates only between two terms, otherwise the row is not split.
+  2 the width test could pass on a wrong page or with nothing measured; it now checks the response, the address and the title of each page, the least number of formulas and answers for each book, and the formulas inside each card's own definition at both widths.
+  3 "nothing moved" left out answers, cards and other page types, and the text beside a formula; it now covers all of them.
+- **[opus] Opus 5.6: APPROVE WITH NITS**, if both specs pass on the final head with the least counts committed (they do). All `[FIXED]`:
+  F2 the hidden formulas of a live slide counted toward the height of the document (863 px for 808 on a slide of B2-022): a live slide is now positioned, with a test. No other rule of the deck needs the old containing block.
+  F3 no break after the comma inside a number (`10,000`); MathML does not keep the space of `1, 500`, so the TeX decides.
+  F4 a sign after `/` is a prefix sign. F5 `\bigl(…\bigr)` has a size of its own and breaks like a plain parenthesis; `\left(` grows with its row and does not.
+
+## Post-Execution Report
+
+**2026-12-31, branch `feature/aio-014-phone-width`.** Phases A, B and C are done as planned. No page of the six books is wider than the screen at 360 or 390 px.
+
+- **Build measured:** this branch's code with the exported content of aio-008's site part (`wt-roll1k`, 8fd2c3bc), so F2 to F5 have their Try-its. The branch's own content was not exported and built.
+- **Splitter:** `site/src/lib/math-split.ts`. **The limit is 24**, about digits: the weights are fitted to the 312 measured formulas (a relation 3, a binary operator 2.3, a sum sign 3, a capital 1.5). 24 is the largest whole number that passes; at 25 a heading of B2-022 sticks out by 7 px.
+
+| Check | Result | How |
+|---|---|---|
+| Width | 0 pages too wide, 0 formulas sticking out | `phone-width.spec.ts`: 329 pages, 68 answers, 62 cards front and back, at 360 and 390 px. It fails on the build before this plan. |
+| Nothing moved | at most 0.00 px | `math-split.spec.ts` at 1280 px: all 112 aio pages with their answers, and 124 sides of cards; 886 split formulas, 688 of them on one line; every glyph, the paragraph's box and 5,146 lines of text beside them |
+| Tables | 0 of 107 changed height | by hand, 139 practice, review and mock-test pages at 360 px, the three new rules on and off. No committed test covers this. |
+| Accessibility | the same tree and the same copied text | `math-split.spec.ts`: F6 lesson and practice, B2-023 practice with a split formula in a checkbox label; axe (WCAG 2.2 AA) clean on F6 |
+| Search | the same results and text | by hand, "Cov", "Frobenius", "eigenvalue", old build against new |
+| Python books, USACO, ACSL | identical | 2,256 HTML and JSON files, the names of fingerprinted files normalized |
+| Weight of F6 | +4.87% raw, +2.91% gzipped | the limits are 5.5% and 3%. F5 grows most, by 7.6% and 3.6%. |
+| Slides | none of 39 scrolls sideways | by hand, the decks of B2-023 and F6 at 1280 and 360 px |
+
+**Other engines, by hand** (Playwright's builds, 565 different formulas): no glyph is lost, all wrap, line heights stay.
+
+- WebKit: every width is exact. In one formula a large bracket sits 3 px differently.
+- Firefox 132: 37 formulas are narrower, by up to 19 px (below).
+
+**Other suites, on 3ef9ce8b:** vitest 1,017 passed, `tsc` clean, both new specs 19 passed; `aio` 10, `aio-tryits` 12 (its two phone tests failed before this plan), `a11y` 48, `journey` 4.
+Before the review's fixes also `program-cases` 11, `sections` 18, `concept-strip` 7 and `pager` 26.
+
+**Departures from the plan**
+
+1. An operator that is the base of a script (`‖w‖²`) does not get the `form` it had in the whole row. With it Firefox is exact, but WebKit, the engine of iPhones, adds 9 px for each such bar. Without it WebKit and Chromium are exact, and Firefox leaves out space that it puts beside such a bar in the whole formula.
+2. A row in `\left(…\right)` is never broken inside, because these brackets grow with their row.
+
+**Known and accepted**
+
+- After a short formula a full stop can still fall alone onto the next line: short formulas stay byte-identical.
+- Three formulas in Chromium and four in WebKit do not fit a line of 223 px, such as `f(x)=\sum_k w_k\exp(-(x-c_k)^2/(2s_k^2))`. In Chromium they fit where they stand; the page test did not run in WebKit.
+- The tables on `r2-001` have columns one letter wide. That is older: `.block` has `overflow-wrap: anywhere`, and the old build measures the same.
+
+**Not run:** `ci-local.sh`, the Python site suites, the offline tests, the browser specs not named here, a real Safari, iPhone or screen reader, the deployment and the live look.
