@@ -131,6 +131,13 @@ As in sav-007: A mechanism and B generator at the same time; C content and tests
 
 ## Dispatch record
 
+- Phase A (Parts 0 and 1 and their tests): an Opus 5.6 subagent, 2026-12-30, in this branch's worktree.
+- Phase B, the packet: written by the active session, 2026-12-30, outside the repository, with the word lists; scanned, and no row holds its item's authored answer.
+- Phase B, the generator: a fresh Opus 5.6 subagent, given only that folder. The module is split in three (`wdtpd.py`, `wdtpd_reading.py`, `wdtpd_running.py`). Its author listed the versions whose pieces might read as rude; the active session took 20 entries out of three items' lists.
+- Phase C, the second method: the active session, before the generator arrived. It gives the authored answer for all 34 items.
+- Phase C, the comparison (2026-12-30): on the first build every answer of the interpreter equalled the authored one, for all 33 items, with no finding. The second method agrees on all 361 rows and boundary fixtures. One change after it: the weights of "Mirror Pairs", whose authored line came up too often.
+- Phases C and D, the remaining tests: an Opus 5.6 subagent, 2026-12-30.
+
 ## Plan Review
 
 ### Round 1 (v1, faf13592)
