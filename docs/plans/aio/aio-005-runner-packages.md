@@ -189,6 +189,7 @@ Afterwards only the merge of runner-001 (reviewed in its own plan), the refreshe
 
 **Last delta, on `87014b97`** (2026-12-31): the runner serves version 2 again, for books saved between 2026-10-12 and 2026-12-08; Run works with a check file of a later kind; a Stop during the switch is remembered.
 `[codex]` REJECT, both `[FIXED]`: Run took the folder from a check file only together with packages; the browser test did not show that an unknown kind records nothing (now for a program and a typed answer).
+Then `[codex]` APPROVE (`2ae59567`), `[opus]` APPROVE WITH NITS. Its nit `[FIXED]`: a reload can show the same cached page, so the sentence for an unknown kind names what helps: accept the update, or close every tab. CONSENSUS.
 
 ## Post-Execution Report
 

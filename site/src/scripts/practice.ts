@@ -601,7 +601,7 @@ async function checkProgram(ctx: ItemContext, check: ClientCheck, client: Runner
 }
 
 /** The item's check file is of a later release than this page, and of a kind it does not know. */
-const NEWER_CHECK = 'Reload this page to check this problem.';
+const NEWER_CHECK = "This problem has been updated. To check it, accept the site's update, or close every tab of this site and open it again.";
 
 async function onCheck(ctx: ItemContext): Promise<void> {
   if (ctx.busy || !ctx.editor) return;
