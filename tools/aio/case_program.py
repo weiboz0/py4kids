@@ -171,6 +171,15 @@ the streams, folder and time budget around student code (`guard`), source regist
 seeding, and a look at the globals (`ran`) and values (`observed`). Exceptions in `Hooks.stops` (a
 Stop or a timeout, `KeyboardInterrupt` by default) pass through every function here; outcomes already
 yielded stand. Restoring the process between cases is the driver's work (`process_state.py`).
+
+**Two limits.** They let a student cheat themselves, and no more: like a hash, these checks deter; they are
+not a guard (design 019: "a hash deters casual reading; it is not secrecy").
+
+- An input is compared with its printed value when the program ends. A program that puts the printed values
+  in, computes with them and puts the others back is not found out, nor is one whose input is built from
+  other data of the program.
+- A part's changes to the libraries' modules are undone, but not a patch deep inside a library, or in a
+  class that the parts share.
 """
 
 from __future__ import annotations
@@ -567,8 +576,8 @@ def _parsed(source: str) -> tuple[ast.Module | None, Problem | None]:
             return tree, None
     where = f"Line {line} is" if line else "A line of your code is"
     return None, Problem("unreadable", "code", line, (
-        f"{where} too long to read: it has hundreds of steps inside one another. Split it into shorter "
-        "lines, or use a loop or `sum`."))
+        f"{where} too long or too deeply nested to read: over a hundred steps or branches inside one another. "
+        "Split it into shorter parts, or use a loop, `sum` or a dict."))
 
 
 def _tree(source: str) -> ast.Module | None:
@@ -1775,7 +1784,8 @@ class Hooks:
 class _State:
     """What code may change in the process: the attributes of the libraries' modules and of the builtins,
     numpy's error state and print options, pandas' options, the environment, the warning filters and the
-    recursion limit. A module that is loaded later stays loaded, and a patch inside a class stays."""
+    recursion limit. A module that is loaded later stays loaded, and so do the names that
+    it added to others: a second import of it would not add them again. A patch inside a class stays."""
 
     def __init__(self) -> None:
         self.attributes = [
@@ -1791,8 +1801,8 @@ class _State:
     def restore(self) -> None:
         for module, saved in self.attributes:
             now = vars(module)
-            for name in [name for name in now if name not in saved]:
-                if sys.modules.get(f"{module.__name__}.{name}") is not now[name]:  # no submodule
+            if module.__name__ in ("builtins", "math", "random"):  # no import adds a name to these
+                for name in [name for name in now if name not in saved]:
                     del now[name]
             for name, value in saved.items():
                 if name not in now or now[name] is not value:
@@ -2133,16 +2143,18 @@ class Session:
 
         self.hooks.seed(case_set)
         self._clean = _State()
+        real = dict(vars(builtins))  # as the hooks may have changed them: a runner has its own `input`
         try:
             self.hooks.guard("run", module, program)
         except self.hooks.stops:
+            self._clean.restore()
             raise
         except SystemExit as exc:
             if exc.code not in (None, 0):
                 run.error = exc
         except BaseException as exc:  # noqa: BLE001 - whatever a program raises is graded
             run.error = exc
-        vars(builtins).update(_BUILTINS)  # a program may have put its own in their place
+        vars(builtins).update(real)  # a program may have put its own in their place
         run.state = _State()
         self._clean.restore()
         self._refuse_restored(run, replace)

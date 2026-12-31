@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import importlib
 import json
 import os
 import subprocess
@@ -1098,7 +1099,7 @@ def test_a_line_too_deep_to_read_is_a_problem_and_no_crash(terms: int) -> None:
     for found in (cp.input_problems(given, editor, []), cp.input_problems(given, editor, replace),
                   cp.forbidden(given, editor, [{"banned": ["for"], "scope": "editor"}])):
         assert [(problem.kind, problem.line) for problem in found] in ([("unreadable", 2)], [("unreadable", None)])
-        assert "too long to read" in found[0].message
+        assert "too long or too deeply nested" in found[0].message
     with pytest.raises(cp.InputError):
         list(cp.evaluate(submission(editor, given), [printed("x")]))
     with pytest.raises(cp.InputError):  # nor when the question is not asked first
@@ -1239,3 +1240,44 @@ def test_a_run_keeps_what_its_hooks_prepared_for_it(monkeypatch: pytest.MonkeyPa
     cases = [{"set": number, "parts": parts, "replace": [{"target": "n", "expected": "1", "source": str(number)}]}
              for number in (2, 3)]
     assert [outcome.text for outcome in grade(sub, *cases, hooks=Numbered()).values()] == ['"1"', '"1x"', '"2"', '"2x"']
+
+
+def test_a_stop_during_a_run_leaves_the_process_as_it_was() -> None:
+    before = np.geterr()
+    with pytest.raises(KeyboardInterrupt):
+        one("import numpy as np\nnp.seterr(all='raise')\nraise KeyboardInterrupt\n", "1")
+    assert np.geterr() == before
+    assert one("import numpy as np\nx = np.divide(1.0, np.zeros(1))\n", "x").text == "number[1] [inf]"
+
+
+def test_a_cached_import_works_in_every_set() -> None:
+    importlib.import_module("sklearn.model_selection")  # loaded before the first run, as in a worker
+    code = ("from sklearn.experimental import enable_halving_search_cv\n"
+            "from sklearn.model_selection import HalvingGridSearchCV\nx = n + 1\n")
+    cases = [{"set": number, "replace": [{"target": "n", "expected": "1", "source": str(number)}],
+              "parts": [{"index": 0, "observe": "x"}]} for number in (2, 3, 4)]
+    assert [outcome.text for outcome in grade(submission(code, "n = 1\n"), *cases).values()] == ["3", "4", "5"]
+
+
+def test_a_builtin_that_the_runner_replaced_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Asks(cp.Hooks):
+        def module(self) -> Any:
+            monkeypatch.setattr("builtins.input", lambda prompt="": "typed")
+            return super().module()
+
+    sub = submission("import builtins\nx = input()\nbuiltins.input = None\ndef f():\n    return input()\n")
+    assert [outcome.text for outcome in grade(sub, printed("x", "input()", "f()"), hooks=Asks()).values()] == [
+        '"typed"'] * 3
+
+
+def test_a_long_chain_of_branches_is_refused_in_true_words() -> None:
+    chain = "x = 5\nif x == 0:\n    y = 0\n" + "".join(f"elif x == {n}:\n    y = {n}\n" for n in range(1, 131))
+    problem, = cp.input_problems("", chain, [])
+    assert problem.kind == "unreadable" and "too long or too deeply nested" in problem.message
+
+
+def test_a_name_added_to_the_builtins_does_not_reach_the_next_run() -> None:
+    code = "import builtins\nseen = hasattr(builtins, 'mine')\nbuiltins.mine = n\n"
+    cases = [{"set": number, "replace": [{"target": "n", "expected": "1", "source": str(number)}],
+              "parts": [{"index": 0, "observe": "seen"}]} for number in (2, 3)]
+    assert [outcome.text for outcome in grade(submission(code, "n = 1\n"), *cases).values()] == ["False", "False"]
