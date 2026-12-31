@@ -378,9 +378,14 @@ test('an install that starts while the record is being written writes nothing be
   await clickDownload(second);
   // A has looked for other workers, found none, and is about to write.
   await expect.poll(() => pending(holder, 'py4kids-test:record-write'), { timeout: 120_000 }).toBe(1);
+  // The site's own part must not be on its way when the servers change; and the pages' own cleanups,
+  // up to 15 s after they load, queue for the lock too.
+  await expect.poll(() => siteRecord(second, BOOK), { timeout: 120_000 }).toMatchObject({ release_id: idOf(A) });
+  await second.waitForTimeout(16_000);
+  const queued = await pending(holder, LOCK);
   await serve(servers, B_OVER_A);
   await register(holder, idB);
-  await expect.poll(() => pending(holder, LOCK), { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => pending(holder, LOCK), { timeout: 30_000 }).toBe(queued + 1);
   expect(await workerUrl(holder, 'installing')).toContain(idB);
   expect(await cacheNames(holder)).not.toContain(`shell2-${idB}`);
   expect(await offlineRecords(holder)).toEqual([]);
@@ -584,7 +589,9 @@ for (const visited of [PLAIN, BOOK]) test(`an update cut off between the origins
   for (const book of [BOOK, PLAIN]) {
     await tab.goto(`/${book}/`);
     await expect.poll(async () => (await siteRecord(tab, book))?.release_id, { timeout: 120_000 }).toBe(idA);
-    // (Trying again cannot help: this server has no new runner yet.)
+    // That was the old release's page, from its cache; the next visit shows this release's, which knows
+    // that trying again cannot help (this server has no new runner yet).
+    await tab.goto(`/${book}/`);
     await expect(tab.locator(STATUS)).toHaveText(/^The update of this site is not finished on this device\. Close every tab/, { timeout: 60_000 });
   }
 
