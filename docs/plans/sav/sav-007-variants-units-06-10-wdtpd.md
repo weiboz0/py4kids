@@ -1,5 +1,6 @@
 # Plan sav-007 — Short-answer variants for ACSL Units 06 and 10 (pseudocode and Python), and the last item of Unit 02
 
+**Plan gate CLOSED (consensus, round 3, 2026-12-30).** v2.1 folds round 2.
 **v2** (2026-12-30) folded plan-review round 1 (both REJECT): exact grammars, one input form per language, counts after the own-answer guard, the tie of "Biggest Jump", the list of faults, the tests that change.
 **v1** (2026-12-30) was the first draft.
 
@@ -116,6 +117,13 @@ As in sav-004 to sav-006: A mechanism and B generator at the same time; C conten
 - Units 03 and 14 (strings, real numbers, `&&`, `ELSE IF`): sav-008, on the same interpreter. Unit 00.
 - Changing an operator, a comparison, a name or the direction of a loop.
 
+## Dispatch record
+
+- Phase A (Part 1 and its tests): an Opus 5.6 subagent, 2026-12-30, in this branch's worktree.
+- Phase B, the packet: written by the active session, 2026-12-30, outside the repository, and scanned: no row holds its item's authored answer.
+- Phase B, the generator: a fresh Opus 5.6 subagent, given only that folder.
+- Phase C, the second method: the active session, before the generator arrives.
+
 ## Plan Review
 
 ### Round 1 (v1, 19d1b089)
@@ -139,6 +147,11 @@ Folded, by subject:
   1. `[FIXED]` Four digits refuse the input `40721` → five in an input.
   2. `[FIXED]` The rule on changing bounds read as if it covered `WHILE` → counted loops only.
   3. `[FIXED]` Nit: the dispatch record → Phase E.
+
+### Round 3 (v2.1, 457d7e12) — CONSENSUS
+
+- [codex] gpt-6.3-astra: **APPROVE**, no open findings.
+- [opus] Opus 5.6: **APPROVE**, given in round 2 on condition of the five-digit input, which v2.1 has.
 
 ## Content Review
 

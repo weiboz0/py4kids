@@ -1,6 +1,7 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
-**Status:** APPROVED v18 (2026-12-30). v13.2: Design-gate consensus in round 13: [codex] gpt-6.3-astra APPROVE WITH NITS and [opus] Opus 5.6 APPROVE WITH NITS, with the nits folded into v13.2.
+**Status:** APPROVED v19 (2026-12-30). v13.2: Design-gate consensus in round 13: [codex] gpt-6.3-astra APPROVE WITH NITS and [opus] Opus 5.6 APPROVE WITH NITS, with the nits folded into v13.2.
+- **v19 (2026-12-30, approved with plan sav-007: [codex] gpt-6.3-astra and [opus] Opus 5.6)** adds ACSL pseudocode and Python as languages of a program fence, and the place where a statement shows a program's input (D2, D3.1).
 - **v18 (2026-12-30, approved with plan sav-006: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** adds the third language, ACSL LISP, whose fence has its own info string (D2).
 - **v17 (2026-12-30, approved with plan sav-005: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** adds the second language, the cases notation of recursive functions; allows `<` inside a declared program fence only; and lets a unit wait for a language with `complete: false` (D2, D9.3).
 - **v16 (2026-12-30, approved with plan sav-004: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** carries out the author's choice of 2026-12-29 for programs in other languages (D9.3, option a): a program fence whose literals are slots (D2), and one small interpreter per language. It covers assembly now; each further language is added by its own plan, with its grammar.
@@ -135,6 +136,8 @@ items:
     - A slot is one whole literal, its sign included. Labels, opcodes, operand names, the `=` of immediate data, the order of the lines and the spacing never vary. For assembly the literals are the number of a `DC` line and the number after `=`. (v17) For `recursion`, the cases notation of Unit 02, they are the whole numbers in the rows, a minus sign between two operands being an operator; its `if`, `and`, `or`, `mod`, `abs`, `floor`, comparisons, signs, function names, variables and brackets never vary.
     - (v17) A statement whose entry declares a program fence may hold `<` inside that fence, where a comparison needs it. The text of a fence is never read as HTML, by the parser or the site.
     - (v18) The info string is `text` for `assembly` and `recursion`, and `lisp` for `lisp`; each language has exactly one. The literals are the whole numbers, their minus sign included, and the atoms of quoted data that no statement gives a value; function names, variables, parameters, quotes and brackets never vary.
+    - (v19) `wdtpd` is ACSL pseudocode with the info string `text`, and `python` is Python with `python`. Their literals are the whole numbers in decimal digits, at most four in a program and five in an input. A minus sign is never part of a slot, so a sign or a direction never changes.
+    - (v19) **The input.** A statement with one of these two may show the program's input once, after the program, and slots may stand there too. For `wdtpd` it is the paragraph `**Input.**` with one code span `name = number`, where `name` is the program's `INPUT` name. For `python` it is the paragraph `**Input**` followed at once by one `text` fence that holds one line of whole numbers with single spaces between them. A program that reads input must have its form, and one that reads none must have neither. Every slot is one whole numeral of the program or the input, and how many numbers the input has never changes. Any other second fence is refused.
     - (v17) A `<` anywhere else, and any `<` in a statement without the declaration, is refused as before.
     - After substitution the program is parsed again. With every literal taken out, it must equal the authored program with every literal taken out.
     - The generator gets the program as a template in `params`, and `check_params` compares it with the statement in full, as the netlist families do.
@@ -142,7 +145,7 @@ items:
       - A construct outside them is a defect: it raises, and the item FAILs.
       - A fault that depends on the values (a division by zero, input that runs out, a name without a value, a number beyond the allowed size, the step limit) is a property of the draw. A named invariant, `runs_cleanly`, is false for it, and so is every other rule about the run, so the draw is redrawn.
       - A case the lessons leave open counts as one or the other, never as a guess.
-    - The interpreter must agree with **every authored item in its language, exempt ones included** (D9.3 a). An exempt item's program is run in the tests against what its question states.
+    - The interpreter must agree with **every authored item in its language, exempt ones included** (D9.3 a). An exempt item's program is run in the tests against what its question states. (v19) This covers the units that are registered; each further unit joins with its own plan.
     - It is independent of the interpreters that already check the solutions (D10): its author never sees them, and the tests' second method is neither of them.
   - **(v15) Same question, other order.** A family may define `key(values, params) -> str`, which the confined child computes with the answer. A draw whose key equals the authored question's or an earlier version's is a duplicate and is redrawn. The Boolean and circuit families use it, so swapping the operands of a two-input operator or gate never counts as a new version.
   - Variant 1's substitution with `example` reproduces `statement_md` exactly (D3.1).
@@ -186,7 +189,7 @@ The export generates each registered item's variants and checks them. Any failur
      - one `code_inline` token's content;
      - the content of the item's designated Input fence (D2 *Programs*);
      - (v14) the content of the item's designated **command fence**: the entry declares `command_fence: true`, the statement holds exactly one fence, its info string is `text`, and every line matches `PUSH\(([A-Z]|\d{1,2})( [-+*] ([A-Z]|\d{1,2}))?\)` or `[A-Z] = POP\(\)` in full, before and after substitution. Any other line FAILs, so program text can never be bound this way. A slot is a whole numeral, or the single letter of a `PUSH(X)` whose letter no line assigns. Operators, assigned names and references to them stay fixed;
-     - (v15, v16) the content of the item's designated **netlist fence** or **program fence**, under the rules of D2;
+     - (v15, v16) the content of the item's designated **netlist fence** or **program fence**, and (v19) the input that belongs to a program, under the rules of D2;
      - (v14) one table cell's `text` or `code_inline` token.
      That rules out a link destination, an image source, any other fence's content or info string, an attribute and raw HTML. A slot that falls inside a backslash escape or an entity also FAILs, since the token's content differs from the source there.
      **Offsets.** Block tokens carry only line ranges, and inline tokens carry no map, so the parser is instrumented. The source is never rewritten.
