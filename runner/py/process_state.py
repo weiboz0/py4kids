@@ -14,7 +14,9 @@ process as the worker booted it; ``restore()`` puts it back before each case or 
   ``rcParams`` and open figures;
 - ``random`` and ``numpy.random`` are reseeded (a case then seeds both with its number).
 
-A patch deeper inside a library (a method of ``DataFrame``) is not undone.
+A patch deeper inside a library (a method of ``DataFrame``) is not undone. Nor is one of an attribute of
+a library's module that was loaded after the snapshot (``scipy.signal``, say, by a program's own import):
+only what was there is recorded. Reloading the page, or any fresh worker, clears both.
 """
 
 from __future__ import annotations
