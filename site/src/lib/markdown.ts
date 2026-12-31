@@ -13,7 +13,7 @@
  *   `transformerStyleToClass` transformer turns every token style into a class; `codeCss()` is
  *   the one stylesheet those classes need, light and dark both (served as `/code.css`).
  * - Math: KaTeX, MathML-only output (no inline styles, no KaTeX CSS or fonts), under Pandoc's
- *   `tex_math_dollars` rule.
+ *   `tex_math_dollars` rule. A long inline formula is split where a line may break (`math-split.ts`).
  */
 
 import markdownit from 'markdown-it';
@@ -29,6 +29,7 @@ import githubDark from 'shiki/dist/themes/github-dark.mjs';
 import { transformerStyleToClass } from '@shikijs/transformers';
 
 import { escapeHtml } from './escape';
+import { splitMath } from './math-split';
 
 export { escapeHtml };
 
@@ -210,9 +211,69 @@ function dollarMath(state: StateInline, silent: boolean): boolean {
   return false;
 }
 
+const splitCache = new Map<string, string[] | null>();
+const KATEX_SPAN = /^<span class="katex">(<math[\s\S]*<\/math>)<\/span>$/;
+
+/** The pieces of an inline formula that is long enough to need a line break (plan aio-014), or null. */
+function piecesOf(tex: string): string[] | null {
+  let pieces = splitCache.get(tex);
+  if (pieces === undefined) {
+    const math = KATEX_SPAN.exec(renderMath(tex, false))?.[1];
+    pieces = math === undefined ? null : splitMath(math);
+    splitCache.set(tex, pieces);
+  }
+  return pieces;
+}
+
+/**
+ * A split formula has two layers, as in KaTeX's own default output: the whole formula, unchanged, for screen
+ * readers and the search index, and its pieces for the eye, which wrap like words. `tail` is the punctuation
+ * that follows: it stays on the line of the last piece.
+ */
+function renderSplit(tex: string, pieces: readonly string[], tail: string): string {
+  const eye = (html: string) => `<span aria-hidden="true" data-pagefind-ignore>${html}</span>`;
+  const maths = pieces.map((row) => `<math><mrow>${row}</mrow></math>`);
+  const last = maths.pop()!;
+  const whole = renderMath(tex, false).replace(KATEX_SPAN, '<span class="visually-hidden math-whole">$1</span>');
+  const start = `${maths.join('<wbr>')}<wbr>`;
+  const shown = tail === '' ? eye(start + last) : `${eye(start)}<span class="math-tail">${eye(last)}${escapeHtml(tail)}</span>`;
+  return `<span class="katex">${whole}${shown}</span>`;
+}
+
+/** The closing punctuation that a line may not start with. */
+const TAIL = /^[.,;:!?)\]’”…]+/;
+
+/**
+ * Which formulas are split, and with what punctuation. This depends on where a formula stands, so it is decided
+ * on the tokens and not in `renderMath`: a table scrolls in its own box, and its formulas stay whole.
+ */
+function splitRule(md: MarkdownIt): void {
+  md.core.ruler.push('math_split', (state) => {
+    let tables = 0;
+    for (const block of state.tokens) {
+      if (block.type === 'table_open') tables++;
+      else if (block.type === 'table_close') tables--;
+      if (tables > 0) continue;
+      block.children?.forEach((token, i, children) => {
+        if (token.type !== 'math_inline') return;
+        const pieces = piecesOf(token.content);
+        if (pieces === null) return;
+        const next = children[i + 1];
+        const tail = next?.type === 'text' ? (TAIL.exec(next.content)?.[0] ?? '') : '';
+        if (next && tail !== '') next.content = next.content.slice(tail.length);
+        token.meta = { html: renderSplit(token.content, pieces, tail) };
+      });
+    }
+  });
+}
+
 function mathPlugin(md: MarkdownIt): void {
   md.inline.ruler.after('escape', 'dollar_math', dollarMath);
-  md.renderer.rules.math_inline = (tokens, idx) => renderMath(tokens[idx]!.content, false);
+  md.use(splitRule);
+  md.renderer.rules.math_inline = (tokens, idx) => {
+    const { content, meta } = tokens[idx]!;
+    return (meta as { html: string } | null)?.html ?? renderMath(content, false);
+  };
   md.renderer.rules.math_display = (tokens, idx) => renderMath(tokens[idx]!.content, true);
 }
 
