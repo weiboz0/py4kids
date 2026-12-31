@@ -5,18 +5,32 @@
  * active workers, and a server whose files a test can hold back or take away.
  */
 import { IDBFactory } from 'fake-indexeddb';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
 import { build } from 'esbuild';
 import { join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 export const HEX = (c: string) => c.repeat(64);
 
+/** The release that was live before plan aio-005; its workers know nothing of retention.ts. */
+export const DEPLOYED = '2187c82d';
+type Entry = 'runner/src/sw.ts' | 'site/src/sw.ts';
+/** That release's own worker source, taken from git. */
+function deployedSource(entry: Entry): string {
+  const dir = join(ROOT, 'site', 'node_modules', '.cache', `py4kids-sources-${DEPLOYED}`);
+  mkdirSync(dir, { recursive: true });
+  const tar = spawnSync('bash', ['-c', `set -o pipefail; git -C "${ROOT}" archive ${DEPLOYED} runner/src site/src | tar x -C "${dir}"`], { encoding: 'utf-8' });
+  if (tar.status !== 0) throw new Error(`the deployed release's source: ${tar.stderr}`);
+  return join(dir, entry);
+}
+
 const bundles = new Map<string, Promise<string>>();
 /** The worker's script, bundled as the build does, with the test points built in. */
 function bundled(entry: string): Promise<string> {
   let text = bundles.get(entry);
   if (!text) {
-    text = build({ entryPoints: [join(ROOT, entry)], bundle: true, format: 'iife', target: 'es2023', write: false, define: { __PY4KIDS_TEST_HOOKS__: 'true' } }).then((o) => o.outputFiles[0]!.text);
+    text = build({ entryPoints: [entry], bundle: true, format: 'iife', target: 'es2023', write: false, define: { __PY4KIDS_TEST_HOOKS__: 'true' } }).then((o) => o.outputFiles[0]!.text);
     bundles.set(entry, text);
   }
   return text;
@@ -129,8 +143,9 @@ export class FakeOrigin {
   server!: Server;
   /** Awaited before a file is served. */
   delay: (url: string) => Promise<void> = async () => {};
-  private readonly entry: string;
-  constructor(entry: 'runner/src/sw.ts' | 'site/src/sw.ts') {
+  offline = false;
+  private readonly entry: Entry;
+  constructor(entry: Entry) {
     this.entry = entry;
   }
 
@@ -154,6 +169,7 @@ export class FakeOrigin {
 
   private fetch = async (input: string | Request) => {
     const url = new URL(typeof input === 'string' ? input : input.url, 'http://x').pathname;
+    if (this.offline) throw new TypeError('offline');
     const { release, files } = this.server;
     if (url === '/release.json') return new Response(JSON.stringify(release));
     this.fetched.push(url);
@@ -161,9 +177,20 @@ export class FakeOrigin {
     return files.has(url) ? new Response(url) : new Response('', { status: 404 });
   };
 
-  /** Register the server's release: its worker starts installing. Resolves once the script has run. */
-  async register(): Promise<FakeWorker> {
-    const code = await bundled(this.entry);
+  /** What the active worker answers a page's request with: its body, or null when it fails. */
+  async get(url: string, mode = 'cors'): Promise<string | null> {
+    let answer: Promise<Response> | undefined;
+    await this.registration.active!.dispatch('fetch', { request: { method: 'GET', url: `http://x${url}`, mode, cache: 'default' }, respondWith: (p: Promise<Response>) => (answer = p) });
+    try {
+      return await (await answer!).text();
+    } catch {
+      return null;
+    }
+  }
+
+  /** Register the server's release: its worker starts installing (`deployed`: with that release's own script). Resolves once the script has run. */
+  async register(deployed = false): Promise<FakeWorker> {
+    const code = await bundled(deployed ? deployedSource(this.entry) : join(ROOT, this.entry));
     const worker = new FakeWorker(this, this.server.release.release_id);
     // What a worker posts to another arrives with the sender as its source, not a Client.
     const seen = (w: FakeWorker | null) =>

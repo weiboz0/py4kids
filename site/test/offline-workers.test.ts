@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OfflineRecord } from '../../runner/src/offline';
+import { isReady as pageAsks } from '../../runner/src/pwa-page';
 import { FakeOrigin, HEX, type FakeWorker, type Server } from './helpers/sw-origin';
 
 const A = HEX('a');
@@ -66,6 +67,8 @@ const precache = (worker: FakeWorker, packages?: string[], book = 'aio-ml') =>
   worker.ask({ type: 'precache', book, content_hash: HASH, files: [], release_id: worker.release, ...(packages ? { packages } : {}) });
 const cleanup = async (worker: FakeWorker) => (await worker.ask({ type: 'cleanup' })).answer.deleted as string[];
 const until = (what: () => boolean) => vi.waitFor(() => expect(what()).toBe(true), { timeout: 3000, interval: 5 });
+/** As the runner page asks a waiting worker. */
+const isReady = (worker: FakeWorker) => pageAsks(worker as unknown as ServiceWorker, 2000);
 const deferred = () => {
   let resolve = () => {};
   const promise = new Promise<void>((r) => (resolve = r));
@@ -303,11 +306,55 @@ describe('a release that waited while an older one confirmed a book', () => {
     origin.server = runnerRelease(B, '2');
     const b = await origin.register();
     await b.installed;
-    expect((await b.ask({ type: 'ready' })).answer).toEqual({ type: 'ready', ready: true });
+    expect(await isReady(b)).toBe(true);
     await confirmEarlier(origin, {});
-    expect((await b.ask({ type: 'ready' })).answer).toEqual({ type: 'ready', ready: false });
+    expect(await isReady(b)).toBe(false);
     await until(() => origin.has('pyodide2-2', ['/pyodide/2/core']));
-    expect((await b.ask({ type: 'ready' })).answer).toEqual({ type: 'ready', ready: true });
+    expect(await isReady(b)).toBe(true);
+  });
+  it('the deployed release confirms after the scan, and the browser activates this one: the old files serve the book until the new ones are whole', async () => {
+    const old = runnerRelease(C, '0');
+    delete old.release.packages;
+    Object.assign(old.release.pyodide as object, { cache: 'pyodide-0' });
+    origin.server = old;
+    const deployed = await origin.register(true);
+    expect(await deployed.installed).toBe(true);
+    await origin.activate(deployed);
+    origin.server = { ...runnerRelease(A, '1'), files: new Set([...old.files, ...runnerRelease(A, '1').files]) };
+    const a = await origin.register();
+    expect(await a.installed).toBe(true);
+    // A page must not take the old worker for one that is still busy, nor wait for it for ever.
+    expect(await isReady(deployed)).toBe(true);
+    expect((await precache(deployed)).answer).toMatchObject({ ok: true });
+    expect(await records(origin)).toEqual([expect.objectContaining({ release_id: C })]);
+    expect(whole(A, '1')).toBe(false);
+
+    await origin.activate(a);
+    origin.offline = true;
+    expect(await origin.get('/', 'navigate')).toBe('/');
+    for (const url of ['/assets/main-c.js', '/pyodide/0/core']) expect(await origin.get(url), url).toBe(url);
+    expect(await cleanup(a)).toEqual([]);
+
+    origin.offline = false;
+    expect(await cleanup(a)).toEqual([]);
+    expect((await precache(a, ['pandas'])).answer).toMatchObject({ ok: true });
+    expect(whole(A, '1')).toBe(true);
+    expect((await cleanup(a)).sort()).toEqual(['pyodide-0', `shell-${C}`]);
+  });
+  it('keeps an older release\'s packages while a record names one this release dropped', async () => {
+    const a = await active(runnerRelease(A, '1'));
+    await precache(a, ['numpy', 'pandas']);
+    const next = runnerRelease(B, '2');
+    delete (next.release.packages as { sets: Record<string, unknown> }).sets.pandas;
+    origin.server = next;
+    const b = await origin.register();
+    expect(await b.installed).toBe(true);
+    await origin.activate(b);
+    expect(await cleanup(b)).not.toContain('packages2-1');
+    expect(origin.has('packages2-1', wheels('1', 'pandas'))).toBe(true);
+    // Once the book is confirmed without it, the old cache goes.
+    await precache(b, ['numpy']);
+    expect(await cleanup(b)).toEqual(['packages2-1']);
   });
 });
 
@@ -351,5 +398,25 @@ describe("the site's worker keeps the same rules for its shell", () => {
     expect(await cleanup(a)).toEqual([]);
     await origin.activate(b);
     expect(await cleanup(b)).toEqual([`shell2-${A}`]);
+  });
+  it('activated by the browser after the deployed release confirmed a book, it opens the book from the old files', async () => {
+    origin.server = siteRelease(C);
+    const deployed = await origin.register(true);
+    expect(await deployed.installed).toBe(true);
+    await origin.activate(deployed);
+    origin.server = { ...siteRelease(A), files: new Set([...siteRelease(C).files, ...siteRelease(A).files]) };
+    const a = await origin.register();
+    expect(await a.installed).toBe(true);
+    expect((await deployed.ask({ type: 'download', book: 'aio-ml' })).answer).toMatchObject({ ok: true });
+    expect(shell(A)).toBe(false);
+    await origin.activate(a);
+    origin.offline = true;
+    expect(await origin.get('/aio-ml/', 'navigate')).toBe('/aio-ml/');
+    expect(await origin.get('/_astro/c.js')).toBe('/_astro/c.js');
+    expect(await cleanup(a)).toEqual([]);
+    origin.offline = false;
+    expect((await a.ask({ type: 'download', book: 'aio-ml' })).answer).toMatchObject({ ok: true });
+    expect(shell(A)).toBe(true);
+    expect(await cleanup(a)).toEqual([`shell-${C}`]);
   });
 });
