@@ -471,6 +471,8 @@ test('the deployed release confirms a book after this one has scanned: this one,
   const [idD, idA] = [idOf(deployed), idOf(A)];
   await serve(servers, deployed);
   await settleOn(page, idD);
+  await page.goto(`/${BOOK}/`);
+  await expect(page.locator(STATUS)).toHaveText('Not downloaded yet.', { timeout: 30_000 });
 
   // This release installs beside it, in another tab, with nothing downloaded: it completes nothing.
   await serve(servers, over('late', deployed, A));
@@ -481,7 +483,7 @@ test('the deployed release confirms a book after this one has scanned: this one,
   expect(await lacking(frame, A)).not.toEqual([]);
 
   // Only now the first tab, still the deployed release's, downloads the book.
-  await clickDownload(page);
+  await page.locator('[data-offline-book]').getByRole('button', { name: 'Download this book' }).click();
   await available(page);
   expect(await workerUrl(page, 'active')).toContain(idD);
   expect((await offlineRecords(page))[0]).toMatchObject({ release_id: idD });
