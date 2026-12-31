@@ -233,7 +233,7 @@ def test_the_digest_covers_code_packages_files_and_folder(repo):
 def test_the_job_file_with_solutions_stays_in_build(capsys):
     with pytest.raises(SystemExit):
         site_runnable.main(["jobs", "--book", BOOK, "--out", "/elsewhere/x.jobs.json"])
-    assert "write it under build/" in capsys.readouterr().err
+    assert "write it under the book's build/" in capsys.readouterr().err
 
 
 # --- the opener of unselected solutions -----------------------------------------------------------
@@ -402,12 +402,12 @@ def test_real_rule_agrees_with_the_audit_and_every_row_is_current(book, monkeypa
     made = AioSiteExporter(ROOT, book)
     export = made.export()
     assert export.report["browser_runs"] == []
-    text = (ROOT / book / "curriculum" / "parity-audit.yaml").read_text(encoding="utf-8")
+    text = (made.root / "curriculum" / "parity-audit.yaml").read_text(encoding="utf-8")
     table = yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
     code = {row["id"] for unit in table["units"] for row in unit["items"] if row["kind"] == "code"}
     labels = {i["key"]: i["label"] for doc in export.documents.values() for i in doc["items"]}
     assert {labels[job[0]] for job in made._jobs} == code
-    assert shipping_inventory(ROOT / book) == table["shipping_inventory"]
+    assert shipping_inventory(made.root) == table["shipping_inventory"]
     shown = [m for doc in export.documents.values() for field in _markdown(doc) for m in re.findall(
         r"(?<!\\)(?:\\\\)*\\[(\[][^`]{0,40}", re.sub(r"```[\s\S]*?```|`[^`]*`", "", field))]
     assert shown == []

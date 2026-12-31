@@ -5,7 +5,7 @@
 #   --check (default): compare with the committed rows, tools/aio/browser_runs.json; change nothing.
 #   --write: write the rows, for a change that is meant to alter them. Read the reports afterwards.
 # The jobs hold solutions, so they and the reports (what failed, and which blocks print something else
-# than their notebook stores) stay in the git-ignored build/browser-runs/.
+# than their notebook stores) stay in the book's git-ignored build/browser-runs/.
 # Usage: scripts/browser-runs.sh [--check | --write]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -27,12 +27,13 @@ import yaml
 
 for book in yaml.safe_load(open("books.yaml", encoding="utf-8"))["books"]:
     if book.get("site") is True and book.get("content_model") == "aio":
-        print(book["id"])
+        print(book["id"], book.get("root", book["id"]))
 PY
 )"
 status=0
-for book in $books; do
-  uv run --group aio python -m tools.aio.site_runnable jobs --book "$book" --out "build/browser-runs/$book.jobs.json"
-  node runner/scripts/browser-runs.ts "$mode" "build/browser-runs/$book.jobs.json" || status=1
-done
+while read -r book root; do
+  jobs="$root/build/browser-runs/$book.jobs.json"
+  uv run --group aio python -m tools.aio.site_runnable jobs --book "$book" --out "$jobs" < /dev/null
+  node runner/scripts/browser-runs.ts "$mode" "$jobs" < /dev/null || status=1
+done <<< "$books"
 exit "$status"

@@ -12,7 +12,7 @@ digest is runnable. A missing or stale row is a `site-check` failure; the rows a
     scripts/browser-runs.sh --write
 
 which has this module write each book's jobs and runs every one under Node with the runner's own Pyodide, packages and harness. An item's row
-never says more than `ok` or `failed`: the job file holds solutions, so it stays in `build/`.
+never says more than `ok` or `failed`: the job file holds solutions, so it stays in the book's `build/`.
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ from pathlib import Path
 
 import yaml
 
+from tools.aio.books import load_book_catalog
 from tools.aio.parity_audit import AuditError, Facts, Tree, _code, _Program, parse_code, read_cells
 
 RUNS = Path(__file__).with_name("browser_runs.json")
@@ -272,8 +273,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     repo_root = Path(__file__).resolve().parents[2]
     out = args.out.resolve()
-    if not out.is_relative_to(repo_root / "build"):
-        parser.error("the job file holds solutions: write it under build/")
+    book = load_book_catalog(repo_root).by_id(args.book)
+    if not out.is_relative_to(book.root / "build"):
+        parser.error("the job file holds solutions: write it under the book's build/")
     jobs = write_jobs(repo_root, args.book, out)
     print(f"{args.book}: {sum(len(part['blocks']) for part in jobs['parts'])} blocks and "
           f"{len(jobs['items'])} items to run -> {out}")

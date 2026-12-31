@@ -15,7 +15,7 @@
  * file it leaves a report for review: the failures, and the blocks whose output or image count differs from the
  * notebook's stored one. An item's row and report line say `ok` or `failed`, never why.
  *
- * Usage: node runner/scripts/browser-runs.ts --write|--check build/browser-runs/<book>.jobs.json
+ * Usage: node runner/scripts/browser-runs.ts --write|--check <book>/build/browser-runs/<book>.jobs.json
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -168,7 +168,7 @@ async function main(write: boolean, path: string): Promise<boolean> {
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const [mode, path] = process.argv.slice(2);
   if ((mode !== '--write' && mode !== '--check') || !path?.endsWith('.jobs.json')) {
-    console.error('usage: node runner/scripts/browser-runs.ts --write|--check build/browser-runs/<book>.jobs.json');
+    console.error('usage: node runner/scripts/browser-runs.ts --write|--check <book>/build/browser-runs/<book>.jobs.json');
     process.exit(2);
   }
   process.exit((await main(mode === '--write', path)) ? 0 : 1);
