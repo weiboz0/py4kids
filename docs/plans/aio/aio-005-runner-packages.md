@@ -231,7 +231,9 @@ Items p13 and p30 fail too; an item's row says no more than that.
 9. A page's first Run shows a bar and the seconds, and Stop ends the wait at once while Python goes on loading.
 10. C4 lesson 01 looks upwards for the book's root, which the audit's resolver does not follow; `site_runnable.py` resolves it, not the shared audit.
 11. A runnable item's mounted data files enter its check revision, so that revision changes for the runnable items of the two units with data files (C4 and C11).
-12. `ci-local.sh` runs `scripts/browser-runs.sh --check` beside the site step, when aio books, `tools/aio/` or `runner/` change, or with `--all-books`.
+12. `ci-local.sh` runs neither `scripts/browser-runs.sh --check` nor `tools/aio/tests/test_site_runnable.py`: aio content left this repository's gate with plan ci-003.
+    Both are run by hand before every merge that touches the runner, the aio books or their tools; `python -m tools.ci_scope --browser-runs` says whether a branch does.
+    The gate still notices results that are out of date: `site-check` fails on a missing or stale row of `browser_runs.json`.
 13. The job files and reports of that run lie in each book's own `build/browser-runs/`, since they hold solutions.
 14. Downloads and cleanup refuse to run in a browser without Web Locks.
 15. With pandas or scikit-learn the spare worker starts after the first result, not beside it.

@@ -233,11 +233,3 @@ def test_browser_runs_scope_is_the_aio_books_their_tools_and_the_runner(repo, ca
         assert ci_scope.decide_browser_runs(['beta'], [path])[0] is True, path
     assert ci_scope.main(['--browser-runs', '--repo', str(repo)]) == 0
     assert capsys.readouterr().out.startswith('skip: no change under tools/aio/, runner/, deploy/, beta/')
-
-
-def test_ci_local_browser_runs_step():
-    text = (REPO / 'scripts' / 'ci-local.sh').read_text(encoding='utf-8')
-    step6 = text[text.index('step "6/7 site"'):text.index('step "7/7 pre-merge guard"')]
-    decision = step6.index('uv run python -m tools.ci_scope --browser-runs "${scope_args[@]}"')
-    assert step6.index('SKIP: site (') < decision < step6.index('bash scripts/browser-runs.sh --check')
-    assert 'SKIP: browser runs (' in step6

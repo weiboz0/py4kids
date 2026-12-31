@@ -162,7 +162,7 @@ done 3<<< "$groups"
 # The website's side of the aio books: that their export is right and leaks no answer, against this
 # repository's exporter. The rest of tools/aio/tests is a mirrored copy that py4aio runs.
 echo "routed suite: aio site export"
-uv run --group aio pytest -q tools/aio/tests/test_site_export.py tools/aio/tests/test_site_outputs.py tools/aio/tests/test_site_runnable.py
+uv run --group aio pytest -q tools/aio/tests/test_site_export.py tools/aio/tests/test_site_outputs.py
 
 step "3/7 notebook structure + execution"
 while read -r book flags <&3; do
@@ -299,16 +299,6 @@ if [[ "$decision" == render:* ]]; then
   "${SITE_PNPM[@]}" -C site e2e:solvers
 else
   echo "SKIP: site (${decision#skip: })"
-fi
-# The aio books' code in the browser's Python (plan aio-005): every block and solution the site
-# offers to run, under Node with the runner's own Pyodide, against tools/aio/browser_runs.json.
-# It takes minutes, so it is scoped too (tools/ci_scope.py --browser-runs); --all-books runs it.
-decision="$(uv run python -m tools.ci_scope --browser-runs "${scope_args[@]}")"
-echo "browser runs: $decision"
-if [[ "$decision" == render:* ]]; then
-  bash scripts/browser-runs.sh --check
-else
-  echo "SKIP: browser runs (${decision#skip: })"
 fi
 
 step "7/7 pre-merge guard"

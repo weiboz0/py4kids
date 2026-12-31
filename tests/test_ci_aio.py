@@ -18,14 +18,8 @@ CODE = "\n".join(line for line in TEXT.splitlines() if not line.lstrip().startsw
 # Every command of the gate that runs aio code. A plan that adds one names it here.
 PERMITTED = [
     ("uv run --group aio pytest -q tools/aio/tests/test_site_export.py "
-     "tools/aio/tests/test_site_outputs.py tools/aio/tests/test_site_runnable.py"),
-    # Plan aio-005: which of those books' code runs on the website. The Python runner, its packages and
-    # its harness are in this repository, so py4aio cannot run this.
-    "bash scripts/browser-runs.sh --check",
+     "tools/aio/tests/test_site_outputs.py"),
 ]
-# What that script runs of the aio tools.
-BROWSER_RUNS = ('uv run --group aio python -m tools.aio.site_runnable jobs --book "$book" '
-                '--out "$jobs"')
 
 
 def step(number: int) -> str:
@@ -40,15 +34,6 @@ def test_only_the_permitted_aio_commands_are_left():
         rest = rest.replace(command, "")
     found = re.findall(r"tools\.aio\b(?!_)|tools/aio/|scripts/aio|py4kids-tools aio|--group aio", rest)
     assert found == []
-
-
-def test_the_browser_run_uses_one_aio_command_and_is_scoped_in_step_6():
-    script = (REPO / "scripts/browser-runs.sh").read_text(encoding="utf-8")
-    code = "\n".join(line for line in script.splitlines() if not line.lstrip().startswith("#"))
-    assert code.count(BROWSER_RUNS) == 1
-    assert not re.search(r"tools\.aio\b|tools/aio/|scripts/aio|--group aio", code.replace(BROWSER_RUNS, ""))
-    assert re.search(r'ci_scope --browser-runs .*\n.*\nif \[\[ "\$decision" == render:\* \]\]; then\n\s+'
-                     + re.escape(PERMITTED[1]), step(6))
 
 
 def test_the_site_tests_run_in_step_2_and_the_site_check_in_step_4():
