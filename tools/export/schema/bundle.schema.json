@@ -1604,7 +1604,10 @@
       ],
       "properties": {
        "kind": {
-        "const": "practice"
+        "enum": [
+         "practice",
+         "try-it"
+        ]
        },
        "runnable": {
         "const": true

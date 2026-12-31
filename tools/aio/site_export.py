@@ -29,6 +29,11 @@ The bundle boundary is the aio Student Edition (`tools/aio/publish.py`, edition 
   with a letter key gets an `answer` check. Every other item is a self-check with no answer; its
   solution notebook is read only by `solution_facts`, which says whether the item runs and with
   which packages, gives the hashes of its cases, and nothing else.
+- **In-class Try-its** (plan aio-007 Phase D): a Try-it is a `tryit-panel` block where it stands in its lesson
+  part and a `try-it` item after the unit's practice, keyed `<book>/<unit>/<part>/<id>` and the same with
+  `#panel`; its starter and answer cells have no key. A program ships its cases as a practice item does, and
+  must run in the browser; a short answer ships the hash of its worked answer. No solution ships.
+- **Markers:** a lesson cell's `teaches` goes to its first block.
 - **Mock tests** (publication `mocktests` order): one `mocktest` item per problem `pNN`, from the
   `test.md` front matter and body, `theory/*.md` and `problems/*.ipynb`. The manifest is read only
   through `mock_rows` (allow-listed fields); `solutions/**`, `rubric.md` and `data/**` are never
@@ -36,8 +41,9 @@ The bundle boundary is the aio Student Edition (`tools/aio/publish.py`, edition 
 
 Hidden sources (`*_solution.ipynb` of an unselected row, every `lesson-solutions.ipynb`,
 `mocktests/*/solutions/**`, `rubric.md`)
-are opened in exactly three places: `_selected_solution` (behind `selected(row)`), `solution_facts`
-(which returns two facts and the case hashes, and hides every error) and `LeakGuard` (D.10), which scans every text-bearing bundle string for hidden-only signatures before the write.
+are opened in exactly five places: `_selected_solution` (behind `selected(row)`), `solution_facts`
+(which returns two facts and the case hashes, and hides every error), for a unit's Try-its `cased` (their
+grading rows) and `_tryits` (their worked answers), and `LeakGuard` (D.10), which scans every text-bearing bundle string for hidden-only signatures before the write.
 """
 
 from __future__ import annotations
@@ -75,11 +81,13 @@ from tools.aio.publish import (
     title_text,
 )
 from tools.export.cards import concept_cards
-from tools.export.ids import item_key, missing_id_findings
+from tools.export.ids import item_key, missing_id_findings, panel_key
+from tools.export.lesson import panel_statement, tryit_panel
 from tools.export.normalise import answer_hash
 
 if TYPE_CHECKING:
     from tools.aio import site_cases
+    from tools.aio.tryits import TryIt
 
 MC_TYPES = frozenset({"mc", "mc-normal-form", "mc-multipart"})
 MC_FORMAT = {"case": "insensitive", "hint": "One letter, A–E"}
@@ -173,6 +181,7 @@ def _read_cells(path: Path) -> list[dict[str, Any]]:
             source = "".join(source)
         cells.append({"cell_type": cell.get("cell_type", ""), "source": source,
                       "id": cell.get("id"), "tags": list((cell.get("metadata") or {}).get("tags", [])),
+                      "teaches": (cell.get("metadata") or {}).get("teaches"),
                       "outputs": cell.get("outputs")})
     return cells
 
@@ -763,6 +772,24 @@ def _text_strings(value, where: str) -> list[tuple[str, str]]:
     return out
 
 
+NOT_TEXT = frozenset({"key", "block", "hash", "kind", "type", "concepts", "tags", "number"})
+
+
+def _named_strings(value, name: str = "") -> list[tuple[str, str]]:
+    """(the field that holds it, text) of every string in a part of the bundle."""
+    if isinstance(value, str):
+        return [(name, value)]
+    pairs = value.items() if isinstance(value, dict) else [(name, one) for one in value] if isinstance(
+        value, list) else []
+    return [found for key, child in pairs for found in _named_strings(child, key)]
+
+
+def _count(text: str, answer: str) -> int:
+    """How often `answer` stands in `text` as a whole token, however either is spaced."""
+    squashed, wanted = " ".join(text.split()), r"\s*".join(re.escape(one) for one in "".join(answer.split()))
+    return len(re.findall(rf"(?<![\w.]){wanted}(?!\w|\.\d)", squashed))
+
+
 # --- the exporter -------------------------------------------------------------------------------
 
 
@@ -786,6 +813,7 @@ class AioSiteExporter:
         self._sources: dict[str, int] = {}  # code block key -> its cell's index in its notebook
         self._parts: list[site_runnable.Part] = []
         self._jobs: list[tuple] = []  # the items to run, for `browser_jobs`
+        self._found: dict[str, list[TryIt]] = {}  # a unit's Try-its, for `_tryits`
         self.report: dict = {
             "book": book_id, "content_model": "aio", "probes": {}, "concept_findings": [],
             "tag_findings": [], "metadata_findings": [], "over_budget": {},
@@ -794,6 +822,7 @@ class AioSiteExporter:
             "routes": {"1": 0, "2": 0, "3": 0, "4": 0}, "mc_answer": [], "mc_self_check": [],
             "outputs": {"stored": [], "export_time": []}, "concept_units": {},
             "browser_runs": [], "runnable": {"blocks": 0, "items": 0}, "cases": {"items": 0, "cases": 0},
+            "tryits": {},
         }
         syllabus = canonical_syllabus(self.root)
         self.concepts = [c for c in syllabus.get("concepts") or [] if isinstance(c, dict)]
@@ -907,10 +936,11 @@ class AioSiteExporter:
         cells = _read_cells(path)
         names = self.runnable.files(folder)
         code = [block for block in blocks if block["type"] == "code"]
+        starters = self._starters(path)
         verdicts = {}
         for block in code:
-            sources = [cell["source"] for cell in cells[:self._sources[block["key"]] + 1]
-                       if cell["cell_type"] == "code"]
+            sources = [cell["source"] for index, cell in enumerate(cells[:self._sources[block["key"]] + 1])
+                       if cell["cell_type"] == "code" and index not in starters]
             verdict = self.runnable.block(relative, sources)
             verdicts[block["key"]] = verdict
             if verdict.needs:
@@ -953,14 +983,15 @@ class AioSiteExporter:
         try:
             folder = self.rel(unit_dir(self.root, unit))
             statement, solution = f"{folder}/{row['path']}", f"{folder}/{row['solution_path']}"
-            verdict = self.runnable.item(statement, solution)
+            cells = self.cased[str(row["id"])].cells if str(row["id"]) in self.cased else None
+            verdict = self.runnable.item(statement, solution, cells, str(row["id"]))
             found = {"runnable": False, "packages": []}
             if verdict.runnable:
                 names = self.runnable.files(folder)
-                digest = self.runnable.item_digest(statement, solution, verdict.packages, names)
+                digest = self.runnable.item_digest(statement, solution, verdict.packages, names, cells)
                 key = self._item_key(row, unit)
                 self._jobs.append((key, digest, solution, str(Path(statement).parent),
-                                   verdict.packages, names))
+                                   verdict.packages, names, cells))
                 if self.runnable.verified(key, digest):
                     found = {"runnable": True, "packages": verdict.packages}
         except Exception:  # noqa: BLE001 - whatever it is, it may quote the solution
@@ -989,7 +1020,7 @@ class AioSiteExporter:
 
     @property
     def cased(self) -> dict[str, site_cases.Cased]:
-        """The book's items with cases, by id; none while the book's `test_cases` flag is off."""
+        """The book's items and program Try-its with cases, by id; none while its `test_cases` flag is off."""
         if self._cased is None:
             from tools.aio.parity_audit import AuditError, load_table
             from tools.books import book_flag
@@ -1005,12 +1036,15 @@ class AioSiteExporter:
         return self._cased
 
     def _cased_rows(self) -> list[tuple]:
-        """(item, its manifest row, its unit) of every item with cases."""
+        """(item, its manifest row, its unit) of every item and Try-it with cases."""
         return [(self.cased[str(row["id"])], row, unit) for unit in self.config.units
-                for row in self.publisher.practices(unit) if str(row["id"]) in self.cased]
+                for row in [*self.publisher.practices(unit), *map(self._tryit_row, self._tryits(unit))]
+                if str(row["id"]) in self.cased]
 
     def _item_key(self, row: dict, unit: str) -> str:
         statement = unit_dir(self.root, unit) / str(row["path"])
+        if row.get("tryit"):
+            return item_key(self.book_id, unit_dir(self.root, unit).name, statement.stem, str(row["id"]))
         return item_key(self.book_id, unit_dir(self.root, unit).name, statement.stem,
                         _read_cells(statement)[0]["id"])
 
@@ -1020,10 +1054,10 @@ class AioSiteExporter:
         for unit in self.config.units:
             self.unit_entry(unit)
         items = []
-        for key, digest, solution, cwd, packages, names in self._jobs:
+        for key, digest, solution, cwd, packages, names, cells in self._jobs:
             job = None
             try:
-                job = self.runnable.item_job(key, solution, digest, cwd, packages, names)
+                job = self.runnable.item_job(key, solution, digest, cwd, packages, names, cells)
             except Exception:  # noqa: BLE001 - as in `solution_facts`: it may quote the solution
                 job = None
             if job is None:
@@ -1031,14 +1065,131 @@ class AioSiteExporter:
             items.append(job)
         return self._parts, items
 
+    # in-class Try-its (plan aio-007 Phase D) ----------------------------------------------------
+
+    @staticmethod
+    def _tryit_row(tryit: TryIt) -> dict:
+        """A Try-it as `solution_facts` takes an item; its notebook is the lesson part that it stands in."""
+        return {"id": tryit.id, "path": tryit.part, "solution_path": tryit.part, "tryit": True}
+
+    def _tryits(self, unit: str) -> list[TryIt]:
+        """The unit's Try-its, in the lesson's order, each matched in its three places and well formed.
+
+        They hold their solutions: only `tryit_item`, `_tryit_leaks` and `solution_facts` may use those. What
+        is wrong with one may quote its answer, so the finding names the Try-it only."""
+        if unit not in self._found:
+            from tools.aio import (
+                tryits as ti,  # it reads the parity audit, which imports this module
+            )
+
+            tryits, errors = ti.unit_tryits(unit_dir(self.root, unit))
+            if errors:
+                raise AioExportError([f"FAIL: {unit}: {error}" for error in errors])
+            wrong = [f"FAIL: {unit}: Try-it {tryit.id} is not well formed: run cases-check"
+                     for tryit in tryits if ti.static_errors(tryit)]
+            if wrong:
+                raise AioExportError(wrong)
+            self._found[unit] = tryits
+        return self._found[unit]
+
+    def _placed(self, unit: str, path: Path) -> dict[int, TryIt]:
+        """The Try-its of one notebook, by the index of their statement cell."""
+        part = path.relative_to(unit_dir(self.root, unit)).as_posix()
+        found = {tryit.index: tryit for tryit in self._tryits(unit) if tryit.part == part}
+        strays = [cell["id"] for index, cell in enumerate(_read_cells(path))
+                  if "try-it" in cell["tags"] and index not in found]
+        if strays:
+            raise AioExportError([f"FAIL: {self.rel(path)}: cell {name}: a Try-it stands only in a lesson part"
+                                  for name in strays])
+        return found
+
+    @staticmethod
+    def _starters(path: Path) -> set[int]:
+        """The indices of a notebook's starter cells, which do not run with the lesson."""
+        from tools.aio.tryits import lesson_starters, read_notebook
+
+        return lesson_starters(read_notebook(path).cells)
+
+    def tryit_item(self, entry_id: str, unit: str, tryit: TryIt, panel: dict, number: int) -> dict:
+        """A Try-it's item: its panel's statement and starter, and its check."""
+        row = self._tryit_row(tryit)
+        key = self._item_key(row, unit)
+        label = f"Try it: {tryit.title}"
+        item: dict = {
+            "key": key, "kind": "try-it", "number": number, "label": label, "title": label, "division": [],
+            "stretch": False, "concepts": panel["concepts"], "statement_md": panel_statement(panel["md"]),
+            "starter": panel["code"], "files": [], "answer_visibility": "none", "before": [],
+            "block": panel["key"], "runnable": False,
+        }
+        answer = self._worked_answer(tryit)
+        if answer is not None:
+            given = (tryit.entry or {})["answer_format"]
+            item["check"] = {"kind": "answer", "hash": answer_hash(key, answer, case=given["case"]),
+                             "answer_format": dict(given), "turtle": False, "confirmed": False}
+        else:
+            self._program_tryit(item, tryit, row, unit)
+        self.report["tryits"][key] = item["check"]["kind"]
+        return item
+
+    def _program_tryit(self, item: dict, tryit: TryIt, row: dict, unit: str) -> None:
+        """A program Try-it is scored by its cases, in the browser. `tryits.program_errors` refuses a package
+        that no browser has. One that does not run there is a finding, and is exported as a self-check, so that
+        `scripts/browser-runs.sh` can still make its row."""
+        facts = {"runnable": False}
+        if self.runnable.enabled:
+            if tryit.id not in self.cased:
+                raise AioExportError([f"FAIL: {tryit.id}: a program Try-it needs `test_cases: true` in books.yaml"])
+            facts = self.solution_facts(row, unit)
+            if not facts["runnable"]:
+                self.runnable.findings.append(f"FAIL: {tryit.id}: this Try-it does not run in the browser")
+        if facts["runnable"]:
+            hashes = facts["cases"]
+            folder = unit_dir(self.root, unit)
+            item |= {"runnable": True, "packages": facts["packages"], "cwd": self.rel((folder / tryit.part).parent),
+                     "files": self._mounts(self.rel(folder))[1], **self.cased[tryit.id].fields(hashes)}
+            self._scored.append(tryit.id)
+            self.report["runnable"]["items"] += 1
+            self.report["cases"]["items"] += 1
+            self.report["cases"]["cases"] += len(hashes)
+        else:
+            item["check"] = {"kind": "self-check", "requirements": ["My program does what the Try-it asks for"],
+                             "turtle": False, "confirmed": False, "unlock": "checklist"}
+
+    @staticmethod
+    def _worked_answer(tryit: TryIt) -> str | None:
+        from tools.aio.tryits import worked_answer
+
+        return worked_answer(tryit) if tryit.answer_cell is not None else None
+
+    def _tryit_leaks(self, unit: str, document: dict) -> list[str]:
+        """A short answer is too short for the guard to look for it in the whole book (`7`), so this looks in the
+        Try-it's own item and panel, where a string may hold it only as often as the author's cell does."""
+        rows = {row["key"]: row for row in document["items"]}
+        rows |= {block["key"]: block for part in (document["lesson"] or {}).get("parts", [])
+                 for block in part["blocks"] if block["type"] == "tryit-panel"}
+        out = []
+        for tryit in self._tryits(unit):
+            answer = self._worked_answer(tryit)
+            if answer is None:
+                continue
+            key = self._item_key(self._tryit_row(tryit), unit)
+            authored = max(_count(text, answer) for text in (
+                tryit.statement.source, tryit.title, str((tryit.entry or {})["answer_format"]["hint"])))
+            for row in (rows.get(key), rows.get(panel_key(key))):
+                out += [f"FAIL: {tryit.id}: leak: `{where}` holds its worked answer"
+                        for where, text in _named_strings(row or {}) if where not in NOT_TEXT
+                        and _count(text, answer) > authored]
+        return out
+
     # notebooks -> blocks (D.2) ------------------------------------------------------------
 
     def _outputs(self, path: Path, cells: list[dict]) -> list[list[dict]]:
         """Per code cell outputs: all stored, or all from the export-time run (never mixed)."""
         code = [cell for cell in cells if cell["cell_type"] == "code"]
-        if all(cell["outputs"] for cell in code):
+        starters = [cells[index] for index in self._starters(path)]  # they have none, and need none
+        if all(cell["outputs"] for cell in code if cell not in starters):
             self.report["outputs"]["stored"].append(self.rel(path))
-            return [cell["outputs"] for cell in code]
+            return [cell["outputs"] or [] for cell in code]
         fresh = site_outputs.notebook_outputs(self.repo_root, self.book_id, path)
         if len(fresh) != len(code):
             raise AioExportError([(f"FAIL: {self.rel(path)}: export-time outputs give {len(fresh)} "
@@ -1056,6 +1207,9 @@ class AioSiteExporter:
         corpus: list[str] = []
         blocks: list[dict] = []
         link = self._linker(path)
+        placed = self._placed(unit, path)
+        members = {index for tryit in placed.values() for index in range(tryit.index, tryit.last + 1)}
+        unplaced: list[str] = []
         title = ""
         pending: dict[int, dict] = {}  # region index -> {"block", "pieces"}
         first_markdown = True
@@ -1073,6 +1227,16 @@ class AioSiteExporter:
                 if number in pending and region.end == (index, 0):
                     flush(number)
             text, kind = cell["source"], cell["cell_type"]
+            if index in members:
+                if kind == "code":
+                    next(outputs)
+                if index in placed:
+                    if pending:
+                        raise AioExportError([f"FAIL: {source_rel}: Try-it {cell['id']} stands in the answers"])
+                    blocks.append(self._panel_block(entry_id, path, placed[index], link))
+                    corpus += [blocks[-1]["md"], blocks[-1]["code"]]
+                continue
+            before = len(blocks)
             corpus.append(_clean(text, link) if kind == "markdown" else text)  # as it ships, not raw
             base = item_key(self.book_id, entry_id, stem, cell["id"])
             counter = [0]
@@ -1128,10 +1292,24 @@ class AioSiteExporter:
                 region = regions[number]
                 if number in pending and region.end[0] == index and region.end[1] == cut_end:
                     flush(number)
+            if cell["teaches"] is not None:
+                if len(blocks) > before:
+                    blocks[before]["teaches"] = self._concepts(blocks[before]["key"], cell["teaches"])
+                else:
+                    unplaced.append(f"FAIL: {source_rel}: cell {cell['id']}: `teaches` on a cell with no block")
+        if unplaced:
+            raise AioExportError(unplaced)
         for number in sorted(pending):
             flush(number)
         self.guard.ship(source_rel, "\n".join(corpus))
         return title or stem, blocks
+
+    def _panel_block(self, entry_id: str, path: Path, tryit: TryIt, link) -> dict:
+        key = item_key(self.book_id, entry_id, path.stem, tryit.id)
+        block = tryit_panel(key, tryit.statement, tryit.starter, list(tryit.statement.metadata.get("tags", [])),
+                            self._concepts(key, [tryit.concept]))
+        block["md"] = _clean(block["md"], link)
+        return block
 
     @staticmethod
     def _section_text(text: str, start: int, end: int, where: str, link=None) -> str:
@@ -1315,6 +1493,11 @@ class AioSiteExporter:
         entry["intro"] = []
         entry["items"] = [self.practice_item(entry_id, unit, row, number)
                           for number, row in enumerate(rows, 1)]
+        panels = {block["key"]: block for part in parts for block in part["blocks"]
+                  if block["type"] == "tryit-panel"}
+        for number, tryit in enumerate(self._tryits(unit), 1):
+            panel = panels[panel_key(self._item_key(self._tryit_row(tryit), unit))]
+            entry["items"].append(self.tryit_item(entry_id, unit, tryit, panel, number))
         entry["outro"] = []
         entry["cards"] = []
         used = {name for part in parts for block in part["blocks"] for name in block.get("packages", [])}
@@ -1427,6 +1610,9 @@ class AioSiteExporter:
             tryits = folder / "lesson-solutions.ipynb"
             if tryits.is_file():
                 self.guard.hide_notebook(tryits, self.rel(tryits))
+                for tryit in self._tryits(unit):
+                    if (answer := self._worked_answer(tryit)) is not None:  # the paragraph is too short for it
+                        self.guard.hide(f"{self.rel(tryits)} (worked answer)", f"**Answer:** `{answer}`")
         for test in self.config.mocktests:
             root = self.root / "mocktests" / test
             for solution in sorted((root / "solutions").glob("*.ipynb")):
@@ -1528,6 +1714,8 @@ class AioSiteExporter:
                     entry_id, units[entry_id], document)
             keys += entry_keys(document)
             for item in entry["items"]:
+                if item["kind"] == "try-it":
+                    continue  # `report["tryits"]`
                 kind = item["check"]["kind"]
                 counts = self.report["classification"]
                 counts["total"] += 1
@@ -1535,8 +1723,15 @@ class AioSiteExporter:
                 counts["unconfirmed"].append(item["key"])
         if self.report["concept_findings"]:
             raise AioExportError(self.report["concept_findings"])
+        from tools.export.bundle import tryit_panel_findings  # it imports this module
+
+        unmatched = [finding for entry_id in units
+                     for finding in tryit_panel_findings(entry_id, documents[f"entries/{entry_id}.json"])]
+        if unmatched:
+            raise AioExportError(unmatched)
         self._hide_sources()
-        if leaks := self._case_leaks():
+        if leaks := [*self._case_leaks(), *(leak for entry_id, unit in units.items() for leak in
+                                            self._tryit_leaks(unit, documents[f"entries/{entry_id}.json"]))]:
             raise AioExportError(leaks)
         self.report["browser_runs"] = [*self.runnable.findings, *self.runnable.leftover(self.book_id)]
 

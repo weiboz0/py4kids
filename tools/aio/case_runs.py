@@ -37,7 +37,7 @@ from tools.aio import case_program as cp
 from tools.aio import cases as cc
 from tools.aio import parity_audit as audit
 from tools.aio import site_cases, site_runnable
-from tools.aio.books import load_book_catalog
+from tools.aio.books import load_book_catalog, unit_dir
 
 SUFFIX = "#cases"
 _CHANGE = '''
@@ -104,7 +104,7 @@ def _programs(task: RunsTask, folder: str) -> dict[str, Any] | str:
     """The item's programs and their verdicts in CPython, or what is wrong with them."""
     with cc.disposable_process(task, folder):
         cased = site_cases.Cased(task.item, task.set_, task.row, task.entry, Path(task.statement),
-                                 Path(task.solution), Path(task.book))
+                                 Path(task.solution), Path(task.book), task.cells)
         check = cc.ItemCheck(task)
         code = audit._code(check.solution)
         check.split, check.cases = cased.split, cased.cases
@@ -161,9 +161,9 @@ def write_jobs(repo_root: Path, book: str, out: Path, *, jobs: int | None = None
         tasks.append(RunsTask(
             cased.id, cased.set_, cased.row, cased.entry, str(cased.statement), str(cased.solution),
             str(cased.book), cc.read_mistakes(tests / cc.MISTAKES / file).get(cased.id, []),
-            cc.read_independent(tests / cc.INDEPENDENT / file).get(cased.id, []), key=key, hashes=facts["cases"]))
+            cc.read_independent(tests / cc.INDEPENDENT / file).get(cased.id, []), cased.cells, key=key, hashes=facts["cases"]))
         folder_name = cased.statement.parent.relative_to(exporter.root).as_posix()
-        names = exporter.runnable.files(Path(folder_name).parent.as_posix())
+        names = exporter.runnable.files(exporter.rel(unit_dir(exporter.root, unit)))
         items.append({"key": key + SUFFIX, "salt": key, "packages": facts["packages"], "cwd": folder_name,
                       "files": site_runnable._mounted(exporter.root, names), "program": cased.program(),
                       "cases": cased.fields(facts["cases"])["cases"]})

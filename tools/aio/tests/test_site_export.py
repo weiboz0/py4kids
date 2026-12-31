@@ -23,6 +23,7 @@ from site_fixture import (
     SEED_CELL,
     empty_outputs,
     site_book,
+    write_yaml,
 )
 
 from tools.aio import site_export, site_outputs
@@ -811,7 +812,12 @@ def test_a_tryit_solution_in_the_bundle_is_a_leak(repo, tmp_path, hidden) -> Non
         cell("s1", "markdown", "#### Try it: centre", tryit="t-c"), cell("s2", "code", CENTRE["solution"]),
         cell("s3", "markdown", f"#### Try it: a range\n\n{SPREAD['heading']}", tryit="t-s"),
         cell("s4", "code", SPREAD["verify"], tags=["verify"])])
+    write_yaml(unit / "cases.yaml", {"cases_version": 1, "unit": "F1-alpha", "items": {}, "try-its": {
+        "t-c": {**CENTRE["entry"], "concept": "alpha-idea"}, "t-s": {**SPREAD["entry"], "concept": "beta-idea"}}})
     out = export(repo, tmp_path)
+    # This repository has no runner, so the program is a self-check, with the keys that it has where it runs.
+    made = {item["key"]: item["check"]["kind"] for item in load(out, "entries/01-F1-alpha.json")["items"][6:]}
+    assert made == {f"{BOOK}/01-F1-alpha/01-first/t-c": "self-check", f"{BOOK}/01-F1-alpha/01-first/t-s": "answer"}
     assert "SENTINELSOLUTION" not in "".join(p.read_text(encoding="utf-8") for p in out.rglob("*.json"))
     leaked = {"program": CENTRE["solution"], "verify": SPREAD["verify"],
               "reasoning": SPREAD["heading"].split("\n\n")[0]}[hidden]
