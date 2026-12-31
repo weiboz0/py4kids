@@ -59,7 +59,7 @@ export interface Job {
 export type FromWorker =
   | { type: 'booted'; python: string; pyodide: string; isolated: boolean; boot_ms: number }
   | { type: 'boot-failed'; error: string; reason: BootFailure }
-  /** Package bytes loaded so far: sent when they have grown, at most every half second. */
+  /** Package bytes loaded so far: sent when they have grown, at most every half second, then as each module is imported. */
   | { type: 'boot-progress'; loaded: number; total: number }
   /** One finished case of a `cases` check; `done` follows the last one. */
   | { type: 'case'; index: number; out: HarnessOut }
@@ -157,9 +157,11 @@ async function boot(interrupt: Int32Array | null, packages: PackageName[]): Prom
     handle = (request) => fn(request);
     handleCases = harness.handle_cases as typeof handleCases;
     if (packages.length > 0) {
-      await loadPackages(pyodide, PACKAGES, packages, self, (loaded, total) => post({ type: 'boot-progress', loaded, total }));
+      let total = 0;
+      await loadPackages(pyodide, PACKAGES, packages, self, (loaded, all) => post({ type: 'boot-progress', loaded, total: (total = all) }));
       try {
-        harness.prepare(JSON.stringify(packages.flatMap((name) => PACKAGES.modules[name])));
+        // Importing them takes a while too: each module imported says that the worker is alive.
+        harness.prepare(JSON.stringify(packages.flatMap((name) => PACKAGES.modules[name])), () => post({ type: 'boot-progress', loaded: total, total }));
       } catch (error) {
         throw new PackageError(String(error));
       }

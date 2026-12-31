@@ -25,6 +25,8 @@ export const MAX_LARGE_WORKERS = 2;
 export interface PoolWorker {
   readonly packages: readonly PackageName[];
   readonly dead: boolean;
+  /** Rejects when it cannot start. */
+  readonly booted: Promise<unknown>;
   terminate(): void;
 }
 
@@ -53,7 +55,11 @@ export class Pool<W extends PoolWorker> {
   }
 
   get limit(): number {
-    return this.asked.some((name) => LARGE.includes(name)) ? MAX_LARGE_WORKERS : MAX_WORKERS;
+    return this.large ? MAX_LARGE_WORKERS : MAX_WORKERS;
+  }
+
+  private get large(): boolean {
+    return this.asked.some((name) => LARGE.includes(name));
   }
 
   /** Terminate `w` and forget it, whatever it was. */
@@ -75,13 +81,14 @@ export class Pool<W extends PoolWorker> {
     if (!this.spare && this.alive < this.limit) this.spare = this.start();
   }
 
-  /** Hand out a worker nobody else holds (booting or booted) and start the next spare at once. */
+  /** Hand out a worker nobody else holds (booting or booted) and start the next spare at once (without large packages). */
   take(need: readonly PackageName[]): W {
     const taken = this.spareFor(need);
     this.spare = null;
     // A set that lowered the limit: the kept worker makes room.
     if (this.kept && this.alive > this.limit) this.retire(this.kept);
-    this.ensureSpare();
+    // Two large boots side by side would make the first result wait: main.ts starts that spare after it.
+    if (!this.large) this.ensureSpare();
     return taken;
   }
 
@@ -121,6 +128,10 @@ export class Pool<W extends PoolWorker> {
   private start(): W {
     const w = this.boot([...this.asked]);
     this.workers.add(w);
+    // A spare nobody waits for must not answer the next request with an old failure.
+    w.booted.catch(() => {
+      if (this.spare === w) this.retire(w);
+    });
     return w;
   }
 

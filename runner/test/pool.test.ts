@@ -6,8 +6,12 @@ import { Pool, type PoolWorker, type Queue } from '../src/pool';
 class Fake implements PoolWorker {
   dead = false;
   readonly packages: PackageName[];
+  readonly booted: Promise<unknown>;
+  failBoot!: (error: Error) => void;
   constructor(packages: PackageName[]) {
     this.packages = packages;
+    this.booted = new Promise((_, reject) => (this.failBoot = reject));
+    this.booted.catch(() => {});
   }
   terminate() {
     this.dead = true;
@@ -86,6 +90,7 @@ describe('package sets', () => {
     for (const large of ['pandas', 'scikit-learn'] as const) {
       const { pool } = pooled([large]);
       const kept = pool.keptFor([large]);
+      pool.ensureSpare();
       expect([pool.alive, pool.limit, pool.spare?.dead]).toEqual([2, 2, false]);
       const lesson = pool.lessonFor([large]);
       // The spare became the lesson worker; there is no room for the next spare.
@@ -108,6 +113,7 @@ describe('package sets', () => {
   it('a set that could not load is not asked for again by a request that does not need it', () => {
     const { pool } = pooled(['numpy', 'scikit-learn']);
     const w = pool.keptFor(['numpy']);
+    pool.ensureSpare();
     pool.failed(w);
     pool.failed(pool.spare!);
     expect(pool.keptFor(['numpy']).packages).toEqual(['numpy']);
@@ -182,5 +188,25 @@ describe('a busy kept worker', () => {
         await Promise.race([all, tick()]);
       }
     }
+  });
+});
+
+describe('a spare nobody has asked for yet', () => {
+  it('is retired when its boot fails, so the next request boots afresh', async () => {
+    const { pool } = pooled(['numpy']);
+    pool.ensureSpare();
+    const failed = pool.spare!;
+    failed.failBoot(new Error('offline'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect([pool.spare, failed.dead, pool.alive]).toEqual([null, true, 0]);
+    expect(pool.keptFor(['numpy'])).not.toBe(failed);
+  });
+  it('is not booted beside the first worker with large packages, only once asked to', () => {
+    const { pool } = pooled(['numpy', 'pandas']);
+    pool.keptFor(['pandas']);
+    expect([pool.alive, pool.spare]).toEqual([1, null]);
+    pool.ensureSpare();
+    expect([pool.alive, pool.spare?.packages]).toEqual([2, ['numpy', 'pandas']]);
   });
 });

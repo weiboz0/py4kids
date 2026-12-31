@@ -382,7 +382,6 @@ async function runCheck(req: RunRequest, send: Send): Promise<UnversionedResult>
   } finally {
     // Retire the check's worker: one Python process per check, never reused.
     if (w) pool.retire(w);
-    pool.ensureSpare();
   }
 }
 
@@ -392,16 +391,12 @@ async function runKept(req: RunRequest, send: Send): Promise<UnversionedResult> 
   const w = pool.kept;
   // (A Stop while the packages were still loading has not touched the worker.)
   if (w && (w.dead || ((out.status === 'timeout' || out.status === 'interrupted') && w.used))) pool.retire(w);
-  pool.ensureSpare();
   return out;
 }
 
 async function runLesson(req: RunRequest, send: Send): Promise<UnversionedResult> {
   const out = await execute(() => pool.lessonFor(needOf(req)), req, send);
-  if (pool.lesson?.dead) {
-    pool.retire(pool.lesson);
-    pool.ensureSpare();
-  }
+  if (pool.lesson?.dead) pool.retire(pool.lesson);
   return out;
 }
 
@@ -491,6 +486,7 @@ async function handlePython(req: Request, reply: Send): Promise<void> {
         return runnerFor(req)(req, reply);
       });
       reply(out);
+      pool.ensureSpare();
       return;
     }
   }
