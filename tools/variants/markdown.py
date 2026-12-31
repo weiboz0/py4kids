@@ -164,9 +164,9 @@ class Statement:
     a hard one or a new block as a line break. A table's cells are separated by a space and its rows
     by a line break, and a fence keeps its line breaks but the last. `program_fence` is the entry's
     declaration: with it, a `<` may stand inside the statement's one program fence, and that fence
-    has the info string of that language. When the language takes an input, `inputs` has the paragraphs
-    about it, all after the program; the `text` fence of a Python program's input is there and not in
-    `fences`. Raises `MarkdownError` on an unsupported construct."""
+    has the info string of that language. When the language takes an input, `inputs` has the
+    paragraphs about it, all after the program; the `text` fence of a Python program's input is
+    there and not in `fences`. Raises `MarkdownError` on an unsupported construct."""
 
     def __init__(self, source: str, program_fence: str | None = None):
         outside = _outside_fence(source, program_fence) if program_fence else source

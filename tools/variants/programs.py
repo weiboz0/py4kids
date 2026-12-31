@@ -35,8 +35,9 @@ left out, and the statement shows after the program the input that it reads:
 
     **Input.** `n = 7`                 **Input**, and a `text` fence with the line `7`
 
-The input's numbers are slots too, and nothing else of such a statement is. In every language the order of the lines and the spacing never
-vary. The parser (`markdown.py`) places the fence; the builder asks here whether an item may use it.
+The input's numbers are slots too, and nothing else of such a statement is. In every language the
+order of the lines and the spacing never vary. The parser (`markdown.py`) places the fence; the
+builder asks here whether an item may use it.
 """
 
 from __future__ import annotations
