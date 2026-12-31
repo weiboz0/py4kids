@@ -1,6 +1,7 @@
 # Plan sav-009 — Short-answer variants for ACSL Unit 00 (foundations)
 
-**v1** (2026-12-30), the first draft.
+**v2** (2026-12-30) folded plan-review round 1 ([codex] REJECT, [opus] APPROVE WITH NITS): the new forms as an exact list, the input tied to the program, both targets of a double assignment, the places in the design, the tests that change.
+**v1** (2026-12-30) was the first draft.
 
 **Origin:** the author's rollout choice of 2026-12-17. This is the last unit.
 **Design:** design 018 D2 and D9, with a v21 amendment (Part 0).
@@ -16,21 +17,26 @@ Unit 00 has five short answers, all Python programs that read an Input block. **
 
 ## Part 0: design amendment v21
 
-- **`program.output` is not built.** Design 018 D2 planned to run Unit 00's programs in a subprocess at build time. The language `python` of v19 and v20 reads and interprets them, with the same checks as the other units, so a second way is not needed. The paragraphs on `program.output` in D2, D9 and §3 are marked as replaced.
-- **An input of several lines.** For `python`, the `text` fence after `**Input**` may hold several lines, each one whole number, for a program that reads `int(input())` more than once or in a loop. How many lines there are never changes. As before, each number is one literal, and every slot is one whole literal.
+- **`program.output` is not built.** Design 018 planned to run Unit 00's programs in a subprocess at build time. The language `python` of v19 and v20 reads and interprets them, under the same checks as the other units, so a second way is not needed; real Python in a subprocess remains the tests' second method. Marked as replaced: the paragraphs on it in D2 and D9, its sentence in D10 (so this unit's generator falls **under** the independence rule), and its tests in §3. D3.1's "designated Input fence" points to the input rule of v19 and v21. The requirement of §3 that all five items are found, with the line boundaries and the closing `0` of the Sentinel item kept, stays; the grammar and parity tests of Part 3 meet it.
+- **An input of several lines.** For `python`, the `text` fence after `**Input**` may hold several lines, each one whole number. The program decides the form, one per program:
+  - `int(input())` k times, all outside loops: exactly k lines;
+  - `int(input())` with one of them in a loop: one line or more, and the run decides whether they fit;
+  - `input().split()`, or `line = input()` with `line.split()`: one line of whole numbers with single spaces;
+  - `input()` alone as a text: one word, as in v20.
+  A program that mixes two of these, or reads twice in the last two forms, is refused. How many numbers and lines there are never changes, and every slot is one whole numeral, as before.
 - For these five items the slots stand in the input alone. The program does not vary.
 
 ## Part 1: mechanism
 
-`python` in `tools/variants/pythoncode.py` adds what the five programs use, and nothing more:
+`python`, in the mechanism (`tools/variants/pythoncode.py`) and in the generator's reader alike, adds these forms. Everything else stays refused.
 
-- `line = input()` and then `line.split()`; `for part in input().split()`;
-- items of the split input: `parts[0]`, `int(parts[0])`, and `+` between two of them, which joins texts;
-- `int(input())` several times, in a loop too;
-- an assignment to two names from two values, `a, b = b, a`;
-- a pair as a value, `(0, 0)` and `(i + 1, j + 1)`, kept in a name, and its items `last[0]` and `last[1]`.
+1. **A split line.** `line = input()` where `line` is used once more, as `line.split()`, and for nothing else; `for part in input().split()`.
+2. **An item of a split line,** `parts[k]` with `k` a numeral, in two places only: `int(parts[k])`, and `parts[k] + parts[m]` as the whole right side of an assignment, which joins the two texts. Printing or comparing one, joining three, or joining one with anything else is refused.
+3. **`int(input())`** as the whole right side of an assignment to one name, several times, in a `while` body too.
+4. **A double assignment,** `a, b = x, y`: two different plain names, two number expressions, **outside every loop, `if` and function**. So no counter or bound of a loop can change through it, and `reading.py` needs no second target. `a, b = pair`, a box as a target, one name twice and three names are refused.
+5. **A pair,** `last = (x, y)`: two number expressions, the whole right side of an assignment to one name. The name holds pairs throughout, and is used only as `last[0]` or `last[1]`, written so. Printing, measuring, comparing, joining or changing a pair, going through one, passing one to a function, and a pair inside anything are refused.
 
-A pair of another size, an item of a pair by anything but `0` or `1`, a pair inside a pair or a list, and an assignment to more than two names stay refused. The lexicon adds Unit 00 with the list of Unit 06.
+The lexicon adds Unit 00 with the list of Unit 06. `INPUT_FORMS` and the docstrings that say "one line" are brought up to date.
 No schema, runner or production site change.
 
 ## Part 2: content
@@ -38,26 +44,34 @@ No schema, runner or production site change.
 1. **Who writes what** follows design D10: a packet without answers.
 2. **Generator:** `acsl/variants/wdtpd.py` with its two modules grows by the forms of Part 1; the family stays `output`.
    - In `a, b = x, y` both values are worked out before either name changes.
-   - Faults of the draw: input that runs out, and input that is left over when the program ends. Defects: `+` between a text and a number, an item of the split input used as a number without `int`.
+   - **Faults of the draw:** input that runs out; an item past the end of the split line; **input left over when the program ends**. For the authored question `check_params` still names left-over input as a problem of its own.
+   - **Defects:** input of another form (it raises, as before), and everything that Part 1 refuses.
    - No version of an earlier unit changes.
-3. **Items.** Every rule was run against the authored questions. The versions were counted with the second method, up to 400 draws, after the own-answer guard; they are lower bounds.
+3. **Items.** Every rule was run against the authored questions, the two "often" rules too.
 
    | Item | Varies | Rules besides `runs_cleanly` and `in_range` | Versions |
    |---|---|---|---|
-   | a19d52eb "Quotient and Remainder" | 10–60 and 3–9 | the remainder is not 0; the quotient is not 2 and not equal to the remainder, so that the three printed numbers differ in meaning and value | 236 |
-   | 19293a7c "Glue or Add?" | 10–99 and 1–20 | — | 400 |
-   | cb202366 "Trace the Sentinel Loop" | four numbers 1–12; the closing 0 stays | one number at least is added and one is not; often: reading `>` as `>=` changes the answer | 400 |
-   | 7919fee6 "Tuple Trouble" | three different numbers 1–12 | reading each double assignment as two single ones, one after the other, changes the answer | 400 |
-   | 97e2a653 "Count the Tens" | six numbers 1–9 | one pair at least makes 10; often: two pairs or more | 397 |
+   | a19d52eb "Quotient and Remainder" | 10–60 and 3–9 | the remainder is not 0; the three printed numbers differ | 238 |
+   | 19293a7c "Glue or Add?" | 10–99 and 1–20 | — | 1,800 |
+   | cb202366 "Trace the Sentinel Loop" | four numbers 1–12; the closing 0 stays | 1 to 3 of the four are added; often: reading `>` as `>=` changes the answer | 8,856 |
+   | 7919fee6 "Tuple Trouble" | three different numbers 1–12 | the three differ, so that two single assignments, one after the other, always give another answer (tested, not a rule of its own) | 1,320 |
+   | 97e2a653 "Count the Tens" | six numbers 1–9 | one pair at least makes 10; often: two pairs or more, so that keeping the first pair would show | 429,181 |
 
-   `count` is 10 for all.
+   `count` is 10 for all. The versions are all there are, counted in full by [codex] in round 1.
+   The third number of a19d52eb may be negative (`10 9` gives `1 1 -8`): the pattern allows the sign, and one such pair is a boundary fixture. The number of pairs in 97e2a653 may have two digits.
+   In cb202366 the first printed number is always 4, since the program reads four numbers. Should the fixed seeds give one answer to more than a third of the versions of an item, the remedy is `weights`, not a looser test.
 4. **No statement, title, hint or answer is changed.**
 
 ## Part 3: tests
 
-As in sav-007 and sav-008: a refusal for each limit of Parts 0 and 1; the five programs parse; parity with the site for an input of several lines; the second method, real Python in a subprocess, on every row, boundary fixture and 200 draws of each item; a second definition of every rule; every new fault and defect; no safe guess. The versions of all other units are compared before and after.
-**Tests that change:** the pins that refuse the new forms in `tests/test_variants_programs_wdtpd.py`; the lexicon's units (12); 241 becomes 246 in `tests/test_site_answer_model.py` and `site/test/answer-variants.test.ts`, with 5 for Unit 00.
-**Browser:** one item, with the input of several lines, at 390 px too.
+- **Grammar:** a refusal for each limit of Parts 0 and 1, among them `x, i = i, x` in a loop, `n, x = 1, 2` in a loop over `n`, `a, a = 1, 2`, `last[0] = 5`, `print(last)`, `len(last)`, `print(parts[0])`, `parts[0] * 2`, `line[0]` beside `line.split()`, three reads with two or four lines, two forms of input in one program. The five programs parse.
+- **Faults and defects:** a sentinel too early and one that is missing, a split line that is too short, a number that is no numeral.
+- **Second method,** real Python in a subprocess, on every row, boundary fixture and 200 draws of each item. Python does not mind input that is left over, so the method checks that itself.
+- **Rules:** a second definition of each and a refused value for each. In the shipped versions of the Sentinel and the Tens items, at least three catch the mistake of their "often" rule. No safe guess.
+- **Parity with the site** for an input of several lines.
+- **Earlier units:** all their versions are compared before and after.
+- **Tests that change:** `tests/test_variants_programs_wdtpd.py` (the pins of the new forms, each with a nearby malformed case kept; `for i, j in A:` stays refused), the lists of defects and units and the count of trace files in `tests/test_variants_acsl_wdtpd.py` and its helpers, the sweep in `tests/test_variants_markdown.py`, the lexicon's 12 units in `tests/test_variants_spec.py`. The total of `tests/test_site_answer_model.py` and `site/test/answer-variants.test.ts` goes from sav-008's 241 to 246, with 5 for Unit 00.
+- **Browser:** one item, with the input of several lines, at 390 px too.
 
 ## Phases
 
@@ -70,6 +84,18 @@ A mechanism and B generator at the same time; C content and tests; D site tests;
 ## Dispatch record
 
 ## Plan Review
+
+### Round 1 (v1, 4fa68960)
+
+- [codex] gpt-6.3-astra: **REJECT** (1 Must Fix, 3 Should Fix, 1 Nit). [opus] Opus 5.6: **APPROVE WITH NITS** (6 Should Fix, 7 Nits). Both: the five items work, and leaving out `program.output` is sound.
+
+Folded, by subject:
+1. `[FIXED]` The new forms had no exact limits → a list of five forms, in both readers.
+2. `[FIXED]` A double assignment could change a loop's counter unseen → only outside loops, `if` and functions.
+3. `[FIXED]` The input of several lines was not tied to the program → one form per program.
+4. `[FIXED]` Left-over input, a short line, a missing sentinel → faults of the draw, with tests; the authored question keeps its own message.
+5. `[FIXED]` "Often" does not promise a version that catches the mistake → a test on the shipped versions.
+6. `[FIXED]` Places in the design, tests that change, exact counts, negative and two-digit numbers.
 
 ## Content Review
 
