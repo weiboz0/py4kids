@@ -464,3 +464,45 @@ test('from the deployed release: its lock-free cleanup spares this one, which th
   open = await reopenOffline(context, servers, `/${BOOK}/`);
   await aioCodeRuns(open);
 });
+
+test('the deployed release confirms a book after this one has scanned: this one, activated by the browser, still opens it offline, and completes its files on the next visit online', async ({ page, context, servers }) => {
+  test.setTimeout(700_000);
+  const deployed = deployedRelease();
+  const [idD, idA] = [idOf(deployed), idOf(A)];
+  await serve(servers, deployed);
+  await settleOn(page, idD);
+
+  // This release installs beside it, in another tab, with nothing downloaded: it completes nothing.
+  await serve(servers, over('late', deployed, A));
+  const other = await context.newPage();
+  await other.goto('/about/');
+  const frame = await embed(other);
+  for (const target of [other, frame]) await expect.poll(() => workerUrl(target, 'waiting'), { timeout: 120_000 }).toContain(idA);
+  expect(await lacking(frame, A)).not.toEqual([]);
+
+  // Only now the first tab, still the deployed release's, downloads the book.
+  await clickDownload(page);
+  await available(page);
+  expect(await workerUrl(page, 'active')).toContain(idD);
+  expect((await offlineRecords(page))[0]).toMatchObject({ release_id: idD });
+
+  // Every tab closed without an update: the browser activates this release, whose files are not
+  // complete. The deployed release's caches serve the book.
+  const open = await reopenOffline(context, servers, `/${BOOK}/`);
+  await expect(open.locator('[data-offline-book]')).toBeVisible();
+  await expect.poll(() => workerUrl(open, 'active'), { timeout: 30_000 }).toContain(idA);
+  const offline = await embed(open);
+  expect(await workerUrl(offline, 'active')).toContain(idA);
+  expect(await run(open, { session: 'plain', code: 'print(6 * 7)' })).toMatchObject({ status: 'ok', stdout: '42\n' });
+  expect(await cleanup(offline)).toEqual([]);
+  expect(await cacheNames(offline)).toEqual(expect.arrayContaining([`shell-${idD}`, 'pyodide-0.27.8']));
+
+  // Online again, a visit completes this release's files; the old caches go only then.
+  await context.setOffline(false);
+  await servers.start(A);
+  await open.goto(`/${BOOK}/`);
+  await expect.poll(() => lacking(runnerFrame(open), A), { timeout: 300_000 }).toEqual([]);
+  await available(open);
+  const last = await reopenOffline(context, servers, `/${BOOK}/`);
+  await aioCodeRuns(last);
+});

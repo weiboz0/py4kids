@@ -49,7 +49,7 @@ import {
   withIsolation,
   type OfflineRecord,
 } from '../../runner/src/offline';
-import { answerOther, cleanUp, completeInstall, completeOther, confirm, filled, locked, measureOthers, type FileSet } from '../../runner/src/retention';
+import { answerOther, cleanUp, completeInstall, completeOther, confirm, filled, lockedIfAny, measureOthers, requireLocks, type FileSet } from '../../runner/src/retention';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -173,7 +173,7 @@ async function describe(): Promise<SiteReleaseInfo> {
   const release = (await response.json()) as SiteReleaseInfo;
   if (release.release_id !== RELEASE) throw new Error('release.json names another release');
   // A cleanup already running finishes before this worker's first cache write; a later one sees it.
-  await locked(async () => {});
+  await lockedIfAny(async () => {});
   const cache = await caches.open(shellCacheName(RELEASE));
   await cache.put(RELEASE_KEY, new Response(JSON.stringify(release), { headers: { 'Content-Type': 'application/json' } }));
   return release;
@@ -321,6 +321,7 @@ async function download(book: string, port: MessagePort, delayMs: number): Promi
   const signal = control.signal;
   try {
     if (!isActive()) throw new Error('not the active worker');
+    requireLocks();
     const described = await releaseInfo();
     // An own key only: `book` comes from a page, and `books` is a plain object.
     const summary = Object.hasOwn(described.books, book) ? described.books[book] : undefined;
@@ -378,7 +379,7 @@ async function download(book: string, port: MessagePort, delayMs: number): Promi
     await loadRecords();
     // Only now may the book's previous cache go.
     for (const name of replacedBookCaches(await caches.keys(), record)) await caches.delete(name);
-    port.postMessage({ type: 'done', ok: true, content_hash: summary.content_hash, release_id: RELEASE, bytes: ours });
+    port.postMessage({ type: 'done', ok: true, content_hash: summary.content_hash, release_id: RELEASE, confirmed_at: record.confirmed_at, bytes: ours });
   } catch (error) {
     port.postMessage({ type: 'done', ok: false, error: String(error).slice(0, 300) });
   } finally {

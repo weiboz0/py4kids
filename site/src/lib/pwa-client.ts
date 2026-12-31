@@ -29,7 +29,7 @@
  *   drops them from production builds; scripts/build-release.sh refuses a test build).
  */
 import { RunnerUnavailableError, type PackageName, type RunnerClient } from './runner-client';
-import { putRecord, getRecord } from '../../../runner/src/offline-store';
+import { getRecord, updateRecord } from '../../../runner/src/offline-store';
 import { bookStatus, lacksPackages, releaseOfScript, STEP_TIMEOUT_MS, workerScriptUrl, type BookStatus, type OfflineRecord } from '../../../runner/src/offline';
 
 export interface BookSummary {
@@ -175,8 +175,8 @@ const own = <T>(record: Record<string, T> | undefined, key: string): T | undefin
 const container = (): ServiceWorkerContainer | null =>
   typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? navigator.serviceWorker : null;
 
-/** Can this browser keep the site offline at all? */
-export const offlineSupported = (): boolean => container() !== null && typeof caches !== 'undefined' && typeof indexedDB !== 'undefined';
+/** Can this browser keep the site offline at all? (Without Web Locks no download can be kept whole: retention.ts.) */
+export const offlineSupported = (): boolean => container() !== null && typeof caches !== 'undefined' && typeof indexedDB !== 'undefined' && navigator.locks !== undefined;
 
 /** The release of the worker that served this page, captured at load (null: not served by one). */
 const loadedUnder: string | null = releaseOfScript(container()?.controller?.scriptURL);
@@ -424,7 +424,7 @@ export async function downloadBook(
   const delay = testHooks()?.api.downloadDelayMs ?? 0;
   // No overall limit (a book can take long on a slow link), but a stall fails it: no progress
   // message from the site's worker for `stallTimeout()` (a new download aborts the stalled one).
-  const site = ask<{ ok: boolean; error?: string }>(
+  const site = ask<{ ok: boolean; error?: string; confirmed_at?: string }>(
     worker,
     { type: 'download', book, ...(delay > 0 ? { delay_ms: delay } : {}) },
     (p) => {
@@ -450,15 +450,20 @@ export async function downloadBook(
   })();
   // A failed site download ends the attempt at once (the runner's part, if it is still running,
   // is left to finish or fail on its own; nothing is confirmed without the site's record).
-  const siteDone: { ok: boolean; stalled?: boolean; error?: string } = await site;
+  const siteDone: { ok: boolean; stalled?: boolean; error?: string; confirmed_at?: string } = await site;
   if (!siteDone.ok) return { ok: false, runnerPersisted: null, stalled: siteDone.stalled === true, error: siteDone.error ?? 'The download did not finish.' };
   const runnerDone = await runner;
   const runnerPersisted = 'persisted' in runnerDone ? (runnerDone.persisted as boolean | null) : null;
   if (!runnerDone.ok) return { ok: false, runnerPersisted, error: 'Python could not be stored for offline use.' };
   // Written after the site worker's own record (which it wrote last in its download).
-  const record = await getRecord(book);
-  if (!record || record.release_id !== status.release_id) return { ok: false, runnerPersisted, error: 'The download was not confirmed.' };
-  await putRecord({ ...record, runner_release_id: status.release_id, ...(summary.packages?.length ? { packages: summary.packages } : {}) });
+  // Only that very record: another tab's download may have replaced it meanwhile. (A worker before
+  // aio-005 does not say when it confirmed.)
+  const noted = await updateRecord(book, (record) =>
+    record.release_id === status.release_id && record.content_hash === summary.content_hash && (siteDone.confirmed_at === undefined || record.confirmed_at === siteDone.confirmed_at)
+      ? { ...record, runner_release_id: status.release_id, ...(summary.packages?.length ? { packages: summary.packages } : {}) }
+      : null,
+  );
+  if (!noted) return { ok: false, runnerPersisted, error: 'The download was not confirmed.' };
   onProgress({ ...progress, siteBytes: progress.siteTotal, runnerBytes: progress.runnerTotal });
   requestCleanup();
   return { ok: true, runnerPersisted };

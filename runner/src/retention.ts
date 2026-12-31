@@ -35,10 +35,22 @@ export interface FileSet {
   from?: string[];
 }
 
-/** Run `task` alone among this origin's workers. (A browser without Web Locks cleans nothing up.) */
-export function locked<T>(task: () => Promise<T>): Promise<T> {
-  return navigator.locks ? (navigator.locks.request(LOCK, task) as Promise<T>) : task();
+/**
+ * Refuse a download where there are no Web Locks: without them nothing keeps it whole. (Every
+ * browser that runs these workers and cross-origin isolation has them.)
+ */
+export function requireLocks(): void {
+  if (!navigator.locks) throw new Error('this browser has no Web Locks: a download cannot be kept whole');
 }
+
+/** Run `task` alone among this origin's workers; throws without Web Locks. */
+export async function locked<T>(task: () => Promise<T>): Promise<T> {
+  requireLocks();
+  return navigator.locks.request(LOCK, task) as Promise<T>;
+}
+
+/** The same for an install, which without Web Locks has no download or cleanup to keep apart from. */
+export const lockedIfAny = <T>(task: () => Promise<T>): Promise<T> => (navigator.locks ? locked(task) : task());
 
 /**
  * Test builds only: a point a test can hold the worker at, by holding the lock of that name from a
@@ -112,7 +124,7 @@ export async function completeInstall(needs: (records: OfflineRecord[]) => FileS
   const key = (cache: string, file: File) => `${cache} ${file.url}`;
   for (;;) {
     await testPoint('install-scan');
-    const missing = await locked(async () =>
+    const missing = await lockedIfAny(async () =>
       needs(await allRecords())
         .map((s) => ({ ...s, files: s.files.filter((f) => !have.has(key(s.cache, f))) }))
         .filter((s) => s.files.length > 0),

@@ -113,22 +113,36 @@ export async function runnerState(book: string | null): Promise<RunnerState> {
 /**
  * Does the waiting `worker` hold the complete files of every confirmed download (plan aio-005
  * Phase C)? One that does not completes them now, in the background. A release from before the
- * question existed (a rollback) does not answer, and must not be held back for ever by it.
+ * question existed (a rollback) must not be held back for ever by it: it answers `release`, asked
+ * second, without having said `checking` to the first. One that is only slow is not ready yet.
  */
-function isReady(worker: ServiceWorker): Promise<boolean> {
+export function isReady(worker: Pick<ServiceWorker, 'postMessage'>, timeoutMs = READY_TIMEOUT_MS): Promise<boolean> {
   return new Promise((resolve) => {
     const channel = new MessageChannel();
+    const release = new MessageChannel();
     const settle = (ready: boolean) => {
       clearTimeout(timer);
       channel.port1.close();
+      release.port1.close();
       resolve(ready);
     };
-    const timer = setTimeout(() => settle(true), READY_TIMEOUT_MS);
-    channel.port1.onmessage = (event: MessageEvent<{ ready?: unknown }>) => settle(event.data?.ready === true);
+    let knows = false;
+    const timer = setTimeout(() => settle(false), timeoutMs);
+    channel.port1.onmessage = (event: MessageEvent<{ type?: unknown; ready?: unknown }>) => {
+      if (event.data?.type === 'checking') knows = true;
+      else settle(event.data?.ready === true);
+    };
+    release.port1.onmessage = () => {
+      release.port1.close();
+      // The two ports are separate queues: let a `checking` sent before this arrive.
+      setTimeout(() => !knows && settle(true), LEGACY_AFTER_MS);
+    };
     worker.postMessage({ type: 'ready' }, [channel.port2]);
+    worker.postMessage({ type: 'release' }, [release.port2]);
   });
 }
 const READY_TIMEOUT_MS = 5000;
+const LEGACY_AFTER_MS = 200;
 
 /**
  * Forward a `precache` to the active worker. Resolves `{ ok, bytes }`; progress is reported as

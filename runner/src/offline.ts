@@ -119,10 +119,12 @@ export function replacedBookCaches(cacheNames: string[], record: Pick<OfflineRec
  * caches of other releases, and every one with an old name, but only when every client reported the current release
  * (`null`: a client that did not answer, which blocks cleanup), and the current shell is
  * complete (so nothing still needed is deleted). `book-*` caches follow the record rule instead.
+ * `keepPackages`: a record names a package this release does not serve (`namesUnserved`), so only
+ * an older release's cache has it.
  */
 export function cleanupPlan(
   cacheNames: string[],
-  current: { release_id: string; pyodideCache?: string | undefined; packagesCache?: string | undefined },
+  current: { release_id: string; pyodideCache?: string | undefined; packagesCache?: string | undefined; keepPackages?: boolean },
   clientReleases: (string | null)[],
   currentShellComplete: boolean,
 ): string[] {
@@ -132,10 +134,13 @@ export function cleanupPlan(
     const c = parseCacheName(name);
     if (c?.kind === 'shell') return name !== shellCacheName(current.release_id);
     if (c?.kind === 'pyodide') return current.pyodideCache !== undefined && name !== current.pyodideCache;
-    if (c?.kind === 'packages') return current.packagesCache !== undefined && name !== current.packagesCache;
+    if (c?.kind === 'packages') return !current.keepPackages && current.packagesCache !== undefined && name !== current.packagesCache;
     return false;
   });
 }
+
+/** Does a confirmed record name a package that is not among `served`? */
+export const namesUnserved = (records: OfflineRecord[], served: object): boolean => records.some((r) => (r.packages ?? []).some((name) => !Object.hasOwn(served, name)));
 
 /**
  * May cleanup delete old releases' caches now? Only once this release's files are complete (the shell,
