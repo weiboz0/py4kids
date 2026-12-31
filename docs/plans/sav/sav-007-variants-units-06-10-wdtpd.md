@@ -1,6 +1,7 @@
 # Plan sav-007 — Short-answer variants for ACSL Units 06 and 10 (pseudocode and Python), and the last item of Unit 02
 
-**v1** (2026-12-30), the first draft.
+**v2** (2026-12-30) folded plan-review round 1 (both REJECT): exact grammars, one input form per language, counts after the own-answer guard, the tie of "Biggest Jump", the list of faults, the tests that change.
+**v1** (2026-12-30) was the first draft.
 
 **Origin:** the author's rollout choice of 2026-12-17 and answer of 2026-12-29 (small interpreters).
 **Design:** design 018 D9.3 (a), with a v19 amendment (Part 0).
@@ -18,87 +19,97 @@ Every program prints one line of whole numbers. Seven have an input: four in a c
 
 ## Part 0: design amendment v19
 
-- Two languages, `wdtpd` (ACSL pseudocode, info string `text`) and `python` (info string `python`).
-- The literals of both are the whole numbers. A `-` is a sign only where the grammar has a signed number: after `STEP ` in pseudocode, and as the third argument of `range`. There the slot is the digits alone, so a direction never changes.
-- **The input.** A statement with a program fence may show its input in one more place, and slots may stand there:
-  - a paragraph that is `**Input.**` and one code span `name = number`, where `name` is the program's `INPUT` name; or
-  - the paragraph `**Input**` followed at once by one `text` fence with one line of whole numbers separated by single spaces.
-  The program's fence stays the only one with the language's info string and must come first. A second fence anywhere else is refused, as before.
-- A program that reads input must have one of the two, and a program that reads none must have neither.
+- Two languages, `wdtpd` (ACSL pseudocode, info string `text`) and `python` (info string `python`). D2's list of info strings and D3.1's sentence on other fences are updated.
+- The literals of both are the whole numbers in decimal digits, `0|[1-9][0-9]*`, at most four digits. A minus sign is never part of a slot, so a direction or a sign never changes. Digits inside a name (`d1`) are no literal.
+- **The input.** Slots may stand in one more place, after the program:
+  - `wdtpd`: a paragraph that is `**Input.**` and one code span `name = number`, where `name` is the program's `INPUT` name;
+  - `python`: the paragraph `**Input**` followed at once by one `text` fence with one line of whole numbers separated by single spaces.
+  A program that reads input must have its language's form, and one that reads none must have neither. `int(input())` needs exactly one number, `input().split()` one or more. Any other second fence is refused, as before.
+- Every slot of these two languages is exactly one whole numeral of the program or of the input, before and after substitution. A slot in the prose is refused. The names, the separators and how many numbers the input has never change.
+- An interpreter must agree with every authored item in its language **of the units that are registered**; Units 00, 03 and 14 join with their own plans.
 
 ## Part 1: mechanism
 
-1. **`wdtpd` in `tools/variants/programs.py`.** Blocks are indented by three spaces and must close: `FOR v = e TO e [STEP e]` with `NEXT v`; `WHILE c` with `END WHILE`; `IF c THEN`, `ELSE`, `END IF`. Other lines: `INPUT v`; `OUTPUT e, …` as the last line only; `target = e`; and the first line of an array, `A(1) = 5, A(2) = 8, …`.
-   - An expression holds whole numbers, names, `A(e)`, `A(e, e)`, `int(e)`, `abs(e)`, brackets, and `+ - * / %` with one space on each side. A condition is one comparison (`<= >= == < >`). `/` stands only inside `int( … )`, as the lesson says.
-   - Every other construct of Unit 03's table (`^`, `!`, `&&`, `||`, `ELSE IF`, strings, `sqrt`) is refused here and waits for sav-008.
-2. **`python`.** The grammar is Python's own `ast`, restricted to an allow-list of nodes: assignment to a name or an item, `for … in range(…)` and `for … in <name>`, `while`, `if/else`, one `def` with `return`, `print` of values, `int(input())`, `input().split()`, `.append`, `len`, `abs`, list literals, `+ - * // %`, one comparison. The text must also tokenize without comments or strings. The literals are the `NUMBER` tokens.
-3. **`markdown.py`** places the input. **`build.py`** checks the program and the input together. The generator gets both templates in `params` (`program`, `input`) and `check_params` compares them with the statement in full.
-4. No schema, runner or production site change is expected. The site highlights `python` fences today.
+1. **`wdtpd` in `tools/variants/programs.py`.** Blocks are indented by three spaces and must close: `FOR v = e TO e`, with or without ` STEP e`, and `NEXT v`; `WHILE c` and `END WHILE`; `IF c THEN`, with or without `ELSE`, and `END IF`. Other lines: `INPUT v`; `OUTPUT e, …`, as the last line only; `target = e`; and, as the first line only, the filling of one array, `A(0) = 4, A(1) = 9, …`, from position 0 or 1 upward.
+   - A name is a small letter with more letters or digits after it (`best`, `d1`); an array is one capital letter.
+   - An expression holds numerals, names, `A(e)`, `A(e, e)`, `int(e)`, `abs(e)`, brackets, and `+ - * / %` with one space on each side, read with the usual precedence from left to right. `/` stands only inside `int( … )`.
+   - A signed numeral (`-20`, no space) stands only after `STEP ` and as the whole right side of a comparison (044994d3).
+   - A condition is one comparison (`<= >= == < >`).
+   - An array has one number of positions throughout, and no name is both a variable and an array.
+   - Refused, waiting for sav-008: `^`, `!`, `!=`, `&&`, `||`, `ELSE IF`, strings, `sqrt`.
+2. **`python`:** Python's own `ast` with an allow-list, and everything else refused by node name.
+   - Statements: an assignment to one name or one item; `for name in range(1 to 3 arguments)`; `for name in name`; `while`; `if` with or without `else`; one `def` at the top with plain parameters, whose body is `if` and `return`; a last line `print(e, …)`; `name.append(e)`.
+   - Expressions: whole numbers, names, items `A[e]` and `A[e][e]`, list literals (nested ones too), `+ - * // %`, a minus sign before a numeral as the third argument of `range`, one comparison, and the calls `len(name)`, `abs(e)`, `int(input())`, `input().split()`, `int(name)` for a loop variable over the split input, and the defined function with as many arguments as it has parameters.
+   - Refused by a test each: keyword, default and starred arguments, decorators, chained comparisons, `True`, `False` and `None` (constants that are no plain `int`), `1.5`, `1e3`, `3j`, `0x10`, `1_000`, strings, comments.
+3. **Both:** a loop's bounds may not change inside it: no name in them is assigned there, and no list whose `len` they use is appended to. Assigning to an item is fine (b59b6dc0). A counter is not assigned in its loop, and is not read after it before it has a new value. Using its name again for a later loop is fine.
+4. **`markdown.py`** places the input and lets `<` stand in the program's fence when there are two fences (`_outside_fence`, `Statement.info`). **`build.py`:** `_fence_problems` and `_changed_problems`, which assume one fence, take the program and the input together, and refuse a slot that is not one numeral of either. The generator gets both templates in `params` (`program`, `input`), and `check_params` compares them with the statement in full.
+5. **Lexicon:** Units 06 and 10 add their keywords, function names and operators except `-`.
+6. No schema, runner or production site change: the site highlights `python` fences today. The site's **test helper** `visibleText` changes in Phase D: a highlighted Python line has several tokens.
 
 ## Part 2: content
 
 1. **Who writes what** follows design D10: a packet without answers.
 2. **Generator** `acsl/variants/wdtpd.py`: one interpreter with two front ends, and one family, `output` (the printed line, one space between values). Python is **not** run with `exec`: the interpreter walks the tree, so that the tests can use real Python as the second method.
-   - `int(a / b)` is exact, with fractions, and rounds down. `//` too.
-   - `runs_cleanly` is false for a fault of the values: a box read before it is set or, in Python, past the end; a division by 0; `%` with a number below 0, which Unit 06 leaves out; a value beyond ±99,999; more than 400 passes.
-   - It raises for a construct outside the language: a counter read after its loop, a counter assigned inside it, `STEP 0`, a negative list index.
-   - `FOR` evaluates its bounds once. No program changes a bound inside its loop, and the grammar refuses one that does.
-3. **Items.** Every rule was run against the authored questions, and the versions were counted from 700 draws, both by a throwaway translator of the planner's; the counts are lower bounds, before the own-answer guard. "End" and "Floor" stand only where the authored question catches that mistake too: d8eacfd1 and fa934184 do not hit their end, so they have no "End" rule. "End" rule: reading `TO` as stopping before its end, or `range` as including it, changes the answer. "Floor" rule: chopping toward zero changes it.
+   - Evaluation is from left to right. `int(a / b)` and `//` are exact and round down. `FOR` works out its bounds once. A list assigned to a second name is the same list. Each call of a function has its own parameters.
+   - **A fault of the draw** makes `runs_cleanly`, and every other rule, false: a name or box read before it has a value; a Python position past the end or below 0, for reading or writing; a division by 0; `%` with a number below 0, which Unit 06 leaves out; a computed step of 0; input that runs out; a value beyond ±99,999; more than 400 passes over all loops together (the largest item needs about 150); more than 50 calls, or calls more than 20 deep.
+   - **A defect** raises: anything outside the grammars, `STEP 0` as written, a wrong number of arguments or positions, a value of the wrong kind.
+3. **Items.** Every rule was run against the authored questions, and the versions were counted from 700 draws, both by a throwaway translator of the planner's; the counts are lower bounds, **after** the own-answer guard and with the authored question included. "End" and "Floor" stand only where the authored question catches that mistake too: d8eacfd1 and fa934184 do not hit their end, and their versions do not either. "End" rule: reading `TO` as stopping before its end, or `range` as including it, changes the answer. "Floor" rule: chopping toward zero changes it.
 
    | Item | Varies | Rules besides `runs_cleanly` | Versions |
    |---|---|---|---|
    | c9aeac8c "Up in Threes" | start 1–9, end 15–30; step stays | end is hit, so "End" holds | 48 |
-   | d8eacfd1 "Range Stops Early" | start 1–9, end 20–40, step 2–5 and not 3 | both branches run | 349 |
-   | fa934184 "Counting Down" | start 9–20, end 1–4, step 3–6, `p` 1–3 | 3 to 5 passes | 288 |
-   | afe7eb96 "Zero Passes or More?" | `x` 20–40, bounds 6–12 and 1–5, limit 8–20, step 2–5 | the first loop never starts; the second runs 2 to 6 times; running the first loop downward changes the answer | 483 |
-   | 9b7f57ab | a number of 5 digits | one digit is 0, not the first or last; odd and even digits | 154 |
+   | d8eacfd1 "Range Stops Early" | start 1–9, end 20–40, step 2–5 and not 3 | both branches run; the end is not hit exactly | 237 |
+   | fa934184 "Counting Down" | start 9–20, end 1–4, step 3–6, `p` 1–3 | 3 to 5 passes; the end is not hit exactly | 212 |
+   | afe7eb96 "Zero Passes or More?" | `x` 20–40, bounds 6–12 and 1–5, limit 8–20, step 2–5 | the first loop never starts; the second runs 2 to 6 times; running the first loop downward changes the answer | 395 |
+   | 9b7f57ab | a number of 5 digits | one digit is 0, not the first or last; odd and even digits | 146 |
    | 5435da91 | `n` 2–50, no multiple of 11 | the best is not in the last pass | 36 |
    | d3796d53 | `a` 2–9, passes 5–7 | a difference below 0 occurs before `abs`; "End" | 15 |
    | 1c8d4cef "Floor Division Below Zero" | `x` 2–12, step 3–7 | "Floor" | 41 |
-   | 044994d3 "Halving Past Zero" | `x` 25–70, 8–15 | "Floor"; 3 to 6 passes | 168 |
+   | 044994d3 "Halving Past Zero" | `x` 25–70, 10–15; the −20 stays | "Floor" (a chopped trace that never ends counts as different); 3 to 6 passes | 181 |
    | cce0ac2b "Pairs That Add to Threes" | size 3–7 | — | 5 |
    | 7d665dc6 "Stepping Down Inside" | `n` 4–9 | — | 6 |
-   | b65b7a35 "Powers of Three" | `n` 28–300 | — | 255 |
-   | e7c1fdf0 "Biggest Jump" | `prev` 2–9, factor 3–8 | — | 48 |
-   | a6114ad2 | `a` 1–4, `b` 50–150 | 4 to 6 passes | 293 |
-   | 5290304a | `n` 7–13 | — | 7 |
-   | 63d63e74 | start 85–120, end 50–65, step 6–9 | 4 to 7 passes; both parities occur | 369 |
+   | b65b7a35 "Powers of Three" | `n` 28–300 | — | 249 |
+   | e7c1fdf0 "Biggest Jump" | `prev` 1–22, factor 3–9 | reading `>=` as `>` changes the answer | 22 |
+   | a6114ad2 | `a` 1–4, `b` 50–150 | 4 to 6 passes | 281 |
+   | 5290304a | `n` 6–14 | — | 7 |
+   | 63d63e74 | start 85–120, end 50–65, step 6–9 | 4 to 7 passes; both parities occur | 357 |
    | d58a828d "Squares Minus Threes" | `n` 5–8, the box printed 1–5 | — | 20 |
-   | c91c1886 | seven values 1–9 | some value equals its position | 355 |
-   | b7d59c39 | five values 1–9 | all differ | 172 |
-   | 7c9c0e85 | six values 1–9 | the largest or the smallest value stands twice, so `>=` and `<` matter | 318 |
-   | b59b6dc0 | six values 1–9 | 2 to 4 swaps; one pass does not sort them | 538 |
-   | 9d9b8421 | five values 1–9, turns 2–4 | all differ | 178 |
-   | c50d8794 "Shifting the Wrong Way" | five values 1–9 | all differ; a correct shift gives another answer; `key` is the first value | 9 |
-   | 8825c521 "Tally of Values" | ten values 1–6 | — | 701 |
+   | c91c1886 | seven values 1–9 | some value equals its position | 347 |
+   | b7d59c39 | five different values 1–9 | — | 686 |
+   | 7c9c0e85 | six values 1–9 | reading `>=` as `>` changes the answer, so the largest stands at least twice | 205 |
+   | b59b6dc0 | six values 1–9 | 2 to 4 swaps; a full sort would print other values | 484 |
+   | 9d9b8421 | five values 1–9, turns 2–4 | all differ | 185 |
+   | c50d8794 "Shifting the Wrong Way" | five values 1–9 | all differ; a correct shift gives another answer; `key` is the first value | 8 |
+   | 8825c521 "Tally of Values" | ten values 1–6 | at least four different values; a tie for the most frequent is a boundary fixture | 645 |
    | dd73c17e | five values 1–9 | adding the old neighbours gives another answer | 698 |
-   | 8e33229f | seven values 1–9 | all differ | 27 |
-   | 1e554a86 "The Heaviest Row" | factor 2–4, modulus 4–9 | the heaviest is not row 0 | 16 |
+   | 8e33229f | seven different values 1–9 | — | 700 |
+   | 1e554a86 "The Heaviest Row" | factor 2–4, modulus 4–9 | one row alone is the heaviest, and it is not row 0 | 13 |
    | 59fd0235 "Both Diagonals" | size 3–6, the `5` follows as size + 1 | — | 4 |
-   | ed29c57f | nine values 1–9 | all differ | 701 |
+   | ed29c57f | nine values 1–9 | all differ | 700 |
    | 1ee5e3e7 "Equal Neighbours" | modulus 2–5 | — | 4 |
    | c64b4187 "Marking Multiples" | the bound 20–36, in its four places | — | 17 |
    | d8a8467a "The Snake Grid" | first number 1–9, the box printed: row 2–4, column 1–4 | — | 108 |
-   | e07cc1a2 | a number of 4 digits | the digits differ | 331 |
+   | e07cc1a2 | a number of 4 digits | the digits differ | 334 |
 
-   `count` is 10, except where the last column says fewer than 12: there it is the number of versions that exist, and 4 at least.
+   `count` is 10, except: cce0ac2b 5, 7d665dc6 6, 5290304a 7, c50d8794 8, 59fd0235 4, 1ee5e3e7 4. Those are all the versions there are. Of the four of 1ee5e3e7, the one with modulus 4 gives the same number twice, so it does not catch swapping rows and columns; the others do.
    In d8a8467a the second number printed is always the same, because the snake's two diagonals do not depend on the first number. The box printed carries the practice.
    "Up in Threes", "Powers of Three", "Pairs That Add to Threes" and "Squares Minus Threes" name their 3, which stays.
 4. **No statement, title, hint or answer is changed.**
 
 ## Part 3: tests
 
-- **Grammar:** a refusal for every rule of Part 1; a slot over a name, a keyword, an operator, a sign or half a number; the input block missing, doubled or misplaced; a `python` fence without its declaration. All 33 programs parse.
-- **Parity with the site** for a `python` fence, an input code span and an Input block.
-- **Second method** (`tests/acsl_second_method_wdtpd.py`), written by the active session before the generator arrives, from the statement alone: ACSL is translated to Python line by line with the lesson's table and run; Python is run as it is, in a subprocess, with the statement's input. It must agree with every authored answer, every row and boundary fixture, and 200 more draws of each item.
-- **Rules:** a second definition of each, and a refused value for each. Every fault makes all rules false and raises nothing. No safe guess: at most a third of an item's versions share an answer (an item with fewer than 8 versions: all differ).
-- **Independence:** the import scan covers the new module and `assets/trace*.py`.
-- **Pinned counts:** 175 registered items become 208.
+- **Grammar:** a refusal for every rule of Parts 0 and 1, among them `x -20`, `- 20`, a slot over part of a numeral, a name, an operator, a sign or a number in the prose; an input missing, doubled, misplaced, of the other language's form or with another count of numbers. All 33 programs parse.
+- **Parity with the site** for a `python` fence, an input code span and an Input block; a test of the changed helper, which still refuses malformed markup.
+- **Second method** (`tests/acsl_second_method_wdtpd.py`), written by the active session before the generator arrives, from the rendered statement alone, its input included. ACSL is translated to Python line by line with the lesson's table; Python runs as it is. Both run in a subprocess, in an empty folder, with a time limit, and the output is compared character by character after its final newline. It must agree with every authored answer, every row and boundary fixture, and 200 accepted draws of each item (a refused draw is drawn again and not compared).
+- **Fixtures against its own mistakes:** an inclusive end, a negative step, floor against chopping, a tie, the order of the input, an update in place, two names for one list, separate calls.
+- **Rules:** a second definition of each, and a refused value for each. Every fault above makes all rules false and raises nothing; every defect raises. No safe guess: at most a third of an item's versions share an answer; in an item with fewer than 9 versions all answers differ.
+- **Independence:** the import scan covers the generator, the second method and `assets/trace*.py`.
+- **Existing tests that change:** `tests/test_variants_programs.py` and `tests/test_variants_spec.py` (use `python` as a language without a grammar); `tests/test_variants_markdown.py` and `tests/test_variants_acsl_recursion.py` (e07cc1a2 waits; every Unit 02 item is of one family); `tests/test_site_answer_model.py` and `site/test/answer-variants.test.ts` (175 items become 208; Unit 02 has 11, Units 06 and 10 have 16 each). The comment in Unit 02's `variants.yaml` goes.
 - **Browser:** three items (pseudocode with an input span, Python with an Input block, an array), at 390 px too.
 
 ## Phases
 
-As in sav-004 to sav-006: A mechanism and B generator at the same time; C content and tests; D site tests; E content gate with a blind solve of every version; F `scripts/ci-local.sh --all-books`, comparison with the deployed site, PR, guard, merge, redeploy, `e2e:live`, one version of each unit checked live.
+As in sav-004 to sav-006: A mechanism and B generator at the same time; C content and tests; D site tests and the helper; E content gate with a blind solve of every version and boundary fixture; F **verification and release**: `scripts/ci-local.sh --all-books`, comparison with the deployed site, PR, guard, merge, redeploy, `e2e:live`, one version of each unit checked live.
 
 ## Out of scope
 
@@ -106,6 +117,21 @@ As in sav-004 to sav-006: A mechanism and B generator at the same time; C conten
 - Changing an operator, a comparison, a name or the direction of a loop.
 
 ## Plan Review
+
+### Round 1 (v1, 19d1b089)
+
+- [codex] gpt-6.3-astra: **REJECT** (4 Must Fix, 4 Should Fix, 1 Nit). [opus] Opus 5.6: **REJECT** (3 Must Fix, 7 Should Fix, 6 Nits). Both: all 33 items can stay, and no exemption is needed. [opus] ran all 33 programs with its own translation and got every authored answer.
+
+Folded, by subject:
+1. `[FIXED]` The grammars refused 044994d3, 8825c521, e07cc1a2 and an `IF` without `ELSE` → exact lists of forms.
+2. `[FIXED]` A slot could cover part of a number, and Python has other number forms → one whole decimal numeral, checked in the program and the input.
+3. `[FIXED]` The input rules contradicted themselves for pseudocode → one form per language.
+4. `[FIXED]` Counts before the own-answer guard → counted after it; 5290304a runs to 14.
+5. `[FIXED]` "Biggest Jump" lost its tie → a rule, and a wider range.
+6. `[FIXED]` Open cases without a class → faults and defects listed.
+7. `[FIXED]` Rules of 7c9c0e85, b59b6dc0, 8825c521, 1e554a86, 044994d3, d8eacfd1, fa934184 → as in the table.
+8. `[FIXED]` A bound "changed" by assigning to an item; reuse of a counter's name → defined.
+9. `[FIXED]` The site's test helper, the existing tests, the lexicon, the second method's limits, the design's sentences → named.
 
 ## Content Review
 
