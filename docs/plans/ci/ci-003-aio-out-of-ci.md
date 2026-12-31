@@ -159,7 +159,7 @@ Branch `feature/ci-003-aio-out-of-ci`, merged into `feature/sav-006-variants-uni
 
 ### Verification
 
-- A first full run of `1ca76ddd` reached the browser tests in 1 h 25 min; the old script needed over three hours to get to the PDFs' end. Steps 1 to 5 passed: 3,453 unit tests in 32 min, the 82 aio site-export tests, every notebook, the curriculum checks, the PDFs; then 750 and 33 vitest tests.
+- A first full run of `1ca76ddd` reached the browser tests in 1 h 25 min; the old script was still building PDFs after three hours. Steps 1 to 5 passed: 3,453 unit tests in 32 min, the 82 aio site-export tests, every notebook, the curriculum checks, the PDFs; then 750 and 33 vitest tests.
 - It ended red: 359 browser tests passed and 1 failed, `acsl-cases.spec.ts` "a passing Check and a correct short answer …". The page shows "Correct." just before it saves the result, and the test left the page in between. The test now waits until the form is free again. It passed 12 of 12 repeats before the change too, so only the order in the code shows the cause.
 - The run that counts, on the merged branch: _pending_.
 
@@ -172,4 +172,4 @@ Branch `feature/ci-003-aio-out-of-ci`, merged into `feature/sav-006-variants-uni
 
 - **AGENTS.md** still says that `tools/aio/` enforces the aio laws here and that `ci-local.sh --all-books` runs the overlap scan. The author has been asked. Until then those two sentences are out of date.
 - The next mirror PR amends design 014 in both repositories.
-- `practice.ts` could save a typed answer before it shows the verdict, as Check does.
+- `practice.ts` could save a result before it shows the verdict.
