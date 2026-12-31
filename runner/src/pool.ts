@@ -9,8 +9,10 @@
  *   A spare that does not cover a request is retired, and one is booted for the union of the sets
  *   the page has asked for, so a mixed page does not reboot again and again.
  * - The **kept** worker serves a package item's Runs and `cases` checks, one after another. It
- *   counts toward the limit and is retired first when a slot is needed. (Checks run one at a time,
- *   so it is idle whenever another check needs the slot.)
+ *   counts toward the limit and is retired first when a slot is needed, but never while it works:
+ *   checks run one at a time, so it is idle when another check needs the slot; a lesson run takes
+ *   the place of the spare or of its own old worker; a ping waits its turn among the checks
+ *   (`peekWhenFree`).
  * - A page that never asks for a package has only empty sets: exactly plan 104's pool.
  */
 import { packageSet, type PackageName } from './envelope';
@@ -23,8 +25,13 @@ export const MAX_LARGE_WORKERS = 2;
 export interface PoolWorker {
   readonly packages: readonly PackageName[];
   readonly dead: boolean;
+  /** Rejects when it cannot start. */
+  readonly booted: Promise<unknown>;
   terminate(): void;
 }
+
+/** Runs tasks one after another. */
+export type Queue = <T>(task: () => Promise<T>) => Promise<T>;
 
 export const covers = (have: readonly PackageName[], need: readonly PackageName[]): boolean => need.every((name) => have.includes(name));
 
@@ -48,7 +55,11 @@ export class Pool<W extends PoolWorker> {
   }
 
   get limit(): number {
-    return this.asked.some((name) => LARGE.includes(name)) ? MAX_LARGE_WORKERS : MAX_WORKERS;
+    return this.large ? MAX_LARGE_WORKERS : MAX_WORKERS;
+  }
+
+  private get large(): boolean {
+    return this.asked.some((name) => LARGE.includes(name));
   }
 
   /** Terminate `w` and forget it, whatever it was. */
@@ -70,13 +81,14 @@ export class Pool<W extends PoolWorker> {
     if (!this.spare && this.alive < this.limit) this.spare = this.start();
   }
 
-  /** Hand out a worker nobody else holds (booting or booted) and start the next spare at once. */
+  /** Hand out a worker nobody else holds (booting or booted) and start the next spare at once (without large packages). */
   take(need: readonly PackageName[]): W {
     const taken = this.spareFor(need);
     this.spare = null;
     // A set that lowered the limit: the kept worker makes room.
     if (this.kept && this.alive > this.limit) this.retire(this.kept);
-    this.ensureSpare();
+    // Two large boots side by side would make the first result wait: main.ts starts that spare after it.
+    if (!this.large) this.ensureSpare();
     return taken;
   }
 
@@ -84,6 +96,11 @@ export class Pool<W extends PoolWorker> {
     if (this.lesson && (this.lesson.dead || !covers(this.lesson.packages, need))) this.retire(this.lesson);
     this.lesson ??= this.take(need);
     return this.lesson;
+  }
+
+  /** `peek`, or a new spare once no check runs on the kept worker, which makes room. */
+  async peekWhenFree(need: readonly PackageName[], checks: Queue): Promise<W> {
+    return this.peek(need) ?? checks(async () => this.peek(need) ?? this.spareFor(need));
   }
 
   keptFor(need: readonly PackageName[]): W {
@@ -111,6 +128,10 @@ export class Pool<W extends PoolWorker> {
   private start(): W {
     const w = this.boot([...this.asked]);
     this.workers.add(w);
+    // A spare nobody waits for must not answer the next request with an old failure.
+    w.booted.catch(() => {
+      if (this.spare === w) this.retire(w);
+    });
     return w;
   }
 

@@ -47,10 +47,11 @@ beforeEach(async () => {
     pyimport: () => ({
       handle: () => (calls.push('handle'), JSON.stringify(OUT)),
       handle_cases: (_request: string, done: (outcome: string) => void) => (calls.push('handle_cases'), runCases(done), JSON.stringify(OUT)),
-      prepare: (modules: string) => {
+      prepare: (modules: string, imported: () => void) => {
         // Imports come before the seal.
         calls.push(`prepare ${modules} ${'fetch' in scope ? 'open' : 'sealed'}`);
         prepare();
+        for (const _ of JSON.parse(modules) as string[]) imported();
       },
     }),
   };
@@ -92,8 +93,9 @@ it('loads the packages and imports their modules before the seal, reporting prog
   expect(await boot(['numpy'])).toMatchObject({ type: 'booted' });
   expect(loadOptions).toMatchObject({ indexURL: '/core/', lockFileURL: '/p/lock-1.json' });
   expect(calls).toEqual(['load', 'prepare ["numpy"] open']);
-  expect(posted.map((m) => m.type)).toEqual(['boot-progress', 'booted']);
-  expect(posted[0]).toEqual({ type: 'boot-progress', loaded: 5, total: 5 });
+  expect(posted.map((m) => m.type)).toEqual(['boot-progress', 'boot-progress', 'booted']);
+  // The bytes, then one for each imported module, so that a slow import is not taken for a stall.
+  for (const at of [0, 1]) expect(posted[at]).toEqual({ type: 'boot-progress', loaded: 5, total: 5 });
   for (const name of ['fetch', 'postMessage']) expect(name in scope, name).toBe(false);
 });
 

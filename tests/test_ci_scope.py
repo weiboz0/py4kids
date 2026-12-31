@@ -214,3 +214,28 @@ def test_ci_local_site_step():
     assert 'FAIL: site in scope but no Chromium was found' in step6
     assert 'SKIP (Node missing)' not in step6
     assert 'SKIP: site (' in step6
+
+
+def test_browser_runs_scope_is_the_aio_books_their_tools_and_the_runner(repo, capsys):
+    (repo / 'books.yaml').write_text(
+        'books:\n- {id: alpha, root: alpha, site: true}\n'
+        '- {id: beta, root: beta, site: true, content_model: aio}\n', encoding='utf-8')
+    _git(repo, 'commit', '-q', '-am', 'flags')
+    _git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+    assert ci_scope.browser_runs_scope(repo)[0] is False
+    assert ci_scope.browser_runs_scope(repo, all_books=True) == (True, '--all-books')
+    for path in ('alpha/a.md', 'site/x.ts', 'tools/other.py', 'scripts/other.sh'):
+        assert ci_scope.decide_browser_runs(['beta'], [path])[0] is False, path
+    for path in ('beta/units/x.ipynb', 'tools/aio/site_export.py', 'runner/packages.json',
+                 'runner/py/harness.py', 'scripts/browser-runs.sh', 'books.yaml'):
+        assert ci_scope.decide_browser_runs(['beta'], [path])[0] is True, path
+    assert ci_scope.main(['--browser-runs', '--repo', str(repo)]) == 0
+    assert capsys.readouterr().out.startswith('skip: no change under tools/aio/, runner/, beta/')
+
+
+def test_ci_local_browser_runs_step():
+    text = (REPO / 'scripts' / 'ci-local.sh').read_text(encoding='utf-8')
+    step6 = text[text.index('step "6/7 site"'):text.index('step "7/7 pre-merge guard"')]
+    decision = step6.index('uv run python -m tools.ci_scope --browser-runs "${scope_args[@]}"')
+    assert step6.index('SKIP: site (') < decision < step6.index('bash scripts/browser-runs.sh --check')
+    assert 'SKIP: browser runs (' in step6

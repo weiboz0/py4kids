@@ -63,6 +63,7 @@ The Python books download nothing new and behave as before.
 - `precache` gains `packages`, the book's sets, sent by the site only for a book that has any. Its confirmed record stores them (records without the field mean none).
 - An installing worker completes the package files of the sets that confirmed records name, and no others.
   **Invariant: every installing, waiting or active worker holds the complete shell, Pyodide and package sets of every confirmed record.** A browser may activate a waiting worker by itself when the last tab closes, so nothing may depend on `prepare-activate` running.
+  The first upgrade is the one exception: the release live before this plan cannot be changed, and may confirm a book after this release's last scan; that is safe because this release then serves the book from the old release's caches, which cleanup keeps until this release's own files are complete, as the next visit online makes them.
   - *Install:* after completing the sets, the worker re-reads the records and repeats until none is new; if it cannot finish, the install fails and the old release stays.
   - *Download:* `precache` completes the files for the active worker, then asks any installing or waiting worker to complete its own, and only then writes the record. If the other worker cannot finish, the download reports failure and nothing is confirmed. Progress counts both.
   - **One lock.** The final record scan of an install, the "is another worker installing or waiting?" check plus the record write of a download, and cleanup each run under one exclusive Web Lock (`navigator.locks`, shared by every worker of the origin).
@@ -175,9 +176,9 @@ The Python books download nothing new and behave as before.
 
 **Phase C: decisions beyond the text** (confirmed by the coordinator, 2026-12-30):
 1. The site's own worker keeps the same rules for its shell.
-2. A release that waits while an older one confirms a book it knows nothing of reports itself as still installing, completes its files in the background, and only then takes part in the handshake. A worker that never answers (a rollback) is let through after 5 s.
+2. A release that waits while an older one confirms a book it knows nothing of reports itself as still installing, completes its files in the background, and only then takes part in the handshake. A worker of an older release (a rollback) is let through, because its answer to `release` does not name `ready`; one that is only slow is not ready yet.
 3. Cleanup copies a matching old Pyodide to its new name before it deletes the old cache.
-4. An install skips a package that its release no longer serves.
+4. An install skips a package that its release no longer serves; cleanup keeps every package cache while a record names such a package.
 5. Records that cannot be read make an install fail and a cleanup do nothing.
 6. A package file whose hash does not match is fetched once more, past the cache.
 7. The download's ten-minute limit counts from its last progress.
@@ -205,6 +206,7 @@ Items p13 and p30 fail too; an item's row says no more than that.
 - **Timings** (2): `F1/01-arrays-and-indexing/b6014f56`, `F4/02-multiplication-and-gram-matrices/3b745faf`.
 
 **Contamination** (design 019 D11): the 32 runnable solutions of units 01 and 09 give the same observations through `run_cases` in order, in reverse and alone, and again after all the others.
+`runner/scripts/browser-runs.ts` repeats this check on every run.
 
 **Phases D and E: decisions beyond the text**
 1. Multiple-choice, proof and prose items get no Run, whatever their code: there is no program to run. They no longer say that their code cannot run.
@@ -216,3 +218,25 @@ Items p13 and p30 fail too; an item's row says no more than that.
 7. A `## Task` with multiple-choice options keeps the generic checklist line.
 8. Standard error from a program that finished is labelled "Warnings" on aio pages.
 9. A page's first Run shows a bar and the seconds, and Stop ends the wait at once while Python goes on loading.
+10. C4 lesson 01 looks upwards for the book's root, which the audit's resolver does not follow; `site_runnable.py` resolves it, not the shared audit.
+11. A runnable item's mounted data files enter its check revision, so that revision changes for the runnable items of the two units with data files (C4 and C11).
+12. `ci-local.sh` runs `scripts/browser-runs.sh --check` beside the site step, when aio books, `tools/aio/` or `runner/` change, or with `--all-books`.
+13. The job files and reports of that run lie in each book's own `build/browser-runs/`, since they hold solutions.
+14. Downloads and cleanup refuse to run in a browser without Web Locks.
+15. With pandas or scikit-learn the spare worker starts after the first result, not beside it.
+
+**Latency** (design 019 D11; `site/e2e/packages.spec.ts` in Chromium, warm, 2026-12-30, before the review's fixes):
+
+| | Target | numpy | All five packages |
+|---|---|---|---|
+| Boot | none | 4.2 s | 17.0 s |
+| Ten cases | under 5 s; under 10 s for all five | 0.13 s | 0.54 s |
+| Second practice Run | under 2 s | 0.01 s | 0.26 s |
+
+The machine was under load from other work.
+
+**The Python books' browser suites** (2026-12-30, before the review's fixes): 262 tests in the `site` and `site-sw` projects passed, as did Lighthouse (4) and the offline suites (34 passed, then 10 of 10 on the test-hooks build).
+The reference-solver suite (`e2e:solvers`) was started and stopped for load, so it has no result here.
+Of these suites' specs the plan changed only the ones about its own subject: the envelope version, the cache names, and the aio books.
+
+**The Python books' bundles** against the merge base (`2187c82d`): the same files in all four, byte-identical except `schema_version` and `release.content_hash`.

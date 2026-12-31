@@ -3,7 +3,7 @@
  * Python: verdicts case by case, the sets in every order, and a program that did not finish.
  */
 import { describe, expect, it } from 'vitest';
-import type { CaseMessage } from '../scripts/boot';
+import type { Answer } from '../scripts/browser-runs';
 import { runItem } from '../scripts/case-runs';
 import { splitRows } from '../scripts/rows';
 import type { ProgramCase } from '../src/envelope';
@@ -24,15 +24,12 @@ const item = {
 interface Asked { code: string; cases: ProgramCase[]; program: Record<string, unknown> }
 /** Python that answers `right` programs with each set's word, others with a zero. */
 const python = (asked: Asked[], change: (request: Asked, texts: string[]) => string[] = (_r, t) => t, out: Partial<HarnessOut> = {}) =>
-  (request: object, seen: (message: CaseMessage) => void): HarnessOut => {
+  async (request: object): Promise<Answer> => {
     const r = request as Asked;
     asked.push(r);
     const texts = change(r, r.cases.map((c) => (r.code === 'right' ? ['', 'one', 'two'][c.set]! : '0')));
-    texts.forEach((text, index) => {
-      seen({ index, outcome: { index: 0, status: 'value', text, detail: '' } });
-      seen({ index, out: { ...OUT, ...out } });
-    });
-    return OUT;
+    const cases = texts.flatMap((text, index) => [{ index, outcome: { index: 0, status: 'value', text, detail: '' } }, { index, out: { ...OUT, ...out } }]);
+    return { out: OUT, cases: cases as Answer['cases'], ms: 1 };
   };
 const hash = (_salt: string, n: number, text: string) => `${n}:${text}`;
 const wrongOf = async (run: ReturnType<typeof python>) => (await runItem(run, item, () => 's', hash)).wrong;
@@ -63,5 +60,6 @@ describe('one item in the browser\'s Python', () => {
   it('differs when a program did not finish, however right its answers were', async () => {
     const wrong = await wrongOf(python([], undefined, { status: 'error', stderr: 'Traceback\nNameError: x\n' }));
     expect(wrong[0]).toBe('reference: did not finish: NameError: x');
+    expect((await runItem(async () => null, item, () => 's', hash)).wrong[0]).toBe('reference: did not end in time');
   });
 });

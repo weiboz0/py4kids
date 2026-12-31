@@ -13,6 +13,7 @@ import {
   cleanupPlan,
   isRecord,
   lacksPackages,
+  namesUnserved,
   normaliseNavigation,
   oldPyodideCacheName,
   packagesCacheName,
@@ -118,6 +119,15 @@ describe('cleanup', () => {
     const current = { release_id: B, pyodideCache: 'pyodide2-0.27.8-b', packagesCache: 'packages2-0.27.8-b' };
     expect(cleanupPlan(all, current, [B], true)).toEqual([shellCacheName(A), 'pyodide2-0.27.8', 'packages2-0.27.8', `shell-${A}`, `shell-${B}`, 'pyodide-0.27.8', 'pyodide-0.27.8-b']);
     expect(cleanupPlan(['packages2-0.27.8'], { release_id: B }, [B], true)).toEqual([]);
+  });
+  it('keeps every package cache while a downloaded book names a package this release does not serve', () => {
+    const records = [record('aio-ml', H1, A, { packages: ['numpy', 'sympy'] }), record('acsl', H1, A)];
+    expect(namesUnserved(records, { numpy: {}, sympy: {} })).toBe(false);
+    expect(namesUnserved(records, { numpy: {} })).toBe(true);
+    const all = ['packages2-old', 'packages2-new', shellCacheName(A)];
+    const current = { release_id: B, packagesCache: 'packages2-new' };
+    expect(cleanupPlan(all, { ...current, keepPackages: true }, [B], true)).toEqual([shellCacheName(A)]);
+    expect(cleanupPlan(all, { ...current, keepPackages: false }, [B], true)).toEqual(['packages2-old', shellCacheName(A)]);
   });
   it('deletes nothing while a client still runs another release, or does not answer', () => {
     expect(cleanupPlan(names, { release_id: B }, [B, A], true)).toEqual([]);

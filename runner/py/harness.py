@@ -682,14 +682,17 @@ _HARNESS: Harness | None = None
 _ROOT = "/home/pyodide/sessions"
 
 
-def prepare(modules_json: str, root: str = _ROOT) -> None:
+def prepare(modules_json: str, imported=None, root: str = _ROOT) -> None:
     """In a worker booted with packages, before it is sealed: import their modules and record the
-    process, so a run's own ``import`` costs nothing and ``restore`` can come back to it."""
+    process, so a run's own ``import`` costs nothing and ``restore`` can come back to it.
+    ``imported`` is called after each module."""
     global _HARNESS
     modules = json.loads(modules_json)
     os.environ["MPLBACKEND"] = "Agg"
     for name in modules:
         importlib.import_module(name)
+        if imported is not None:
+            imported()
     if "matplotlib.pyplot" in sys.modules:
         from matplotlib import figure, pyplot
 

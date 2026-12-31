@@ -6,14 +6,16 @@
  * and its reference passes with its sets in order, in reverse and each alone.
  *
  * `--write` writes the items' rows (`<key>#cases`) into tools/aio/browser_runs.json; `--check` compares with
- * them and changes nothing. Both fail when an item is not `ok`. The report beside the job file says
+ * them and changes nothing. Both fail when an item is not `ok`. The report beside the job file (with `--write` or
+ * `--report`) says
  * which program and which cases; it may name an authored mistake, so it stays in build/.
  *
- * Usage: node runner/scripts/case-runs.ts --write|--check build/browser-runs/<book>.cases.json
+ * Usage: node runner/scripts/case-runs.ts --write|--check [--report] <book>/build/browser-runs/<book>.cases.json
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Outcome, ProgramCase, ProgramPart, RunFile } from '../src/envelope.ts';
-import { bootCases } from './boot.ts';
+import { Python, type Answer } from './browser-runs.ts';
+import { cacheDir, closeOver, fillCache, readLock, readPackageList } from './packages.ts';
 import { splitRows, type Row, type Rows } from './rows.ts';
 
 /** Design 019 D11's target for a Check on a warm page. */
@@ -51,7 +53,7 @@ interface Jobs {
   items: Item[];
 }
 
-type Run = Awaited<ReturnType<typeof bootCases>>;
+type Run = (request: object) => Promise<Answer | null>;
 /** The site's own `caseHash` of a value's text. */
 export type Hash = (salt: string, n: number, text: string) => string | Promise<string>;
 
@@ -65,18 +67,18 @@ export async function runItem(run: Run, item: Item, session: () => string, hash:
     const found = new Map<string, Outcome>();
     let stopped = '';
     const { given, placeholders, forbid, presence } = item.program;
-    const out = run(
-      {
-        session: session(), code: program.code, stdin: '', files: item.files, check: { kind: 'cases' }, case: null, cases: sets, packages: item.packages, cwd: item.cwd, budget_ms: 20_000, isolate: true,
-        program: program.own ? { given, placeholders, ...(forbid ? { forbid } : {}), ...(presence ? { presence } : {}) } : { given: '' },
-      },
-      (message) => {
-        if ('outcome' in message) found.set(`${sets[message.index]!.set} ${message.outcome.index}`, message.outcome);
-        // A change at the program's end that did not happen would look like the reference.
-        else if (message.out.status !== 'ok' && !program.name.startsWith('mistake')) stopped ||= message.out.stderr.trim().split('\n').at(-1) ?? 'an error';
-      },
-    );
+    const answer = await run({
+      session: session(), code: program.code, stdin: '', files: item.files, check: { kind: 'cases' }, case: null, cases: sets, packages: item.packages, cwd: item.cwd, budget_ms: 20_000, isolate: true,
+      program: program.own ? { given, placeholders, ...(forbid ? { forbid } : {}), ...(presence ? { presence } : {}) } : { given: '' },
+    });
     const say = (what: string) => wrong.push(`${program.name}${how}: ${what}`);
+    if (answer === null) return void say('did not end in time');
+    const { out, cases } = answer;
+    for (const { index, outcome, out: done } of cases) {
+      if (outcome) found.set(`${sets[index]!.set} ${outcome.index}`, outcome);
+      // A change at the program's end that did not happen would look like the reference.
+      else if (done.status !== 'ok' && !program.name.startsWith('mistake')) stopped ||= done.stderr.trim().split('\n').at(-1) ?? 'an error';
+    }
     if (out.status !== 'ok') return void say(`ended with ${out.status}`);
     if (out.problems?.length) return void say(`was not run: ${out.problems.map((p) => `${p.kind} ${p.name}`).join(', ')}`);
     if (stopped !== '') return void say(`did not finish: ${stopped}`);
@@ -104,7 +106,7 @@ export async function runItem(run: Run, item: Item, session: () => string, hash:
   return { wrong, ms };
 }
 
-async function main(write: boolean, path: string): Promise<boolean> {
+async function main(write: boolean, wantsReport: boolean, path: string): Promise<boolean> {
   const { caseHash, frameObservation } = await import('../../site/src/lib/normalise.ts');
   const hash: Hash = (salt, n, text) => caseHash(salt, n, frameObservation('', true, text));
   const jobs = JSON.parse(readFileSync(path, 'utf-8')) as Jobs;
@@ -112,10 +114,13 @@ async function main(write: boolean, path: string): Promise<boolean> {
   const report: string[] = [];
   let slowest = { key: '', ms: 0 };
   let sessions = 0;
+  const lock = readLock();
+  await fillCache(closeOver(lock, Object.keys(readPackageList())), { pin: lock.info.version, dir: cacheDir(lock.info.version) });
   for (const packages of new Set(jobs.items.map((item) => item.packages.join(',')))) {
     const items = jobs.items.filter((item) => item.packages.join(',') === packages);
     const started = Date.now();
-    const run = await bootCases(packages === '' ? [] : packages.split(','));
+    const python = new Python(packages === '' ? [] : packages.split(','));
+    const run: Run = (request) => python.run(request);
     for (const item of items) {
       const { wrong, ms } = await runItem(run, item, () => `c${++sessions}`, hash);
       if (ms > slowest.ms) slowest = { key: item.key, ms };
@@ -123,6 +128,7 @@ async function main(write: boolean, path: string): Promise<boolean> {
       if (wrong.length > 0) report.push(`FAILED  ${item.key}`, ...wrong.map((line) => `  ${line}`));
       if (ms > SLOW_MS) report.push(`SLOW    ${item.key}: a Check takes ${(ms / 1000).toFixed(1)} s`);
     }
+    await python.end();
     console.log(`${jobs.book}: [${packages || 'no packages'}] ${items.length} items, ${items.reduce((n, item) => n + item.programs.length, 0)} programs, ${((Date.now() - started) / 1000).toFixed(0)} s`);
   }
 
@@ -138,8 +144,9 @@ async function main(write: boolean, path: string): Promise<boolean> {
   const failed = Object.keys(rows).filter((key) => rows[key]!.result !== 'ok');
   const summary = `${jobs.book}: ${Object.keys(rows).length - failed.length} of ${Object.keys(rows).length} items with cases ok; the slowest Check ${(slowest.ms / 1000).toFixed(1)} s ${slowest.key}`;
   const out = path.replace(/\.json$/, '.report.txt');
-  writeFileSync(out, `${summary}\n\n${report.join('\n')}\n`);
-  console.log(`${summary}\nreport: ${out}`);
+  console.log(summary);
+  if (wantsReport) writeFileSync(out, `${summary}\n\n${report.join('\n')}\n`);
+  if (wantsReport) console.log(`report: ${out}`);
   for (const key of failed) console.error(`FAIL: ${key}: a program's verdicts differ from CPython's`);
   const stale = write ? [] : [...new Set([...Object.keys(mine), ...Object.keys(rows)])].filter((key) => mine[key]?.digest !== rows[key]?.digest || mine[key]?.result !== rows[key]?.result);
   for (const key of stale) console.error(`FAIL: ${key}: its row in tools/aio/browser_runs.json is ${mine[key] ? 'stale' : 'missing'}`);
@@ -147,10 +154,12 @@ async function main(write: boolean, path: string): Promise<boolean> {
 }
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
-  const [mode, path] = process.argv.slice(2);
-  if ((mode !== '--write' && mode !== '--check') || !path?.endsWith('.cases.json')) {
-    console.error('usage: node runner/scripts/case-runs.ts --write|--check build/browser-runs/<book>.cases.json');
+  const [mode, ...rest] = process.argv.slice(2);
+  const path = rest.at(-1);
+  const report = rest.length === 2 && rest[0] === '--report';
+  if ((mode !== '--write' && mode !== '--check') || (rest.length !== 1 && !report) || !path || !/(^|\/)build\/.*\.cases\.json$/.test(path)) {
+    console.error('usage: node runner/scripts/case-runs.ts --write|--check [--report] <book>/build/browser-runs/<book>.cases.json');
     process.exit(2);
   }
-  process.exit((await main(mode === '--write', path)) ? 0 : 1);
+  process.exit((await main(mode === '--write', mode === '--write' || report, path)) ? 0 : 1);
 }

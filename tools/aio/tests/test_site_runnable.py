@@ -233,7 +233,7 @@ def test_the_digest_covers_code_packages_files_and_folder(repo):
 def test_the_job_file_with_solutions_stays_in_build(capsys):
     with pytest.raises(SystemExit):
         site_runnable.main(["jobs", "--book", BOOK, "--out", "/elsewhere/x.jobs.json"])
-    assert "write it under build/" in capsys.readouterr().err
+    assert "write it under the book's build/" in capsys.readouterr().err
 
 
 # --- the opener of unselected solutions -----------------------------------------------------------
@@ -295,6 +295,20 @@ def test_solution_facts_returns_two_facts(repo):
     with pytest.raises(AioExportError) as raised:
         exporter(repo).solution_facts(gone, "F1-alpha")
     assert raised.value.__context__ is None and "zq9" not in _everything_an_error_says(raised.value)
+
+
+def test_the_job_writer_says_nothing_of_a_solution_it_cannot_read(repo):
+    item(repo, "p03", ["x = 0"], ["import numpy"])
+    made = exporter(repo)
+
+    def spoilt(*_args):
+        raise SyntaxError("zq9name = = 1")
+
+    made.runnable.item_job = spoilt
+    with pytest.raises(AioExportError) as raised:
+        made.browser_jobs()
+    assert "solution not classifiable" in raised.value.findings[0]
+    assert "zq9" not in _everything_an_error_says(raised.value)
 
 
 def test_only_the_opener_and_the_guard_read_an_unselected_solution(repo, monkeypatch):
@@ -402,12 +416,15 @@ def test_real_rule_agrees_with_the_audit_and_every_row_is_current(book, monkeypa
     made = AioSiteExporter(ROOT, book)
     export = made.export()
     assert export.report["browser_runs"] == []
-    text = (ROOT / book / "curriculum" / "parity-audit.yaml").read_text(encoding="utf-8")
+    text = (made.root / "curriculum" / "parity-audit.yaml").read_text(encoding="utf-8")
     table = yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
     code = {row["id"] for unit in table["units"] for row in unit["items"] if row["kind"] == "code"}
     labels = {i["key"]: i["label"] for doc in export.documents.values() for i in doc["items"]}
     assert {labels[job[0]] for job in made._jobs} == code
-    assert shipping_inventory(ROOT / book) == table["shipping_inventory"]
+    assert shipping_inventory(made.root) == table["shipping_inventory"]
+    # A row's digest is of a solution too: it stays in the repository.
+    digests = {row["digest"] for row in json.loads(site_runnable.RUNS.read_text())["rows"].values()}
+    assert not digests & set(re.findall(r"[0-9a-f]{64}", json.dumps(export.documents)))
     shown = [m for doc in export.documents.values() for field in _markdown(doc) for m in re.findall(
         r"(?<!\\)(?:\\\\)*\\[(\[][^`]{0,40}", re.sub(r"```[\s\S]*?```|`[^`]*`", "", field))]
     assert shown == []

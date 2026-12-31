@@ -72,6 +72,7 @@ import { CHECK_EVENT, CHECK_START_EVENT, CHECKLIST_EVENT, checklistOf, notify, P
 import { itemProgress, scoredItem, scoringOf } from '../lib/mastery-score';
 import { completionText, programOutcome, setCount, setValues, givenWords, TICKS_COUNT, type ClientSet, type ProgramCheck, type SetValues } from '../lib/program-check';
 import { recordCheck, sharedProgress, type Attempt, type ProgressStore } from '../lib/progress';
+import { earlierScratch } from '../lib/replay';
 import type { ResultReply, RunCase, RunFile, RunnerClient } from '../lib/runner-client';
 import {
   answerVariantsRevision,
@@ -781,6 +782,8 @@ async function onRun(ctx: ItemContext): Promise<void> {
     // A judged program reads the sample input.
     const sample = check.kind === 'fixtures' ? check.cases.find((c) => c.sample) : undefined;
     const stdin = sample ? await fetchText(sample.input) : '';
+    // Stop, pressed while the files were on their way.
+    if (ctx.stopped) return void status(ctx, 'Stopped.');
     const result = await startRun(ctx, client, {
       session: freshSession(),
       code,
@@ -1419,6 +1422,8 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
     }
   }
 
+  if (code) showEarlierScratch(code, key, attempts.flatMap((a) => a.code ?? []));
+
   const scratch = section.querySelector<HTMLTextAreaElement>('textarea[data-scratch]');
   if (scratch) keepScratch(scratch, key);
 
@@ -1465,6 +1470,32 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
 // The scratch editor (read-only items)
 
 const SCRATCH_PREFIX = 'py4kids-scratch:';
+
+/** An exercise that could not run here before, and now can: what was written in its scratch space, below the editor. */
+function showEarlierScratch(code: HTMLTextAreaElement, key: string, attempts: string[]): void {
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(SCRATCH_PREFIX + key);
+  } catch (error) {
+    warn(error);
+  }
+  const text = earlierScratch(saved, code.defaultValue, attempts);
+  if (text === null) return;
+  const block = textBlock('Your earlier scratch work', text);
+  block.dataset.earlierScratch = '';
+  const remove = el('button', 'button', 'Delete this scratch work');
+  remove.type = 'button';
+  remove.addEventListener('click', () => {
+    try {
+      localStorage.removeItem(SCRATCH_PREFIX + key);
+    } catch (error) {
+      warn(error);
+    }
+    block.remove();
+  });
+  block.append(remove);
+  code.closest('[data-work]')?.append(block);
+}
 
 /** Restore a scratch editor's last text and keep every change, on this device only. */
 function keepScratch(field: HTMLTextAreaElement, key: string): void {

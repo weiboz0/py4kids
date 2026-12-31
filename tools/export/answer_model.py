@@ -174,6 +174,8 @@ TIES = {
     "concept lists": "an entry's `entry.concepts` equals its manifest's lists after the exporter's "
                      "deterministic qualification, and a block's `teaches` equals its source "
                      "cell's `metadata.teaches` (on the cell's first block only)",
+    "aio runs": "the settings of code with packages belong to aio books, whose exporter computes "
+                "and checks them (tools/aio/site_runnable.py): none here",
 }
 FIELD_TIES = {
     "key": "keys", "block": "keys", "prelude": "keys",
@@ -199,6 +201,11 @@ FIELD_TIES = {
     "names": "given split", "body": "given split",
     "setup": "case inputs", "expr": "case inputs", "stdin": "case inputs", "observe": "case inputs",
     "given": "case inputs",
+    # schema 3.4.0, aio books only (plan aio-005 D): package names, a folder and a session name.
+    "packages": "aio runs", "needs": "aio runs", "cwd": "aio runs", "session": "aio runs",
+    # schema 3.5.0, aio books only (plan aio-006 C): what a program case runs, and how it is graded.
+    "target": "aio runs", "expected": "aio runs", "editor": "aio runs", "what": "aio runs",
+    "strict": "aio runs", "raises": "aio runs", "banned": "aio runs", "allow": "aio runs", "bans": "aio runs",
 }
 TREE_TIES = {"release": "release", "pdfs": "release", "settings": "settings"}  # book.json config
 CARD_TIED = frozenset({"definition_md", "term"})  # a concept card repeats its glossary record
@@ -1437,6 +1444,10 @@ class AnswerModel:
             if name != "book.json":
                 out += schema_findings(name, document, "entry_file")
         return out
+
+    def _tie_aio_runs(self, bundle: Bundle) -> list[str]:
+        return [f"FAIL: {self.book}: {s.where}: only an aio book's code has {s.field!r} ({s.value})"
+                for s in self._held(bundle, "aio runs")]
 
     def _tie_keys(self, bundle: Bundle) -> list[str]:
         return [f"FAIL: {self.book}: {s.where}: key names no cell of a mapped notebook ({s.value})"

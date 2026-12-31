@@ -35,6 +35,7 @@ import {
   bookCacheName,
   cleanupAllowed,
   cleanupPlan,
+  namesUnserved,
   normaliseNavigation,
   oldPyodideCacheName,
   packagesCacheName,
@@ -49,7 +50,7 @@ import {
   withIsolation,
   type OfflineRecord,
 } from './offline';
-import { adopt, answerOther, cleanUp, completeInstall, completeOther, confirm, fill, filled, locked, measureOthers, sizeOf, type FileSet } from './retention';
+import { adopt, answerOther, cleanUp, completeInstall, completeOther, confirm, fill, filled, lockedIfAny, measureOthers, requireLocks, sizeOf, type FileSet } from './retention';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -116,7 +117,7 @@ const coreSets = (release: RunnerReleaseInfo): FileSet[] => [
 const packageSets = (release: RunnerReleaseInfo, names: string[]): FileSet[] =>
   names.length === 0 ? [] : [{ cache: release.packages?.cache ?? '', files: packageFiles(release.packages, names).files }];
 
-/** Everything the confirmed `records` need. A package this release no longer serves needs nothing. */
+/** Everything the confirmed `records` need that this release serves (`cleanup` keeps the rest where it is). */
 function setsOf(release: RunnerReleaseInfo, records: OfflineRecord[]): FileSet[] {
   if (records.length === 0) return [];
   const served = release.packages?.sets ?? {};
@@ -135,7 +136,7 @@ async function describe(): Promise<RunnerReleaseInfo> {
   // The server moved on since this page registered: refuse; the next page load registers the newer one.
   if (release.release_id !== RELEASE) throw new Error('release.json names another release');
   // A cleanup already running finishes before this worker's first cache write; a later one sees it.
-  await locked(async () => {});
+  await lockedIfAny(async () => {});
   const cache = await caches.open(shellCacheName(RELEASE));
   await cache.put(RELEASE_KEY, new Response(JSON.stringify(release), { headers: { 'Content-Type': 'application/json' } }));
   return release;
@@ -274,6 +275,7 @@ async function precache(message: PrecacheMessage, port: MessagePort): Promise<vo
       port.postMessage({ type: 'done', ok: false, bytes: 0, error: 'release' });
       return;
     }
+    requireLocks();
     const release = await releaseInfo();
     const packages = message.packages ?? [];
     const bookCache = bookCacheName(message.book, message.content_hash);
@@ -355,7 +357,7 @@ async function cleanup(port: MessagePort | undefined): Promise<void> {
         const complete = await filled([...coreSets(release), ...setsOf(release, confirmed)]);
         // Gated on complete files only when this origin holds a confirmed book (offline.ts `cleanupAllowed`).
         const allowed = cleanupAllowed(complete, confirmed.length);
-        const plan = cleanupPlan(await caches.keys(), { release_id: RELEASE, pyodideCache: release.pyodide.cache, packagesCache: release.packages?.cache }, releases, allowed);
+        const plan = cleanupPlan(await caches.keys(), { release_id: RELEASE, pyodideCache: release.pyodide.cache, packagesCache: release.packages?.cache, keepPackages: namesUnserved(confirmed, release.packages?.sets ?? {}) }, releases, allowed);
         // A Pyodide this device already has is kept under its new name.
         if (plan.includes(oldPyodideCacheName(release.pyodide.dir))) await adopt(coreSets(release));
         return plan;
@@ -414,7 +416,9 @@ self.addEventListener('message', (event) => {
       event.waitUntil(cleanup(port));
       return;
     case 'release':
-      port?.postMessage({ type: 'release', release_id: RELEASE });
+      // `answers`: a page knows by it a worker that can say whether it is `ready` (a release before
+      // aio-005 names nothing).
+      port?.postMessage({ type: 'release', release_id: RELEASE, answers: ['ready'] });
       return;
     default:
       return;

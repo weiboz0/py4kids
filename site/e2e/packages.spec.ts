@@ -191,7 +191,9 @@ test('a slow load outlasts the limit while bytes arrive; a stalled one ends at i
   expect(answer.ms).toBeGreaterThan(limit * 1.5);
   expect(answer.loads.length).toBeGreaterThan(3);
   for (const [i, [loaded, total]] of answer.loads.entries()) {
-    expect(loaded).toBeGreaterThan(answer.loads[i - 1]?.[0] ?? 0);
+    // Bytes grow; once all are there, one more message comes for each module imported.
+    const before = answer.loads[i - 1]?.[0] ?? 0;
+    if (before < total!) expect(loaded).toBeGreaterThan(before);
     expect(loaded).toBeLessThanOrEqual(total!);
   }
   expect(answer.loads.at(-1)![0]).toBe(answer.loads.at(-1)![1]);

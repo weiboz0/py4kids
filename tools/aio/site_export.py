@@ -1018,9 +1018,17 @@ class AioSiteExporter:
         `(job, cwd, packages, files)` per item with its solution's code. For `build/` only."""
         for unit in self.config.units:
             self.unit_entry(unit)
-        return self._parts, [
-            self.runnable.item_job(key, solution, digest, cwd, packages, names)
-            for key, digest, solution, cwd, packages, names in self._jobs]
+        items = []
+        for key, digest, solution, cwd, packages, names in self._jobs:
+            job = None
+            try:
+                job = self.runnable.item_job(key, solution, digest, cwd, packages, names)
+            except Exception:  # noqa: BLE001 - as in `solution_facts`: it may quote the solution
+                job = None
+            if job is None:
+                raise AioExportError([f"FAIL: {key}: solution not classifiable"])
+            items.append(job)
+        return self._parts, items
 
     # notebooks -> blocks (D.2) ------------------------------------------------------------
 

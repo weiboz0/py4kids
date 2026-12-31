@@ -322,7 +322,7 @@ export interface CaseResultReply extends Versioned {
   /** Version 5, a program case: every part's outcome, in order. */
   outcomes?: Outcome[];
 }
-/** Version 4: package bytes loaded for the worker this request waits for; sent only when they grow. */
+/** Version 4: package bytes loaded for the worker this request waits for; sent when they have grown, then (`loaded === total`) once for each module imported. */
 export interface BootProgressReply extends Versioned {
   type: 'boot-progress';
   id: Id;

@@ -1,10 +1,9 @@
 """What the browser's Python must agree on for the aio items with test cases (plan aio-006 Phase E).
 
-    uv run --group aio python -m tools.aio.case_runs jobs --book aio-ml --out build/browser-runs/aio-ml.cases.json
-    node runner/scripts/case-runs.ts --check|--write build/browser-runs/aio-ml.cases.json
+    scripts/browser-runs.sh --check | --write
 
-The first command writes, for each item, its request as the page sends it, its case hashes, and programs
-with the verdict that each case gets in CPython. The second runs them all in the runner's own Pyodide and
+which has this module write, for each item, its request as the page sends it, its case hashes, and programs
+with the verdict that each case gets in CPython. `runner/scripts/case-runs.ts` then runs them all in the runner's own Pyodide and
 harness, and passes an item only when every verdict is the same there:
 
 - **the reference program**, whose every value has the exported hash: all sets in order, in reverse and
@@ -38,6 +37,7 @@ from tools.aio import case_program as cp
 from tools.aio import cases as cc
 from tools.aio import parity_audit as audit
 from tools.aio import site_cases, site_runnable
+from tools.aio.books import load_book_catalog
 
 SUFFIX = "#cases"
 _CHANGE = '''
@@ -190,8 +190,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     repo_root = Path(__file__).resolve().parents[2]
     out = args.out.resolve()
-    if not out.is_relative_to(repo_root / "build"):
-        parser.error("the job file holds solutions: write it under build/")
+    if not out.is_relative_to(load_book_catalog(repo_root).by_id(args.book).root / "build"):
+        parser.error("the job file holds solutions: write it under the book's build/")
     items, programs, errors = write_jobs(repo_root, args.book, out)
     print(f"{args.book}: {items} items with cases, {programs} programs -> {out}")
     for error in errors:

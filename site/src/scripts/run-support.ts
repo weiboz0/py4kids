@@ -82,6 +82,7 @@ export function startingPanel(region: HTMLElement): (() => void) | null {
   if (booted || !pagePackages?.length) return null;
   const names = wordList(pagePackages);
   const { text, bar, tick, end } = movingPanel(region, `Loading ${names} (first time only)…`);
+  const opening = `Starting Python with ${names}. This can take 10 to 20 seconds…`;
   const mb = (bytes: number) => (bytes / 1_000_000).toFixed(0);
   const listener = (loaded: number, total: number) => {
     if (loaded < total) {
@@ -91,7 +92,8 @@ export function startingPanel(region: HTMLElement): (() => void) | null {
     } else {
       // Every byte is here; Python now opens the packages, which is most of the wait on a fast line.
       bar.removeAttribute('value');
-      text.textContent = `Starting Python with ${names}. This can take 10 to 20 seconds…`;
+      // (Told once for each module imported: a live region is not to be written again.)
+      if (text.textContent !== opening) text.textContent = opening;
       tick('');
     }
   };

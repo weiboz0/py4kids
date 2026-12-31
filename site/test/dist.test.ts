@@ -63,6 +63,14 @@ describe.skipIf(!built)('site/dist', () => {
     }
   });
 
+  it('ships no digest of tools/aio/browser_runs.json, which is of hidden solutions too', () => {
+    const { rows } = JSON.parse(readFileSync(join(repoRoot(), 'tools', 'aio', 'browser_runs.json'), 'utf-8')) as { rows: Record<string, { digest: string }> };
+    const digests = new Set(Object.values(rows).map((r) => r.digest));
+    expect(digests.size).toBeGreaterThan(0);
+    const texts = [...all, ...files(CONTENT)].filter((f) => /\.(html|js|json|css|txt)$/.test(f));
+    for (const file of texts) for (const hex of read(file).match(/\b[0-9a-f]{64}\b/g) ?? []) if (digests.has(hex)) throw new Error(`${file} ships the digest ${hex}`);
+  });
+
   it.skipIf(process.env.PY4KIDS_TEST_HOOKS === '1')('ships no test hooks (plan 105: they exist only in a PY4KIDS_TEST_HOOKS=1 build)', () => {
     for (const file of all.filter((f) => f.endsWith('.js'))) expect(read(file).includes('__py4kidsPwaTest'), rel(file)).toBe(false);
     // Nor does the runner page (its hook ignores prepare-activate on request).

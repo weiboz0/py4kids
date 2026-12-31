@@ -6,7 +6,7 @@
  */
 import { expect, test } from '@playwright/test';
 import type { LessonRun } from '../src/lib/check-model';
-import { aioBlock, aioCodeRuns, drawn, fileItem, holderOf, openAndRun, outputOf, partsOf, runBlock, runInItem } from './helpers/aio';
+import { aioBlock, aioCodeRuns, drawn, fileItem, holderOf, NUMPY, openAndRun, outputOf, partsOf, runBlock, runInItem } from './helpers/aio';
 import { RUNNER_URL } from './helpers/env';
 import { allItems } from './helpers/content';
 import { watchCsp } from './helpers/csp';
@@ -153,4 +153,80 @@ test('every run says its packages, even none; an undeclared one is named; code f
   const run = await page.request.get('/aio-ml/01-F1-scientific-python/run.json');
   const lesson = (await run.json()) as LessonRun;
   for (const block of Object.values(lesson.blocks)) expect(block.packages).toBeDefined();
+});
+
+test('an earlier block that never ends: the page says so and runs nothing on its half; the next Run tries it again', async ({ page }) => {
+  test.setTimeout(180_000);
+  const block = NUMPY();
+  const first = block.block.prelude[0]!;
+  // One of the blocks replayed before this one is made to hang.
+  const spoil = async (route: import('@playwright/test').Route) => {
+    const response = await route.fetch();
+    const lesson = (await response.json()) as LessonRun;
+    await route.fulfill({ response, json: { ...lesson, budget_ms: 1500, blocks: { ...lesson.blocks, [first]: { ...lesson.blocks[first]!, code: 'while True: pass' } } } });
+  };
+  await page.route('**/run.json', spoil);
+  await page.goto(`/${block.book}/${block.entry}/`);
+  for (let times = 0; times < 2; times++) await expect(await runBlock(page, block)).toContainText('An earlier example this one needs ran out of time');
+  await page.unroute('**/run.json', spoil);
+  await openAndRun(page, block);
+});
+
+test('scratch work from before an exercise could run is shown beside its editor, until an attempt of their own or its button removes it', async ({ page }) => {
+  test.setTimeout(180_000);
+  const found = fileItem();
+  const mine = 'rows = 90  # my own notes';
+  const reload = async () => {
+    await page.reload();
+    await page.locator('body[data-checks-ready]').waitFor({ state: 'attached' });
+  };
+  const keep = () => page.evaluate(([key, text]) => localStorage.setItem(`py4kids-scratch:${key}`, text!), [found.item.key, mine]);
+  const item = await open(page, found);
+  const earlier = item.locator('[data-earlier-scratch]');
+  await expect(earlier).toHaveCount(0);
+  await keep();
+  await reload();
+  await expect(earlier).toContainText('Your earlier scratch work');
+  await expect(earlier.locator('code')).toHaveText(mine);
+  // The program itself is the starter still, and running it changes nothing.
+  await item.locator('[data-work][data-editor-ready]').waitFor();
+  await expect(item.locator('.cm-content')).not.toContainText('my own notes');
+  await item.locator('[data-run-item]').click();
+  await expect(item.locator('[data-run-item]')).toBeEnabled({ timeout: 90_000 });
+  await reload();
+  await expect(earlier).toHaveCount(1);
+
+  await earlier.getByRole('button', { name: 'Delete this scratch work' }).click();
+  await expect(earlier).toHaveCount(0);
+  await reload();
+  await expect(earlier).toHaveCount(0);
+  await keep();
+  await runInItem(page, found, 'print(1)\n');
+  await reload();
+  await expect(earlier).toHaveCount(0);
+});
+
+test('Stop, pressed while the data files are on their way, stops the run', async ({ page }) => {
+  test.setTimeout(180_000);
+  const found = fileItem();
+  // Python first, so that only the files are waited for.
+  await runInItem(page, found, 'print(1)\n');
+  await page.reload();
+  await page.locator('body[data-checks-ready]').waitFor({ state: 'attached' });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asked = false;
+  await page.route('**/beans.csv*', async (route) => {
+    asked = true;
+    await held;
+    await route.continue();
+  });
+  const item = await open(page, found);
+  await setCode(page, item, 'print("ran")\n');
+  await item.locator('[data-run-item]').click();
+  await expect.poll(() => asked, { timeout: 90_000 }).toBe(true);
+  await item.locator('[data-stop]').click();
+  release();
+  await expect(item.locator('[data-result]')).toHaveText('Stopped.');
+  await expect(item.locator('[data-run-item]')).toBeEnabled();
 });

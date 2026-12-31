@@ -164,6 +164,19 @@ describe('the kept worker (design 019 D11)', () => {
     expect(one[0]!.out.stdout.trim()).toBe(run('import random\nimport numpy as np\nrandom.seed(7); np.random.seed(7)\nprint(random.random(), np.random.rand())').stdout.trim());
     expect(kept(code).stdout).not.toBe(kept(code).stdout);
   });
+  it('puts back the contents of a library\'s own lists, dicts and sets, in the same objects', () => {
+    const show = 'import numpy as np, scipy.constants as c, sklearn, matplotlib as mpl\nprint(len(np.__all__) > 400, "sin" in np.__all__, len(c.physical_constants) > 300, c.physical_constants["speed of light in vacuum"], "x" in c.physical_constants, len(np.sctypeDict) > 20)\nfrom numpy import *\nprint(float(sin(0.0)))';
+    const clean = kept(show).stdout;
+    expect(clean).toBe("True True True (299792458.0, 'm s^-1', 0.0) False True\n0.0\n");
+    const spoil = 'import numpy as np, scipy.constants as c\nnp.__all__.clear()\nc.physical_constants.clear()\nc.physical_constants["x"] = 1\nnp.sctypeDict.clear()';
+    expect(kept(spoil)).toMatchObject({ status: 'ok', stderr: '' });
+    expect(kept(show)).toMatchObject({ stdout: clean, stderr: '' });
+  });
+  it('restores in little time', () => {
+    const ms = Number(py.runPython('import time, harness\nt = time.perf_counter()\nfor _ in range(20): harness._HARNESS.state.restore("/nowhere")\n(time.perf_counter() - t) * 50'));
+    console.log(`restore: ${ms.toFixed(1)} ms, ${py.runPython('len(harness._HARNESS.state.contents.saved)')} containers`);
+    expect(ms).toBeLessThan(100);
+  });
   it('gives the same observations in order, in reverse and alone', () => {
     const code = [
       'import numpy as np, pandas as pd, warnings',

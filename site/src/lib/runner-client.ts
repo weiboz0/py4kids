@@ -21,7 +21,7 @@
  * runner's own offline record); version 3 a run's test `case` and the result's raw `observation`;
  * version 4 (plan aio-005) the scientific packages:
  * - a request with `packages` may wait for a download, so its time limit is a stall limit: each
- *   `boot-progress` (sent only when more bytes have arrived) starts it again;
+ *   `boot-progress` (sent when more bytes have arrived, then as each module is imported) starts it again;
  * - `boot-failed` rejects the request with `RunnerBootError`;
  * - a `cases` check is one request: each finished case is passed to `onCase`, and the terminal
  *   result settles it.
