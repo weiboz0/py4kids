@@ -60,7 +60,7 @@ A student on a "What does this program do?" question in Unit 03 or 14 can press 
 
    | List | Need | Least number |
    |---|---|---|
-   | long words | 7 to 11 letters; at least 12 of up to 10 letters have an `A` among the first three and one at positions 2 to 5 | 78 |
+   | long words | 7 to 11 letters; at least 12 of up to 10 letters have an `A` among the first three and one at positions 2 to 5. An item leaves out the words that its own pieces would make rude | 78, and 58 at least in an item |
    | for 6200941c | 8 or 10 letters | 30 |
    | for 494f6d6e | the latest letter is not the first one; at least 15 have it twice; 6 to 11 letters | 50 |
    | for ac3b3788 | the first word holds an `S` and an `I`; the second has 4 to 7 letters, `RIVER` among them | 29 and 13 |
@@ -180,5 +180,12 @@ By subject:
 6. `[WONTFIX]` [codex] "Front Equals Back" prints `0 0` → no version does; its own blind solve has the right lines. The `key` of "Perfect Squares Only" holds the loop's values too (`key_counts`). "A Walk on the Grid" prints no space, so its letters are counted rightly.
 7. `[WONTFIX]` Answers with a pattern ("Filling a Grid", "The Perfect Shuffle", the third value of "Slices and Swaps"), "word" for a string of letters, a space inside an answer, `.0` in "Perfect Squares Only", and dead tests in some versions → they come from the authored programs and texts, which do not change.
 8. `[FIXED]` [opus] Nits: one code span for each box of the array; the limits of c8e717c9.
+
+### Round 2 (950517dd)
+
+- **Blind solve 2,** the 7 changed items (77 rows): [codex] 77 of 77, [opus] 77 of 77.
+- [codex] gpt-6.1-terra: **REJECT** (1 Must Fix); it takes back `0 0` and accepts every other disposition.
+  1. `[FIXED]` The first list of e640753c had 24 words, not 25 → three more.
+  2. `[FIXED]` [opus]'s notes: SEAHORSE also leaves "Python's Own Slices". `[WONTFIX]` a fixture that repeats a version, a space inside an answer, two equal answers.
 
 ## Post-Execution Report
