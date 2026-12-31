@@ -5,15 +5,14 @@
  * (`node runner/scripts/packages.ts` fills it). What only a browser can prove (the separate
  * folder, the refused hash, the seal) is in site/e2e/packages.spec.ts.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadPyodide, type PyodideInterface } from 'pyodide';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PACKAGE_NAMES } from '../src/envelope';
 import { cacheDir, closeOver, fillCache, readLock, readPackageList } from '../scripts/packages';
+import { pythonFiles } from '../scripts/python-files';
 import type { HarnessOut } from '../src/worker';
 
-const PY = join(import.meta.dirname, '..', 'py');
 const LIB = '/home/pyodide/py4kids-runner';
 let py: PyodideInterface;
 let handle: (request: string) => string;
@@ -28,7 +27,7 @@ beforeAll(async () => {
   py = await loadPyodide({ indexURL: join(import.meta.dirname, '..', 'node_modules', 'pyodide'), packageCacheDir: dir, stdout: () => {}, stderr: () => {} });
   await py.loadPackage([...PACKAGE_NAMES], { messageCallback: () => {} });
   py.FS.mkdirTree(LIB);
-  for (const file of ['harness.py', 'fake_turtle.py', 'case_norm.py', 'process_state.py']) py.FS.writeFile(`${LIB}/${file}`, readFileSync(join(PY, file), 'utf-8'));
+  for (const [name, source] of pythonFiles()) py.FS.writeFile(`${LIB}/${name}`, source);
   py.runPython(`import sys\nsys.path.insert(0, "${LIB}")\nimport harness\nsys.path.remove("${LIB}")`);
   const harness = py.pyimport('harness');
   harness.prepare(JSON.stringify(PACKAGE_NAMES.flatMap((name) => list[name]!.modules)));

@@ -10,6 +10,7 @@ import { loadPyodide, type PyodideInterface } from 'pyodide';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { packageSet, type Outcome, type ProgramCase, type ProgramPart } from '../src/envelope';
 import { cacheDir, closeOver, fillCache, readLock, readPackageList } from '../scripts/packages';
+import { pythonFiles } from '../scripts/python-files';
 import type { HarnessOut } from '../src/worker';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -27,9 +28,7 @@ beforeAll(async () => {
   py = await loadPyodide({ indexURL: join(ROOT, 'runner', 'node_modules', 'pyodide'), packageCacheDir: dir, stdout: () => {}, stderr: () => {} });
   await py.loadPackage(PACKAGES, { messageCallback: () => {} });
   py.FS.mkdirTree(LIB);
-  const files = { runner: ['harness.py', 'fake_turtle.py', 'case_norm.py', 'process_state.py', 'program_runs.py'], tools: ['case_program.py'] };
-  for (const file of files.runner) py.FS.writeFile(`${LIB}/${file}`, readFileSync(join(ROOT, 'runner', 'py', file), 'utf-8'));
-  for (const file of files.tools) py.FS.writeFile(`${LIB}/${file}`, readFileSync(join(ROOT, 'tools', 'aio', file), 'utf-8'));
+  for (const [name, source] of pythonFiles()) py.FS.writeFile(`${LIB}/${name}`, source);
   py.runPython(`import sys\nsys.path.insert(0, "${LIB}")\nimport harness\nsys.path.remove("${LIB}")`);
   const harness = py.pyimport('harness');
   harness.prepare(JSON.stringify(PACKAGES.flatMap((name) => list[name]!.modules)));

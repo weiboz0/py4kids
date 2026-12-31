@@ -22,6 +22,7 @@ import { loadPyodide } from 'pyodide';
 import type { RunFile } from '../src/envelope.ts';
 import type { HarnessOut } from '../src/worker.ts';
 import { cacheDir, closeOver, fillCache, readLock, readPackageList } from './packages.ts';
+import { pythonFiles } from './python-files.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const LIB = '/home/pyodide/py4kids-runner';
@@ -56,7 +57,7 @@ async function boot(packages: string[]): Promise<(request: object) => HarnessOut
   const py = await loadPyodide({ indexURL: join(ROOT, 'node_modules', 'pyodide'), packageCacheDir: dir, stdout: () => {}, stderr: () => {} });
   if (packages.length > 0) await py.loadPackage(packages, { messageCallback: () => {} });
   py.FS.mkdirTree(LIB);
-  for (const file of ['harness.py', 'fake_turtle.py', 'case_norm.py', 'process_state.py']) py.FS.writeFile(`${LIB}/${file}`, readFileSync(join(ROOT, 'py', file), 'utf-8'));
+  for (const [name, source] of pythonFiles()) py.FS.writeFile(`${LIB}/${name}`, source);
   py.runPython(`import sys\nsys.path.insert(0, "${LIB}")\nimport harness\nsys.path.remove("${LIB}")`);
   const harness = py.pyimport('harness');
   harness.prepare(JSON.stringify(packages.flatMap((name) => list[name]!.modules)));
