@@ -104,6 +104,24 @@ describe('an aio Try-it in its lesson', () => {
     expect(readingView(book([short]), UNIT).packages).toBeNull();
   });
 
+  it('does not say that nothing runs here when a Try-it does', () => {
+    const lesson = (items: Item[]) => {
+      const b = book(items);
+      const parts = (b.entries[0]!.data.lesson as { parts: { blocks: Block[] }[] }).parts;
+      parts[0]!.blocks.push(block(K('lesson', 'o2'), { type: 'code', code: 'import torch', runnable: false, needs: ['torch'] }));
+      return readingView(b, UNIT);
+    };
+    const torch = "This code needs PyTorch, which a browser can't run. Run it in Jupyter.";
+    const html = (view: ReturnType<typeof lesson>) => view.segments.map((s) => (s.kind === 'html' ? s.html : '')).join('').replaceAll('&#39;', "'");
+    // Nothing runs: one line for the page. A Try-it runs: the line stands under the code that it is about.
+    const still = lesson([short]);
+    expect([still.readOnlyNote, still.runHref]).toEqual([torch, null]);
+    expect(html(still)).not.toContain(torch);
+    const mixed = lesson([program([]), short]);
+    expect([mixed.readOnlyNote, mixed.runHref]).toEqual([null, null]);
+    expect(html(mixed)).toContain(torch);
+  });
+
   it('offers no solution and no solution link', () => {
     for (const one of [program(), short]) {
       expect(shipsAnswer(one)).toBe(false);

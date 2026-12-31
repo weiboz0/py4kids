@@ -353,7 +353,9 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
   const tryits = lesson === null ? [] : tryitPanels(book, entryId);
   const byPanel = new Map(tryits.map((t) => [t.blockKey, t]));
   const runs = all.some(isRunnable);
-  const options: RenderOptions = { runnable: lesson !== null, book: book.id, focusMath: isAioBook(book), tryits: byPanel, readOnlyLines: runs };
+  // A Try-it that runs makes the page a mixed one, though the lesson's own code has nothing to fetch (`runHref`).
+  const mixed = runs || tryits.some((t) => t.item.editor);
+  const options: RenderOptions = { runnable: lesson !== null, book: book.id, focusMath: isAioBook(book), tryits: byPanel, readOnlyLines: mixed };
   const tree = lesson === null ? null : lessonTree(lesson, contentModel(book));
   const blocks =
     lesson === null || tree === null
@@ -376,7 +378,7 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
     tryits,
     toc: tree === null ? null : tocOf(tree, tocTryits(tryits)),
     hasLesson: lesson !== null,
-    readOnlyNote: runs ? null : readOnlyNote(all),
+    readOnlyNote: mixed ? null : readOnlyNote(all),
     packages: readingPackages(lessonPackages(entry), tryits),
     reviewHref: data.review !== undefined ? reviewHref(book.id, entryId) : null,
     runHref: lesson !== null && runs ? runUrl(book.id, entryId) : null,
