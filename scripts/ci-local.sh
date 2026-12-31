@@ -162,7 +162,7 @@ done 3<<< "$groups"
 # The website's side of the aio books: that their export is right and leaks no answer, against this
 # repository's exporter. The rest of tools/aio/tests is a mirrored copy that py4aio runs.
 echo "routed suite: aio site export"
-uv run --group aio pytest -q tools/aio/tests/test_site_export.py tools/aio/tests/test_site_outputs.py
+uv run --group aio pytest -q tools/aio/tests/test_site_export.py tools/aio/tests/test_site_outputs.py tools/aio/tests/test_site_runnable.py
 
 step "3/7 notebook structure + execution"
 while read -r book flags <&3; do
