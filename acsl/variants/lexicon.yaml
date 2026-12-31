@@ -4,6 +4,10 @@ keywords: [NOT, AND, OR, XOR, LSHIFT, RSHIFT, LCIRC, RCIRC]
 symbols: ["⊕", "&", "~", "+", "×", "−", "₂", "₈", "₁₀", "₁₆"]
 # Entries of one unit alone, used together with the lists above.
 units:
+  unit-00-acsl-foundations: &loops
+    keywords: [FOR, TO, STEP, NEXT, WHILE, END, IF, THEN, ELSE, INPUT, OUTPUT, int, abs, def,
+               return, for, in, range, while, if, else, print, len, append, input, split]
+    symbols: ["*", "/", "%", "<", ">", "="]
   unit-02-recursive-functions:
     keywords: [if, and, or, mod, abs, floor]
     symbols: ["<", ">", "=", "*"]
@@ -15,10 +19,7 @@ units:
   unit-04-prefix-infix-postfix:
     keywords: []
     symbols: ["*", "/", "-", "↑", "^", "(", ")"]
-  unit-06-wdtpd-looping:
-    keywords: [FOR, TO, STEP, NEXT, WHILE, END, IF, THEN, ELSE, INPUT, OUTPUT, int, abs, def, return,
-               for, in, range, while, if, else, print, len, append, input, split]
-    symbols: ["*", "/", "%", "<", ">", "="]
+  unit-06-wdtpd-looping: *loops
   unit-07-lisp:
     keywords: [ADD, SUB, MULT, DIV, SQUARE, EXP, EQ, POS, NEG, ATOM, CAR, CDR, CONS, REVERSE, EVAL,
                CADR, CDDR, CADDR, CAAR, CDAR, CDDAR, SETQ, SET, DEF, DEFUN, NIL, "true"]

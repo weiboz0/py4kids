@@ -1,5 +1,5 @@
-"""Program fences of ACSL pseudocode and Python, and the input of a program (design 018 D2 v19 and
-v20; plans sav-007 and sav-008, Part 3)."""
+"""Program fences of ACSL pseudocode and Python, and the input of a program (design 018 D2 v19 to
+v21; plans sav-007 to sav-009, Part 3)."""
 
 import re
 from pathlib import Path
@@ -15,6 +15,7 @@ from tools.variants.spec import Lexicon, load_lexicon
 ROOT = Path(__file__).resolve().parents[1]
 UNITS = ("unit-02-recursive-functions", "unit-06-wdtpd-looping", "unit-10-wdtpd-arrays",
          "unit-03-wdtpd-branching", "unit-14-wdtpd-strings")
+FOUNDATIONS = "unit-00-acsl-foundations"
 LEXICON = load_lexicon(ROOT / "acsl/variants", [
     path.name for path in (ROOT / "acsl/units").iterdir()])[0]
 NO_LEXICON = Lexicon(frozenset(), ())
@@ -77,6 +78,20 @@ def test_all_67_programs_parse_with_their_inputs():
                       "b396abfe": "a = 47, b = 9", "35c9216d": "98765", "d0ccc2d3": "Panorama",
                       "u03t01": "m = 30, n = 8", "u03t02": "p = 14, q = 17",
                       "a7c48e1b": 'S = "PROGRAMMING"', "8724e18e": "PEPPERMINT"}
+
+
+def test_the_five_programs_of_unit_00_parse_with_their_inputs():
+    items, _ids = short_answers(ROOT, "acsl", ROOT / "acsl/units" / FOUNDATIONS)
+    inputs = {}
+    for name, item in items.items():
+        statement = Statement(item.statement_md, "python")
+        assert statement.place(()).render({}).source == item.statement_md
+        fence, = statement.fences
+        shown = [(found.form, found.text) for found in statement.inputs]
+        assert programs.input_problems(fence.content, shown, "python") == [], name
+        inputs[name] = shown[0][1]
+    assert inputs == {"a19d52eb": "17 5", "19293a7c": "40 2", "cb202366": "5\n1\n2\n9\n0",
+                      "7919fee6": "3 8 5", "97e2a653": "3 7 5 5 2 8"}
 
 
 # --- pseudocode ---------------------------------------------------------------------------------------
@@ -251,8 +266,21 @@ BELONGS = "a text stands where none belongs"
 PIECE = "a piece of a text is `S[e:]`, `S[:e]` or `S[e:e]`"
 LETTERS = "texts compare by order only when they are single letters"
 CONDITION = "a condition is one comparison, or some with `and`, `or` and `not`"
-ONCE = ("`int(input())`, `input().split()` or `input()` stands once, as the whole right side of a "
-        "line outside every block")
+ONCE = ("a program reads its input in one way: with `int(input())` as the whole right side of "
+        "lines outside every block or in a `while` alone, or once with `input().split()` or `input()`, "
+        "outside every block")
+INT = "int takes input(), or an item of the split input or the name of a loop over it"
+PAIR_AT = "a pair is `(x, y)`, the whole right side of a line that gives one name a value"
+DOUBLE = "a double assignment is `a, b = x, y`, with two names, outside every block"
+
+
+def part(name: str) -> str:
+    return (f"{name!r} is a part of the input, not a number: only int( … ) and a join of two items "
+            "read it")
+
+
+def pair(name: str) -> str:
+    return f"{name!r} is a pair: only `{name}[0]` and `{name}[1]` read it"
 NO_OUTPUT = "a way through the program ends without OUTPUT"
 
 
@@ -465,7 +493,19 @@ def test_each_fault_of_a_block_with_texts_is_named(line, problem):
     ("x = x < 3", "Compare is not part of the language"),
     ("x = 1 if x < 3 else 2", "IfExp is not part of the language"),
     ("x = x < 3 and x > 1", "BoolOp is not part of the language"),
-    ("x = (1, 2)", "Tuple is not part of the language"),
+    ("x = (1, 2)", "'x' is a pair in one place and none in another"),
+    ("y = 1, 2", PAIR_AT),
+    ("y = (1), (2)", PAIR_AT),
+    ("y = (1, 2, 3)", PAIR_AT),
+    ("y = ()", PAIR_AT),
+    ("A[0] = (1, 2)", PAIR_AT),
+    ("y = (1, -2)", "UnaryOp is not part of the language"),
+    ("y = (1, (2, 3))", "Tuple is not part of the language"),
+    ("y = (1, [2])", "List is not part of the language"),
+    ('y = (1, "a")', BELONGS),
+    ("y = [(1, 2)]", "Tuple is not part of the language"),
+    ("A.append((1, 2))", "Tuple is not part of the language"),
+    ("y = abs((1, 2))", "Tuple is not part of the language"),
     ("x = {1: 2}", "Dict is not part of the language"),
     ("x = [i for i in A]", "ListComp is not part of the language"),
     ("x = lambda: 1", "Lambda is not part of the language"),
@@ -479,7 +519,16 @@ def test_each_fault_of_a_block_with_texts_is_named(line, problem):
     ("x += 1", "AugAssign is not part of the language"),
     ("x: int = 1", "AnnAssign is not part of the language"),
     ("x = y = 1", "a line gives a value to one name or item"),
-    ("x, y = 1, 2", "Tuple is not part of the language"),
+    ("a, a = 1, 2", DOUBLE), ("a, b, c = 1, 2, 3", DOUBLE), ("a, b = 1, 2, 3", DOUBLE),
+    ("a, b = x", DOUBLE), ("a, A[0] = 1, 2", DOUBLE), ("a, b = (1, 2)", DOUBLE),
+    ("(a, b) = 1, 2", DOUBLE), ("a, b = input().split()", DOUBLE),
+    ("[a, b] = 1, 2", PAIR_AT),
+    ("a, b = c, d = 1, 2", "a line gives a value to one name or item"),
+    ('a, b = 1, "a"', BELONGS),
+    ("a, b = 1, -2", "UnaryOp is not part of the language"),
+    ("a, b = 1, (2, 3)", "Tuple is not part of the language"),
+    ("a, len = 1, 2", "'len' is not a name for a value"),
+    ("a, b = int(input()), 2", ONCE),
     ("len = 3", "'len' is not a name for a value"),
     ("é = 3", "it has a sign that is not ASCII"),
     ("\uff41 = 3", "it has a sign that is not ASCII"),
@@ -492,8 +541,8 @@ def test_each_fault_of_a_block_with_texts_is_named(line, problem):
     ("x = abs(1, 2)", "abs( … ) does not take 2 arguments"),
     ("x = abs(x=1)", "a keyword argument is not part of the language"),
     ("x = abs(*A)", "Starred is not part of the language"),
-    ("x = int(x)", "int takes input() or the name of a loop over the split input"),
-    ("x = int(3)", "int takes input() or the name of a loop over the split input"),
+    ("x = int(x)", INT),
+    ("x = int(3)", INT),
     ("x = input()", "'x' is a text in one place and none in another"),
     ("A.append(1, 2)", "append takes one value"),
     ("A[0].append(1)", "Call is not part of the language"),
@@ -590,18 +639,143 @@ def test_each_fault_of_a_functions_body_is_named(body, line, problem):
     ("while 1 < 2:\n    S = input()\nprint(1)", "    S = input()", ONCE),
     ("def f(n):\n    return \"a\"\nprint(1)", "    return \"a\"", BELONGS),
     ("x = 1 + \\\n    2\nprint(x)", "x = 1 + \\", "a `\\` is not part of the language"),
-    ("x = int(input())\ny = int(input())\nprint(x)", "y = int(input())", ONCE),
     ("x = int(input()) + 1\nprint(x)", "x = int(input()) + 1", ONCE),
-    ("while 1 < 2:\n    x = int(input())\nprint(x)", "    x = int(input())", ONCE),
-    ("p = input().split()\nprint(p[0])", "print(p[0])",
-     "'p' is a part of the input, not a number: only int( … ) reads it"),
-    ("p = input().split()\nfor q in p:\n    x = q + 1\nprint(x)", "    x = q + 1",
-     "'q' is a part of the input, not a number: only int( … ) reads it"),
+    ("x = int(input())\nS = input()\nprint(x)", "S = input()", ONCE),
+    ("x = int(input())\np = input().split()\nprint(x)", "p = input().split()", ONCE),
+    ("p = input().split()\nx = int(input())\nprint(x)", "x = int(input())", ONCE),
+    ("line = input()\np = line.split()\nx = int(input())\nprint(x)", "x = int(input())", ONCE),
+    ("p = input().split()\nq = input().split()\nprint(1)", "q = input().split()", ONCE),
+    ("if 1 < 2:\n    x = int(input())\nprint(1)", "    x = int(input())", ONCE),
+    ("for i in range(3):\n    x = int(input())\nprint(1)", "    x = int(input())", ONCE),
+    ("while 1 < 2:\n    if 1 < 2:\n        x = int(input())\nprint(1)",
+     "        x = int(input())", ONCE),
+    ("for i in range(3):\n    while 1 < 2:\n        x = int(input())\nprint(1)",
+     "        x = int(input())", ONCE),
+    ("def f(n):\n    return int(input())\nprint(1)", "    return int(input())", ONCE),
+    ("A = [0]\nA[0] = int(input())\nprint(1)", "A[0] = int(input())", ONCE),
+    ("x = 0\nwhile int(input()) > 0:\n    x = 1\nprint(x)", "while int(input()) > 0:", ONCE),
+    ("while 1 < 2:\n    for q in input().split():\n        x = int(q)\nprint(1)",
+     "    for q in input().split():", ONCE),
+    ("for q in input():\n    x = 1\nprint(1)", "for q in input():",
+     "a `for` goes through a range( … ) or a name"),
+    ("for q in input().split(1):\n    x = 1\nprint(1)", "for q in input().split(1):",
+     "a `for` goes through a range( … ) or a name"),
+    ("line = input()\nwhile 1 < 2:\n    p = line.split()\nprint(1)", "    p = line.split()", ONCE),
+    ("line = input()\np = line.split()\nprint(line[0])", "line = input()",
+     "'line' is split, and it is used for something else too"),
+    ("line = input()\np = line.split()\nq = line.split()\nprint(1)", "line = input()",
+     "'line' is split, and it is used for something else too"),
+    ("line = input()\nx = len(line.split())\nprint(x)", "x = len(line.split())",
+     "len takes one name or an item of a list"),
+    ("line = input()\np = line.split(1)\nprint(1)", "p = line.split(1)",
+     "Attribute is not part of the language"),
+    ('S = "CAT"\np = S.split()\nprint(1)', "p = S.split()",
+     "Attribute is not part of the language"),
+    ("p = input().split()\nfor q in p:\n    x = q + 1\nprint(x)", "    x = q + 1", part("q")),
     ("p = input().split()\nfor q in p:\n    x = int(q)\nfor q in range(3):\n    x = int(q)\nprint(x)",
-     "    x = int(q)", "int takes input() or the name of a loop over the split input"),
+     "    x = int(q)", INT),
 ])
 def test_each_fault_between_lines_of_python_is_named(text, line, problem):
     assert python(text) == [f"program_fence: {line!r}: {problem}"]
+
+
+@pytest.mark.parametrize("source", ["p = input().split()", "line = input()\np = line.split()"])
+@pytest.mark.parametrize(("line", "problem"), [
+    ("print(p[0])", part("p")), ("print(p)", part("p")),
+    ("x = p[0]", part("p")), ("x = p[0] * 2", part("p")), ("x = p[0] + 2", part("p")),
+    ("x = p[0] + p[1] + p[2]", part("p")), ("x = (p[0] + p[1]) * 2", part("p")),
+    ('x = p[0] + "A"', part("p")), ("x = abs(p[0] + p[1])", part("p")),
+    ("x = p[0] + p[i]", part("p")), ("x = p[0] - p[1]", part("p")),
+    ("x, y = p[0] + p[1], 2", part("p")), ("x = (p[0], 1)", part("p")),
+    ("A[0] = p[0] + p[1]", "an item that gets a value is a number of a list"),
+    ("p[0] = 3", part("p")), ("x = len(p[0])", part("p")), ("x = int(p)", INT),
+    ("x = int(p[i])", INT), ("x = int(p[i + 1])", INT), ("x = int(p[0][0])", INT),
+    ("x = int(p[0:1])", INT), ("x = int(p[-1])", INT), ("x = int(p[0] + p[1])", INT),
+    ("x = int(A[0])", INT), ("x = int(p[00])", f"'00' {NUMBER}"),
+])
+def test_an_item_of_the_split_input_has_two_places(source, line, problem):
+    text = f"A = [1]\ni = 0\n{source}\n{line}"
+    text += "" if line.startswith("print") else "\nprint(1)"
+    assert python(text) == [f"program_fence: {line!r}: {problem}"]
+
+
+@pytest.mark.parametrize(("line", "problem"), [
+    ("print(last)", pair("last")), ("x = len(last)", pair("last")),
+    ("x = len(last[0])", pair("last")), ("x = last", pair("last")),
+    ("x = last[2]", pair("last")), ("x = last[i]", pair("last")), ("x = last[-1]", pair("last")),
+    ("x = last[0:1]", pair("last")), ("x = last[True]", pair("last")),
+    ("x = last[0][0]", pair("last")), ("x = last + last", pair("last")),
+    ("x = [last]", pair("last")), ("x = (last, 1)", pair("last")), ("x = f(last)", pair("last")),
+    ("A.append(last)", pair("last")), ("last.append(1)", pair("last")),
+    ("last[0] = 5", "an item that gets a value is a number of a list"),
+    ("last = 5", "'last' is a pair in one place and none in another"),
+    ('last = "A"', "'last' is a pair in one place and none in another"),
+    ("S = (1, 2)", "'S' is a pair in one place and none in another"),
+    ("a, last = 1, 2", "'last' is a pair in one place and none in another"),
+    ("a, b = last", DOUBLE),
+])
+def test_a_pair_is_read_by_its_two_numbers_alone(line, problem):
+    text = f'def f(n):\n    return n\nA = [1]\nS = "CAT"\ni = 0\nlast = (0, 0)\n{line}'
+    text += "" if line.startswith("print") else "\nprint(1)"
+    assert python(text) == [f"program_fence: {line!r}: {problem}"]
+
+
+@pytest.mark.parametrize(("line", "problem"), [
+    ("while last == last:", pair("last")), ("for x in last:", pair("last")),
+    ("for last in range(3):", "'last' is a pair in one place and none in another"),
+    ("if last:", CONDITION),
+])
+def test_no_block_takes_a_pair_whole(line, problem):
+    assert python(f"last = (0, 0)\n{line}\n    y = 1\nprint(1)") == [
+        f"program_fence: {line!r}: {problem}"]
+
+
+@pytest.mark.parametrize("block", ["for i in range(x):", "while i < 3:", "if i < 3:"])
+@pytest.mark.parametrize("line", ["x, i = i, x", "x, y = 1, 2"])
+def test_a_double_assignment_stands_outside_every_block(block, line):
+    assert python(f"x = 5\ni = 0\n{block}\n    {line}\nprint(1)") == [
+        f"program_fence: {'    ' + line!r}: {DOUBLE}"]
+
+
+@pytest.mark.parametrize("text", [
+    "a = 1\nb = 2\na, b = b, b + a\nprint(a, b)",
+    "a, b = (1 + 2) * 3, (4)\nprint(a, b)",
+    "for i in range(3):\n    x = i\nx, i = 1, 2\nprint(x, i)",
+    "for i in range(3):\n    x = i\ni, x = 1, 2\nprint(x, i)",
+    "last = (0, 0)\nfor i in range(last[1] + 3):\n    last_ = (i + 1, last[0])\nprint(last[0])",
+    "last = ((1 + 2) * 3, (4))\na, b = last[1], last[0]\nprint(a, abs(last[0]))",
+    "p = input().split()\nx = p[0] + p[12]\ny = int(p[0]) * int(p[1]) + len(p)\nprint(x, y, x[0])",
+    "for q in input().split():\n    x = int(q)\nprint(1)",
+    "line = input()\nfor q in line.split():\n    x = int(q)\nprint(1)",
+    "x = 0\nwhile x < 3:\n    while x < 2:\n        x = int(input())\nprint(x)",
+])
+def test_the_new_forms_of_unit_00_parse(text):
+    assert python(text) == []
+
+
+def test_a_name_with_a_new_value_is_the_split_input_no_more():
+    text = "p = input().split()\nfor p in range(3):\n    x = int(p[0])\nprint(1)"
+    assert python(text) == [f"program_fence: '    x = int(p[0])': {INT}"]
+
+
+READ = "x = int(input())"
+
+
+@pytest.mark.parametrize(("text", "right", "wrong"), [
+    (f"{READ}\nprint(x)", ["7", "0"], ["", "7\n8", "7 8", "7\n", "CAT"]),
+    (f"{READ}\ny = int(input())\nz = int(input())\nprint(x)", ["7\n8\n9"],
+     ["7\n8", "7\n8\n9\n1", "7 8 9", "7\n8\n09", "7\n\n9", "7\n8 \n9", "7\n-8\n9",
+      "7\n123456\n9"]),
+    (f"{READ}\nwhile x > 0:\n    {READ}\nprint(x)", ["0", "5\n1\n2\n9\n0"],
+     ["", "5 0", "5\n\n0", "5\nA", "5\n0\n"]),
+    ("p = input().split()\nprint(1)", ["7", "7 8"], ["7\n8", "7  8", "7 A", " 7"]),
+    ("line = input()\np = line.split()\nprint(1)", ["7", "7 8"], ["7\n8", "CAT"]),
+    ("for q in input().split():\n    x = 1\nprint(1)", ["7", "7 8"], ["7\n8", "CAT"]),
+    ("S = input()\nprint(S)", ["CAT", "Cat"], ["7", "CAT DOG", "CAT\nDOG"]),
+])
+def test_the_program_decides_the_form_of_its_input(text, right, wrong):
+    wanted = programs.GRAMMARS["python"].wanted_input(text)
+    assert [given for given in right + wrong if wanted.fullmatch(given)] == right
 
 
 # --- counted loops ------------------------------------------------------------------------------------
@@ -640,6 +814,10 @@ def test_each_fault_between_lines_of_python_is_named(text, line, problem):
      "ELSE IF k > 3 THEN", "the counter 'k' is read after its loop"),
     ("python", "for i in range(3):\n    x = i\ny = i", "y = i",
      "the counter 'i' is read after its loop"),
+    ("python", "for i in range(3):\n    x = i\nx, y = i, 2", "x, y = i, 2",
+     "the counter 'i' is read after its loop"),
+    ("python", "last = (3, 4)\nfor i in range(last[0]):\n    last = (i, 1)", "    last = (i, 1)",
+     "'last' changes the bounds of the loop 'for i in range(last[0]):'"),
 ])
 def test_a_counted_loop_keeps_its_bounds_and_its_counter(language, text, line, problem):
     last = "\nOUTPUT 1" if language == "wdtpd" else "\nprint(1)"
@@ -662,6 +840,7 @@ def test_what_a_loop_may_do(text):
 READS = "```text\nINPUT n\nx = n * 13 - 4\nWHILE x > -20\n   x = x - 7\nEND WHILE\nOUTPUT x\n```"
 NOTHING = "```text\nd1 = 13\nOUTPUT d1\n```"
 ONE = "```python\nn = int(input())\nwhile n < 13:\n    n = n * 7\nprint(n)\n```"
+LINES = "```python\nn = int(input())\nwhile n > 13:\n    n = int(input())\nprint(n)\n```"
 MANY = "```python\np = input().split()\nt = 0\nfor q in p:\n    t = t + int(q) * 13\nprint(t)\n```"
 NONE = "**Input.** None: the program reads no input."
 ABOVE = "**Input.** None: the array is given above."
@@ -696,6 +875,8 @@ def item(tmp_path, source: str, language: str, *slots: tuple, value: str = "9", 
     (f"{READS}\n\n**Input.** `n = 7`", "wdtpd", ("7", "given", "`n ="), "unit-06-wdtpd-looping"),
     (f"{ONE}\n\n{shown('40721')}", "python", ("40721", "given", "**Input"), "unit-06-wdtpd-looping"),
     (f"{MANY}\n\n{shown('3 1 42')}", "python", ("42", "given", "**Input"), "unit-10-wdtpd-arrays"),
+    (f"{LINES}\n\n{shown(chr(10).join(('30', '42', '0')))}", "python", ("42", "given", "**Input"),
+     FOUNDATIONS),
     (f"{TWO}\n\n**Input.** `n = -7`, `S = \"CAT\"`", "wdtpd", ("-7", "given", "n = -7"),
      "unit-03-wdtpd-branching"),
 ])
@@ -765,6 +946,9 @@ FIVE = ("is not what the program reads, in whole numbers of up to 5 digits and w
     (f"{MANY}\n\n{shown('7  8')}", "python", f"the input '7  8' {FIVE}"),
     (f"{MANY}\n\n{shown('7 08')}", "python", f"the input '7 08' {FIVE}"),
     (f"{MANY}\n\n{shown(chr(10).join('78'))}", "python", FIVE),
+    (f"{ONE}\n\n{shown(chr(10).join('78'))}", "python", FIVE),
+    (f"{LINES}\n\n{shown('7 8')}", "python", f"the input '7 8' {FIVE}"),
+    (f"{LINES}\n\n{shown('7' + chr(10) * 2 + '8')}", "python", FIVE),
     (f"```python\nprint(13)\n```\n\n{shown('7')}", "python", "the program reads no input"),
     ("```python\nprint(13)\n```\n\n**Input.** `n = 7`", "python", "the program reads no input"),
 ])
@@ -990,6 +1174,14 @@ def test_the_count_of_the_inputs_numbers_stays(tmp_path):
     assert "slot 'v' ('7 2') is not one whole number or word of the input" in only(problems)
 
 
+@pytest.mark.parametrize(("value", "message"), [
+    ("7\n2", "change more than the slots' text"), ("7 2", FIVE), ("-7", FIVE), ("CAT", FIVE),
+])
+def test_the_count_of_the_inputs_lines_stays(tmp_path, value, message):
+    read_again(tmp_path, f"{LINES}\n\n{shown(chr(10).join(('30', '72', '0')))}", "python", "72",
+               value, message)
+
+
 @pytest.mark.parametrize("unit", UNITS[3:])
 def test_units_03_and_14_have_more_words_and_signs(unit):
     lexicon = LEXICON.for_unit(unit)
@@ -998,7 +1190,7 @@ def test_units_03_and_14_have_more_words_and_signs(unit):
         assert lexicon.spans(text) == [(0, len(text))], text
 
 
-@pytest.mark.parametrize("unit", UNITS[1:])
+@pytest.mark.parametrize("unit", (*UNITS[1:], FOUNDATIONS))
 def test_the_words_and_signs_are_operators_of_the_unit(unit):
     lexicon = LEXICON.for_unit(unit)
     words = re.findall(r"[A-Za-z]+", "FOR TO STEP NEXT WHILE END IF THEN ELSE INPUT OUTPUT int abs "

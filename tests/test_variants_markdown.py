@@ -438,14 +438,15 @@ def test_an_array_above_the_program_is_placed():
 
 
 def test_every_statement_of_the_units_with_variants_is_supported():
-    """Every short answer of the fifteen units, the exempt ones too, but for three of Unit 08.
-    Units 02, 03, 06, 07, 10 and 14 are read with their declared fences, the exempt items of
+    """Every short answer of the sixteen units, the exempt ones too, but for three of Unit 08.
+    Units 00, 02, 03, 06, 07, 10 and 14 are read with their declared fences, the exempt items of
     Units 07 and 14 too: a definition and a program hold `<`, and LISP and Python have their own
     info strings."""
     seen, refused = 0, {}
     languages = {"unit-02": "recursion", "unit-06": "wdtpd", "unit-07": "lisp", "unit-10": "wdtpd",
                  "unit-03": "wdtpd", "unit-14": "wdtpd"}
-    for unit in ("unit-01-computer-number-systems", "unit-02-recursive-functions",
+    for unit in ("unit-00-acsl-foundations", "unit-01-computer-number-systems",
+                 "unit-02-recursive-functions",
                  "unit-03-wdtpd-branching", "unit-14-wdtpd-strings",
                  "unit-04-prefix-infix-postfix", "unit-05-bit-string-flicking",
                  "unit-06-wdtpd-looping", "unit-07-lisp", "unit-08-boolean-algebra",
@@ -462,8 +463,8 @@ def test_every_statement_of_the_units_with_variants_is_supported():
                 continue
             assert statement.place(()).render({}).source == item.statement_md
             seen += 1
-    # sav-002's five units, then 08, 11, 13, 15, 02, 07, 06, 10, 03, 14
-    assert seen == 98 + 21 + 16 + 18 + 14 + 11 + 18 + 16 + 16 + 18 + 16
+    # sav-002's five units, then 08, 11, 13, 15, 02, 07, 06, 10, 03, 14, 00
+    assert seen == 98 + 21 + 16 + 18 + 14 + 11 + 18 + 16 + 16 + 18 + 16 + 5
     assert refused == {("unit-08", "e-002"): "a `<`", ("unit-08", "e-020"): "`$` math",
                        ("unit-08", "e-034"): "`$` math"}
 

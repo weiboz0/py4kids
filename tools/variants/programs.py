@@ -1,4 +1,4 @@
-"""The program fence of an item (design 018 D2, v16 to v20; plans sav-004 to sav-008).
+"""The program fence of an item (design 018 D2, v16 to v21; plans sav-004 to sav-009).
 
 An entry with `program_fence: <language>` may vary the literals inside its statement's program
 fence. Each language has a grammar here, or in a module of its own, and the info string of its fence
@@ -37,6 +37,8 @@ side. The statement shows after the program the input that it reads, in a Try-it
     a = -17                            S = "HANNAH AND ANNA"
 
     **Input.** `n = 7`, `S = "CAT"`    **Input**, and a `text` fence with the line `7`
+
+A Python program reads its numbers one from a line, or all from one line, and the fence has them so.
 
 A paragraph before a `wdtpd` program may end with an array that it uses, `A(1) = 4`, `A(2) = 9`,
 each box in a code span, and a full stop. The numbers and words of the input and the numbers of that
@@ -528,8 +530,8 @@ LANGUAGES = tuple(GRAMMARS)  # what `program_fence` may name
 INPUT_FORMS = {  # how a statement shows a program's input
     "wdtpd": ("the paragraph `**Input.**`, in a Try-it `**Input:**`, with one code span `name = "
               "value` for each name, `, ` between two"),
-    "python": ("the paragraph `**Input**` and at once a `text` fence with one line of whole numbers, "
-               "one space between two, or with one word"),
+    "python": ("the paragraph `**Input**` and at once a `text` fence with whole numbers, each on a "
+               "line of its own or all on one with one space between two, or with one word"),
 }
 INPUT_DIGITS = 5
 NO_INPUT = "**Input.** None: the program reads no input."

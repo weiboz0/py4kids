@@ -1,6 +1,7 @@
-"""The language `python` of a program fence: the part of Python that Units 02, 03, 06, 10 and 14 use
-(design 018 D2 v19 and v20; plans sav-007 and sav-008, Part 1.2). Python's own parser reads the
-program, and everything that is not listed here is refused by the name of its node."""
+"""The language `python` of a program fence: the part of Python that Units 00, 02, 03, 06, 10 and 14
+use (design 018 D2 v19 to v21; plans sav-007 and sav-008, Part 1.2, and sav-009, Part 1). Python's
+own parser reads the program, and everything that is not listed here is refused by the name of its
+node."""
 
 from __future__ import annotations
 
@@ -29,10 +30,13 @@ METHODS = {"upper": 0, "lower": 0, "replace": 2}  # of a text, with how many tex
 ONE, MANY, ALL = (ast.dump(ast.parse(text, mode="eval").body)
                   for text in ("int(input())", "input().split()", "input()"))
 GIVEN = f"(?:{NUMBER.pattern})"
-INPUTS = {"": None, ONE: re.compile(GIVEN), MANY: re.compile(f"{GIVEN}(?: {GIVEN})*"),
-          ALL: re.compile(f"{WORD}|[A-Z][a-z]{{1,14}}")}
-INPUT_AT = ("`int(input())`, `input().split()` or `input()` stands once, as the whole right side "
-            "of a line outside every block")
+INPUTS = {MANY: re.compile(f"{GIVEN}(?: {GIVEN})*"), ALL: re.compile(f"{WORD}|[A-Z][a-z]{{1,14}}")}
+INPUT_AT = ("a program reads its input in one way: with `int(input())` as the whole right side of "
+            "lines outside every block or in a `while` alone, or once with `input().split()` or "
+            "`input()`, outside every block")
+PAIR = "a pair"  # the kind of a name, beside those of `reading.py`
+PAIR_AT = "a pair is `(x, y)`, the whole right side of a line that gives one name a value"
+DOUBLE = "a double assignment is `a, b = x, y`, with two names, outside every block"
 SIGNS = {"#": "a comment", ";": "a `;`", "\\": "a `\\`"}  # no string holds one: all are refused
 
 
@@ -62,8 +66,11 @@ class _Reader:
         self.parameters: list[str] = []
         self.inside = False  # the function
         self.math = False  # whether the first line imports it
-        self.kinds: dict[str, str | None] = {}  # TEXT for the name of a text, else None
+        self.kinds: dict[str, str | None] = {}  # TEXT or PAIR for the name of one, else None
         self.input = ""  # ONE, MANY or ALL, once a line reads the input
+        self.reading = 0  # how many lines read it
+        self.repeats = False  # whether one of them stands in a `while`
+        self.unsplit = ""  # `line.split()`, after `line = input()`
         self.split: set[str] = set()  # names of the split input
         self.pieces: set[str] = set()  # and of its parts, in the loops over it
 
@@ -72,11 +79,12 @@ class _Reader:
             if not self.line.isascii():
                 raise Fault("it has a sign that is not ASCII")
         try:
-            body = ast.parse(self.text).body
+            self.tree = ast.parse(self.text)
         except (SyntaxError, ValueError, RecursionError, MemoryError) as error:
             number = getattr(error, "lineno", None) or 1
             self.line = self.lines[min(number, len(self.lines)) - 1]
             raise Fault("it is not Python") from error
+        body = self.tree.body[:]
         if self.lines[0] == "import math":
             self.math = True
             body.pop(0)
@@ -85,7 +93,7 @@ class _Reader:
         if not body or not self._prints(body[-1]):
             self.line = self.lines[-1]
             raise Fault("the last line is not print( … )")
-        steps = self._block(body[:-1], 0)
+        steps = self._block(body[:-1], ())
         self._at(body[-1])
         self._arguments(body[-1].value, 1, texts=True)
         steps.append(Step(self.line, frozenset(self.reads)))
@@ -138,30 +146,36 @@ class _Reader:
 
     # --- statements -----------------------------------------------------------------------------
 
-    def _block(self, body: list[ast.stmt], depth: int) -> list[Step]:
+    def _block(self, body: list[ast.stmt], around: tuple[type, ...]) -> list[Step]:
+        """The steps of some lines, inside the blocks `around`."""
         steps = []
         for node in body:
             self._at(node)
-            steps.append(self._step(node, depth))
+            if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                    and isinstance(node.targets[0], ast.Tuple)):
+                steps += self._double(node.targets[0], node.value, around)
+            else:
+                steps.append(self._step(node, around))
         return steps
 
-    def _step(self, node: ast.stmt, depth: int) -> Step:
+    def _step(self, node: ast.stmt, around: tuple[type, ...]) -> Step:
         line = self.line
         if isinstance(node, ast.Assign):
-            return self._assignment(node, depth)
+            return self._assignment(node, around)
+        inside = (*around, type(node))
         if isinstance(node, ast.If):
             self._condition(node.test)
             reads = frozenset(self.reads)
-            return Step(line, reads, bodies=tuple(self._block(body, depth + 1)
+            return Step(line, reads, bodies=tuple(self._block(body, inside)
                                                   for body in (node.body, node.orelse) if body))
         if isinstance(node, (ast.For, ast.While)) and node.orelse:
             raise Fault("a loop has no `else`")
         if isinstance(node, ast.While):
             self._condition(node.test)
             reads = frozenset(self.reads)
-            return Step(line, reads, loop="while", bodies=(self._block(node.body, depth + 1),))
+            return Step(line, reads, loop="while", bodies=(self._block(node.body, inside),))
         if isinstance(node, ast.For):
-            return self._for(node, depth)
+            return self._for(node, around)
         if isinstance(node, ast.FunctionDef):
             raise Fault("a function stands once, before every other line")
         if not isinstance(node, ast.Expr):
@@ -170,31 +184,89 @@ class _Reader:
             raise Fault("print stands before the last line")
         return self._append(node.value)
 
-    def _assignment(self, node: ast.Assign, depth: int) -> Step:
+    def _input(self, node: ast.expr, around: tuple[type, ...]) -> str:
+        """The form of an expression that is the input, or its line split, or else ""."""
+        form = ast.dump(node)
+        if form == self.unsplit:
+            if around:
+                raise Fault(INPUT_AT)
+            self.reads.add(node.func.value.id)
+            return MANY
+        if form not in (ONE, MANY, ALL):
+            return ""
+        if self.input not in ("", ONE) or self.input and form != ONE or (
+                set(around) - ({ast.While} if form == ONE else set())):
+            raise Fault(INPUT_AT)
+        self.input = form
+        self.reading += 1
+        self.repeats |= bool(around)
+        return form
+
+    def _split_later(self, name: str) -> bool:
+        """Whether the one other use of the name in `name = input()` is `name.split()`."""
+        split = ast.dump(ast.parse(f"{name}.split()", mode="eval").body)
+        nodes = list(ast.walk(self.tree))
+        if not any(isinstance(node, ast.Call) and ast.dump(node) == split for node in nodes):
+            return False
+        if sum(isinstance(node, ast.Name) and node.id == name for node in nodes) != 2:
+            raise Fault(f"{name!r} is split, and it is used for something else too")
+        self.unsplit, self.input = split, MANY
+        return True
+
+    def _double(self, target: ast.Tuple, value: ast.expr, around: tuple[type, ...]) -> list[Step]:
+        """`a, b = x, y`: a step for each name, and the first reads both values."""
+        names = [part.id for part in target.elts if isinstance(part, ast.Name)]
+        if (around or len(target.elts) != 2 or len(set(names)) != 2
+                or not isinstance(value, ast.Tuple) or len(value.elts) != 2
+                or self._bracketed(target) or self._bracketed(value)):
+            raise Fault(DOUBLE)
+        for part in value.elts:
+            self._number(part)
+        first, second = map(self._new, names)
+        return [Step(self.line, frozenset(self.reads), first), Step(self.line, gives=second)]
+
+    def _bracketed(self, node: ast.Tuple) -> bool:
+        """Whether one pair of brackets holds all of a tuple, unlike `(x), (y)`."""
+        written = ast.get_source_segment(self.text, node)
+        try:
+            return written[0] + written[-1] == "()" and bool(ast.parse(written[1:-1], mode="eval"))
+        except SyntaxError:
+            return False
+
+    def _assignment(self, node: ast.Assign, around: tuple[type, ...]) -> Step:
         if len(node.targets) > 1:
             raise Fault("a line gives a value to one name or item")
-        target, form, kind = node.targets[0], ast.dump(node.value), None
-        if form in (ONE, MANY, ALL):
-            if depth or self.input or not isinstance(target, ast.Name):
+        target, kind = node.targets[0], None
+        if form := self._input(node.value, around):
+            if not isinstance(target, ast.Name):
                 raise Fault(INPUT_AT)
-            self.input, kind = form, TEXT if form == ALL else None
+            if form == ALL and not self._split_later(target.id):
+                kind = TEXT
         elif isinstance(node.value, ast.UnaryOp):
             self._signed(node.value)
+        elif isinstance(node.value, ast.Tuple):
+            if (not isinstance(target, ast.Name) or len(node.value.elts) != 2
+                    or not self._bracketed(node.value)):
+                raise Fault(PAIR_AT)
+            for part in node.value.elts:
+                self._number(part)
+            kind = PAIR
+        elif self._joins(node.value):
+            kind = TEXT
         else:
             kind = self._value(node.value)
         if isinstance(target, ast.Subscript):
-            if self._item(target) or kind:
+            if self._pair(target.value) or self._item(target) or kind:
                 raise Fault("an item that gets a value is a number of a list")
             return Step(self.line, frozenset(self.reads))
         if not isinstance(target, ast.Name):
             _refuse(target)
         name = self._new(target.id, kind)
-        self.split -= {name}
         if form == MANY:
             self.split.add(name)
         return Step(self.line, frozenset(self.reads), name)
 
-    def _for(self, node: ast.For, depth: int) -> Step:
+    def _for(self, node: ast.For, around: tuple[type, ...]) -> Step:
         line, over, kind = self.line, node.iter, None
         if not isinstance(node.target, ast.Name):
             _refuse(node.target)
@@ -204,6 +276,9 @@ class _Reader:
                 kind = self._name(over)
             self.reads.add(over.id)
             self.sized.add(over.id)
+        elif (isinstance(over, ast.Call) and isinstance(over.func, ast.Attribute)
+              and self._input(over, around)):
+            split = True
         elif (isinstance(over, ast.Call) and isinstance(over.func, ast.Name)
               and over.func.id == "range"):
             split = False
@@ -214,7 +289,7 @@ class _Reader:
         reads, sized = frozenset(self.reads), frozenset(self.sized)
         before = self.pieces
         self.pieces = before | {counter} if split else before - {counter}
-        body = self._block(node.body, depth + 1)
+        body = self._block(node.body, (*around, ast.For))
         self.pieces = before
         return Step(line, reads, counter, loop="for", sized=sized, bodies=(body,))
 
@@ -241,11 +316,14 @@ class _Reader:
     # --- expressions ----------------------------------------------------------------------------
 
     def _new(self, name: str, kind: str | None = None) -> str:
-        """A name that gets a value: a text throughout, or never one."""
+        """A name that gets a value: a text throughout, or a pair, or never one."""
         if not NAME.fullmatch(name) or name in RESERVED or name == self.function:
             raise Fault(f"{name!r} is not a name for a value")
-        if self.kinds.setdefault(name, kind and TEXT) != (kind and TEXT):
-            raise Fault(f"{name!r} is a text in one place and none in another")
+        kind = TEXT if kind == LETTER else kind
+        if (before := self.kinds.setdefault(name, kind)) != kind:
+            what = PAIR if PAIR in (before, kind) else TEXT
+            raise Fault(f"{name!r} is {what} in one place and none in another")
+        self.split.discard(name)
         self.names.add(name)
         return name
 
@@ -253,12 +331,32 @@ class _Reader:
         """The kind of a name that is read."""
         name = node.id
         if name in self.split | self.pieces:
-            raise Fault(f"{name!r} is a part of the input, not a number: only int( … ) reads it")
+            raise Fault(f"{name!r} is a part of the input, not a number: only int( … ) and a join "
+                        "of two items read it")
+        if self._pair(node):
+            raise Fault(f"{name!r} is a pair: only `{name}[0]` and `{name}[1]` read it")
         if (not NAME.fullmatch(name) or name in RESERVED or name == self.function
                 or self.inside and name not in self.parameters):
             raise Fault(f"{name!r} is not a name of a value there")
         self.reads.add(name)
         return self.kinds.setdefault(name, None)
+
+    def _pair(self, node: ast.expr) -> bool:
+        return isinstance(node, ast.Name) and self.kinds.get(node.id) == PAIR
+
+    def _part(self, node: ast.expr | None) -> bool:
+        """Whether an expression is an item `p[0]` of the split input, its position a numeral."""
+        if not (isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name)
+                and node.value.id in self.split and isinstance(node.slice, ast.Constant)):
+            return False
+        self._number(node.slice)
+        self.reads.add(node.value.id)
+        return True
+
+    def _joins(self, node: ast.expr) -> bool:
+        """Whether an expression is `p[0] + p[1]`, two items of the split input."""
+        return (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add)
+                and self._part(node.left) and self._part(node.right))
 
     def _value(self, node: ast.expr) -> str | None:
         """The kind of an expression, or of a list of them, which holds no text."""
@@ -340,9 +438,15 @@ class _Reader:
         return None
 
     def _item(self, node: ast.Subscript) -> str | None:
-        """The kind of `A[e]`, `A[e][e]`, or of a letter or a piece of a text."""
+        """The kind of `A[e]`, `A[e][e]`, or of a letter or a piece of a text, or of a number of a
+        pair."""
         inner, part = node.value, node.slice
+        if self._pair(inner) and ast.get_source_segment(self.text, part) in ("0", "1"):
+            self.reads.add(inner.id)
+            return None
         if isinstance(inner, ast.Subscript) and isinstance(inner.value, ast.Name):
+            if self._pair(inner.value):
+                self._name(inner.value)
             if self._item(inner):
                 raise Fault("a piece of a text has no items")
         elif not isinstance(inner, ast.Name):
@@ -383,9 +487,11 @@ class _Reader:
         elif name == "len":
             self._len(node, part)
         elif name == "int":
-            if node.keywords or not isinstance(part, ast.Name) or part.id not in self.pieces:
-                raise Fault("int takes input() or the name of a loop over the split input")
-            self.reads.add(part.id)
+            piece = isinstance(part, ast.Name) and part.id in self.pieces
+            if node.keywords or not (piece or self._part(part)):
+                raise Fault("int takes input(), or an item of the split input or the name of a "
+                            "loop over it")
+            self.reads |= {part.id} if piece else set()
         else:
             raise Fault(f"{name!r} is not a function of the language there")
         return None
@@ -440,5 +546,10 @@ def names(text: str) -> set[str]:
 
 
 def wanted_input(text: str) -> re.Pattern | None:
-    """The form of the program's input, or None when it reads none."""
-    return INPUTS[_read(text).input]
+    """The form of the program's input, or None when it reads none. Each `int(input())` reads a
+    line, and in a `while` any number of them: whether they fit is for the run to say."""
+    reader = _read(text)
+    if reader.input != ONE:
+        return INPUTS.get(reader.input)
+    more = "*" if reader.repeats else f"{{{reader.reading - 1}}}"
+    return re.compile(f"{GIVEN}(?:\\n{GIVEN}){more}")
