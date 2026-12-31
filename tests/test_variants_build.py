@@ -1,9 +1,12 @@
 """The generation loop on one item (design 018 D3; plan sav-001 Part 1.7)."""
 
 import re
+from dataclasses import replace
 
 import pytest
-from variants_helpers import FLIP, FORMAT, SAMPLE, build, family, only
+from variants_helpers import FLIP, FORMAT, LEXICON, SAMPLE, build, family, only
+
+from tools.variants.spec import Lexicon
 
 # A draw from a small, known value space.
 ONE_OF = "{{'x': draw.pick({!r})}}"
@@ -190,6 +193,198 @@ def test_an_allowed_match_lies_wholly_inside_one_slot(tmp_path):
                                count=4)
         assert problems == []
         assert "shows its answer" in reasons(made)
+
+
+# --- `answer_in_prompt`: fixed text, and choices ---------------------------------------------------
+
+MATRIX = "A cell is 1 when `x` is odd:\n\n| x | 1011 | y |\n|---|---|---|\n| **odd** | 0 | 2 |"
+
+
+def shown_with(tmp_path, answer: str, allowed: dict | None, **changes) -> bool:
+    """Whether a draw of `MATRIX` whose answer is always `answer` is ever refused as shown."""
+    changes = {"statement": MATRIX, "canonical": "9", "answer_pattern": ".*", **changes}
+    code = family(SAMPLE, f"'9' if values['x'] == '1011' else {answer}")
+    made, problems = build(tmp_path, code, count=4, answer_in_prompt=allowed, **changes)
+    if made is not None:
+        return False
+    assert re.fullmatch(r"variant 2: no draw is accepted in 1000 attempts "
+                        r"\((duplicate, )?shows its answer\)", only(problems))
+    return True
+
+
+BY_SLOT, BY_TEXT = {"slots": "why"}, {"fixed": "why"}
+
+
+@pytest.mark.parametrize(("answer", "allowing"), [
+    ("values['x']", BY_SLOT),  # in a matrix cell
+    ("'1'", BY_TEXT),  # in "is 1 when"
+    ("'0'", BY_TEXT),  # in a cell that never varies
+])
+def test_each_exception_allows_its_own_place_alone(tmp_path, answer, allowing):
+    refusing = BY_TEXT if allowing == BY_SLOT else BY_SLOT
+    assert shown_with(tmp_path, answer, None)
+    assert shown_with(tmp_path, answer, refusing)
+    assert not shown_with(tmp_path, answer, allowing)
+    assert not shown_with(tmp_path, answer, {**BY_SLOT, **BY_TEXT})
+
+
+@pytest.mark.parametrize("answer", ["'x ' + values['x']", "values['x'] + ' y'"])
+def test_a_match_across_a_slot_edge_is_never_allowed(tmp_path, answer):
+    """A varying cell with the fixed one before it, and with the one after it."""
+    assert shown_with(tmp_path, answer, {**BY_SLOT, **BY_TEXT})
+
+
+def test_the_title_and_the_hint_have_no_fixed_or_slots_exception(tmp_path):
+    both = {**BY_SLOT, **BY_TEXT}
+    assert not shown_with(tmp_path, "'7'", both)
+    assert shown_with(tmp_path, "'7'", both, title="Card 7")
+    assert shown_with(tmp_path, "'7'", both, answer_format={**FORMAT, "hint": "like 7"})
+
+
+ASK = "Is `1011` odd? Answer `YES` or `NO`."
+YES_NO = {**FORMAT, "hint": "`YES` or `NO`, in capitals."}
+OPTIONS = [{"text": "`YES` or `NO`", "at": [1]}]
+PARITY = "'YES' if values['x'][-1] == '1' else 'NO'"
+
+
+def ask(tmp_path, spans: dict, **changes):
+    changes = {"statement": ASK, "canonical": "YES", "answer_pattern": "YES|NO",
+               "answer_format": YES_NO, **changes}
+    return build(tmp_path, family(SAMPLE, PARITY), count=10, **changes,
+                 answer_in_prompt={"choices": "the prompt names both", "choice_spans": spans})
+
+
+def test_choices_are_ignored_inside_their_spans(tmp_path):
+    made, problems = ask(tmp_path, {"statement": OPTIONS, "hint": OPTIONS})
+    assert problems == []
+    assert {variant.answer for variant in made.variants} == {"YES", "NO"}
+    assert "shows its answer" not in reasons(made)
+
+
+@pytest.mark.parametrize(("spans", "changes"), [
+    ({"statement": OPTIONS, "hint": OPTIONS}, {"statement": f"{ASK} Expected: YES"}),
+    ({"statement": OPTIONS, "hint": OPTIONS},
+     {"answer_format": {**YES_NO, "hint": "`YES` or `NO`. Expected: YES"}}),
+    ({"statement": OPTIONS, "hint": OPTIONS}, {"title": "The YES card"}),
+    ({"statement": OPTIONS}, {}),  # the hint's own list is not declared
+    ({"hint": OPTIONS}, {}),
+    ({"statement": [{"text": "`NO`", "at": [1]}], "hint": OPTIONS}, {}),
+])
+def test_a_choice_outside_the_spans_is_refused(tmp_path, spans, changes):
+    made, problems = ask(tmp_path, spans, **changes)
+    if made is None:
+        assert "shows its answer" in only(problems)
+    else:
+        assert "shows its answer" in reasons(made)
+        assert {variant.answer for variant in made.variants} == {"NO"}
+
+
+@pytest.mark.parametrize(("spans", "message"), [
+    ({"statement": [{"text": "`YES` or `NO`", "at": [2]}]},
+     "choice_spans: '`YES` or `NO`' has no occurrence 2 in the statement (1 found)"),
+    ({"statement": OPTIONS, "hint": [{"text": "YES or NO", "at": [1]}]},
+     "choice_spans: 'YES or NO' has no occurrence 1 in the hint (0 found)"),
+    ({"statement": [{"text": "`1011` odd", "at": [1]}]}, "slot 'x' covers part of a choice span"),
+])
+def test_a_choice_span_that_does_not_fit_fails(tmp_path, spans, message):
+    made, problems = ask(tmp_path, spans)
+    assert made is None and only(problems) == message
+
+
+# --- command fences --------------------------------------------------------------------------------
+
+STACK = "```text\nPUSH(5)\nPUSH(K)\nX = POP()\nPUSH(X - 5)\nPUSH(5)\n```"
+
+
+def commands(tmp_path, *bindings: tuple, sample: str = "{'n': str(draw.below(90) + 10)}",
+             fence: str = STACK, **changes):
+    """A build whose bindings are `(text, name, at[, keep])` in `fence`. Their pattern takes any
+    text, which no real one may, so the fence's own rules must refuse a value."""
+    bind = [{"text": text, "as": name, "at": at, "keep": list(*keep), "pattern": r"[\s\S]{1,16}"}
+            for text, name, at, *keep in bindings]
+    changes = {"command_fence": True, "example": {name: text for text, name, *_ in bindings},
+               "canonical": "ok", "answer_pattern": "ok|no", **changes}
+    boundary = sample.replace("draw.below(90)", "7")
+    values = "values.get('n', values.get('v'))"
+    code = family(sample, f"'ok' if {values} in {list(changes['example'].values())} else 'no'",
+                  boundaries=f"[{boundary}]")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("tools.variants.spec.pattern_problem", lambda pattern: None)
+        return build(tmp_path, code, statement=f"Run it.\n\n{fence}\n\nWhat is `X`?",
+                     bind=bind, **changes)
+
+
+def test_a_command_slot_varies_one_of_two_equal_lines(tmp_path):
+    made, problems = commands(tmp_path, ("5", "n", [3], [1, 2]))
+    assert problems == []
+    for variant in made.variants:
+        value = variant.values["n"]
+        assert STACK.replace("PUSH(5)\n```", f"PUSH({value})\n```") in variant.statement_md
+        assert f"PUSH(5)\nPUSH(K)\nX = POP()\nPUSH(X - 5)\nPUSH({value})\n" in variant.text
+
+
+def test_a_command_slot_may_be_an_operand_or_a_pushed_letter(tmp_path):
+    made, problems = commands(tmp_path, ("5", "n", [2], [1, 3]), ("K", "l", [1]),
+                              sample="{'n': str(draw.below(90) + 10), 'l': 'C'}")
+    assert problems == []
+    assert "PUSH(C)\nX = POP()\nPUSH(X - " in made.variants[0].text
+
+
+@pytest.mark.parametrize(("bindings", "changes", "message"), [
+    ([("5", "n", [1, 2, 3])], {"command_fence": None},
+     "the statement has a fence, and the entry has no `command_fence: true`"),
+    ([("5", "n", [1, 2, 3])], {"fence": "No fence, 5 5 5"},
+     "command_fence: the statement has 0 fences, not one"),
+    ([("5", "n", [1, 2, 3])], {"fence": f"{STACK}\n\n```text\nPUSH(7)\n```"},
+     "command_fence: the statement has 2 fences, not one"),
+    ([("K", "n", [1])], {"fence": "```text\n```\nK"}, "command_fence: '' is not a PUSH or POP"),
+    ([("5", "n", [1])], {"fence": "```text\nPUSH(5)\nx = 3\n```"},
+     "command_fence: 'x = 3' is not a PUSH or POP command"),
+    ([("5", "n", [1])], {"fence": "```text\nPUSH(5)\nPUSH(f(3))\n```"},
+     "command_fence: 'PUSH(f(3))' is not a PUSH or POP command"),
+    ([("5", "n", [1])], {"fence": "```text\nPUSH(5)\n\n```"}, "command_fence: '' is not a PUSH"),
+    ([("5", "n", [1])], {"fence": "```text\nPUSH(5)\nPUSH(100)\n```"}, "'PUSH(100)' is not a"),
+    ([("-", "n", [1])], {}, "slot 'n' ('-') is not a whole number"),
+    ([("X", "n", [1], [2, 3])], {}, "slot 'n' ('X') is not a whole number"),  # the assigned name
+    ([("X", "n", [2], [1, 3])], {}, "slot 'n' ('X') is not a whole number"),  # a reference to it
+    ([("X", "n", [3], [1, 2])], {}, "slot 'n' varies a name that the commands assign"),
+    ([("PUSH", "n", [1], [2, 3, 4])], {}, "slot 'n' ('PUSH') is not a whole number"),
+    ([("K)", "n", [1])], {}, "slot 'n' ('K)') is not a whole number"),
+    ([("1", "n", [1])], {"fence": "```text\nPUSH(12)\n```"}, "slot 'n' ('1') is not a whole"),
+    ([("K", "n", [1])], {"fence": "```text\nPUSH(K + 1)\n```"}, "slot 'n' ('K') is not a whole"),
+])
+def test_a_command_fence_is_checked_before_any_draw(tmp_path, bindings, changes, message):
+    made, problems = commands(tmp_path, *bindings, lexicon=Lexicon(frozenset(), ()), **changes)
+    assert made is None and message in only(problems)
+
+
+@pytest.mark.parametrize(("text", "at", "keep", "value", "message"), [
+    ("5", [3], [1, 2], "f(3)", "'PUSH(f(3))' is not a PUSH or POP command"),
+    ("5", [3], [1, 2], "100", "'PUSH(100)' is not a PUSH or POP command"),
+    ("5", [1], [2, 3], "5)\n```", "change more than the slots' text"),
+    ("5", [1], [2, 3], "<", "unsupported Markdown in the statement: a `<`"),
+    ("K", [1], [], "X", "the values change an operator, a name or a reference"),
+    ("5", [2], [1, 3], "X", "the values change an operator, a name or a reference"),
+    ("5", [1], [2, 3], "X * 2", "the values change an operator, a name or a reference"),
+    ("5", [1], [2, 3], "1)\nPUSH(2", "change more than the slots' text"),
+])
+def test_a_command_fence_is_checked_again_with_its_values(tmp_path, text, at, keep, value, message):
+    made, problems = commands(tmp_path, (text, "v", at, keep), sample=f"{{'v': {value!r}}}",
+                              lexicon=Lexicon(frozenset(), ()))
+    assert made is None and only(problems).startswith("variant 2, attempt 0: ")
+    assert message in only(problems)
+
+
+def test_a_units_operator_is_refused_there_alone(tmp_path):
+    """`-` is an operator in Unit 04, and part of a numeral in Units 01 and 05."""
+    book = replace(LEXICON, units={"unit-04": Lexicon(frozenset(), ("-",))})
+    code = family("{'x': '-' + format(draw.bits(4), '04b')}", "values['x'][1:].translate(str.maketrans('01', '10'))",
+                  boundaries="[{'x': '-1111'}]")
+    changes = {"canonical": "100", "answer_pattern": "[01]{3,4}", "bind": bind("-?[01]{4}")}
+    made, problems = build(tmp_path, code, lexicon=book.for_unit("unit-05"), **changes)
+    assert problems == [] and len(made.variants) == 9
+    made, problems = build(tmp_path, code, lexicon=book.for_unit("unit-04"), **changes)
+    assert made is None and "holds an operator of the lexicon" in only(problems)
 
 
 def test_exhausted_retries_fail(tmp_path):

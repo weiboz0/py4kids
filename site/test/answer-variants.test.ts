@@ -10,7 +10,7 @@
  * - variant 1 rendered by the variants' own path is the page's statement;
  * - the feedback store starts again when either half of its revision changes;
  * - on the built `dist` (after `astro build`): every variant's visible text is the one the export
- *   computed (`site/variant-text/`), and the delivered rows, format, version, pages and offline
+ *   computed (`site/variant-text/`), line breaks included, and the delivered rows, format, version, pages and offline
  *   manifests are the bundle's, each comparison shown to fail on a mutated copy.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ import { answerHash, type NormaliseOptions } from '../src/lib/normalise';
 import { itemRevision } from '../src/lib/revision';
 import type { AnswerFormat, EntryKind, Item } from '../src/lib/types';
 import { answerVariantsRevision, recordVariantPass, variantKey, variantPasses, type VariantStorage } from '../src/lib/variants';
-import { bundleItems, variantsFindings, visibleText, type BundleItem, type Delivered } from './helpers/answer-variants-dist';
+import { bundleItems, innerHtml, variantsFindings, visibleText, visibleTextFindings, type BundleItem, type Delivered } from './helpers/answer-variants-dist';
 import { fakeBook, item } from './helpers/fake-book';
 
 const BOOK = 'vb';
@@ -216,7 +216,86 @@ describe('visibleText', () => {
     expect(text('A card says `1 < 2`.\nWhat **is** it?\n')).toBe('A card says 1 < 2. What is it?');
     expect(text('one  \ntwo')).toBe('one\ntwo');
     expect(text('Here:\n\n- 11₂\n- `5` & 6\n\nWhich?\nWrite it.')).toBe('Here:\n11₂\n5 & 6\nWhich? Write it.');
-    expect(() => text('```\ncode\n```')).toThrow(/visibleText/);
+  });
+
+  const text = (md: string) => visibleText(renderStatement(md));
+
+  it('keeps a `text` fence\'s lines, without its last line break', () => {
+    expect(text('Run:\n\n```text\nPUSH(5)\nX = POP()\n\n  PUSH(X - 1)\n```\n\nWhat is `X`?\n')).toBe('Run:\nPUSH(5)\nX = POP()\n\n  PUSH(X - 1)\nWhat is X?');
+    expect(text('```text\na & b\n```')).toBe('a & b');
+  });
+
+  it('reads a table\'s cells with a space between, empty ones too, and its rows as lines', () => {
+    expect(text('Here:\n\n| M | A | B |\n|---|:-:|--:|\n| **A** | 0 | `1` |\n| | | 1 |\n\nHow\nmany?\n')).toBe('Here:\nM A B\nA 0 1\n  1\nHow many?');
+    expect(text('| | A |\n|---|---|\n| B | |\n')).toBe(' A\nB ');
+  });
+
+  // The sources after the drawn value, and the texts, of `test_the_visible_text_of_units_08_11_and_13`
+  // in tests/test_variants_markdown.py: the export and the site read them alike.
+  it.each([
+    ['operators', 'Simplify `~(A ⊙ B) ⊙ C`.', 'Simplify ~(A ⊙ B) ⊙ C.'],
+    ['a netlist', 'Run:\n\n```text\nINPUTS A B\nout = NOR(A, B)\n```\n\nWhen is `out` 1?', 'Run:\nINPUTS A B\nout = NOR(A, B)\nWhen is out 1?'],
+    [
+      'an FSA table with fixed text and λ',
+      'The FSA starts in `q0`:\n\n| state | a | b |\n|---|---|---|\n| **q0** | `q1` | — |\n\nWhich are accepted?\n\n- **(A)** `ba`\n- **(B)** λ',
+      'The FSA starts in q0:\nstate a b\nq0 q1 —\nWhich are accepted?\n(A) ba\n(B) λ',
+    ],
+  ])('reads %s of Units 08, 11 and 13 as the export does', (_what, source, shown) => {
+    expect(text(source)).toBe(shown);
+  });
+
+  // `test_the_visible_text_of_an_assembly_fence` in the same file, its values drawn.
+  it('keeps the columns of an assembly program, spaces at a line\'s start included, as the export does', () => {
+    const program = 'N     DC    -7\nLOOP  LOAD  N\n      SUB   =12\n      STORE N\n      BG    LOOP\n      END';
+    expect(text(`After it runs, what is \`N\`?\n\n\`\`\`text\n${program}\n\`\`\`\n`)).toBe(`After it runs, what is N?\n${program}`);
+  });
+
+  // `test_the_visible_text_of_a_recursive_definition` in the same file, its values drawn.
+  it('shows `<`, `<=` and `!=` in a definition as written, columns included, as the export does', () => {
+    const cases = 'f(x) = { f(x - 2) + 3        if x > 6 and x != 7\n       { x * x - 1           if x <= 6\n       { 0                   if x < 9 and x = 7';
+    expect(text(`\`\`\`text\n${cases}\n\`\`\`\n\nFind \`f(-20)\`.\n`)).toBe(`${cases}\nFind f(-20).`);
+  });
+
+  // `test_the_visible_text_of_a_lisp_fence` in the same file, its values drawn.
+  it('reads the several tokens of a highlighted LISP line as the line, as the export does', () => {
+    const program = "(SETQ A '(GREEN (-3 40)))\n(CONS 'X (CDR A))";
+    const md = `Consider the following program.\n\n\`\`\`lisp\n${program}\n\`\`\`\n\nWhat is the value?\n`;
+    expect(renderStatement(md).split('<span class="sh-').length).toBeGreaterThan(5);
+    expect(text(md)).toBe(`Consider the following program.\n${program}\nWhat is the value?`);
+  });
+
+  it('takes several tokens in a LISP line alone, side by side', () => {
+    const fence = (line: string) => `<pre class="shiki x" tabindex="0"><code><span class="line">${line}</span></code></pre>`;
+    const token = (part: string) => `<span class="sh-1">${part}</span>`;
+    expect(visibleText(fence(token('(ADD') + token(' -3') + token(' 40)')))).toBe('(ADD -3 40)');
+    for (const line of [
+      token('x ') + token('= 2'), // another language
+      token('(ADD 1') + token(' 2'), // a bracket that does not close
+      token('(ADD') + token(' 1 2) 3'), // something after the statement
+      token('(ADD') + token(' 1 x)'), // no word of the language
+      token('(ADD' + token(' 1 2)')), // one token inside another
+      `${token('(ADD')} 1${token(' 2)')}`, // text outside the tokens
+      token('(ADD') + '<b> 1 2)</b>',
+    ]) {
+      expect(() => visibleText(fence(line)), line).toThrow(/visibleText/);
+    }
+  });
+
+  it('throws on a construct no variant uses', () => {
+    for (const md of ['```python\nprint(1)\n```', '```lisp\n(add 1 2)\n```', '# Title', '> quoted', '[a link](https://example.org)', '$x$', '::: {.notice}\nNote.\n:::', '| A |\n|---|\n| ~~1~~ |']) {
+      expect(() => text(md), md).toThrow(/visibleText/);
+    }
+  });
+});
+
+describe('innerHtml', () => {
+  it('takes the whole statement when a table is followed by a paragraph', () => {
+    const statement = renderStatement('Read this:\n\n| M | A |\n|---|---|\n| **A** | 0 |\n\nHow many paths are there?\n');
+    expect(statement).toMatch(/<\/div>\n<p>How many paths are there\?<\/p>\n$/);
+    const page = `<section><div class="statement">${statement}</div><div class="work"><div>later</div></div></section>`;
+    expect(innerHtml(page, '<div class="statement">')).toBe(statement);
+    expect(() => innerHtml('<div class="statement"><div></div>', '<div class="statement">')).toThrow(/not closed/);
+    expect(() => innerHtml('<p></p>', '<div class="statement">')).toThrow(/no <div/);
   });
 });
 
@@ -266,24 +345,43 @@ describe.skipIf(!built)('the variants in site/dist', () => {
     expect(variantsFindings(items, delivered)).toEqual([]);
   });
 
-  it('shows each variant\'s visible text as the export computed it (site/variant-text/)', () => {
+  it('covers every registered ACSL item (plans sav-001 to sav-006)', () => {
+    const count: Record<string, number> = {};
+    for (const i of withVariants) count[`${i.book}/${i.entry}`] = (count[`${i.book}/${i.entry}`] ?? 0) + 1;
+    expect(count).toEqual({
+      'acsl/unit-01-computer-number-systems': 19,
+      'acsl/unit-02-recursive-functions': 10,
+      'acsl/unit-04-prefix-infix-postfix': 20,
+      'acsl/unit-05-bit-string-flicking': 18,
+      'acsl/unit-07-lisp': 14,
+      'acsl/unit-08-boolean-algebra': 19,
+      'acsl/unit-09-data-structures': 17,
+      'acsl/unit-11-fsas-regular-expressions': 11,
+      'acsl/unit-12-graph-theory': 23,
+      'acsl/unit-13-digital-electronics': 12,
+      'acsl/unit-15-assembly-language': 12,
+    });
+    expect(withVariants).toHaveLength(175);
+  });
+
+  /** The export's visible text of every variant, by `<item key>#v<n>`. */
+  function exportedTexts(): Map<string, string> {
     const wanted = new Map<string, string>();
     for (const book of books) {
-      const mine = withVariants.filter((i) => i.book === book.id);
-      if (mine.length === 0) continue;
+      if (!withVariants.some((i) => i.book === book.id)) continue;
       const path = join(SITE, 'variant-text', `${book.id}.json`);
       expect(existsSync(path), `${path} is missing: export ${book.id} again`).toBe(true);
       const vectors = JSON.parse(readFileSync(path, 'utf-8')) as { book: string; content_hash: string; rows: { key: string; n: number; text: string }[] };
       expect(vectors.content_hash, `${path} is stale: export ${book.id} again`).toBe(book.book.release.content_hash);
       for (const row of vectors.rows) wanted.set(`${row.key}#v${row.n}`, row.text);
     }
-    const collapse = (text: string) => text.replace(/\s+/g, ' ').trim();
-    const shown = new Map<string, string>();
-    for (const page of delivered.pages) {
-      const file = JSON.parse(delivered.files.get(page.href)!) as { variants: { n: number; statement_html: string }[] };
-      for (const row of file.variants) shown.set(`${page.key}#v${row.n}`, collapse(visibleText(row.statement_html)));
-    }
-    expect(Object.fromEntries(shown)).toEqual(Object.fromEntries([...wanted].map(([k, text]) => [k, collapse(text)])));
+    return wanted;
+  }
+
+  it('shows each variant\'s visible text as the export computed it (site/variant-text/)', () => {
+    const wanted = exportedTexts();
+    expect(wanted.size).toBe(withVariants.reduce((sum, i) => sum + i.item.variants!.length, 0));
+    expect(visibleTextFindings(delivered, wanted)).toEqual([]);
   });
 
   it('renders each variant as its bundle statement, and variant 1 the same way as the page', () => {
@@ -293,8 +391,7 @@ describe.skipIf(!built)('the variants in site/dist', () => {
       expect(file.variants.map((r) => r.statement_html), one.key).toEqual(one.variants!.map((r) => renderStatement(r.statement_md)));
       const html = readFileSync(join(DIST, book, entry, ...(one.kind === 'try-it' ? [] : ['practice']), 'index.html'), 'utf-8');
       const section = html.slice(html.indexOf(`data-item-key="${one.key}"`));
-      const from = section.indexOf('<div class="statement">') + '<div class="statement">'.length;
-      expect(section.slice(from, section.indexOf('</div>', from)), one.key).toBe(renderStatement(one.statement_md));
+      expect(innerHtml(section, '<div class="statement">'), one.key).toBe(renderStatement(one.statement_md));
     }
   });
 
@@ -309,7 +406,7 @@ describe.skipIf(!built)('the variants in site/dist', () => {
 
   describe('each comparison fails on a mutated copy', () => {
     const first = () => [...delivered.files.keys()][0]!;
-    const edit = (d: Delivered, href: string, change: (file: { version: string; answer_format: Record<string, unknown>; variants: { hash: string }[] }) => void) => {
+    const edit = (d: Delivered, href: string, change: (file: { version: string; answer_format: Record<string, unknown>; variants: { n: number; hash: string; statement_html: string }[] }) => void) => {
       const file = JSON.parse(d.files.get(href)!) as Parameters<typeof change>[0];
       change(file);
       d.files.set(href, JSON.stringify(file));
@@ -319,6 +416,25 @@ describe.skipIf(!built)('the variants in site/dist', () => {
       const d = copy();
       edit(d, first(), ({ variants: [a, b] }) => ([a!.hash, b!.hash] = [b!.hash, a!.hash]));
       expect(variantsFindings(items, d)).toEqual([`${first()}: not the bundle's rows, format and version`]);
+    });
+
+    // One change in the first variant of the first statement that holds `from`: only it is reported.
+    it.each([
+      ['a command\'s line break turned into a space', '<span class="line">', /<\/span>\n<span class="line">/, '</span> <span class="line">'],
+      ['two table rows run together', '<table>', /<\/tr>\n<tr>\n/, ''],
+      ['a table cell dropped', '<table>', /<td>[^<]+<\/td>\n/, ''],
+    ])('%s', (_what, holds, from, to) => {
+      const d = copy();
+      const page = d.pages.find((p) => d.files.get(p.href)!.includes(JSON.stringify(holds).slice(1, -1)))!;
+      let n = 0;
+      edit(d, page.href, ({ variants: [row] }) => {
+        expect(row!.statement_html).toMatch(from);
+        row!.statement_html = row!.statement_html.replace(from, to);
+        n = row!.n;
+      });
+      const found = visibleTextFindings(d, exportedTexts());
+      expect(found).toHaveLength(1);
+      expect(found[0]!.startsWith(`${page.key}#v${n}: shows `), found[0]).toBe(true);
     });
 
     it('a dropped alias, on a synthetic item that has one', () => {

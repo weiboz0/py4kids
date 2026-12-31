@@ -58,9 +58,9 @@
      (`bundle.assemble_book`, with the shipped lesson probe results), so no generated answer exists
      in that projection, and every other field and every copied file must equal it. Only
      `book.json`'s `release` object is left out. This runs for an `answer_variants` book alone.
-   Checks 1, 2 and 6 never count a variant statement, a copy of authored text around its slots. The
-   exception is a hidden canonical text that straddles a slot's edge (`_straddles`): check 2 counts
-   it unless the authored statement holds that text across the same edges.
+   Checks 1, 2 and 6 never count a variant statement. The tie proves that it is the authored text
+   with values regenerated from the seed and the reviewed `params`, so a hidden text inside a slot
+   or across its edge (`9 - 5` beside a hidden `-5`) is a coincidence that tells nothing.
 6. **Leak, prose.** Every hidden solution Markdown paragraph (`fenced_paragraphs`) of at least 40
    characters (whitespace-normalised), or holding its item's canonical text, is counted like check 2
    over every bundle string (but a variant's statement, check 9) and copied file against the same baseline.
@@ -108,7 +108,6 @@ from tools.tryits import is_tryit_cell
 from tools.turtle_figure import turtle_segments
 from tools.variants.build import FLAG as VARIANTS_FLAG
 from tools.variants.build import ItemVariants, book_variants
-from tools.variants.markdown import Slot
 
 from . import answers
 from .bundle import (
@@ -466,26 +465,6 @@ class _TokenCounter:
         return total
 
 
-def _edge_crossings(text: str, slots: tuple[Slot, ...], needle: list[str], folded: bool
-                    ) -> list[frozenset[int]]:
-    """The slot edges each occurrence of `needle` in `text` crosses, for the occurrences that cross
-    any. Edge `2 * i` is slot i's start and `2 * i + 1` its end."""
-    found = [(m.group().casefold() if folded else m.group(), *m.span()) for m in WORD.finditer(text)]
-    needle = [word.casefold() for word in needle] if folded else needle
-    out = []
-    for first in range(len(found) - len(needle) + 1):
-        window = found[first:first + len(needle)]
-        if [word for word, _, _ in window] != needle:
-            continue
-        start, end = window[0][1], window[-1][2]
-        crossed = frozenset(2 * i + side for i, slot in enumerate(slots)
-                            for side, edge in enumerate((slot.start, slot.end))
-                            if start < edge < end)
-        if crossed:
-            out.append(crossed)
-    return out
-
-
 def _differences(shipped, expected, pointer: str = "") -> list[tuple[str, str]]:
     """(JSON pointer, what is wrong) wherever two JSON values differ. `True` is not `1`."""
     if isinstance(shipped, dict) and isinstance(expected, dict):
@@ -735,45 +714,17 @@ class AnswerModel:
 
     def canonical_counts(self, bundle: Bundle, baseline: list[Source] | None = None
                          ) -> list[tuple[str, int, int]]:
-        """(item key, bundle count, baseline count) per hidden canonical text (check 2). A text that
-        straddles a variant's slot edge joins the bundle count (`_straddles`)."""
+        """(item key, bundle count, baseline count) per hidden canonical text (check 2)."""
         baseline = self.baseline(bundle) if baseline is None else baseline
         shipped = _TokenCounter([text for _, text in self._content_texts(bundle)])
         allowed = _TokenCounter([source.text for source in baseline])
-        straddles = self._straddles(bundle)
         out = []
         for key, (_kind, canonical, case) in sorted(self.canonicals.items()):
             words = _canonical_words(canonical)
             if not words:
                 continue
             folded = case == "insensitive"
-            out.append((key, shipped.count(words, folded) + len(straddles.get(key, ())),
-                        allowed.count(words, folded)))
-        return out
-
-    def _straddles(self, bundle: Bundle) -> dict[str, list[str]]:
-        """Hidden canonical text's item key -> where it crosses a slot edge in a shipped variant
-        statement (design 018 D3.6 step 2). An occurrence is allowed when the authored statement
-        holds the same text across the same edges; one wholly inside a slot is only an operand."""
-        out: dict[str, list[str]] = defaultdict(list)
-        needles = [(key, _canonical_words(canonical), case == "insensitive")
-                   for key, (_kind, canonical, case) in sorted(self.canonicals.items())]
-        for record, index, item in _items(bundle):
-            made = self.variant_build[0].get(item["key"])
-            if made is None:
-                continue
-            known = {variant.n: variant for variant in made.variants}
-            for row, shipped in enumerate(item.get("variants", [])):
-                variant = known.get(shipped["n"])
-                if variant is None or shipped["statement_md"] != variant.statement_md:
-                    continue  # the equality tie or the inventory reports it
-                for key, words, folded in needles:
-                    crossed = _edge_crossings(variant.statement_md, variant.slots, words, folded)
-                    if not words or not crossed:
-                        continue
-                    authored = _edge_crossings(made.statement_md, made.slots, words, folded)
-                    where = f"{record['file']}:items/{index}/variants/{row}/statement_md"
-                    out[key] += [where for edges in crossed if edges not in authored]
+            out.append((key, shipped.count(words, folded), allowed.count(words, folded)))
         return out
 
     def findings(self, bundle_dir: Path) -> list[str]:
@@ -860,15 +811,12 @@ class AnswerModel:
     def _text_findings(self, bundle: Bundle, baseline: list[Source]) -> list[str]:
         counts = self.canonical_counts(bundle, baseline)
         self.stats["canonicals"] = len(counts)
-        straddles = self._straddles(bundle)
         out = []
         for key, shipped, allowed in counts:
             if shipped > allowed:
                 _kind, canonical, case = self.canonicals[key]
                 where = [place for place, text in self._content_texts(bundle)
                          if _contains_canonical(text, canonical, case)]
-                # A straddle is what a clean bundle's other places cannot explain: name it first.
-                where = [f"{place} across a slot edge" for place in straddles.get(key, ())] + where
                 out.append(f"FAIL: {self.book}: {key}: hidden answer text leaked into the bundle "
                            f"({shipped} occurrence(s), {allowed} in exported sources; "
                            f"in {', '.join(where[:3])})")
