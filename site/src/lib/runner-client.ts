@@ -14,13 +14,14 @@
  *
  * Phase B's check UIs build on `connectRunner` (or `RunnerClient` directly in tests).
  *
- * Envelope version (plans 105, cases-001, aio-005): every request carries `v: 4`
- * (`ENVELOPE_VERSION`), and only version-4 replies are accepted. A `version-mismatch` reply comes from
+ * Envelope version (plans 105, cases-001, aio-005, aio-006): every request carries `v: 5`
+ * (`ENVELOPE_VERSION`), and only version-5 replies are accepted. A `version-mismatch` reply comes from
  * an older runner: each origin's service worker is activated and completed by itself, so a device
  * that was cut off during an update can hold the new page beside the runner of an earlier release
  * (plan aio-005). The client then goes on in the highest version that both speak, with whatever that
- * can say: version 3 lacks only packages and what goes with them, so it is all that a Python book
- * asks; version 2 (a runner from before cases-001) also lacks test cases. The rest is refused with
+ * can say: version 4 lacks only the test cases of a program (`program`); version 3 (a runner from
+ * before aio-005) also packages, folders, echo and batches, and still runs every Python and ACSL
+ * book; version 2 (a runner from before cases-001) also lacks test cases. The rest is refused with
  * `RunnerVersionError`, and the page says that the update has to be finished online. Version
  * 2 added `precache` (with progress), the update handshake's `prepareActivate`, and `state` (the
  * runner's own offline record); version 3 a run's test `case` and the result's raw `observation`;
@@ -30,6 +31,9 @@
  * - `boot-failed` rejects the request with `RunnerBootError`;
  * - a `cases` check is one request: each finished case is passed to `onCase`, and the terminal
  *   result settles it.
+ * Version 5 (plan aio-006) adds a program item's check: a `cases` check with `program`, whose cases
+ * are input sets. Each part is passed to `onPart` as it comes, before its set's `onCase`; the result
+ * carries `presence`, or `problems` when nothing was run.
  */
 import {
   ACCEPTED_VERSIONS,
@@ -41,10 +45,13 @@ import {
   type CaseResultReply,
   type Check,
   type PackageName,
+  type PartResultReply,
   type PrecacheProgressReply,
   type PrecachedReply,
   type RunnerActivatedReply,
   type StateReply,
+  type Program,
+  type ProgramCase,
   type ReadyReply,
   type Reply,
   type Request,
@@ -55,7 +62,7 @@ import {
   type Version,
 } from '../../../runner/src/envelope';
 
-export type { BootFailure, CaseResultReply, Check, Observation, PackageName, PrecachedReply, ReadyReply, RestartedReply, ResultReply, RunCase, RunFile, RunImage, RunnerActivatedReply, StateReply } from '../../../runner/src/envelope';
+export type { BootFailure, CaseResultReply, Check, Forbid, Observation, Outcome, PackageName, PartResultReply, PrecachedReply, PresenceKind, Program, ProgramCase, ProgramPart, ProgramProblem, ReadyReply, RestartedReply, ResultReply, RunCase, RunFile, RunImage, RunnerActivatedReply, StateReply } from '../../../runner/src/envelope';
 
 /**
  * The runner origin (deploy/origins.json via astro.config.mjs; plan 105 Phase D): the partner of
@@ -158,7 +165,11 @@ export interface RunOptions extends PackageOptions {
   /** A test case (version 3): with `check: {kind: 'case'}` one case; with any other check, its prelude only. */
   case?: RunCase;
   /** Version 4, with `check: {kind: 'cases'}`: the cases, run in one worker; `budget_ms` is each one's. */
-  cases?: RunCase[];
+  cases?: RunCase[] | ProgramCase[];
+  /** Version 5: `cases` are program cases; `code` is the editor's, without the Given code. */
+  program?: Program;
+  /** A program check: each part as soon as it is known, before its case. */
+  onPart?: (reply: PartResultReply) => void;
   /** A `cases` check: each finished case, in order, before the result. */
   onCase?: (reply: CaseResultReply) => void;
   /** Version 4: the folder to run in; `files` are then at book-root-relative paths. */
@@ -195,6 +206,7 @@ interface Listeners {
   /** A `cases` check: how many it sent, and its finished cases. */
   cases?: number;
   onCase?: (reply: CaseResultReply) => void;
+  onPart?: (reply: PartResultReply) => void;
 }
 
 /** Why `receive` dropped a message (for tests and debugging); `accepted` when it did not. */
@@ -272,6 +284,11 @@ export class RunnerClient {
     if (reply.type === 'case-result') {
       if (reply.index >= (pending.on.cases ?? 0)) return 'unknown-id';
       pending.on.onCase?.(reply);
+      return 'accepted';
+    }
+    if (reply.type === 'part-result') {
+      if (!pending.on.onPart || reply.index >= (pending.on.cases ?? 0)) return 'unknown-id';
+      pending.on.onPart(reply);
       return 'accepted';
     }
     if (reply.type === 'boot-failed') {
@@ -368,12 +385,18 @@ export class RunnerClient {
       budget_ms: budget,
       ...packagesOf(options),
     };
-    for (const key of ['case', 'cases', 'cwd', 'echo', 'figures'] as const) {
+    for (const key of ['case', 'cases', 'program', 'cwd', 'echo', 'figures'] as const) {
       if (options[key] !== undefined) Object.assign(request, { [key]: options[key] });
     }
-    // Each case of a `cases` check has the whole budget.
-    const timeout = budget * (options.cases?.length ?? 1) + GRACE_MS + this.timeouts.runSlackMs;
-    const on: Listeners = { ...loadingOf(options), cases: options.cases?.length, onCase: options.onCase };
+    // Each case of a `cases` check has the whole budget, and so do a program's presence checks.
+    const budgets = (options.cases?.length ?? 1) + (options.program ? 1 : 0);
+    const timeout = budget * budgets + GRACE_MS + this.timeouts.runSlackMs;
+    const on: Listeners = {
+      ...loadingOf(options),
+      cases: options.cases?.length,
+      onCase: options.onCase,
+      ...(options.program ? { onPart: options.onPart ?? (() => {}) } : {}),
+    };
     return { id, result: this.request<ResultReply>(request, 'result', timeout, options.session, on) };
   }
 

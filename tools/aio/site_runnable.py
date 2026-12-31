@@ -30,11 +30,23 @@ from pathlib import Path
 import yaml
 
 from tools.aio.books import load_book_catalog
-from tools.aio.parity_audit import AuditError, Facts, Tree, _code, _Program, parse_code, read_cells
+from tools.aio.parity_audit import (
+    AuditError,
+    Cell,
+    Facts,
+    Tree,
+    _code,
+    _Program,
+    parse_code,
+    read_cells,
+)
 
 RUNS = Path(__file__).with_name("browser_runs.json")
+#: What the key of an item's test cases ends with in it (runner/scripts/rows.ts).
+CASES = "#cases"
 FORMAT = "browser-runs/1"
 RUNNER = Path("runner")
+Pair = tuple[list[Cell], list[Cell]]  # a Try-it's statement and solution
 
 
 @cache
@@ -66,9 +78,10 @@ class _Prefixes(Tree):
         super().__init__(root)
         self._sources: dict[str, list[str]] = {}
 
-    def prefix(self, relative: str, sources: list[str]) -> Facts:
-        """The facts of the notebook `relative` cut to its first code cells, `sources`."""
-        name = f"{relative}@{len(sources)}.ipynb"  # the same folder, so relative reads resolve
+    def prefix(self, relative: str, sources: list[str], name: str = "") -> Facts:
+        """The facts of the notebook `relative` cut to its first code cells, `sources`; with a `name`, of
+        another program that runs where the notebook does (a Try-it's starter or solution)."""
+        name = f"{relative}@{name or len(sources)}.ipynb"  # the same folder, so relative reads resolve
         self._sources[name] = sources
         self._programs[name] = _Program([parse_code(source) for source in sources],
                                         (self.root / relative).parent)
@@ -160,8 +173,9 @@ class Runnable:
         return Part(entry, cwd, packages, files)
 
     def item_job(self, key: str, solution: str, digest: str, cwd: str, packages: list[str],
-                 files: list[str]) -> tuple[Job, str, list[str], list[str]]:
-        return Job(key, solution_code(self.book_root / solution), digest), cwd, packages, files
+                 files: list[str], cells: Pair | None = None) -> tuple[Job, str, list[str], list[str]]:
+        code = solution_code(self.book_root / solution) if cells is None else _joined(cells[1])
+        return Job(key, code, digest), cwd, packages, files
 
     def files(self, folder: str) -> list[str]:
         """The inventory's files of the unit `folder` (`units/NN-…`): all of them are mounted."""
@@ -184,11 +198,16 @@ class Runnable:
         """The verdict on a statement alone: what a page may say about it."""
         return self._verdict([self.tree.facts(relative)])
 
-    def item(self, statement: str, solution: str) -> Verdict:
+    def item(self, statement: str, solution: str, cells: Pair | None = None, name: str = "") -> Verdict:
         """The verdict on an item. Reads the solution: the exporter calls it only through
-        `AioSiteExporter.solution_facts`."""
-        solved = self.tree.facts(solution)
-        return self._verdict([self.tree.facts(statement), solved], solved.written)
+        `AioSiteExporter.solution_facts`. A Try-it, `name`, brings its own `cells`; its notebook is the
+        lesson part that it stands in."""
+        if cells is None:
+            stated, solved = self.tree.facts(statement), self.tree.facts(solution)
+        else:
+            stated, solved = (self.tree.prefix(statement, _code(one), f"{name}-{number}")
+                              for number, one in enumerate(cells))
+        return self._verdict([stated, solved], solved.written)
 
     # browser runs --------------------------------------------------------------------------
 
@@ -203,11 +222,12 @@ class Runnable:
             out.update(f"{name}:{len(data)}:".encode() + data)
         return out.hexdigest()
 
-    def item_digest(self, statement: str, solution: str, packages: list[str], files: list[str]) -> str:
+    def item_digest(self, statement: str, solution: str, packages: list[str], files: list[str],
+                    cells: Pair | None = None) -> str:
         """Over every cell of both notebooks, as the audit's own published fingerprint is, so that
         a short solution cannot be guessed from it."""
-        sources = [cell.source for path in (statement, solution)
-                   for cell in read_cells(self.book_root / path)]
+        pair = cells or [read_cells(self.book_root / path) for path in (statement, solution)]
+        sources = [cell.source for one in pair for cell in one]
         return self.digest(sources, packages, files, str(Path(statement).parent))
 
     def verified(self, key: str, digest: str) -> bool:
@@ -220,6 +240,16 @@ class Runnable:
                                  "run scripts/browser-runs.sh --write")
             return False
         return row.get("result") == "ok"
+
+    def cases_verified(self, key: str) -> None:
+        """Notes an item whose test cases have not passed in the browser's Python (`case_runs.py`). Whether its
+        row is current is for `scripts/browser-runs.sh --check` to say: that takes a run of the item."""
+        self.seen.add(key + CASES)
+        row = self.rows.get(key + CASES)
+        if row is None or row.get("result") != "ok":
+            state = "no row for" if row is None else "a failed run of"
+            self.findings.append(f"FAIL: {key}: {state} its test cases in tools/aio/browser_runs.json; "
+                                 "run scripts/browser-runs.sh --write, and read the report")
 
     def leftover(self, book: str) -> list[str]:
         """Rows of `book` that name no candidate any more."""
@@ -262,7 +292,11 @@ def write_jobs(repo_root: Path, book: str, out: Path) -> dict:
 
 def solution_code(path: Path) -> str:
     """A solution's program: its code cells, in order."""
-    return "\n\n".join(source.strip("\n") for source in _code(read_cells(path)) if source.strip())
+    return _joined(read_cells(path))
+
+
+def _joined(cells: list[Cell]) -> str:
+    return "\n\n".join(source.strip("\n") for source in _code(cells) if source.strip())
 
 
 def main(argv: list[str] | None = None) -> int:

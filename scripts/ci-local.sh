@@ -47,7 +47,7 @@ for book in catalog["books"]:
         rnd = book.get("aio_round")
         if not isinstance(rnd, int) or isinstance(rnd, bool) or rnd < 1:
             sys.exit(f"FAIL: book {book['id']!r}: an aio book requires a positive integer aio_round")
-        forbidden = [flag for flag in ("judge", "patterns", "acsl", "labs", "teaching_markers", "test_cases", "try_its_complete", "answer_variants") if flag in book]
+        forbidden = [flag for flag in ("judge", "patterns", "acsl", "labs", "answer_variants") if flag in book]
         if forbidden:
             sys.exit(f"FAIL: book {book['id']!r}: flags not allowed on an aio book: {', '.join(forbidden)}")
     elif "aio_round" in book:

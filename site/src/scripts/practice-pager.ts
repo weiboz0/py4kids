@@ -32,7 +32,7 @@ import {
   type ChecklistEventDetail,
   type StepEventDetail,
 } from '../lib/dom-events';
-import { caseCount, scoringOf, type Scoring } from '../lib/mastery-score';
+import { scoredItem, scoringOf, type ScoredItem } from '../lib/mastery-score';
 import { announcement, hashId, neighbours, positionText, statusText, stepForHash, stepStatus, type ItemStatus } from '../lib/pager';
 import { sharedProgress } from '../lib/progress';
 
@@ -43,11 +43,8 @@ interface Step {
   anchor: string;
   label: string;
   key: string;
-  /** The item's current check revision and how it is scored (plan cases-001 D.4). */
-  revision: string;
-  scoring: Scoring;
-  /** A case item's number of cases (`data-cases`, plan acsl-cases-002); absent: the minimum. */
-  cases: number | undefined;
+  /** The item's current check revision and how it is scored (plan cases-001 D.4), from its `data-`. */
+  scored: ScoredItem;
   link: HTMLAnchorElement | null;
   status: HTMLElement | null;
   checking: boolean;
@@ -99,9 +96,7 @@ function start(layout: HTMLElement, stepEls: HTMLElement[]): void {
       anchor,
       label: el.dataset.label ?? anchor,
       key: section.dataset.itemKey ?? '',
-      revision: section.dataset.revision ?? '',
-      scoring: scoringOf(section.dataset.checkKind ?? ''),
-      cases: caseCount(section.dataset.cases),
+      scored: scoredItem({ ...section.dataset, scoring: scoringOf(section.dataset.checkKind ?? '') }),
       link,
       status: link?.querySelector<HTMLElement>('[data-jump-status]') ?? null,
       checking: false,
@@ -280,7 +275,7 @@ function start(layout: HTMLElement, stepEls: HTMLElement[]): void {
   const refresh = async (step: Step) => {
     try {
       const store = await storeReady;
-      step.state = stepStatus(await store.events(step.key), step);
+      step.state = stepStatus(await store.events(step.key), step.scored);
     } catch (error) {
       warn(error);
     }

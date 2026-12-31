@@ -92,6 +92,46 @@ it('Reset clears every part of an aio lesson, not only the session it names', as
   expect(await run('part-2', 'd')).toBe('');
 });
 
+it('answers a page from before aio-005, which speaks version 3, in that version, a boot that failed included', async () => {
+  const plain = { v: 3, type: 'run', session: 'old', code: 'x', stdin: '', files: [], budget_ms: 1000 };
+  expect(await ask({ v: 3, type: 'ping' }, 'ready')).toMatchObject({ v: 3 });
+  expect(await ask({ ...plain, check: null }, 'result')).toMatchObject({ v: 3, status: 'ok' });
+  expect(await ask({ ...plain, check: { kind: 'case' }, case: { n: 2, given_block: 'n = 3\n' } }, 'result')).toMatchObject({ v: 3, status: 'ok' });
+  expect(await ask({ ...plain, check: { kind: 'case' }, case: { n: 3, stdin_lines: ['4'] } }, 'result')).toMatchObject({ v: 3, status: 'ok' }); // an ACSL answer
+  expect(await ask({ v: 3, type: 'reset', session: 'old' }, 'restarted')).toMatchObject({ v: 3 });
+  // Version 3 has no `boot-failed`: its run gets a result that says so.
+  const answers = FakeWorker.prototype.postMessage;
+  const post = vi.spyOn(FakeWorker.prototype, 'postMessage').mockImplementation(function (this: FakeWorker, message: ToWorker) {
+    if (message.type === 'boot') queueMicrotask(() => this.answer({ type: 'boot-failed', error: 'no', reason: 'python' }));
+    else answers.call(this, message);
+  });
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const again = { ...plain, check: { kind: 'case' }, case: { n: 2 } };
+    await ask(again, 'result'); // in the worker that was booted beforehand
+    expect(await ask(again, 'result')).toMatchObject({ v: 3, status: 'error', stderr: expect.stringContaining('Python could not start') });
+  } finally {
+    post.mockRestore();
+    quiet.mockRestore();
+  }
+});
+
+it('stops a version-3 run, and says so in version 3', async () => {
+  const parent = (window as unknown as { parent: object }).parent;
+  const slow = vi.spyOn(FakeWorker.prototype, 'postMessage').mockImplementation(function (this: FakeWorker, message: ToWorker) {
+    if (message.type === 'boot') queueMicrotask(() => this.answer({ type: 'booted', python: '3', pyodide: 'test', isolated: false, boot_ms: 1 }));
+  });
+  try {
+    const run = ask({ v: 3, type: 'run', session: 'stop', code: 'while True: pass', stdin: '', files: [], check: { kind: 'case' }, case: { n: 2 }, budget_ms: 5000 }, 'result');
+    const id = `r${ids}`;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    deliver({ origin: SITE, source: parent, data: { v: 3, type: 'interrupt', id } });
+    expect(await run).toMatchObject({ v: 3, status: 'interrupted' });
+  } finally {
+    slow.mockRestore();
+  }
+});
+
 /** What of the old client these tests use (its site/src/lib/runner-client.ts). */
 interface OldClient {
   ping(): Promise<object>;
@@ -199,10 +239,10 @@ describe.each([
 });
 
 it('tells a page it cannot speak with, older or newer, what it speaks', async () => {
-  for (const v of [1, 5]) expect(await ask({ v, type: 'ping' }, 'version-mismatch'), String(v)).toMatchObject({ supported: [2, 3, 4] });
+  for (const v of [1, 6]) expect(await ask({ v, type: 'ping' }, 'version-mismatch'), String(v)).toMatchObject({ supported: [2, 3, 4, 5] });
   const parent = (window as unknown as { parent: object }).parent;
   deliver({ origin: SITE, source: parent, data: { type: 'ping', id: 'v1' } }); // plan 104's had no `v`
-  expect(replies.at(-1)).toEqual({ type: 'version-mismatch', id: 'v1', supported: [2, 3, 4] });
+  expect(replies.at(-1)).toEqual({ type: 'version-mismatch', id: 'v1', supported: [2, 3, 4, 5] });
   const before = replies.length;
   // Not an envelope of any version: dropped, as before.
   for (const data of [{ v: 4, type: 'ping', id: 'x', more: 1 }, { v: 1, type: 'ping', id: '<b>' }, { v: 1, type: 'ping' }, null, 'x', { v: '3', type: 'ping', id: 'x' }]) deliver({ origin: SITE, source: parent, data });

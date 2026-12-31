@@ -26,13 +26,18 @@ import yaml
 BASE = "origin/main"
 TOOL_ROOTS = ("scripts/aio", "tools/aio")
 # This repository's own files in those folders: the website's side of the books with its tests, and
-# the tests that read each repository's own gate. py4aio's copies may differ. Three exist only here,
-# where the Python runner is: which code runs in it, and the results (plan aio-005).
+# the tests that read each repository's own gate. py4aio's copies may differ. Some exist only here,
+# where the site and the Python runner are: which code runs in it, and the results (plan aio-005), and
+# the items' test cases in the bundle and in both runtimes (plan aio-006).
 OWN = (
     "tools/aio/browser_runs.json",
+    "tools/aio/case_runs.py",
+    "tools/aio/site_cases.py",
     "tools/aio/site_export.py",
     "tools/aio/site_outputs.py",
     "tools/aio/site_runnable.py",
+    "tools/aio/tests/test_case_runs.py",
+    "tools/aio/tests/test_site_cases.py",
     "tools/aio/tests/test_site_export.py",
     "tools/aio/tests/test_site_outputs.py",
     "tools/aio/tests/test_site_runnable.py",

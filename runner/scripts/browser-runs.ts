@@ -25,9 +25,10 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import type { RunFile } from '../src/envelope.ts';
+import type { Outcome, RunFile } from '../src/envelope.ts';
 import type { HarnessOut } from '../src/worker.ts';
 import { cacheDir, closeOver, fillCache, readLock, readPackageList } from './packages.ts';
+import { splitRows } from './rows.ts';
 
 /** The site's budget for a run with packages; this machine must stay well inside it. */
 const SLOW_MS = 10_000;
@@ -60,9 +61,10 @@ interface CaseOut {
   index: number;
   out: HarnessOut;
 }
-interface Answer {
+export interface Answer {
   out: HarnessOut;
-  cases: CaseOut[];
+  /** Of a program check, each part's outcome as well. */
+  cases: (CaseOut & { outcome?: Outcome })[];
   ms: number;
 }
 
@@ -233,10 +235,11 @@ async function main(write: boolean, wantsReport: boolean, path: string): Promise
     for (const key of contamination) console.error(`FAIL: ${key}: its cases or Runs affect one another`);
   }
 
-  const old = existsSync(jobs.rows) ? (JSON.parse(readFileSync(jobs.rows, 'utf-8')) as { rows: Record<string, Row> }).rows : {};
+  // The test cases' rows are case-runs.ts's: they are kept as they are.
+  const { blocks: old, cases } = splitRows(existsSync(jobs.rows) ? (JSON.parse(readFileSync(jobs.rows, 'utf-8')) as { rows: Record<string, Row> }).rows : {});
   const mine = Object.fromEntries(Object.entries(old).filter(([key]) => key.startsWith(`${jobs.book}/`)));
   const changed = [...new Set([...Object.keys(mine), ...Object.keys(rows)])].sort().filter((key) => mine[key]?.digest !== rows[key]?.digest || mine[key]?.result !== rows[key]?.result);
-  const all = { ...Object.fromEntries(Object.entries(old).filter(([key]) => !key.startsWith(`${jobs.book}/`))), ...rows };
+  const all = { ...Object.fromEntries(Object.entries(old).filter(([key]) => !key.startsWith(`${jobs.book}/`))), ...cases, ...rows };
   const sorted = Object.fromEntries(Object.entries(all).sort(([a], [b]) => (a < b ? -1 : 1)));
   // One row per line, so that a change reads well in review.
   const text = Object.entries(sorted).map(([key, row]) => `  ${JSON.stringify(key)}: ${JSON.stringify({ digest: row.digest, result: row.result })}`);

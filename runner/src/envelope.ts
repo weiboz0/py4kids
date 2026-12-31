@@ -7,17 +7,18 @@
  * and `runner/schema/reply.schema.json`; `runner/test/envelope.test.ts` proves they agree with Ajv
  * on valid and mutated envelopes. Anything that does not validate is dropped by the caller.
  *
- * **Schema version (plans 105, cases-001, aio-005).** The current envelope version is
- * `ENVELOPE_VERSION` (4): every message the site sends carries `v: 4`. Each runner release must
+ * **Schema version (plans 105, cases-001, aio-005, aio-006).** The current envelope version is
+ * `ENVELOPE_VERSION` (5): every message the site sends carries `v: 5`. Each runner release must
  * accept the versions that a device's older pages may still speak, and answers in the request's own.
  * The release before is not enough: a saved book is served from the site's cache first, so its pages
  * keep their old scripts until the book is opened again online, however many releases ago that was.
- * So versions 2, 3 and 4 are accepted. Version 2 came with the first release that could save a book
+ * So versions 2, 3, 4 and 5 are accepted. Version 2 came with the first release that could save a book
  * (plan 105), so no saved page speaks version 1 (plan 104's, without `v`). A version can go only when
- * no saved book can hold its pages any more (plan aio-005, ruling on Envelope 4). The site accepts
- * only the version it is speaking. A request of any other version is answered with `version-mismatch`
- * (a version-independent reply): a newer site page then asks an older runner again in the highest
- * version that both speak, with whatever that version can say (site/src/lib/runner-client.ts).
+ * no saved book can hold its pages any more (plan aio-005, ruling on Envelope 4; plan aio-006, ruling
+ * 12). The site accepts only the version it is speaking. A request of any other version is answered
+ * with `version-mismatch` (a version-independent reply): a newer site page then asks an older runner
+ * again in the highest version that both speak, with whatever that version can say
+ * (site/src/lib/runner-client.ts).
  * Version 2 added the offline messages: `precache` (cache a book's runner files and confirm it
  * for a release) with `precache-progress` and `precached`, the update handshake's
  * `prepare-activate` with `runner-activated`, and `get-state` with `state` (the runner's own
@@ -30,15 +31,21 @@
  * Version 4 (plan aio-005, design 019 D1, D11) adds the scientific packages: `packages` on `run`,
  * `reset`, `ping` and `precache`; `cwd`, `echo`, `figures` and `cases` (with the check `{kind: 'cases'}`) on
  * `run`; `images` and `ran` on `result`; and the replies `case-result`, `boot-progress` and
- * `boot-failed`. A version-3 message never carries them.
+ * `boot-failed`. A version-3 message has none of them.
+ * Version 5 (plan aio-006, design 019 D3) adds program cases: a `run` with `program` (the Given code,
+ * the starter's placeholders, the bans and the presence checks) has `ProgramCase`s in its `cases`,
+ * each one input set with its parts, graded by `tools/aio/case_program.py` in the worker. Each part
+ * is answered at once with a `part-result`; the set's `case-result` carries all its `outcomes`; the
+ * `result` carries `presence`, or `problems` when nothing was run. A version-4 message has none of
+ * them.
  */
 
 export type Id = string;
 
-/** The envelope schema version this code speaks (plan aio-005). */
-export const ENVELOPE_VERSION = 4;
+/** The envelope schema version this code speaks (plan aio-006). */
+export const ENVELOPE_VERSION = 5;
 /** The versions the runner accepts, and those the site can speak to an older runner; ascending. */
-export const ACCEPTED_VERSIONS = [2, 3, 4] as const;
+export const ACCEPTED_VERSIONS = [2, 3, 4, 5] as const;
 export type Version = (typeof ACCEPTED_VERSIONS)[number];
 /** Every accepted message carries its version. */
 interface Versioned {
@@ -97,6 +104,49 @@ export interface RunCase {
   files?: RunFile[];
 }
 
+/** How a part's value is rounded: absolute decimals (absent: 6) or significant digits. */
+export type Rounding = { decimals: number } | { digits: number };
+/** Version 5: one scored answer of a program item. `observe` is evaluated after the program. */
+export interface ProgramPart {
+  index: number;
+  observe: string;
+  rounding?: Rounding;
+  strict?: string;
+  container?: 'array';
+  raises?: string;
+  fresh?: boolean;
+}
+/**
+ * Version 5: one input set of a program item (design 019 D3), run once for all its parts. Set 1 is the
+ * printed data. Another set gives inputs new values (`replace`: the assignment to `target`, found
+ * where it stands and compared with `expected`), or binds `arguments` for the parts alone, which then
+ * share the run on the printed data.
+ */
+export interface ProgramCase {
+  set: number;
+  parts: ProgramPart[];
+  replace?: { target: string; expected: string; source: string }[];
+  arguments?: { target: string; source: string }[];
+  setup?: string;
+}
+export type PresenceKind = (typeof PRESENCE_KINDS)[number];
+export const PRESENCE_KINDS = ['array', 'values', 'number', 'bool', 'text', 'list', 'tuple', 'dict'] as const;
+export interface Forbid {
+  banned: string[];
+  scope: 'editor' | { functions: string[] };
+  allow?: string[];
+}
+/** Version 5: what a program check needs besides the editor's code (the run's `code`). */
+export interface Program {
+  /** The locked Given code, a file of its own: the student's line numbers are the editor's. */
+  given: string;
+  /** What the starter holds where the answers go. */
+  placeholders?: { target: string; source: string }[];
+  forbid?: Forbid[];
+  /** Required answers that are not scored. */
+  presence?: { name: string; kind: PresenceKind }[];
+}
+
 export interface RunRequest extends Versioned {
   type: 'run';
   id: Id;
@@ -109,7 +159,9 @@ export interface RunRequest extends Versioned {
   budget_ms: number;
   case?: RunCase;
   /** Version 4, a `cases` check (then required, and only there): exclusive with `case`. */
-  cases?: RunCase[];
+  cases?: RunCase[] | ProgramCase[];
+  /** Version 5, a `cases` check: `cases` are then program cases. */
+  program?: Program;
   /** Version 4: the packages the code uses (closed names, sorted, unique). */
   packages?: PackageName[];
   /**
@@ -217,6 +269,38 @@ export interface ResultReply extends Versioned {
   images?: RunImage[];
   /** Version 4, a `cases` check: how many cases finished. */
   ran?: number;
+  /** Version 5: why a program check did not start, or was called off: nothing of it is scored as it stands. */
+  problems?: ProgramProblem[];
+  /** Version 5, a program check that finished: its presence checks, by index. */
+  presence?: Outcome[];
+}
+/**
+ * An input's problem, or code nested too deeply to be read, is not scored; a forbidden construct scores zero.
+ * `line` is the editor's. An input that the program puts back to its printed value is seen after its run:
+ * sets may have been answered by then, and count for nothing.
+ */
+export interface ProgramProblem {
+  kind: (typeof PROBLEM_KINDS)[number];
+  name: string;
+  line: number | null;
+  message: string;
+}
+export const PROBLEM_KINDS = ['changed-input', 'input-reassigned', 'unreadable', 'forbidden'] as const;
+export const OUTCOME_STATUSES = ['value', 'not-set', 'not-reached', 'error'] as const;
+/** Version 5: what one part came to. `text` is the value's n1 text, which the site hashes. */
+export interface Outcome {
+  index: number;
+  status: (typeof OUTCOME_STATUSES)[number];
+  text: string;
+  detail: string;
+}
+/** Version 5: one part of a program case, as soon as it is known. It does not settle the request. */
+export interface PartResultReply extends Versioned {
+  type: 'part-result';
+  id: Id;
+  /** The case's place in the request's `cases`. */
+  index: number;
+  outcome: Outcome;
 }
 export interface RunImage {
   /** Base64. */
@@ -240,6 +324,8 @@ export interface CaseResultReply extends Versioned {
   observation?: Observation;
   student_stdout?: string;
   redefines?: string[];
+  /** Version 5, a program case: every part's outcome, in order. */
+  outcomes?: Outcome[];
 }
 /** Version 4: package bytes loaded for the worker this request waits for; sent when they have grown, then (`loaded === total`) once for each module imported. */
 export interface BootProgressReply extends Versioned {
@@ -315,6 +401,7 @@ export interface VersionMismatchReply {
 export type Reply =
   | ResultReply
   | CaseResultReply
+  | PartResultReply
   | BootProgressReply
   | BootFailedReply
   | ReadyReply
@@ -330,8 +417,10 @@ export type Unversioned = Reply extends infer R ? (R extends Reply ? Omit<R, 'v'
 
 /** The fields only a result since version 3 may carry: a case's (`result`, and version 4's `case-result`). */
 export const V3_RESULT_FIELDS = ['observation', 'student_stdout', 'redefines'] as const;
-/** The fields only a version-4 result may carry. */
+/** The fields only a result since version 4 may carry. */
 export const V4_RESULT_FIELDS = ['images', 'ran'] as const;
+/** The fields only a version-5 result may carry. */
+export const V5_RESULT_FIELDS = ['problems', 'presence'] as const;
 
 /**
  * `message` in envelope version `v` (the request's): `v` added, and an older result stripped
@@ -341,7 +430,8 @@ export const V4_RESULT_FIELDS = ['images', 'ran'] as const;
 export function versioned(message: Unversioned, v: Version): Reply {
   if (message.type === 'version-mismatch') return message as Reply;
   const out = { v, ...message } as Record<string, unknown>;
-  if (message.type === 'result') for (const key of [...(v < 3 ? V3_RESULT_FIELDS : []), ...(v < 4 ? V4_RESULT_FIELDS : [])]) delete out[key];
+  const newer = [...(v < 3 ? V3_RESULT_FIELDS : []), ...(v < 4 ? V4_RESULT_FIELDS : []), ...(v < 5 ? V5_RESULT_FIELDS : [])];
+  if (message.type === 'result') for (const key of newer) delete out[key];
   return out as unknown as Reply;
 }
 
@@ -376,6 +466,18 @@ export const LIMITS = {
   images: 6,
   imageSide: 1600,
   imageData: 6_000_000,
+  parts: 100,
+  partIndex: 999,
+  target: 1000,
+  inputs: 50,
+  placeholders: 200,
+  bans: 50,
+  banWords: 100,
+  banWord: 200,
+  presence: 50,
+  outcomeText: 22_000,
+  outcomeDetail: 2000,
+  problems: 100,
 } as const;
 
 /** A release id (deploy/release.mjs) or a book content hash: 64 lower-case hex digits. */
@@ -441,7 +543,7 @@ function isCheck(v: unknown, version: Version): boolean {
   if (typeof v !== 'object' || Array.isArray(v)) return false;
   const kind = (v as Obj).kind;
   if (kind === 'case') return version >= 3 && exact(v, ['kind']);
-  if (kind === 'cases') return version === 4 && exact(v, ['kind']);
+  if (kind === 'cases') return version >= 4 && exact(v, ['kind']);
   if (kind === 'output') return exact(v, ['kind', 'turtle']) && bool(v.turtle);
   if (kind === 'fixture')
     return (
@@ -459,11 +561,11 @@ function isCheck(v: unknown, version: Version): boolean {
   return false;
 }
 
-/** `data`'s accepted envelope version (its own `v`: 2, 3 or 4), else null. */
+/** `data`'s accepted envelope version (its own `v`: 2, 3, 4 or 5), else null. */
 function acceptedVersion(data: object): Version | null {
   if (!Object.hasOwn(data, 'v')) return null;
   const v = (data as Obj).v;
-  return v === 2 || v === 3 || v === 4 ? v : null;
+  return v === 2 || v === 3 || v === 4 || v === 5 ? v : null;
 }
 
 /** `data`'s envelope version: 1 without `v` (plan 104's), else its `v` when it is an integer (or null). */
@@ -501,15 +603,67 @@ function isRunCase(v: unknown): boolean {
 /** A checked case: its number is required (the seed prelude, plan cases-001 content review). */
 const isNumberedCase = (v: unknown): boolean => isRunCase(v) && Number.isInteger((v as Obj).n);
 
-/** The request if `data` is a valid site -> runner envelope (version 2, 3 or 4), else `null`. */
+/** A plain object with every key of `required`, any of `optional`, and nothing else. */
+function shaped(v: unknown, required: readonly string[], optional: readonly string[] = []): v is Obj {
+  return typeof v === 'object' && v !== null && exact(v, [...required, ...present(v, optional)]);
+}
+const integer = (v: unknown, min: number, max: number): boolean => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+const word = (v: unknown, max: number): v is string => str(v, max) && v.length > 0;
+const pySource = (v: unknown): boolean => str(v, LIMITS.caseSource);
+const isBinding = (v: unknown): boolean => shaped(v, ['target', 'source']) && word(v.target, LIMITS.target) && pySource(v.source);
+const words = (v: unknown, max: number, min: number): boolean => arrayOf(v, max, (w) => word(w, LIMITS.banWord), min);
+/** `v[key]` is absent or passes. */
+const maybe = (v: Obj, key: string, test: (x: unknown) => boolean): boolean => !Object.hasOwn(v, key) || test(v[key]);
+
+const isRounding = (v: unknown): boolean => (shaped(v, ['decimals']) && integer(v.decimals, 0, 12)) || (shaped(v, ['digits']) && integer(v.digits, 1, 12));
+
+const isPart = (v: unknown): boolean =>
+  shaped(v, ['index', 'observe'], ['rounding', 'strict', 'container', 'raises', 'fresh']) &&
+  integer(v.index, 0, LIMITS.partIndex) &&
+  pySource(v.observe) &&
+  maybe(v, 'rounding', isRounding) &&
+  maybe(v, 'strict', (s) => typeof s === 'string' && /^[a-z]{1,16}[0-9]{0,3}$/.test(s)) &&
+  maybe(v, 'container', (c) => c === 'array') &&
+  maybe(v, 'raises', (r) => word(r, LIMITS.name)) &&
+  maybe(v, 'fresh', bool);
+
+const isProgramCase = (v: unknown): boolean =>
+  shaped(v, ['set', 'parts'], ['replace', 'arguments', 'setup']) &&
+  integer(v.set, 1, LIMITS.caseNumber) &&
+  arrayOf(v.parts, LIMITS.parts, isPart, 1) &&
+  maybe(v, 'replace', (list) =>
+    arrayOf(list, LIMITS.inputs, (r) => shaped(r, ['target', 'expected', 'source']) && word(r.target, LIMITS.target) && pySource(r.expected) && pySource(r.source), 1),
+  ) &&
+  maybe(v, 'arguments', (list) => arrayOf(list, LIMITS.inputs, isBinding, 1)) &&
+  maybe(v, 'setup', pySource);
+
+const isForbid = (v: unknown): boolean =>
+  shaped(v, ['banned', 'scope'], ['allow']) &&
+  words(v.banned, LIMITS.banWords, 1) &&
+  (v.scope === 'editor' || (shaped(v.scope, ['functions']) && words(v.scope.functions, LIMITS.bans, 1))) &&
+  maybe(v, 'allow', (allow) => words(allow, LIMITS.banWords, 0));
+
+const isPresence = (v: unknown): boolean =>
+  shaped(v, ['name', 'kind']) && word(v.name, LIMITS.name) && (PRESENCE_KINDS as readonly unknown[]).includes(v.kind);
+
+const isProgram = (v: unknown): boolean =>
+  shaped(v, ['given'], ['placeholders', 'forbid', 'presence']) &&
+  str(v.given, LIMITS.code) &&
+  maybe(v, 'placeholders', (list) => arrayOf(list, LIMITS.placeholders, isBinding)) &&
+  maybe(v, 'forbid', (list) => arrayOf(list, LIMITS.bans, isForbid)) &&
+  maybe(v, 'presence', (list) => arrayOf(list, LIMITS.presence, isPresence));
+
+/** The request if `data` is a valid site -> runner envelope (version 2, 3, 4 or 5), else `null`. */
 export function parseRequest(data: unknown): Request | null {
   if (typeof data !== 'object' || data === null) return null;
   const v = acceptedVersion(data);
   if (v === null) return null;
   const k = (base: string[]) => [...base, 'v'];
+  const packaged = v >= 4 ? ['packages'] : [];
   switch ((data as Obj).type) {
     case 'run': {
-      const has = present(data, [...(v >= 3 ? ['case'] : []), ...(v === 4 ? ['cases', 'packages', 'cwd', 'echo', 'figures'] : [])]);
+      const has = present(data, [...(v >= 3 ? ['case'] : []), ...(v >= 4 ? ['cases', 'packages', 'cwd', 'echo', 'figures'] : []), ...(v === 5 ? ['program'] : [])]);
+      const isItem = has.includes('program') ? isProgramCase : isNumberedCase;
       return exact(data, k(['type', 'id', 'session', 'code', 'stdin', 'files', 'check', 'budget_ms', ...has])) &&
         id(data.id) &&
         id(data.session) &&
@@ -523,7 +677,8 @@ export function parseRequest(data: unknown): Request | null {
         (!has.includes('case') || isRunCase(data.case)) &&
         (!isKind(data.check, 'case') || isNumberedCase(data.case)) &&
         // `cases` comes with its own check, and never beside `case`.
-        (isKind(data.check, 'cases') ? arrayOf(data.cases, LIMITS.cases, isNumberedCase, 1) && !has.includes('case') : !has.includes('cases')) &&
+        (isKind(data.check, 'cases') ? arrayOf(data.cases, LIMITS.cases, isItem, 1) && !has.includes('case') : !has.includes('cases') && !has.includes('program')) &&
+        (!has.includes('program') || isProgram(data.program)) &&
         (!has.includes('packages') || isPackages(data.packages)) &&
         (!has.includes('cwd') || (str(data.cwd, LIMITS.filePath) && PATH.test(data.cwd))) &&
         (!has.includes('echo') || bool(data.echo)) &&
@@ -532,13 +687,13 @@ export function parseRequest(data: unknown): Request | null {
         : null;
     }
     case 'reset': {
-      const has = present(data, v === 4 ? ['packages'] : []);
+      const has = present(data, packaged);
       return exact(data, k(['type', 'id', 'session', ...has])) && id(data.id) && id(data.session) && (has.length === 0 || isPackages(data.packages))
         ? (data as unknown as ResetRequest)
         : null;
     }
     case 'ping': {
-      const has = present(data, v === 4 ? ['packages'] : []);
+      const has = present(data, packaged);
       return exact(data, k(['type', 'id', ...has])) && id(data.id) && (has.length === 0 || isPackages(data.packages))
         ? (data as unknown as PingRequest)
         : null;
@@ -546,7 +701,7 @@ export function parseRequest(data: unknown): Request | null {
     case 'interrupt':
       return exact(data, k(['type', 'id'])) && id(data.id) ? (data as unknown as InterruptRequest) : null;
     case 'precache': {
-      const has = present(data, v === 4 ? ['packages'] : []);
+      const has = present(data, packaged);
       return exact(data, k(['type', 'id', 'book', 'content_hash', 'files', 'release_id', ...has])) &&
         (has.length === 0 || isPackages(data.packages)) &&
         id(data.id) &&
@@ -577,6 +732,20 @@ export function parseRequest(data: unknown): Request | null {
       return null;
   }
 }
+
+const isOutcome = (v: unknown): boolean =>
+  shaped(v, ['index', 'status', 'text', 'detail']) &&
+  integer(v.index, 0, LIMITS.partIndex) &&
+  (OUTCOME_STATUSES as readonly unknown[]).includes(v.status) &&
+  str(v.text, LIMITS.outcomeText) &&
+  str(v.detail, LIMITS.outcomeDetail);
+
+const isProblem = (v: unknown): boolean =>
+  shaped(v, ['kind', 'name', 'line', 'message']) &&
+  (PROBLEM_KINDS as readonly unknown[]).includes(v.kind) &&
+  word(v.name, LIMITS.target) &&
+  (v.line === null || (Number.isInteger(v.line) && (v.line as number) >= 1)) &&
+  str(v.message, LIMITS.outcomeDetail);
 
 function isCase(v: unknown): boolean {
   return (
@@ -639,7 +808,7 @@ export function parseReply(data: unknown): Reply | null {
   const k = (base: string[]) => [...base, 'v'];
   switch ((data as Obj).type) {
     case 'result': {
-      const extra = present(data, [...(v >= 3 ? V3_RESULT_FIELDS : []), ...(v === 4 ? V4_RESULT_FIELDS : [])]);
+      const extra = present(data, [...(v >= 3 ? V3_RESULT_FIELDS : []), ...(v >= 4 ? V4_RESULT_FIELDS : []), ...(v === 5 ? V5_RESULT_FIELDS : [])]);
       const keys = k(['type', 'id', 'session', 'stdout', 'stderr', 'results', 'timing', 'status', 'interrupts', 'session_new', 'truncated', 'segments', ...extra]);
       if (!exact(data, keys)) return null;
       const t = data.timing;
@@ -659,13 +828,15 @@ export function parseReply(data: unknown): Reply | null {
         arrayOf(data.segments, LIMITS.segments, isSegment) &&
         areCaseFields(data, extra) &&
         (!extra.includes('images') || arrayOf(data.images, LIMITS.images, isImage)) &&
-        (!extra.includes('ran') || between(data.ran, 0, LIMITS.cases))
+        (!extra.includes('ran') || between(data.ran, 0, LIMITS.cases)) &&
+        maybe(data, 'problems', (list) => arrayOf(list, LIMITS.problems, isProblem, 1)) &&
+        maybe(data, 'presence', (list) => arrayOf(list, LIMITS.presence, isOutcome))
         ? (data as unknown as ResultReply)
         : null;
     }
     case 'case-result': {
-      const extra = present(data, V3_RESULT_FIELDS);
-      return v === 4 &&
+      const extra = present(data, [...V3_RESULT_FIELDS, ...(v === 5 ? ['outcomes'] : [])]);
+      return v >= 4 &&
         exact(data, k(['type', 'id', 'index', 'stdout', 'stderr', 'status', 'run_ms', 'truncated', 'segments', ...extra])) &&
         id(data.id) &&
         between(data.index, 0, LIMITS.cases - 1) &&
@@ -675,16 +846,21 @@ export function parseReply(data: unknown): Reply | null {
         ms(data.run_ms) &&
         bool(data.truncated) &&
         arrayOf(data.segments, LIMITS.segments, isSegment) &&
-        areCaseFields(data, extra)
+        areCaseFields(data, extra) &&
+        maybe(data, 'outcomes', (list) => arrayOf(list, LIMITS.parts, isOutcome, 1))
         ? (data as unknown as CaseResultReply)
         : null;
     }
+    case 'part-result':
+      return v === 5 && exact(data, k(['type', 'id', 'index', 'outcome'])) && id(data.id) && between(data.index, 0, LIMITS.cases - 1) && isOutcome(data.outcome)
+        ? (data as unknown as PartResultReply)
+        : null;
     case 'boot-progress':
-      return v === 4 && exact(data, k(['type', 'id', 'loaded', 'total'])) && id(data.id) && ms(data.loaded) && ms(data.total)
+      return v >= 4 && exact(data, k(['type', 'id', 'loaded', 'total'])) && id(data.id) && ms(data.loaded) && ms(data.total)
         ? (data as unknown as BootProgressReply)
         : null;
     case 'boot-failed':
-      return v === 4 && exact(data, k(['type', 'id', 'reason'])) && id(data.id) && (data.reason === 'packages' || data.reason === 'python')
+      return v >= 4 && exact(data, k(['type', 'id', 'reason'])) && id(data.id) && (data.reason === 'packages' || data.reason === 'python')
         ? (data as unknown as BootFailedReply)
         : null;
     case 'ready':

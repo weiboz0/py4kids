@@ -568,6 +568,8 @@ export function recordCheck(
     kind: 'exercise' | 'checkpoint' | 'project';
     result: EventResult;
     cases: { n: number; pass: boolean }[];
+    /** An aio item's required answers that are not scored: is each there? In `detail.checklist`. */
+    answers?: boolean[];
     duration_ms: number;
     content_hash: string;
     revision?: string;
@@ -575,6 +577,7 @@ export function recordCheck(
   now: Date = new Date(),
 ): Promise<ProgressEvent> {
   const detail: EventDetail = input.cases.length > 0 ? { cases: input.cases.map((c) => ({ n: c.n, pass: c.pass })) } : {};
+  if (input.answers !== undefined && input.answers.length > 0) detail.checklist = input.answers;
   return store.addEvent(
     {
       item_key: input.item_key,

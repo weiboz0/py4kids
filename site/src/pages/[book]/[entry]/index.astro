@@ -28,7 +28,7 @@ import LessonToc from '../../../components/LessonToc.astro';
 import MocktestView from '../../../components/MocktestView.astro';
 import PracticeItem from '../../../components/PracticeItem.astro';
 import { getBook, getBooks } from '../../../lib/bundle';
-import { entryPaths, readingView, REPORT_LABEL } from '../../../lib/entry';
+import { entryPaths, isAioBook, readingView, REPORT_LABEL } from '../../../lib/entry';
 import { PRACTICE_LABELS } from '../../../lib/book-page';
 import '../../../styles/checks.css';
 import '../../../styles/sections.css';
@@ -65,7 +65,7 @@ const practiceLabel = PRACTICE_LABELS[view.kind];
   {view.toc && <LessonToc slot="toc" toc={view.toc} />}
   <article class="lesson" data-pagefind-body data-run-href={view.runHref ?? undefined} data-runner-packages={view.packages?.join(',')}>
     {view.segments.map((segment) =>
-      segment.kind === 'html' ? <Fragment set:html={segment.html} /> : <PracticeItem item={segment.tryit.item} level={4} />,
+      segment.kind === 'html' ? <Fragment set:html={segment.html} /> : <PracticeItem item={segment.tryit.item} level={isAioBook(book) ? 3 : 4} />,
     )}
   </article>
   {view.practiceHref && (

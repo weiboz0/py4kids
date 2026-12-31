@@ -1,0 +1,2136 @@
+{
+ "book": {
+  "content_model": "aio",
+  "flags": {
+   "acsl": false,
+   "judge": false
+  },
+  "id": "aio-ml",
+  "subtitle": "Round 1: Foundations, Models, and Practice",
+  "title": "Machine Learning for the AI Olympiad"
+ },
+ "concepts": [
+  {
+   "category": "python-scientific",
+   "id": "numpy-arrays",
+   "name": "NumPy array"
+  },
+  {
+   "category": "python-scientific",
+   "id": "array-indexing-slicing",
+   "name": "Indexing and slicing"
+  },
+  {
+   "category": "python-scientific",
+   "id": "broadcasting",
+   "name": "Broadcasting"
+  },
+  {
+   "category": "python-scientific",
+   "id": "vectorization",
+   "name": "Vectorization"
+  },
+  {
+   "category": "python-scientific",
+   "id": "elementwise-ops",
+   "name": "Elementwise operation"
+  },
+  {
+   "category": "python-scientific",
+   "id": "aggregation-axis",
+   "name": "Aggregation axis"
+  },
+  {
+   "category": "python-scientific",
+   "id": "random-seeding",
+   "name": "Random seed"
+  },
+  {
+   "category": "python-scientific",
+   "id": "matplotlib-basics",
+   "name": "Matplotlib basics"
+  },
+  {
+   "category": "python-scientific",
+   "id": "seaborn-programming",
+   "name": "Seaborn plotting"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "vectors-and-norms",
+   "name": "Vector norm"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "distance-metrics",
+   "name": "Distance metric"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "dot-product",
+   "name": "Dot product"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "cosine-similarity",
+   "name": "Cosine similarity"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "projection",
+   "name": "Projection"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "residuals",
+   "name": "Residual"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "unit-vectors",
+   "name": "Unit vector"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "orthogonality-orthonormality",
+   "name": "Orthogonal and orthonormal"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "matrices-as-linear-maps",
+   "name": "Matrix as a linear map"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "matrix-multiplication",
+   "name": "Matrix multiplication"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "rank",
+   "name": "Rank"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "invertibility-via-rank",
+   "name": "Invertibility via rank"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "outer-products",
+   "name": "Outer product"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "matrix-from-action",
+   "name": "Matrix from its action"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "gram-matrices",
+   "name": "Gram matrix"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "linear-independence-span",
+   "name": "Linear independence and span"
+  },
+  {
+   "category": "calculus-multivar",
+   "id": "partial-derivatives",
+   "name": "Partial derivative"
+  },
+  {
+   "category": "calculus-multivar",
+   "id": "gradient",
+   "name": "Gradient"
+  },
+  {
+   "category": "calculus-multivar",
+   "id": "multivar-chain-rule",
+   "name": "Multivariable chain rule"
+  },
+  {
+   "category": "calculus-multivar",
+   "id": "sum-of-squares-gradients",
+   "name": "Sum-of-squares gradient"
+  },
+  {
+   "category": "calculus-multivar",
+   "id": "tanh-derivative",
+   "name": "Derivative of tanh"
+  },
+  {
+   "category": "probability-statistics",
+   "id": "random-variables",
+   "name": "Random variable"
+  },
+  {
+   "category": "probability-statistics",
+   "id": "expectation",
+   "name": "Expectation"
+  },
+  {
+   "category": "probability-statistics",
+   "id": "variance",
+   "name": "Variance"
+  },
+  {
+   "category": "probability-statistics",
+   "id": "independence",
+   "name": "Independence"
+  },
+  {
+   "category": "probability-statistics",
+   "id": "variance-of-sums",
+   "name": "Variance of a sum"
+  },
+  {
+   "category": "probability-statistics",
+   "id": "gaussian-distribution",
+   "name": "Gaussian distribution"
+  },
+  {
+   "category": "probability-statistics",
+   "id": "sampling-simulation",
+   "name": "Sampling simulation"
+  },
+  {
+   "category": "probability-statistics",
+   "id": "covariance",
+   "name": "Covariance"
+  },
+  {
+   "category": "probability-statistics",
+   "id": "conditional-probability",
+   "name": "Conditional probability"
+  },
+  {
+   "category": "probability-statistics",
+   "id": "bayes-rule",
+   "name": "Bayes' rule"
+  },
+  {
+   "category": "probability-statistics",
+   "id": "hoeffding-inequality",
+   "name": "Hoeffding's inequality"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "eigenvalues-eigenvectors",
+   "name": "Eigenvalue and eigenvector"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "spectral-decomposition",
+   "name": "Spectral decomposition"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "svd",
+   "name": "Singular value decomposition (SVD)"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "singular-values",
+   "name": "Singular value"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "low-rank-approximation",
+   "name": "Low-rank approximation"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "frobenius-norm",
+   "name": "Frobenius norm"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "positive-semidefinite-matrices",
+   "name": "Positive semidefinite matrix"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "kernel-validity",
+   "name": "Kernel validity"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "convex-sets",
+   "name": "Convex set"
+  },
+  {
+   "category": "calculus-multivar",
+   "id": "convex-functions",
+   "name": "Convex function"
+  },
+  {
+   "category": "calculus-multivar",
+   "id": "first-order-optimality",
+   "name": "First-order optimality"
+  },
+  {
+   "category": "calculus-multivar",
+   "id": "lagrangians",
+   "name": "Lagrangian"
+  },
+  {
+   "category": "calculus-multivar",
+   "id": "optimization-duality",
+   "name": "Optimization duality"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "supervised-vs-unsupervised",
+   "name": "Supervised and unsupervised learning"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "clustering-concept",
+   "name": "Clustering"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "train-test-split",
+   "name": "Train/test split"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "overfitting",
+   "name": "Overfitting"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "bias-variance-intuition",
+   "name": "Bias–variance tradeoff"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "accuracy-precision-recall",
+   "name": "Accuracy, precision, recall"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "f1-score",
+   "name": "F1 score"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "f1-macro",
+   "name": "Macro-F1"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "class-imbalance",
+   "name": "Class imbalance"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "linear-regression",
+   "name": "Linear regression"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "mse-loss",
+   "name": "Mean squared error (MSE)"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "l1-regularization",
+   "name": "L1 regularization (lasso)"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "l2-regularization",
+   "name": "L2 regularization (ridge)"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "sparsity",
+   "name": "Sparsity"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "linear-regression-estimator-derivation",
+   "name": "Least-squares estimator"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "ols-rank-identifiability-and-pseudoinverse",
+   "name": "Identifiability and the pseudoinverse"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "loss-surfaces",
+   "name": "Loss surface"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "gradient-descent",
+   "name": "Gradient descent"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "learning-rate",
+   "name": "Learning rate"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "stochastic-gd",
+   "name": "Stochastic gradient descent"
+  },
+  {
+   "category": "applied-ml",
+   "id": "knn",
+   "name": "k-nearest neighbors (kNN)"
+  },
+  {
+   "category": "applied-ml",
+   "id": "feature-scaling",
+   "name": "Feature scaling"
+  },
+  {
+   "category": "applied-ml",
+   "id": "pandas-basics",
+   "name": "pandas basics"
+  },
+  {
+   "category": "applied-ml",
+   "id": "csv-data-loading",
+   "name": "CSV data loading"
+  },
+  {
+   "category": "applied-ml",
+   "id": "sklearn-pipelines",
+   "name": "scikit-learn pipeline"
+  },
+  {
+   "category": "applied-ml",
+   "id": "cross-validation",
+   "name": "Cross-validation"
+  },
+  {
+   "category": "applied-ml",
+   "id": "tabular-feature-engineering",
+   "name": "Tabular feature engineering"
+  },
+  {
+   "category": "pytorch",
+   "id": "perceptron",
+   "name": "Perceptron"
+  },
+  {
+   "category": "pytorch",
+   "id": "activation-functions",
+   "name": "Activation function"
+  },
+  {
+   "category": "pytorch",
+   "id": "threshold-activation",
+   "name": "Threshold activation"
+  },
+  {
+   "category": "pytorch",
+   "id": "mlp-architecture",
+   "name": "Multilayer perceptron (MLP)"
+  },
+  {
+   "category": "pytorch",
+   "id": "relu-activation",
+   "name": "ReLU"
+  },
+  {
+   "category": "pytorch",
+   "id": "decision-boundaries-geometric",
+   "name": "Decision boundary"
+  },
+  {
+   "category": "probability-statistics",
+   "id": "weight-init-variance",
+   "name": "Weight-initialization variance"
+  },
+  {
+   "category": "python-scientific",
+   "id": "python-inheritance",
+   "name": "Class inheritance"
+  },
+  {
+   "category": "pytorch",
+   "id": "torch-tensors",
+   "name": "Torch tensor"
+  },
+  {
+   "category": "pytorch",
+   "id": "nn-module",
+   "name": "`nn.Module`"
+  },
+  {
+   "category": "pytorch",
+   "id": "custom-layers",
+   "name": "Custom layer"
+  },
+  {
+   "category": "pytorch",
+   "id": "manual-weights",
+   "name": "Manual weights"
+  },
+  {
+   "category": "pytorch",
+   "id": "requires-grad",
+   "name": "`requires_grad`"
+  },
+  {
+   "category": "pytorch",
+   "id": "parameter-counting",
+   "name": "Parameter counting"
+  },
+  {
+   "category": "pytorch",
+   "id": "softmax",
+   "name": "Softmax"
+  },
+  {
+   "category": "pytorch",
+   "id": "cross-entropy-loss",
+   "name": "Cross-entropy loss"
+  },
+  {
+   "category": "pytorch",
+   "id": "manual-backpropagation",
+   "name": "Backpropagation"
+  },
+  {
+   "category": "pytorch",
+   "id": "autograd-training",
+   "name": "Autograd training"
+  },
+  {
+   "category": "pytorch",
+   "id": "torch-optimizers",
+   "name": "Torch optimizer"
+  },
+  {
+   "category": "pytorch",
+   "id": "trained-mlp",
+   "name": "Trained MLP"
+  },
+  {
+   "category": "pytorch",
+   "id": "batch-normalization",
+   "name": "Batch normalization"
+  },
+  {
+   "category": "pytorch",
+   "id": "dropout",
+   "name": "Dropout"
+  },
+  {
+   "category": "cnn-vision",
+   "id": "convolution",
+   "name": "Convolution"
+  },
+  {
+   "category": "cnn-vision",
+   "id": "feature-maps",
+   "name": "Feature map"
+  },
+  {
+   "category": "cnn-vision",
+   "id": "receptive-field",
+   "name": "Receptive field"
+  },
+  {
+   "category": "cnn-vision",
+   "id": "feature-hierarchy",
+   "name": "Feature hierarchy"
+  },
+  {
+   "category": "cnn-vision",
+   "id": "resnet-architecture",
+   "name": "ResNet"
+  },
+  {
+   "category": "cnn-vision",
+   "id": "bottleneck-blocks",
+   "name": "Bottleneck block"
+  },
+  {
+   "category": "cnn-vision",
+   "id": "model-truncation",
+   "name": "Model truncation"
+  },
+  {
+   "category": "cnn-vision",
+   "id": "layer-freezing",
+   "name": "Layer freezing"
+  },
+  {
+   "category": "cnn-vision",
+   "id": "transfer-learning",
+   "name": "Transfer learning"
+  },
+  {
+   "category": "cnn-vision",
+   "id": "tensor-shape-tracing",
+   "name": "Tensor shape tracing"
+  },
+  {
+   "category": "cnn-vision",
+   "id": "cnn-training",
+   "name": "CNN training"
+  },
+  {
+   "category": "nlp-embeddings",
+   "id": "tokenization",
+   "name": "Tokenization"
+  },
+  {
+   "category": "nlp-embeddings",
+   "id": "word-embeddings",
+   "name": "Word embedding"
+  },
+  {
+   "category": "nlp-embeddings",
+   "id": "embedding-matrices",
+   "name": "Embedding matrix"
+  },
+  {
+   "category": "nlp-embeddings",
+   "id": "similarity-matrices",
+   "name": "Similarity matrix"
+  },
+  {
+   "category": "nlp-embeddings",
+   "id": "nearest-neighbor-search",
+   "name": "Nearest-neighbor search"
+  },
+  {
+   "category": "nlp-embeddings",
+   "id": "gensim-usage",
+   "name": "gensim usage"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "pca",
+   "name": "Principal component analysis (PCA)"
+  },
+  {
+   "category": "linear-algebra",
+   "id": "truncated-svd-practice",
+   "name": "Truncated SVD"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "umap-concept",
+   "name": "UMAP"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "local-vs-global-structure",
+   "name": "Local versus global structure"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "pca-centered-covariance-eigenproblem-derivation",
+   "name": "PCA as an eigenproblem"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "numpy-pca-class-from-scratch",
+   "name": "PCA from scratch"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "pca-black-box-insufficiency",
+   "name": "Limits of black-box PCA"
+  },
+  {
+   "category": "competition-craft",
+   "id": "normal-form-answers",
+   "name": "Normal-form answer"
+  },
+  {
+   "category": "competition-craft",
+   "id": "api-constraint-compliance",
+   "name": "API-constraint compliance"
+  },
+  {
+   "category": "competition-craft",
+   "id": "notebook-discipline",
+   "name": "Notebook discipline"
+  },
+  {
+   "category": "competition-craft",
+   "id": "hidden-test-protocol",
+   "name": "Hidden-test protocol"
+  },
+  {
+   "category": "competition-craft",
+   "id": "prediction-function-contract",
+   "name": "Prediction-function contract"
+  },
+  {
+   "category": "competition-craft",
+   "id": "metric-driven-iteration",
+   "name": "Metric-driven iteration"
+  },
+  {
+   "category": "competition-craft",
+   "id": "writeup-quality",
+   "name": "Writeup quality"
+  },
+  {
+   "category": "competition-craft",
+   "id": "colab-markdown-solution-authoring",
+   "name": "Colab solution authoring"
+  },
+  {
+   "category": "competition-craft",
+   "id": "markdown-code-snippets",
+   "name": "Markdown code snippet"
+  },
+  {
+   "category": "competition-craft",
+   "id": "markdown-math-formulae",
+   "name": "Markdown math"
+  },
+  {
+   "category": "competition-craft",
+   "id": "colab-coding-submission",
+   "name": "Colab coding submission"
+  },
+  {
+   "category": "competition-craft",
+   "id": "cpu-and-gpu-round-boundary",
+   "name": "CPU and GPU round boundary"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "logistic-regression",
+   "name": "Logistic regression"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "svm",
+   "name": "Support vector machine (SVM)"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "margin-and-hinge-loss",
+   "name": "Margin and hinge loss"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "decision-trees",
+   "name": "Decision tree"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "tree-split-criteria",
+   "name": "Tree split criterion"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "ensemble-learning",
+   "name": "Ensemble learning"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "bagging-and-boosting",
+   "name": "Bagging and boosting"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "k-means",
+   "name": "k-means"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "lloyd-algorithm",
+   "name": "Lloyd's algorithm"
+  },
+  {
+   "category": "ml-concepts",
+   "id": "classical-model-comparison",
+   "name": "Classical model comparison"
+  }
+ ],
+ "entries": [
+  {
+   "file": "entries/01-F1-scientific-python.json",
+   "id": "01-F1-scientific-python",
+   "kind": "unit",
+   "number": 1,
+   "title": "Scientific Python and NumPy"
+  },
+  {
+   "file": "entries/06-C1-ml-fundamentals.json",
+   "id": "06-C1-ml-fundamentals",
+   "kind": "unit",
+   "number": 6,
+   "title": "Machine Learning Fundamentals"
+  },
+  {
+   "file": "entries/09-C4-classical-ml-practice.json",
+   "id": "09-C4-classical-ml-practice",
+   "kind": "unit",
+   "number": 9,
+   "title": "Classical ML Practice with sklearn and pandas"
+  }
+ ],
+ "glossary": [
+  {
+   "concept": "accuracy-precision-recall",
+   "definition_md": "Accuracy is the share of correct predictions; precision, of predicted positives that are real; recall, of real positives found.",
+   "entries": [
+    "06-C1-ml-fundamentals"
+   ],
+   "term": "Accuracy, precision, recall",
+   "units": []
+  },
+  {
+   "concept": "activation-functions",
+   "definition_md": "The nonlinear function a neuron applies to its weighted sum, such as ReLU, tanh, or a step.",
+   "entries": [
+    "11-C6-neural-networks"
+   ],
+   "term": "Activation function",
+   "units": []
+  },
+  {
+   "concept": "aggregation-axis",
+   "definition_md": "The axis a reduction such as `sum` or `mean` collapses: `axis=0` combines rows, `axis=1` combines columns.",
+   "entries": [
+    "01-F1-scientific-python"
+   ],
+   "term": "Aggregation axis",
+   "units": []
+  },
+  {
+   "concept": "api-constraint-compliance",
+   "definition_md": "Following the required names, signatures, and allowed or banned tools, which are graded like answers.",
+   "entries": [
+    "18-C11-competition-craft"
+   ],
+   "term": "API-constraint compliance",
+   "units": []
+  },
+  {
+   "concept": "autograd-training",
+   "definition_md": "Training with PyTorch's automatic gradients: forward pass, `loss.backward()`, then an optimizer step.",
+   "entries": [
+    "15-C8-neural-training"
+   ],
+   "term": "Autograd training",
+   "units": []
+  },
+  {
+   "concept": "manual-backpropagation",
+   "definition_md": "Computing every parameter's gradient by applying the chain rule backward through the network, layer by layer.",
+   "entries": [
+    "15-C8-neural-training"
+   ],
+   "term": "Backpropagation",
+   "units": []
+  },
+  {
+   "concept": "bagging-and-boosting",
+   "definition_md": "Bagging averages models fit on resampled data; boosting fits models in sequence, each correcting the last.",
+   "entries": [
+    "19-C12-classical-models"
+   ],
+   "term": "Bagging and boosting",
+   "units": []
+  },
+  {
+   "concept": "batch-normalization",
+   "definition_md": "Standardizing each feature over the batch, then applying a learned scale $\\gamma$ and shift $\\beta$.",
+   "entries": [
+    "15-C8-neural-training"
+   ],
+   "term": "Batch normalization",
+   "units": []
+  },
+  {
+   "concept": "bayes-rule",
+   "definition_md": "$P(A\\mid B)=P(B\\mid A)\\,P(A)/P(B)$: turning a conditional probability around.",
+   "entries": [
+    "05-F5-probability"
+   ],
+   "term": "Bayes' rule",
+   "units": []
+  },
+  {
+   "concept": "bias-variance-intuition",
+   "definition_md": "Simple models err by bias (missing the pattern), flexible ones by variance (chasing noise); good models balance both.",
+   "entries": [
+    "06-C1-ml-fundamentals"
+   ],
+   "term": "Bias–variance tradeoff",
+   "units": []
+  },
+  {
+   "concept": "bottleneck-blocks",
+   "definition_md": "A residual block that narrows the channels with a $1\\times1$ convolution, applies a $3\\times3$ one, then widens again.",
+   "entries": [
+    "17-C10-cnn-transfer"
+   ],
+   "term": "Bottleneck block",
+   "units": []
+  },
+  {
+   "concept": "broadcasting",
+   "definition_md": "NumPy's rule for combining arrays of different shapes by stretching size-1 axes, so `X - m` subtracts a row from every row.",
+   "entries": [
+    "01-F1-scientific-python"
+   ],
+   "term": "Broadcasting",
+   "units": []
+  },
+  {
+   "concept": "class-imbalance",
+   "definition_md": "When some classes are much rarer than others, so accuracy alone can hide a model that ignores them.",
+   "entries": [
+    "06-C1-ml-fundamentals"
+   ],
+   "term": "Class imbalance",
+   "units": []
+  },
+  {
+   "concept": "python-inheritance",
+   "definition_md": "Defining a Python class that extends a parent class, calling `super().__init__()` and overriding methods.",
+   "entries": [
+    "13-C7-pytorch"
+   ],
+   "term": "Class inheritance",
+   "units": []
+  },
+  {
+   "concept": "classical-model-comparison",
+   "definition_md": "Choosing among classical models by their assumptions, geometry, scaling needs, outputs, and validated results.",
+   "entries": [
+    "19-C12-classical-models"
+   ],
+   "term": "Classical model comparison",
+   "units": []
+  },
+  {
+   "concept": "clustering-concept",
+   "definition_md": "Grouping unlabeled examples so that examples in the same group are similar to one another.",
+   "entries": [
+    "06-C1-ml-fundamentals"
+   ],
+   "term": "Clustering",
+   "units": []
+  },
+  {
+   "concept": "cnn-training",
+   "definition_md": "Fitting a convolutional classifier with a loss, an optimizer, and batches, and checking that it learns.",
+   "entries": [
+    "17-C10-cnn-transfer"
+   ],
+   "term": "CNN training",
+   "units": []
+  },
+  {
+   "concept": "colab-coding-submission",
+   "definition_md": "Restarting and running all cells, checking names and outputs, then downloading and reopening the `.ipynb`.",
+   "entries": [
+    "18-C11-competition-craft"
+   ],
+   "term": "Colab coding submission",
+   "units": []
+  },
+  {
+   "concept": "colab-markdown-solution-authoring",
+   "definition_md": "Planning a notebook answer as ordered text cells for claims and code cells for evidence.",
+   "entries": [
+    "18-C11-competition-craft"
+   ],
+   "term": "Colab solution authoring",
+   "units": []
+  },
+  {
+   "concept": "conditional-probability",
+   "definition_md": "$P(A\\mid B)=P(A\\cap B)/P(B)$: the probability of $A$ among the outcomes where $B$ happened.",
+   "entries": [
+    "05-F5-probability"
+   ],
+   "term": "Conditional probability",
+   "units": []
+  },
+  {
+   "concept": "convex-functions",
+   "definition_md": "A function whose graph lies on or below every chord; a local minimum of a convex function is global.",
+   "entries": [
+    "14-F7-kernels-convex-optimization"
+   ],
+   "term": "Convex function",
+   "units": []
+  },
+  {
+   "concept": "convex-sets",
+   "definition_md": "A set that contains the whole line segment between any two of its points.",
+   "entries": [
+    "14-F7-kernels-convex-optimization"
+   ],
+   "term": "Convex set",
+   "units": []
+  },
+  {
+   "concept": "convolution",
+   "definition_md": "Sliding a small learned kernel across an input and taking a weighted sum at each position.",
+   "entries": [
+    "17-C10-cnn-transfer"
+   ],
+   "term": "Convolution",
+   "units": []
+  },
+  {
+   "concept": "cosine-similarity",
+   "definition_md": "$\\dfrac{u\\cdot v}{\\lVert u\\rVert\\,\\lVert v\\rVert}$: the cosine of the angle between two vectors, from $-1$ to $1$, ignoring their lengths.",
+   "entries": [
+    "02-F2-vectors"
+   ],
+   "term": "Cosine similarity",
+   "units": []
+  },
+  {
+   "concept": "covariance",
+   "definition_md": "$\\operatorname{Cov}(X,Y)=E[(X-E[X])(Y-E[Y])]$: how two variables move together.",
+   "entries": [
+    "05-F5-probability"
+   ],
+   "term": "Covariance",
+   "units": []
+  },
+  {
+   "concept": "cpu-and-gpu-round-boundary",
+   "definition_md": "Round 1 work must run on a CPU only; Round 2 allows a GPU.",
+   "entries": [
+    "18-C11-competition-craft"
+   ],
+   "term": "CPU and GPU round boundary",
+   "units": []
+  },
+  {
+   "concept": "cross-entropy-loss",
+   "definition_md": "The mean of $-\\log p$ assigned to the true class: the negative log-likelihood of the labels.",
+   "entries": [
+    "15-C8-neural-training"
+   ],
+   "term": "Cross-entropy loss",
+   "units": []
+  },
+  {
+   "concept": "cross-validation",
+   "definition_md": "Splitting the data into $k$ folds and validating on each fold in turn to get a steadier performance estimate.",
+   "entries": [
+    "09-C4-classical-ml-practice"
+   ],
+   "term": "Cross-validation",
+   "units": []
+  },
+  {
+   "concept": "csv-data-loading",
+   "definition_md": "Reading a comma-separated file into a `DataFrame` with `pd.read_csv` and checking its columns and types.",
+   "entries": [
+    "09-C4-classical-ml-practice"
+   ],
+   "term": "CSV data loading",
+   "units": []
+  },
+  {
+   "concept": "custom-layers",
+   "definition_md": "A layer written as your own `nn.Module` subclass, with its parameters wrapped in `nn.Parameter`.",
+   "entries": [
+    "13-C7-pytorch"
+   ],
+   "term": "Custom layer",
+   "units": []
+  },
+  {
+   "concept": "decision-boundaries-geometric",
+   "definition_md": "The surface in input space where a classifier's prediction changes; a single linear unit's boundary is a hyperplane.",
+   "entries": [
+    "11-C6-neural-networks"
+   ],
+   "term": "Decision boundary",
+   "units": []
+  },
+  {
+   "concept": "decision-trees",
+   "definition_md": "A model that predicts by asking a sequence of yes/no questions about features, from root to leaf.",
+   "entries": [
+    "19-C12-classical-models"
+   ],
+   "term": "Decision tree",
+   "units": []
+  },
+  {
+   "concept": "tanh-derivative",
+   "definition_md": "$\\frac{d}{dz}\\tanh z=1-\\tanh^2 z$, so it can be computed from the activation's own output.",
+   "entries": [
+    "03-F3-multivar-calculus"
+   ],
+   "term": "Derivative of tanh",
+   "units": []
+  },
+  {
+   "concept": "distance-metrics",
+   "definition_md": "A rule for the distance between two points, such as Euclidean ($\\lVert u-v\\rVert$) or Manhattan ($\\sum_i\\lvert u_i-v_i\\rvert$) distance.",
+   "entries": [
+    "02-F2-vectors"
+   ],
+   "term": "Distance metric",
+   "units": []
+  },
+  {
+   "concept": "dot-product",
+   "definition_md": "$u\\cdot v=\\sum_i u_iv_i$, which also equals $\\lVert u\\rVert\\,\\lVert v\\rVert\\cos\\theta$ for the angle $\\theta$ between them.",
+   "entries": [
+    "02-F2-vectors"
+   ],
+   "term": "Dot product",
+   "units": []
+  },
+  {
+   "concept": "dropout",
+   "definition_md": "Randomly zeroing activations during training, with rescaling, to reduce overfitting; it is off at evaluation.",
+   "entries": [
+    "15-C8-neural-training"
+   ],
+   "term": "Dropout",
+   "units": []
+  },
+  {
+   "concept": "eigenvalues-eigenvectors",
+   "definition_md": "A nonzero $v$ with $Av=\\lambda v$: the map only stretches $v$, by the eigenvalue $\\lambda$.",
+   "entries": [
+    "12-F6-svd-spectral"
+   ],
+   "term": "Eigenvalue and eigenvector",
+   "units": []
+  },
+  {
+   "concept": "elementwise-ops",
+   "definition_md": "An operation applied entry by entry to arrays of the same (or broadcast) shape, such as `a * b` or `np.exp(a)`.",
+   "entries": [
+    "01-F1-scientific-python"
+   ],
+   "term": "Elementwise operation",
+   "units": []
+  },
+  {
+   "concept": "embedding-matrices",
+   "definition_md": "The table with one embedding vector per vocabulary word; looking up a word selects its row.",
+   "entries": [
+    "10-C5-embeddings"
+   ],
+   "term": "Embedding matrix",
+   "units": []
+  },
+  {
+   "concept": "ensemble-learning",
+   "definition_md": "Combining several models' predictions to get a better one than any member alone.",
+   "entries": [
+    "19-C12-classical-models"
+   ],
+   "term": "Ensemble learning",
+   "units": []
+  },
+  {
+   "concept": "expectation",
+   "definition_md": "The probability-weighted average value $E[X]$ of a random variable; it is linear.",
+   "entries": [
+    "05-F5-probability"
+   ],
+   "term": "Expectation",
+   "units": []
+  },
+  {
+   "concept": "f1-score",
+   "definition_md": "The harmonic mean of precision and recall, $2PR/(P+R)$.",
+   "entries": [
+    "06-C1-ml-fundamentals"
+   ],
+   "term": "F1 score",
+   "units": []
+  },
+  {
+   "concept": "feature-hierarchy",
+   "definition_md": "Early layers detect edges and textures; deeper layers combine them into parts and objects.",
+   "entries": [
+    "17-C10-cnn-transfer"
+   ],
+   "term": "Feature hierarchy",
+   "units": []
+  },
+  {
+   "concept": "feature-maps",
+   "definition_md": "The output grid of one convolution channel: the kernel's response at every position.",
+   "entries": [
+    "17-C10-cnn-transfer"
+   ],
+   "term": "Feature map",
+   "units": []
+  },
+  {
+   "concept": "feature-scaling",
+   "definition_md": "Putting features on comparable scales, for example by standardizing, so no feature dominates a distance.",
+   "entries": [
+    "09-C4-classical-ml-practice"
+   ],
+   "term": "Feature scaling",
+   "units": []
+  },
+  {
+   "concept": "first-order-optimality",
+   "definition_md": "For a differentiable convex function, a point is a global minimizer exactly when the gradient there is zero.",
+   "entries": [
+    "14-F7-kernels-convex-optimization"
+   ],
+   "term": "First-order optimality",
+   "units": []
+  },
+  {
+   "concept": "frobenius-norm",
+   "definition_md": "$\\lVert A\\rVert_F=\\sqrt{\\sum A_{ij}^2}$, which also equals the square root of the sum of squared singular values.",
+   "entries": [
+    "12-F6-svd-spectral"
+   ],
+   "term": "Frobenius norm",
+   "units": []
+  },
+  {
+   "concept": "gaussian-distribution",
+   "definition_md": "The bell-shaped normal distribution $N(\\mu,\\sigma^2)$, set by its mean $\\mu$ and variance $\\sigma^2$.",
+   "entries": [
+    "05-F5-probability"
+   ],
+   "term": "Gaussian distribution",
+   "units": []
+  },
+  {
+   "concept": "gensim-usage",
+   "definition_md": "Loading pretrained word vectors with `gensim` and querying them for membership, vectors, and neighbors.",
+   "entries": [
+    "10-C5-embeddings"
+   ],
+   "term": "gensim usage",
+   "units": []
+  },
+  {
+   "concept": "gradient",
+   "definition_md": "The vector of all partial derivatives, $\\nabla f$; it points in the direction of steepest increase.",
+   "entries": [
+    "03-F3-multivar-calculus"
+   ],
+   "term": "Gradient",
+   "units": []
+  },
+  {
+   "concept": "gradient-descent",
+   "definition_md": "Repeatedly stepping against the gradient, $w\\leftarrow w-\\eta\\nabla L(w)$, to reduce a loss.",
+   "entries": [
+    "08-C3-gradient-descent"
+   ],
+   "term": "Gradient descent",
+   "units": []
+  },
+  {
+   "concept": "gram-matrices",
+   "definition_md": "The matrix of all pairwise dot products of a set of vectors, $G=XX^{\\mathsf T}$; it is symmetric.",
+   "entries": [
+    "04-F4-matrices"
+   ],
+   "term": "Gram matrix",
+   "units": []
+  },
+  {
+   "concept": "hidden-test-protocol",
+   "definition_md": "Grading on held-back data the notebook never reads, so every reported number comes from data it was given.",
+   "entries": [
+    "18-C11-competition-craft"
+   ],
+   "term": "Hidden-test protocol",
+   "units": []
+  },
+  {
+   "concept": "hoeffding-inequality",
+   "definition_md": "A bound on how far the mean of independent bounded variables strays from its expectation, shrinking exponentially in $n$.",
+   "entries": [
+    "05-F5-probability"
+   ],
+   "term": "Hoeffding's inequality",
+   "units": []
+  },
+  {
+   "concept": "ols-rank-identifiability-and-pseudoinverse",
+   "definition_md": "When $X$ lacks full column rank, many weights fit equally well; $X^{+}y$ picks the one of smallest norm.",
+   "entries": [
+    "07-C2-linear-models"
+   ],
+   "term": "Identifiability and the pseudoinverse",
+   "units": []
+  },
+  {
+   "concept": "independence",
+   "definition_md": "Events or variables are independent when knowing one does not change the probabilities of the other.",
+   "entries": [
+    "05-F5-probability"
+   ],
+   "term": "Independence",
+   "units": []
+  },
+  {
+   "concept": "array-indexing-slicing",
+   "definition_md": "Selecting entries, rows, columns, or blocks of an array with `a[i]`, `a[i, j]`, `a[start:stop]`, masks, or index lists.",
+   "entries": [
+    "01-F1-scientific-python"
+   ],
+   "term": "Indexing and slicing",
+   "units": []
+  },
+  {
+   "concept": "invertibility-via-rank",
+   "definition_md": "A square $n\\times n$ matrix has an inverse exactly when its rank is $n$.",
+   "entries": [
+    "04-F4-matrices"
+   ],
+   "term": "Invertibility via rank",
+   "units": []
+  },
+  {
+   "concept": "kernel-validity",
+   "definition_md": "A function $k(x,x')$ is a valid kernel when every Gram matrix it produces is symmetric positive semidefinite.",
+   "entries": [
+    "14-F7-kernels-convex-optimization"
+   ],
+   "term": "Kernel validity",
+   "units": []
+  },
+  {
+   "concept": "k-means",
+   "definition_md": "Clustering into $k$ groups so that the total squared distance from points to their group centers is small.",
+   "entries": [
+    "19-C12-classical-models"
+   ],
+   "term": "k-means",
+   "units": []
+  },
+  {
+   "concept": "knn",
+   "definition_md": "Predicting from the labels of the $k$ training examples closest to the query point.",
+   "entries": [
+    "09-C4-classical-ml-practice"
+   ],
+   "term": "k-nearest neighbors (kNN)",
+   "units": []
+  },
+  {
+   "concept": "l1-regularization",
+   "definition_md": "Adding $\\lambda\\sum_k\\lvert w_k\\rvert$ to the loss, which pushes some weights to exactly zero.",
+   "entries": [
+    "07-C2-linear-models"
+   ],
+   "term": "L1 regularization (lasso)",
+   "units": []
+  },
+  {
+   "concept": "l2-regularization",
+   "definition_md": "Adding $\\lambda\\sum_k w_k^2$ to the loss, which shrinks all weights toward zero.",
+   "entries": [
+    "07-C2-linear-models"
+   ],
+   "term": "L2 regularization (ridge)",
+   "units": []
+  },
+  {
+   "concept": "lagrangians",
+   "definition_md": "The objective plus multiplier-weighted constraints, $L(x,\\lambda,\\nu)$, used to solve constrained problems.",
+   "entries": [
+    "14-F7-kernels-convex-optimization"
+   ],
+   "term": "Lagrangian",
+   "units": []
+  },
+  {
+   "concept": "layer-freezing",
+   "definition_md": "Turning off gradient updates for some layers, by setting `requires_grad=False`, so training changes only the rest.",
+   "entries": [
+    "17-C10-cnn-transfer"
+   ],
+   "term": "Layer freezing",
+   "units": []
+  },
+  {
+   "concept": "learning-rate",
+   "definition_md": "The step size $\\eta$ of gradient descent: too small crawls, too large oscillates or diverges.",
+   "entries": [
+    "08-C3-gradient-descent"
+   ],
+   "term": "Learning rate",
+   "units": []
+  },
+  {
+   "concept": "linear-regression-estimator-derivation",
+   "definition_md": "The weights minimizing squared error solve the normal equations $X^{\\mathsf T}Xw=X^{\\mathsf T}y$.",
+   "entries": [
+    "07-C2-linear-models"
+   ],
+   "term": "Least-squares estimator",
+   "units": []
+  },
+  {
+   "concept": "pca-black-box-insufficiency",
+   "definition_md": "Why a library call alone is not enough: centering, sign, and fit/transform choices must be checked by hand.",
+   "entries": [
+    "16-C9-dimensionality-reduction"
+   ],
+   "term": "Limits of black-box PCA",
+   "units": []
+  },
+  {
+   "concept": "linear-independence-span",
+   "definition_md": "Vectors are independent when none is a combination of the others; their span is the set of all their combinations.",
+   "entries": [
+    "04-F4-matrices"
+   ],
+   "term": "Linear independence and span",
+   "units": []
+  },
+  {
+   "concept": "linear-regression",
+   "definition_md": "Predicting a number as a weighted sum of features plus a bias, $\\hat y=Xw+b$.",
+   "entries": [
+    "07-C2-linear-models"
+   ],
+   "term": "Linear regression",
+   "units": []
+  },
+  {
+   "concept": "lloyd-algorithm",
+   "definition_md": "The k-means procedure: assign points to the nearest center, move centers to their means, and repeat.",
+   "entries": [
+    "19-C12-classical-models"
+   ],
+   "term": "Lloyd's algorithm",
+   "units": []
+  },
+  {
+   "concept": "local-vs-global-structure",
+   "definition_md": "Some maps keep near neighbors together but distort large distances; others keep the overall layout.",
+   "entries": [
+    "16-C9-dimensionality-reduction"
+   ],
+   "term": "Local versus global structure",
+   "units": []
+  },
+  {
+   "concept": "logistic-regression",
+   "definition_md": "A linear classifier that outputs a probability $\\sigma(w\\cdot x+b)$, trained with cross-entropy.",
+   "entries": [
+    "19-C12-classical-models"
+   ],
+   "term": "Logistic regression",
+   "units": []
+  },
+  {
+   "concept": "loss-surfaces",
+   "definition_md": "The loss drawn as a landscape over parameter space; its minima are the bottoms of basins.",
+   "entries": [
+    "08-C3-gradient-descent"
+   ],
+   "term": "Loss surface",
+   "units": []
+  },
+  {
+   "concept": "low-rank-approximation",
+   "definition_md": "Keeping only the largest $k$ singular values and their vectors, which gives the best rank-$k$ approximation.",
+   "entries": [
+    "12-F6-svd-spectral"
+   ],
+   "term": "Low-rank approximation",
+   "units": []
+  },
+  {
+   "concept": "f1-macro",
+   "definition_md": "The unweighted mean of the per-class F1 scores, so every class counts equally however rare it is.",
+   "entries": [
+    "06-C1-ml-fundamentals"
+   ],
+   "term": "Macro-F1",
+   "units": []
+  },
+  {
+   "concept": "manual-weights",
+   "definition_md": "Wiring hand-chosen weights into a network, for example through its `state_dict`, so you can predict exactly what it computes.",
+   "entries": [
+    "13-C7-pytorch"
+   ],
+   "term": "Manual weights",
+   "units": []
+  },
+  {
+   "concept": "margin-and-hinge-loss",
+   "definition_md": "The margin $m=t\\,f(x)$ is positive on the correct side; hinge loss $\\max(0,1-m)$ penalizes small or wrong margins.",
+   "entries": [
+    "19-C12-classical-models"
+   ],
+   "term": "Margin and hinge loss",
+   "units": []
+  },
+  {
+   "concept": "markdown-code-snippets",
+   "definition_md": "A fenced, language-labeled block showing code in a text cell; it never replaces runnable code.",
+   "entries": [
+    "18-C11-competition-craft"
+   ],
+   "term": "Markdown code snippet",
+   "units": []
+  },
+  {
+   "concept": "markdown-math-formulae",
+   "definition_md": "Writing formulas in a text cell with inline `$…$` or display `$$…$$` math, defining every symbol.",
+   "entries": [
+    "18-C11-competition-craft"
+   ],
+   "term": "Markdown math",
+   "units": []
+  },
+  {
+   "concept": "matplotlib-basics",
+   "definition_md": "Making line, scatter, and histogram plots on an explicit figure and axes, with labels and titles.",
+   "entries": [
+    "01-F1-scientific-python"
+   ],
+   "term": "Matplotlib basics",
+   "units": []
+  },
+  {
+   "concept": "matrices-as-linear-maps",
+   "definition_md": "A matrix $A$ viewed as a function $x\\mapsto Ax$ that preserves sums and scalar multiples.",
+   "entries": [
+    "04-F4-matrices"
+   ],
+   "term": "Matrix as a linear map",
+   "units": []
+  },
+  {
+   "concept": "matrix-from-action",
+   "definition_md": "Building the matrix of a linear map column by column: column $j$ is where the map sends the $j$-th basis vector.",
+   "entries": [
+    "04-F4-matrices"
+   ],
+   "term": "Matrix from its action",
+   "units": []
+  },
+  {
+   "concept": "matrix-multiplication",
+   "definition_md": "The product $AB$, whose entry $(i,j)$ is row $i$ of $A$ dotted with column $j$ of $B$; shapes $(m,n)(n,p)\\to(m,p)$.",
+   "entries": [
+    "04-F4-matrices"
+   ],
+   "term": "Matrix multiplication",
+   "units": []
+  },
+  {
+   "concept": "mse-loss",
+   "definition_md": "The average of squared prediction errors, $\\frac1n\\sum_i(\\hat y_i-y_i)^2$.",
+   "entries": [
+    "07-C2-linear-models"
+   ],
+   "term": "Mean squared error (MSE)",
+   "units": []
+  },
+  {
+   "concept": "metric-driven-iteration",
+   "definition_md": "Improving a model one measured change at a time against a fixed validation metric, keeping a log.",
+   "entries": [
+    "18-C11-competition-craft"
+   ],
+   "term": "Metric-driven iteration",
+   "units": []
+  },
+  {
+   "concept": "model-truncation",
+   "definition_md": "Cutting a network after a chosen layer to reuse its intermediate features.",
+   "entries": [
+    "17-C10-cnn-transfer"
+   ],
+   "term": "Model truncation",
+   "units": []
+  },
+  {
+   "concept": "mlp-architecture",
+   "definition_md": "A network of fully connected layers, each a linear map followed by an activation.",
+   "entries": [
+    "11-C6-neural-networks"
+   ],
+   "term": "Multilayer perceptron (MLP)",
+   "units": []
+  },
+  {
+   "concept": "multivar-chain-rule",
+   "definition_md": "The derivative of a composition is a sum, over every path from input to output, of products of partial derivatives.",
+   "entries": [
+    "03-F3-multivar-calculus"
+   ],
+   "term": "Multivariable chain rule",
+   "units": []
+  },
+  {
+   "concept": "nearest-neighbor-search",
+   "definition_md": "Finding the stored vectors most similar to a query vector.",
+   "entries": [
+    "10-C5-embeddings"
+   ],
+   "term": "Nearest-neighbor search",
+   "units": []
+  },
+  {
+   "concept": "nn-module",
+   "definition_md": "PyTorch's base class for layers and models; it registers parameters and submodules and defines `forward`.",
+   "entries": [
+    "13-C7-pytorch"
+   ],
+   "term": "`nn.Module`",
+   "units": []
+  },
+  {
+   "concept": "normal-form-answers",
+   "definition_md": "An answer in exactly the requested form, such as a fraction in lowest terms with a positive denominator.",
+   "entries": [
+    "18-C11-competition-craft"
+   ],
+   "term": "Normal-form answer",
+   "units": []
+  },
+  {
+   "concept": "notebook-discipline",
+   "definition_md": "Pinned seeds, cells in execution order, no dead cells, and identical results on every fresh run.",
+   "entries": [
+    "18-C11-competition-craft"
+   ],
+   "term": "Notebook discipline",
+   "units": []
+  },
+  {
+   "concept": "numpy-arrays",
+   "definition_md": "A grid of numbers of one type with a fixed shape, such as `(n, d)`, that supports fast whole-array arithmetic.",
+   "entries": [
+    "01-F1-scientific-python"
+   ],
+   "term": "NumPy array",
+   "units": []
+  },
+  {
+   "concept": "optimization-duality",
+   "definition_md": "The dual problem built from the Lagrangian bounds the original problem's optimum, and often matches it.",
+   "entries": [
+    "14-F7-kernels-convex-optimization"
+   ],
+   "term": "Optimization duality",
+   "units": []
+  },
+  {
+   "concept": "orthogonality-orthonormality",
+   "definition_md": "Vectors are orthogonal when their dot product is 0, and orthonormal when they are also each of length 1.",
+   "entries": [
+    "02-F2-vectors"
+   ],
+   "term": "Orthogonal and orthonormal",
+   "units": []
+  },
+  {
+   "concept": "outer-products",
+   "definition_md": "The matrix $u\\otimes v$ with entries $u_iv_j$; it always has rank at most 1.",
+   "entries": [
+    "04-F4-matrices"
+   ],
+   "term": "Outer product",
+   "units": []
+  },
+  {
+   "concept": "overfitting",
+   "definition_md": "Fitting the training data so closely that performance on new data gets worse.",
+   "entries": [
+    "06-C1-ml-fundamentals"
+   ],
+   "term": "Overfitting",
+   "units": []
+  },
+  {
+   "concept": "pandas-basics",
+   "definition_md": "Working with tables as `DataFrame`s and `Series`: selecting, filtering, grouping, and summarizing columns.",
+   "entries": [
+    "09-C4-classical-ml-practice"
+   ],
+   "term": "pandas basics",
+   "units": []
+  },
+  {
+   "concept": "parameter-counting",
+   "definition_md": "Totaling a model's trainable numbers; a dense layer from $n$ to $m$ has $nm+m$.",
+   "entries": [
+    "13-C7-pytorch"
+   ],
+   "term": "Parameter counting",
+   "units": []
+  },
+  {
+   "concept": "partial-derivatives",
+   "definition_md": "The rate of change of a function of several variables in one variable, with the others held fixed.",
+   "entries": [
+    "03-F3-multivar-calculus"
+   ],
+   "term": "Partial derivative",
+   "units": []
+  },
+  {
+   "concept": "pca-centered-covariance-eigenproblem-derivation",
+   "definition_md": "Deriving PCA: the best directions are the top eigenvectors of the centered data's covariance matrix.",
+   "entries": [
+    "16-C9-dimensionality-reduction"
+   ],
+   "term": "PCA as an eigenproblem",
+   "units": []
+  },
+  {
+   "concept": "numpy-pca-class-from-scratch",
+   "definition_md": "Writing a PCA class in NumPy with `fit` and `transform` that center, decompose, and project.",
+   "entries": [
+    "16-C9-dimensionality-reduction"
+   ],
+   "term": "PCA from scratch",
+   "units": []
+  },
+  {
+   "concept": "perceptron",
+   "definition_md": "A single unit that outputs a class from the sign of a weighted sum $w\\cdot x+b$.",
+   "entries": [
+    "11-C6-neural-networks"
+   ],
+   "term": "Perceptron",
+   "units": []
+  },
+  {
+   "concept": "positive-semidefinite-matrices",
+   "definition_md": "A symmetric matrix $A$ with $x^{\\mathsf T}Ax\\ge0$ for every $x$; equivalently, all its eigenvalues are $\\ge0$.",
+   "entries": [
+    "14-F7-kernels-convex-optimization"
+   ],
+   "term": "Positive semidefinite matrix",
+   "units": []
+  },
+  {
+   "concept": "prediction-function-contract",
+   "definition_md": "The exact required signature and output of a submitted prediction function; any violation scores zero.",
+   "entries": [
+    "18-C11-competition-craft"
+   ],
+   "term": "Prediction-function contract",
+   "units": []
+  },
+  {
+   "concept": "pca",
+   "definition_md": "Projecting centered data onto the directions of greatest variance to reduce its dimension.",
+   "entries": [
+    "16-C9-dimensionality-reduction"
+   ],
+   "term": "Principal component analysis (PCA)",
+   "units": []
+  },
+  {
+   "concept": "projection",
+   "definition_md": "The closest point to a vector along a direction or within a subspace; onto a unit vector $u$ it is $(v\\cdot u)\\,u$.",
+   "entries": [
+    "02-F2-vectors"
+   ],
+   "term": "Projection",
+   "units": []
+  },
+  {
+   "concept": "random-seeding",
+   "definition_md": "A starting value for a random number generator; fixing it makes every run produce the same random numbers.",
+   "entries": [
+    "01-F1-scientific-python"
+   ],
+   "term": "Random seed",
+   "units": []
+  },
+  {
+   "concept": "random-variables",
+   "definition_md": "A quantity whose value is decided by chance, described by the probabilities of its possible values.",
+   "entries": [
+    "05-F5-probability"
+   ],
+   "term": "Random variable",
+   "units": []
+  },
+  {
+   "concept": "rank",
+   "definition_md": "The number of linearly independent columns (equivalently rows) of a matrix: the dimension of its column space.",
+   "entries": [
+    "04-F4-matrices"
+   ],
+   "term": "Rank",
+   "units": []
+  },
+  {
+   "concept": "receptive-field",
+   "definition_md": "The region of the input image that can affect one unit of a feature map.",
+   "entries": [
+    "17-C10-cnn-transfer"
+   ],
+   "term": "Receptive field",
+   "units": []
+  },
+  {
+   "concept": "relu-activation",
+   "definition_md": "The activation $\\mathrm{relu}(z)=\\max(0,z)$.",
+   "entries": [
+    "11-C6-neural-networks"
+   ],
+   "term": "ReLU",
+   "units": []
+  },
+  {
+   "concept": "requires-grad",
+   "definition_md": "The tensor flag that tells autograd to track operations on the tensor and compute its gradient.",
+   "entries": [
+    "13-C7-pytorch"
+   ],
+   "term": "`requires_grad`",
+   "units": []
+  },
+  {
+   "concept": "residuals",
+   "definition_md": "What is left after a projection or a fit: the vector or value minus its approximation.",
+   "entries": [
+    "02-F2-vectors"
+   ],
+   "term": "Residual",
+   "units": []
+  },
+  {
+   "concept": "resnet-architecture",
+   "definition_md": "A deep convolutional network built from residual blocks whose skip connections add a block's input to its output.",
+   "entries": [
+    "17-C10-cnn-transfer"
+   ],
+   "term": "ResNet",
+   "units": []
+  },
+  {
+   "concept": "sampling-simulation",
+   "definition_md": "Estimating a probability or expectation by drawing many seeded random samples and averaging.",
+   "entries": [
+    "05-F5-probability"
+   ],
+   "term": "Sampling simulation",
+   "units": []
+  },
+  {
+   "concept": "sklearn-pipelines",
+   "definition_md": "A `Pipeline` that chains preprocessing and a model, so both are fit only on training data.",
+   "entries": [
+    "09-C4-classical-ml-practice"
+   ],
+   "term": "scikit-learn pipeline",
+   "units": []
+  },
+  {
+   "concept": "seaborn-programming",
+   "definition_md": "Statistical plots such as `sns.histplot` and `sns.scatterplot`, drawn onto a given matplotlib axes with named arguments.",
+   "entries": [
+    "01-F1-scientific-python"
+   ],
+   "term": "Seaborn plotting",
+   "units": []
+  },
+  {
+   "concept": "similarity-matrices",
+   "definition_md": "The matrix of similarities between every pair of items, such as all pairwise cosine similarities.",
+   "entries": [
+    "10-C5-embeddings"
+   ],
+   "term": "Similarity matrix",
+   "units": []
+  },
+  {
+   "concept": "singular-values",
+   "definition_md": "A diagonal entry $\\sigma_k\\ge0$ of $\\Sigma$ in the SVD; it measures how much the matrix stretches along one direction.",
+   "entries": [
+    "12-F6-svd-spectral"
+   ],
+   "term": "Singular value",
+   "units": []
+  },
+  {
+   "concept": "svd",
+   "definition_md": "Writing any matrix as $U\\Sigma V^{\\mathsf T}$, with orthonormal columns in $U$ and $V$ and nonnegative singular values in $\\Sigma$.",
+   "entries": [
+    "12-F6-svd-spectral"
+   ],
+   "term": "Singular value decomposition (SVD)",
+   "units": []
+  },
+  {
+   "concept": "softmax",
+   "definition_md": "Turning a vector of scores into probabilities: $p_c=e^{z_c}/\\sum_k e^{z_k}$.",
+   "entries": [
+    "15-C8-neural-training"
+   ],
+   "term": "Softmax",
+   "units": []
+  },
+  {
+   "concept": "sparsity",
+   "definition_md": "Having many entries exactly zero; a sparse weight vector uses only a few features.",
+   "entries": [
+    "07-C2-linear-models"
+   ],
+   "term": "Sparsity",
+   "units": []
+  },
+  {
+   "concept": "spectral-decomposition",
+   "definition_md": "Writing a symmetric matrix as $Q\\Lambda Q^{\\mathsf T}$, with orthonormal eigenvectors in $Q$ and eigenvalues in $\\Lambda$.",
+   "entries": [
+    "12-F6-svd-spectral"
+   ],
+   "term": "Spectral decomposition",
+   "units": []
+  },
+  {
+   "concept": "stochastic-gd",
+   "definition_md": "Gradient descent using the gradient of a small random batch, a noisy but cheap estimate of the full gradient.",
+   "entries": [
+    "08-C3-gradient-descent"
+   ],
+   "term": "Stochastic gradient descent",
+   "units": []
+  },
+  {
+   "concept": "sum-of-squares-gradients",
+   "definition_md": "The gradient of $\\sum_i(\\hat y_i-y_i)^2$, found with the chain rule: $\\sum_i 2(\\hat y_i-y_i)\\,\\partial\\hat y_i$.",
+   "entries": [
+    "03-F3-multivar-calculus"
+   ],
+   "term": "Sum-of-squares gradient",
+   "units": []
+  },
+  {
+   "concept": "supervised-vs-unsupervised",
+   "definition_md": "Supervised learning fits labeled targets; unsupervised learning finds structure, such as groups, in unlabeled data.",
+   "entries": [
+    "06-C1-ml-fundamentals"
+   ],
+   "term": "Supervised and unsupervised learning",
+   "units": []
+  },
+  {
+   "concept": "svm",
+   "definition_md": "A classifier that separates classes with the widest possible margin, optionally through a kernel.",
+   "entries": [
+    "19-C12-classical-models"
+   ],
+   "term": "Support vector machine (SVM)",
+   "units": []
+  },
+  {
+   "concept": "tabular-feature-engineering",
+   "definition_md": "Building, encoding, and transforming table columns to give a model more useful inputs.",
+   "entries": [
+    "09-C4-classical-ml-practice"
+   ],
+   "term": "Tabular feature engineering",
+   "units": []
+  },
+  {
+   "concept": "tensor-shape-tracing",
+   "definition_md": "Following a tensor's shape through every layer, by hand and in code, to find shape bugs.",
+   "entries": [
+    "17-C10-cnn-transfer"
+   ],
+   "term": "Tensor shape tracing",
+   "units": []
+  },
+  {
+   "concept": "threshold-activation",
+   "definition_md": "A step function that outputs 1 when its input passes a threshold and 0 otherwise.",
+   "entries": [
+    "11-C6-neural-networks"
+   ],
+   "term": "Threshold activation",
+   "units": []
+  },
+  {
+   "concept": "tokenization",
+   "definition_md": "Splitting text into tokens, such as words, with stated rules for case, punctuation, and numerals.",
+   "entries": [
+    "10-C5-embeddings"
+   ],
+   "term": "Tokenization",
+   "units": []
+  },
+  {
+   "concept": "torch-optimizers",
+   "definition_md": "An object such as `torch.optim.SGD` or `Adam` that updates parameters from their gradients.",
+   "entries": [
+    "15-C8-neural-training"
+   ],
+   "term": "Torch optimizer",
+   "units": []
+  },
+  {
+   "concept": "torch-tensors",
+   "definition_md": "PyTorch's array type, with a shape, a dtype, and a device, and optional gradient tracking.",
+   "entries": [
+    "13-C7-pytorch"
+   ],
+   "term": "Torch tensor",
+   "units": []
+  },
+  {
+   "concept": "trained-mlp",
+   "definition_md": "A multilayer perceptron certified to have learned: under a fixed seed its loss falls, its parameters move, and it behaves as intended.",
+   "entries": [
+    "15-C8-neural-training"
+   ],
+   "term": "Trained MLP",
+   "units": []
+  },
+  {
+   "concept": "train-test-split",
+   "definition_md": "Holding back part of the data, unseen during fitting, to estimate how a model performs on new data.",
+   "entries": [
+    "06-C1-ml-fundamentals"
+   ],
+   "term": "Train/test split",
+   "units": []
+  },
+  {
+   "concept": "transfer-learning",
+   "definition_md": "Reusing a network trained on one task as the starting point for another, usually with a new output head.",
+   "entries": [
+    "17-C10-cnn-transfer"
+   ],
+   "term": "Transfer learning",
+   "units": []
+  },
+  {
+   "concept": "tree-split-criteria",
+   "definition_md": "A measure, such as Gini impurity or entropy, used to choose the split that makes child nodes purest.",
+   "entries": [
+    "19-C12-classical-models"
+   ],
+   "term": "Tree split criterion",
+   "units": []
+  },
+  {
+   "concept": "truncated-svd-practice",
+   "definition_md": "Keeping only the top singular directions of a data matrix, in practice with library routines.",
+   "entries": [
+    "16-C9-dimensionality-reduction"
+   ],
+   "term": "Truncated SVD",
+   "units": []
+  },
+  {
+   "concept": "umap-concept",
+   "definition_md": "A nonlinear method that maps data to a few dimensions by preserving each point's neighborhood graph.",
+   "entries": [
+    "16-C9-dimensionality-reduction"
+   ],
+   "term": "UMAP",
+   "units": []
+  },
+  {
+   "concept": "unit-vectors",
+   "definition_md": "A vector of length 1; dividing a nonzero vector by its norm gives the unit vector in its direction.",
+   "entries": [
+    "02-F2-vectors"
+   ],
+   "term": "Unit vector",
+   "units": []
+  },
+  {
+   "concept": "variance",
+   "definition_md": "$\\operatorname{Var}(X)=E[(X-E[X])^2]$: the average squared distance from the mean.",
+   "entries": [
+    "05-F5-probability"
+   ],
+   "term": "Variance",
+   "units": []
+  },
+  {
+   "concept": "variance-of-sums",
+   "definition_md": "$\\operatorname{Var}(X+Y)=\\operatorname{Var}X+\\operatorname{Var}Y+2\\operatorname{Cov}(X,Y)$; the covariance term vanishes for independent variables.",
+   "entries": [
+    "05-F5-probability"
+   ],
+   "term": "Variance of a sum",
+   "units": []
+  },
+  {
+   "concept": "vectors-and-norms",
+   "definition_md": "The length of a vector; the Euclidean norm is $\\lVert v\\rVert=\\sqrt{\\sum_i v_i^2}$.",
+   "entries": [
+    "02-F2-vectors"
+   ],
+   "term": "Vector norm",
+   "units": []
+  },
+  {
+   "concept": "vectorization",
+   "definition_md": "Replacing a Python loop with whole-array operations, which is shorter and much faster.",
+   "entries": [
+    "01-F1-scientific-python"
+   ],
+   "term": "Vectorization",
+   "units": []
+  },
+  {
+   "concept": "weight-init-variance",
+   "definition_md": "Choosing the spread of random initial weights from the layer width so signals neither vanish nor explode.",
+   "entries": [
+    "11-C6-neural-networks"
+   ],
+   "term": "Weight-initialization variance",
+   "units": []
+  },
+  {
+   "concept": "word-embeddings",
+   "definition_md": "A dense vector for each word, arranged so that words used in similar ways get nearby vectors.",
+   "entries": [
+    "10-C5-embeddings"
+   ],
+   "term": "Word embedding",
+   "units": []
+  },
+  {
+   "concept": "writeup-quality",
+   "definition_md": "A short summary of approach, reasons, and alternatives in which every claim is backed by a printed number.",
+   "entries": [
+    "18-C11-competition-craft"
+   ],
+   "term": "Writeup quality",
+   "units": []
+  }
+ ],
+ "notation_md": "# Notation\n\nThis page lists the symbols the lessons use, grouped by topic, with the unit where each first appears.\nUse it as a reminder after you have met a symbol in its unit.\nWhen a lesson defines a symbol differently for a moment, the lesson's definition wins.\n\n## Numbers, sets, and shapes · F1, F2, F4\n\n| Symbol | Meaning |\n|---|---|\n| $\\mathbb{R}$, $\\mathbb{R}^n$, $\\mathbb{R}^{m\\times n}$ | real numbers; vectors with $n$ entries; matrices with $m$ rows and $n$ columns |\n| $(n, d)$ | the shape of an array or matrix: $n$ rows, $d$ columns; one row per example by convention |\n| $x_i$, $X_{ik}$ | entry $i$ of a vector; entry in row $i$, column $k$ of a matrix |\n| $\\sum_{i=1}^{n}$, $\\prod$ | sum and product over the stated range |\n| $\\lfloor t \\rfloor$ | floor: the largest integer not above $t$ |\n| $\\gcd(a, b)$ | greatest common divisor, used to state a fraction in lowest terms |\n| $\\approx$ | approximately equal; used only for rounded decimals |\n| $\\mathbf{1}$ | the all-ones vector of the stated length |\n\n## Vectors · F2\n\n| Symbol | Meaning |\n|---|---|\n| $u, v, w, x$ | vectors (lowercase letters) |\n| $u \\cdot v$ | dot product $\\sum_i u_i v_i$ |\n| $\\lVert v \\rVert$, $\\|v\\|$ | Euclidean length (2-norm) $\\sqrt{v \\cdot v}$; both spellings appear |\n| $\\lVert v \\rVert_1$, $\\sum_k \\lvert w_k \\rvert$ | 1-norm: the sum of absolute entries |\n| $v / \\lVert v \\rVert$ | the unit vector in the direction of $v \\ne 0$ |\n| $\\cos\\theta = \\dfrac{u\\cdot v}{\\lVert u\\rVert\\,\\lVert v\\rVert}$ | cosine similarity of $u$ and $v$ |\n| $u \\perp v$ | $u$ and $v$ are orthogonal: $u \\cdot v = 0$ |\n\n## Matrices · F4, F6\n\n| Symbol | Meaning |\n|---|---|\n| $A, W, X$ | matrices (uppercase letters); $X$ is usually the data matrix |\n| $A^T$, $A^{\\mathsf T}$, $A^\\top$ | the transpose of $A$; all three spellings appear and mean the same thing |\n| $AB$ | the matrix product |\n| $A^{-1}$ | the inverse of a square, invertible matrix |\n| $X^{+}$ | the pseudoinverse; $X^{+}y$ is the minimum-norm least-squares solution |\n| $u \\otimes v$ | outer product, the matrix with entries $u_i v_j$ |\n| $u \\odot v$ | elementwise (Hadamard) product |\n| $\\operatorname{rank}(A)$ | the number of linearly independent columns of $A$ |\n| $\\operatorname{col}(A)$, $\\operatorname{row}(A)$ | column space and row space |\n| $\\operatorname{diag}(d_1,\\dots,d_n)$ | the diagonal matrix with the listed entries |\n| $\\operatorname{tr}(A)$ | trace: the sum of the diagonal entries |\n| $I$ | the identity matrix |\n| $\\lambda$, $\\Lambda$ | an eigenvalue; the diagonal matrix of eigenvalues |\n| $A = U\\Sigma V^{\\mathsf T}$ | singular value decomposition, with singular values $\\sigma_1 \\ge \\sigma_2 \\ge \\dots \\ge 0$ on the diagonal of $\\Sigma$ |\n| $\\lVert A \\rVert_F$ | Frobenius norm $\\sqrt{\\sum_{i,k} A_{ik}^2}$ |\n\n## Calculus and optimization · F3, F7, C3\n\n| Symbol | Meaning |\n|---|---|\n| $\\dfrac{\\partial f}{\\partial x}$ | partial derivative of $f$ with respect to $x$, other inputs held fixed |\n| $\\nabla f$, $\\nabla L(w)$ | gradient: the vector of all partial derivatives |\n| $L$, $L(w, b)$ | a loss function of the parameters |\n| $\\eta$ | learning rate (step size) |\n| $w \\leftarrow w - \\eta \\nabla L(w)$ | one gradient-descent update |\n| $\\theta$ | a model parameter (C8), or the angle between two vectors (F2) |\n| $\\arg\\min_w L(w)$ | the value of $w$ that minimizes $L$ |\n| $L(x, \\lambda, \\nu)$ | the Lagrangian, with inequality multipliers $\\lambda_i \\ge 0$ and equality multipliers $\\nu_j$ |\n| $\\tanh$, $\\tanh' = 1 - \\tanh^2$ | hyperbolic tangent and its derivative |\n\n## Probability · F5\n\n| Symbol | Meaning |\n|---|---|\n| $P(A)$, $P(A \\mid B)$ | probability of event $A$; probability of $A$ given $B$ |\n| $A \\cap B$, $A \\cup B$ | both events; at least one of the events |\n| $E[X]$ | expected value (mean) of a random variable |\n| $\\operatorname{Var}(X)$, $\\operatorname{sd}(X)$ | variance $E[(X - E[X])^2]$; standard deviation $\\sqrt{\\operatorname{Var}(X)}$ |\n| $\\operatorname{Cov}(X, Y)$ | covariance $E[(X - E[X])(Y - E[Y])]$ |\n| $\\mu$, $\\sigma$, $\\sigma^2$ | mean, standard deviation, variance |\n| $X \\sim \\mathcal{N}(\\mu, \\sigma^2)$ | $X$ has a Gaussian (normal) distribution; $N(\\mu,\\sigma^2)$ means the same |\n| $\\bar X$ | the sample mean of $X_1, \\dots, X_n$ |\n| $\\binom{n}{k}$ | the number of ways to choose $k$ items from $n$ |\n| $\\varepsilon$ | a small tolerance or deviation, or a noise term, as the lesson says |\n\n## Models and learning · C1–C12\n\n| Symbol | Meaning |\n|---|---|\n| $n$, $d$ | number of examples; number of features |\n| $X$, $y$ | data matrix (one row per example); target vector |\n| $\\hat y$ | the model's prediction |\n| $w$, $b$ | weights and bias of a linear model or layer |\n| $\\hat y = Xw + b\\mathbf{1}$ | a linear model's predictions for all $n$ examples |\n| $\\mathrm{MSE}$ | mean squared error $\\frac1n\\sum_i (\\hat y_i - y_i)^2$ |\n| $\\lambda$ | regularization strength (in C2 and C12; elsewhere $\\lambda$ is an eigenvalue or a multiplier) |\n| $\\sigma(z)$ | the logistic sigmoid $1/(1 + e^{-z})$ (in F6, $\\sigma_k$ is a singular value instead) |\n| $\\mathrm{relu}(z)$, $\\operatorname{ReLU}$ | $\\max(0, z)$ |\n| $Z$, $P$, $Y$ | logits, softmax probabilities, one-hot labels (C8), each of shape $(N, C)$ |\n| $N$, $C$ | batch size; number of classes (C8) |\n| $\\gamma$, $\\beta$ | batch-normalization scale and shift (C8) |\n| $\\widehat X$ | batch-normalized values before the scale and shift (C8) |\n| $t_i \\in \\{-1, +1\\}$ | class labels for a support vector machine (C12) |\n| $\\xi_i$ | slack of example $i$ in a soft-margin SVM (C12) |\n| $C$ | the SVM penalty parameter, written `C` in code (C12) |\n| $n_{\\text{out}} = \\left\\lfloor \\frac{n_{\\text{in}} + 2p - K}{s} \\right\\rfloor + 1$ | convolution output size with padding $p$, kernel size $K$, stride $s$ (C10) |\n\n## Logarithms\n\n$\\log$ means the natural logarithm (base $e$) unless a base is written.\nC12's entropy uses $\\log_2$ and says so.\n",
+ "pdfs": null,
+ "reference_md": "",
+ "release": {
+  "content_hash": "sha256:236d3b32fb18c5414c2637204f0f9fa25d09f33357cdfc8ae496120d66d40f6a",
+  "tag": "unreleased"
+ },
+ "schema_version": "3.6.0",
+ "settings": {
+  "lesson_heading": ""
+ }
+}

@@ -8,7 +8,9 @@
  *   points of runner/src/retention.ts (a page holds a lock to hold a worker there);
  * - **B**: the same site, and a runner whose packages move to another versioned folder;
  * - **deployed**: site and runner as they were before aio-005 (commit DEPLOYED), whose workers
- *   take no lock and clean up while a newer release waits. Built once into build/.
+ *   take no lock and clean up while a newer release waits. Its pages speak envelope 3 and its runner
+ *   [2, 3]: saved books keep such pages until they are opened again online, so DEPLOYED stays at that
+ *   commit for as long as the runner serves version 3 (plan aio-006, ruling 12). Built once into build/.
  * After a deploy the server has B's files and still A's (`over`), so that a download under A can run.
  * The code runs on aio-ml's own pages (../e2e/helpers/aio.ts).
  */
@@ -26,6 +28,7 @@ import { packageFiles, writeRelease, type RunnerRelease } from '../../deploy/rel
 import type { PackageName, ResultReply, RunOptions } from '../src/lib/runner-client';
 import { lessonBlocks } from '../src/lib/lesson-blocks';
 import type { EntryFile } from '../src/lib/types';
+import { deployedDocument } from './deployed-content';
 import { assertOfflineContract, cacheNames, NetLog, offlineRecords } from './helpers';
 import { expect, test, type Servers } from './servers';
 
@@ -71,23 +74,19 @@ function over(name: string, previous: Pair, next: Pair): Pair {
   return out;
 }
 
-/** The exported bundles as that release's schema (3.3.0) has them: aio code read-only, and none of the new fields. */
+/** The exported bundles as that release's schema (3.3.0) has them. */
 function deployedContent(out: string): void {
-  const gone = new Set(['packages', 'needs', 'cwd', 'session']);
   for (const book of readdirSync(join(SITE, 'content'))) {
     cpSync(join(SITE, 'content', book), join(out, book), { recursive: true });
     const documents = [join(out, book, 'book.json'), ...readdirSync(join(out, book, 'entries')).map((f) => join(out, book, 'entries', f))];
-    for (const path of documents) {
-      const text = JSON.stringify(JSON.parse(readFileSync(path, 'utf-8')), (key, value: unknown) => (gone.has(key) ? undefined : key === 'schema_version' ? '3.3.0' : key === 'runnable' && book.startsWith('aio-') ? false : value));
-      writeFileSync(path, text);
-    }
+    for (const path of documents) writeFileSync(path, deployedDocument(book, readFileSync(path, 'utf-8')));
   }
 }
 
 /** The release before aio-005, built from git for this suite's origins and content (kept in build/). */
 function deployedRelease(): Pair {
   const hashes = readdirSync(join(SITE, 'content')).map((b) => (JSON.parse(readFileSync(join(SITE, 'content', b, 'book.json'), 'utf-8')) as { release: { content_hash: string } }).release.content_hash);
-  const key = createHash('sha256').update(['content 2', process.env.PY4KIDS_SITE_ORIGIN ?? '', RUNNER_URL, ...hashes].join('|')).digest('hex').slice(0, 16);
+  const key = createHash('sha256').update(['content 3', process.env.PY4KIDS_SITE_ORIGIN ?? '', RUNNER_URL, ...hashes].join('|')).digest('hex').slice(0, 16);
   const root = join(ROOT, 'build', `deployed-${DEPLOYED}`, key);
   const pair = { site: join(root, 'out-site'), runner: join(root, 'out-runner') };
   if (existsSync(join(pair.runner, 'release.json'))) return pair;
@@ -641,4 +640,40 @@ for (const [visited, tabs] of [[PLAIN, 1], [BOOK, 1], [PLAIN, 2]] as const) test
   expect(await siteRecord(tab, visited)).toMatchObject({ release_id: idA, runner_release_id: idA });
   const last = await reopenOffline(context, servers, `/${visited}/`);
   await (visited === BOOK ? aioCodeRuns(last) : pythonBookRuns(last));
+});
+
+test('an update cut off the other way round: the old pages beside this runner still run a Python book offline, and a visit online finishes it', async ({ page, context, servers }) => {
+  test.setTimeout(900_000);
+  const deployed = deployedRelease();
+  const [idD, idA] = [idOf(deployed), idOf(A)];
+  await serve(servers, deployed);
+  await settleOn(page, idD);
+  await clickDownload(page, PLAIN);
+  await available(page);
+
+  // Only the runner's update reaches the device: it installs beside the old one, complete, and waits.
+  await serve(servers, { site: deployed.site, runner: over('ra', deployed, A).runner });
+  await page.goto('/about/');
+  const frame = await embed(page);
+  await expect.poll(() => workerUrl(frame, 'waiting'), { timeout: 120_000 }).toContain(idA);
+  const tab = await reopenOffline(context, servers, `/${PLAIN}/`);
+  await context.setOffline(true);
+  await expect(tab.locator('[data-offline-book]')).toBeVisible();
+  await pythonBookRuns(tab);
+  expect(await workerUrl(tab, 'active')).toContain(idD);
+  expect(await workerUrl(runnerFrame(tab), 'active')).toContain(idA);
+
+  // Online: the site's update comes too, and the book is confirmed for this release.
+  await context.setOffline(false);
+  await servers.start(A);
+  await tab.goto('/about/');
+  await expect.poll(() => workerUrl(tab, 'waiting'), { timeout: 120_000 }).toContain(idA);
+  await tab.close();
+  await new Promise((r) => setTimeout(r, 1500));
+  const again = await context.newPage();
+  await again.goto(`/${PLAIN}/`);
+  await expect.poll(async () => (await siteRecord(again, PLAIN))?.release_id, { timeout: 300_000 }).toBe(idA);
+  await again.goto(`/${PLAIN}/`);
+  await available(again);
+  await pythonBookRuns(await reopenOffline(context, servers, `/${PLAIN}/`));
 });

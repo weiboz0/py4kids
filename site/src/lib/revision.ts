@@ -10,6 +10,10 @@
  * - `hash` (expected-output, answer, predict) or `asserts` (the asserts' source);
  * - `cases`: an item's test cases exactly as the bundle has them (their inputs, `observe` and
  *   hashes), or a fixtures check's cases (`n`, `in_file`, `out_file`, `sample`), with its `match`;
+ * - `program`, `also_check` and `completion`, of an aio item with program cases (schema 3.5.0; plan
+ *   aio-006; design 019 D12): everything its cases run, compare and forbid, its presence checks and its
+ *   checklist, which it needs to be passed. Only what is shown stays out: the editor's starter, the
+ *   bans in words and a part's own words;
  * - `files`: the item's files;
  * - `answer_format`: the check's format, its authored fields exactly as written (no default is
  *   filled in, so a format that omits `whitespace` keeps its revision when the default changes);
@@ -62,6 +66,12 @@ export function checkData(item: Item): Record<string, unknown> {
   if (item.cases !== undefined && item.cases.length > 0) {
     data.kind = 'cases';
     data.cases = item.cases;
+    if (item.program !== undefined) {
+      const { editor: _editor, bans: _bans, parts, ...program } = item.program;
+      data.program = { ...program, parts: parts.map(({ what: _what, ...part }) => part) };
+      data.also_check = item.also_check;
+      data.completion = item.completion;
+    }
   } else {
     data.kind = check.kind;
     if (typed && typed.kind !== 'stdin-cases') data.hash = typed.hash;

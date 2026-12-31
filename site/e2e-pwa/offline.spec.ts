@@ -18,13 +18,15 @@
  * The books are separate tests (one fresh browser context each).
  * The aio books (`AIO_BOOKS`) run a lesson block too, with their downloaded packages (plan aio-005);
  * a self-check item whose code does not run here is ticked without a run (their answers unlock on the
- * checklist alone); everything else is the same. What each package does offline is packages.spec.ts's.
+ * checklist alone); a program and a short answer among their Try-its are solved in the lesson (plan aio-007);
+ * everything else is the same. What each package does offline is packages.spec.ts's.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { CONTENT, cpython, fixturePairs, lookupProgram, allItems, REPO, type Found } from '../e2e/helpers/content';
 import { aioBlock } from '../e2e/helpers/aio';
+import { aioTryits, answer, giveAnswer, openTryit, program } from '../e2e/helpers/aio-tryits';
 import { loadClient, type Browserside } from '../e2e/helpers/runner';
 import { AIO_BOOKS, BOOKS, stores } from '../e2e/helpers/site';
 import { check, open, setCode } from '../e2e/helpers/practice';
@@ -140,6 +142,12 @@ async function checkOffline(page: Page, kind: string, found: Found): Promise<str
       await expect.poll(async () => lastChecklist(await stores(page), found.item.key), { timeout: 30_000 }).toEqual(Array(count).fill(true));
       return `${found.item.runnable === false ? 'read-only' : 'ran'}, ${count} ticked`;
     }
+    case 'program-cases': {
+      // An aio item with test cases (plan aio-006): its starter runs, and is right nowhere.
+      const verdict = await check(item, 180_000);
+      expect(verdict, found.item.key).toBe(`0/${found.item.cases!.length} cases passed (0%).`);
+      return verdict;
+    }
     case 'predict':
     case 'answer': {
       const typed = kind === 'predict' ? cpython((found.item.check as { program: string }).program) : 'zq9 not the answer';
@@ -221,6 +229,17 @@ for (const book of [...Object.keys(BOOKS), ...Object.keys(AIO_BOOKS)]) {
     const verdicts: string[] = [];
     for (const [kind, found] of kinds) verdicts.push(`${kind} (${found.item.key}): ${await checkOffline(page, kind, found)}`);
     test.info().annotations.push({ type: 'offline checks', description: verdicts.join('; ') });
+
+    // ... an in-class Try-it of each kind in an aio lesson (plan aio-007), solved ...
+    const tryits = aioTryits().filter((f) => f.book === book);
+    const cased = tryits.find((f) => f.item.program !== undefined);
+    const typed = tryits.find((f) => f.item.check.kind === 'answer');
+    if (cased) {
+      const item = await openTryit(page, cased);
+      await setCode(page, item, program(cased));
+      expect(await check(item, 180_000), cased.item.key).toBe(`${cased.item.cases!.length}/${cased.item.cases!.length} cases passed (100%).`);
+    }
+    if (typed) expect(await giveAnswer(await openTryit(page, typed), answer(typed)), typed.item.key).toBe('Correct.');
 
     // ... and a quiz card.
     await answerCard(page, book);

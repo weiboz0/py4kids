@@ -16,11 +16,12 @@
  * - The book page's "Export my progress" is a link to the catalog's export controls.
  * - The offline recorder itself: a request that escapes the caches offline fails the contract.
  */
+import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium, type Page } from '@playwright/test';
+import { chromium, type BrowserContext, type Page } from '@playwright/test';
 import { BASE_URL, fullChromiumPath, SITE } from '../e2e/helpers/env';
-import { axe, assertOfflineContract, downloadBook, HOOKS, NetLog } from './helpers';
+import { axe, assertOfflineContract, downloadBook, HOOKS, NetLog, RUNNER_ORIGIN, SITE_ORIGIN } from './helpers';
 import { expect, test } from './servers';
 
 const BOOK = 'python-projects';
@@ -172,4 +173,49 @@ test('the offline recorder catches a request that escapes the caches (servers st
   await page.evaluate(() => console.error('zq9 an error'));
   await log.settle();
   expect(() => assertOfflineContract(log)).toThrow(/console errors/);
+});
+
+test('the offline recorder excuses only the document of a frame that left with its page', () => {
+  // Playwright's events, made by hand: the race itself cannot be brought about on purpose.
+  const run = (o: { status?: number; bySw?: boolean; failure?: string; leaves?: number | null; top?: boolean; navigation?: boolean }) => {
+    let clock = 10_000;
+    const page = new EventEmitter();
+    const context = Object.assign(new EventEmitter(), { pages: () => [page] });
+    const log = new NetLog(context as unknown as BrowserContext, () => clock);
+    const frame = { parentFrame: () => (o.top ? null : {}) };
+    // `leaves`: when the frame is removed, in ms after the failure (null: never).
+    const leaves = o.leaves === undefined ? 5 : o.leaves;
+    const leave = () => { clock = 10_000 + leaves!; page.emit('framedetached', frame); clock = 10_000; };
+    const request = (url: string, navigation: boolean) => ({
+      frame: () => frame, isNavigationRequest: () => navigation, method: () => 'GET', url: () => url,
+      resourceType: () => 'document', postData: () => null, serviceWorker: () => null,
+      failure: () => ({ errorText: o.failure ?? 'net::ERR_ABORTED' }),
+    });
+    const respond = (r: object, status: number, bySw: boolean) =>
+      context.emit('response', { request: () => r, status: () => status, fromServiceWorker: () => bySw });
+    const good = request(`${SITE_ORIGIN}/`, true);
+    context.emit('request', good);
+    respond(good, 200, true);
+    const dropped = request(`${RUNNER_ORIGIN}/`, o.navigation ?? true);
+    context.emit('request', dropped);
+    if (o.status !== 0) respond(dropped, o.status ?? 200, o.bySw ?? true);
+    if (leaves !== null && leaves < 0) leave();
+    context.emit('requestfailed', dropped);
+    if (leaves !== null && leaves >= 0) leave();
+    return () => assertOfflineContract(log);
+  };
+  expect(run({}), 'removed just after').not.toThrow();
+  expect(run({ leaves: -5 }), 'removed just before').not.toThrow();
+  for (const [why, o] of Object.entries({
+    'the frame is still there': { leaves: null },
+    'the frame is removed later, for another reason': { leaves: 5_000 },
+    'the frame had been removed long before': { leaves: -5_000 },
+    'the page itself, not a frame in it': { top: true },
+    'a file, not a document': { navigation: false },
+    'never answered': { status: 0 },
+    'answered with an error': { status: 503 },
+    'answered by the network': { bySw: false },
+    'another failure': { failure: 'net::ERR_FAILED' },
+  }))
+    expect(run(o), why).toThrow(/requests not answered from the caches/);
 });

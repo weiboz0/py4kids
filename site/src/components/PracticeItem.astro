@@ -19,22 +19,29 @@
  * check island fills them. Case 1's markup is otherwise unchanged.
  * A short answer with generated variants (`answerVariants`; design 018 D5) gets the same controls,
  * label and line in its answer form; without them the form is unchanged.
+ * An aio item with test cases (plan aio-006; `caseForm` `program`) lists the problem's bans beside the
+ * editor, steps its variants over input sets, and, since it is passed only with its checklist and its
+ * required answers too (`data-completion`), says under the checklist what is still open.
+ * A Try-it's Given code stands open, since its statement does not show it, and it has no such line: it has
+ * nothing to tick, and its result says all (plan aio-007).
  * All bundle data comes through the PracticeItem view model (site/src/lib/entry.ts).
  */
 import type { PracticeItem } from '../lib/entry';
 import { REPORT_LABEL } from '../lib/entry';
+import { GIVEN_ABOVE, GIVEN_HERE } from '../lib/tryits';
 import { valuesLabel } from '../lib/variants';
 
 interface Props {
   item: PracticeItem;
   /**
    * The heading level: 2 on the practice page, 3 under a mock test's day heading, 4 for an
-   * in-class Try-it inside its concept card (plan tryit-001 C.1).
+   * in-class Try-it inside its concept card (plan tryit-001 C.1), 3 where that card is an aio `##`.
    */
   level?: 2 | 3 | 4;
 }
 
 const { item, level = 2 } = Astro.props;
+const program = item.caseForm === 'program';
 const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
 ---
 <section
@@ -45,6 +52,9 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
   data-check-href={item.checkHref}
   data-revision={item.revision}
   data-cases={item.cases ?? undefined}
+  data-single-set={item.singleSet ? '' : undefined}
+  data-completion={item.completion ?? undefined}
+  data-checklist={item.completion ? (item.alsoCheck ?? []).length : undefined}
   data-answer-href={item.answerHref ?? undefined}
   data-event-kind={item.eventKind}
   data-unlock={item.unlock ?? undefined}
@@ -76,8 +86,14 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
   {item.formatHint && <p class="format-hint" id={`${item.anchor}-hint`}>Answer format: {item.formatHint}</p>}
   {item.editor && (
     <div class="work" data-work>
-      {item.variants && <p class="variant-values" data-variant-values data-case-form={item.caseForm} aria-live="polite">{valuesLabel(1, item.cases ?? 0)}</p>}
-      {item.givenBlock !== null && (
+      {item.variants && <p class="variant-values" data-variant-values data-case-form={item.caseForm} data-total={program ? item.variantTotal : undefined} aria-live="polite">{valuesLabel(1, item.variantTotal, program ? 'set' : 'case')}</p>}
+      {item.givenBlock !== null && program && (
+        <details class="given" data-given open={item.tryit}>
+          <summary class="given-label" id={`${item.anchor}-given`} data-given-words>{item.tryit ? GIVEN_HERE : GIVEN_ABOVE}</summary>
+          <pre class="given-code" tabindex="0" aria-labelledby={`${item.anchor}-given`} data-given-block><code>{item.givenBlock}</code></pre>
+        </details>
+      )}
+      {item.givenBlock !== null && !program && (
         <div class="given" data-given>
           <p class="given-label" id={`${item.anchor}-given`}>Given <span class="given-note">(locked: each test case puts its own values here)</span></p>
           <pre class="given-code" tabindex="0" aria-labelledby={`${item.anchor}-given`} data-given-block><code>{item.givenBlock}</code></pre>
@@ -92,6 +108,20 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
           <pre class="given-code" tabindex="0" aria-labelledby={`${item.anchor}-variant`} data-variant-text><code></code></pre>
         </div>
       )}
+      {item.variants && program && (
+        <div class="given" data-variant-panel hidden>
+          <p class="given-label" id={`${item.anchor}-variant`}>
+            Values <span class="given-note">(locked: used in place of the problem's own)</span>
+          </p>
+          <pre class="given-code" tabindex="0" aria-labelledby={`${item.anchor}-variant`} data-variant-text><code></code></pre>
+        </div>
+      )}
+      {item.bans.length > 0 && (
+        <div class="bans" id={`${item.anchor}-bans`} data-bans>
+          <p class="bans-label">Not allowed in this problem</p>
+          <ul>{item.bans.map((ban) => <li><Fragment set:html={ban} /></li>)}</ul>
+        </div>
+      )}
       <label class="work-label" for={`${item.anchor}-code`}>Your code</label>
       <textarea
         id={`${item.anchor}-code`}
@@ -101,6 +131,7 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
         spellcheck="false"
         autocapitalize="off"
         autocomplete="off"
+        aria-describedby={item.bans.length > 0 ? `${item.anchor}-bans` : undefined}
       >{item.starterCode}</textarea>
       <div class="work-actions">
         <button type="button" class="button" data-run-item>{item.sampleRun ? 'Run on the sample' : 'Run'}</button>
@@ -185,7 +216,7 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
   {item.alsoCheck && (
     <fieldset class="self-check also-check" data-also-check data-item-key={item.key}>
       <legend>Also check yourself</legend>
-      <p class="also-note">The automatic check cannot see these, so tick each one when your work does it.</p>
+      <p class="also-note">The automatic check cannot see these, so tick each one when your work does it.{item.completion ? ' These ticks count toward passing.' : ''}</p>
       <ul>
         {item.alsoCheck.map((req) => (
           <li>
@@ -196,6 +227,7 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
       </ul>
     </fieldset>
   )}
+  {item.completion && !item.tryit && <p class="completion" data-completion-status aria-live="polite"></p>}
   {item.answerHref && <div class="item-answer" data-answer-slot hidden></div>}
   <p class="report"><a href={item.reportHref}>{REPORT_LABEL}</a></p>
 </section>

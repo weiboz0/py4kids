@@ -15,12 +15,14 @@
  *   and hashes, its answer format, budget and files; never its single check's asserts or hash.
  *   Each case runs in a fresh worker; the site normalises the raw observation with the format,
  *   frames it and compares `caseHash` with the case's hash.
+ * - `program-cases` (schema 3.5.0; plan aio-006): an aio item's program check, in `program-check.ts`.
  * - `stdin-cases` (schema 3.1.0; plan acsl-cases-001): a converted contest program projects as
  *   `cases` too, its format the `lines` rule and its budget the fixtures budget (`caseBudget`).
  */
 
 import { caseHash, frameObservation, normalise } from './normalise';
 import type { PackageName } from '../../../runner/src/envelope';
+import type { ProgramCheck } from './program-check';
 import type { Segment } from './types';
 
 export type CheckKind = 'fixtures' | 'stdin-cases' | 'answer' | 'asserts' | 'expected-output' | 'predict' | 'self-check' | 'cases';
@@ -146,7 +148,7 @@ export interface CasesCheck {
 export const CASES_CHECK_KEYS = ['kind', 'key', 'cases', 'format', 'budget_ms', 'files', 'revision'] as const;
 export const CASE_KEYS = ['n', 'given', 'setup', 'expr', 'stdin', 'files', 'observe', 'hash'] as const;
 
-export type ClientCheck = FixturesCheck | AssertsCheck | OutputCheck | TypedCheck | SelfCheck | CasesCheck;
+export type ClientCheck = FixturesCheck | AssertsCheck | OutputCheck | TypedCheck | SelfCheck | CasesCheck | ProgramCheck;
 
 /**
  * What a Run of an item's program needs, from its check file whatever its kind. The file has a fixed
@@ -164,9 +166,9 @@ export function runSettings(check: ClientCheck): { files: ClientFile[]; budget_m
   };
 }
 
-const CHECKED: readonly string[] = ['fixtures', 'asserts', 'expected-output', 'cases'];
+const CHECKED: readonly string[] = ['fixtures', 'asserts', 'expected-output', 'cases', 'program-cases'];
 /** Can this page's Check work with the file? Not with one of a later release's kind. */
-export const canCheck = (check: ClientCheck): check is FixturesCheck | AssertsCheck | OutputCheck | CasesCheck => CHECKED.includes(check.kind);
+export const canCheck = (check: ClientCheck): check is FixturesCheck | AssertsCheck | OutputCheck | CasesCheck | ProgramCheck => CHECKED.includes(check.kind);
 
 /** One drawing of an odd answer: its caption (plain text) and the drawing as inline SVG. */
 export interface ClientFigure {

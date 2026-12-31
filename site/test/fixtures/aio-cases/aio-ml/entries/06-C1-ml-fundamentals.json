@@ -1,0 +1,488 @@
+{
+ "cards": [
+  {
+   "concept": "accuracy-precision-recall",
+   "definition_md": "Accuracy is the share of correct predictions; precision, of predicted positives that are real; recall, of real positives found.",
+   "distractors": [
+    "Bagging and boosting",
+    "Bias–variance tradeoff",
+    "Class imbalance"
+   ],
+   "key": "aio-ml/back-matter/glossary/accuracy-precision-recall",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Accuracy, precision, recall"
+  },
+  {
+   "concept": "bias-variance-intuition",
+   "definition_md": "Simple models err by bias (missing the pattern), flexible ones by variance (chasing noise); good models balance both.",
+   "distractors": [
+    "Class imbalance",
+    "Classical model comparison",
+    "Clustering"
+   ],
+   "key": "aio-ml/back-matter/glossary/bias-variance-intuition",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Bias–variance tradeoff"
+  },
+  {
+   "concept": "class-imbalance",
+   "definition_md": "When some classes are much rarer than others, so accuracy alone can hide a model that ignores them.",
+   "distractors": [
+    "Classical model comparison",
+    "Clustering",
+    "Decision tree"
+   ],
+   "key": "aio-ml/back-matter/glossary/class-imbalance",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Class imbalance"
+  },
+  {
+   "concept": "clustering-concept",
+   "definition_md": "Grouping unlabeled examples so that examples in the same group are similar to one another.",
+   "distractors": [
+    "Decision tree",
+    "Ensemble learning",
+    "F1 score"
+   ],
+   "key": "aio-ml/back-matter/glossary/clustering-concept",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Clustering"
+  },
+  {
+   "concept": "f1-score",
+   "definition_md": "The harmonic mean of precision and recall, $2PR/(P+R)$.",
+   "distractors": [
+    "Gradient descent",
+    "Identifiability and the pseudoinverse",
+    "k-means"
+   ],
+   "key": "aio-ml/back-matter/glossary/f1-score",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "F1 score"
+  },
+  {
+   "concept": "f1-macro",
+   "definition_md": "The unweighted mean of the per-class F1 scores, so every class counts equally however rare it is.",
+   "distractors": [
+    "Margin and hinge loss",
+    "Mean squared error (MSE)",
+    "Overfitting"
+   ],
+   "key": "aio-ml/back-matter/glossary/f1-macro",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Macro-F1"
+  },
+  {
+   "concept": "overfitting",
+   "definition_md": "Fitting the training data so closely that performance on new data gets worse.",
+   "distractors": [
+    "PCA as an eigenproblem",
+    "PCA from scratch",
+    "Principal component analysis (PCA)"
+   ],
+   "key": "aio-ml/back-matter/glossary/overfitting",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Overfitting"
+  },
+  {
+   "concept": "supervised-vs-unsupervised",
+   "definition_md": "Supervised learning fits labeled targets; unsupervised learning finds structure, such as groups, in unlabeled data.",
+   "distractors": [
+    "Support vector machine (SVM)",
+    "Train/test split",
+    "Tree split criterion"
+   ],
+   "key": "aio-ml/back-matter/glossary/supervised-vs-unsupervised",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Supervised and unsupervised learning"
+  },
+  {
+   "concept": "train-test-split",
+   "definition_md": "Holding back part of the data, unseen during fitting, to estimate how a model performs on new data.",
+   "distractors": [
+    "Tree split criterion",
+    "UMAP",
+    "Accuracy, precision, recall"
+   ],
+   "key": "aio-ml/back-matter/glossary/train-test-split",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Train/test split"
+  }
+ ],
+ "entry": {
+  "concepts": {
+   "introduces": [
+    "supervised-vs-unsupervised",
+    "clustering-concept",
+    "train-test-split",
+    "overfitting",
+    "bias-variance-intuition",
+    "accuracy-precision-recall",
+    "f1-score",
+    "f1-macro",
+    "class-imbalance"
+   ],
+   "practices": [
+    "numpy-arrays",
+    "array-indexing-slicing",
+    "elementwise-ops",
+    "aggregation-axis",
+    "random-seeding",
+    "matplotlib-basics",
+    "broadcasting"
+   ]
+  },
+  "id": "06-C1-ml-fundamentals",
+  "kind": "unit",
+  "title": "Machine Learning Fundamentals"
+ },
+ "files": [],
+ "intro": [],
+ "items": [
+  {
+   "also_check": [
+    "precision_recall_f1 obtains its counts by calling confusion_counts",
+    "the printed results of both functions for datasets A and B",
+    "I kept to this problem's rules: its allowed and banned tools, and the methods it asks for"
+   ],
+   "answer_visibility": "none",
+   "before": [],
+   "cases": [
+    {
+     "hash": "sha256:a2817b177e036895a8573da0f775327d75a8588db3e298d52a4784d41ac2f224",
+     "n": 1,
+     "part": 0,
+     "set": 2
+    },
+    {
+     "hash": "sha256:10ceee9aab1e1f34c86481602599f17c7a924ea8da5bb33fbeaa8937326d182b",
+     "n": 2,
+     "part": 1,
+     "set": 2
+    },
+    {
+     "hash": "sha256:81539409efcbdf574aad405c2dbb66f68616dc0235a843e7ea1c19995be991c2",
+     "n": 3,
+     "part": 0,
+     "set": 3
+    },
+    {
+     "hash": "sha256:a4f1a276f31946e18c1fe32d525559f2fdaf8d82c99deeb676473f02d5a4ab5b",
+     "n": 4,
+     "part": 1,
+     "set": 3
+    },
+    {
+     "hash": "sha256:022566f0f2ce4b74dffaf4f640e7811d2cb5d4fa4a774105dc0dcbf4935b2258",
+     "n": 5,
+     "part": 0,
+     "set": 4
+    },
+    {
+     "hash": "sha256:1c386de540a61c1e21f12f5e215359c4731eee6e1f2994738468cde137f6dca7",
+     "n": 6,
+     "part": 1,
+     "set": 4
+    },
+    {
+     "hash": "sha256:c1477a7bb5090cd04f2a98457b21fa91a9f8f99991e0af155980129a1e45af21",
+     "n": 7,
+     "part": 0,
+     "set": 5
+    },
+    {
+     "hash": "sha256:280629be443ad3ce948b4188395d618ace11d9308db3691695016c477f460ed3",
+     "n": 8,
+     "part": 1,
+     "set": 5
+    },
+    {
+     "hash": "sha256:1f6ad5c47692ead5707252de8f3e91ce39be569dfc14bd91ec43398cb553c248",
+     "n": 9,
+     "part": 0,
+     "set": 6
+    },
+    {
+     "hash": "sha256:5c28026a389b74672dec9398385d3185950825fac6dbbc14f5345e794f0fea82",
+     "n": 10,
+     "part": 1,
+     "set": 6
+    }
+   ],
+   "check": {
+    "confirmed": false,
+    "kind": "program-cases",
+    "turtle": false
+   },
+   "completion": "cases+checklist",
+   "concepts": [
+    "accuracy-precision-recall",
+    "f1-score"
+   ],
+   "cwd": "units/06-C1-ml-fundamentals/practice",
+   "difficulty": "core",
+   "division": [],
+   "files": [],
+   "key": "aio-ml/06-C1-ml-fundamentals/p10/87160a3b",
+   "kind": "practice",
+   "label": "C1-p10",
+   "number": 10,
+   "packages": [
+    "numpy"
+   ],
+   "program": {
+    "bans": [
+     "`confusion_counts` and `precision_recall_f1` may not use a `for` loop, a `while` loop or a comprehension (a loop inside brackets)."
+    ],
+    "editor": "# YOUR CODE HERE\n",
+    "forbid": [
+     {
+      "banned": [
+       "for",
+       "while",
+       "comprehension"
+      ],
+      "scope": {
+       "functions": [
+        "confusion_counts",
+        "precision_recall_f1"
+       ]
+      }
+     }
+    ],
+    "given": "import numpy as np\n\n# Dataset A (20 examples)\ny_true_a = np.array([0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0])\ny_pred_a = np.array([1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0])\n\n# Dataset B (16 examples)\ny_true_b = np.array([0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0])\ny_pred_b = np.array([0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0])\n",
+    "parts": [
+     {
+      "index": 0,
+      "observe": "confusion_counts(labels, calls)",
+      "strict": "int",
+      "what": "confusion_counts returns the tuple (TP, FP, FN, TN) as four Python ints"
+     },
+     {
+      "index": 1,
+      "observe": "precision_recall_f1(labels, calls)",
+      "strict": "float",
+      "what": "precision_recall_f1 returns the tuple (precision, recall, f1)"
+     }
+    ],
+    "placeholders": [],
+    "sets": [
+     {
+      "arguments": [
+       {
+        "source": "np.array([1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0])",
+        "target": "labels"
+       },
+       {
+        "source": "np.array([1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0])",
+        "target": "calls"
+       }
+      ],
+      "set": 2
+     },
+     {
+      "arguments": [
+       {
+        "source": "np.array([0, 0, 1, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0])",
+        "target": "labels"
+       },
+       {
+        "source": "np.array([1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0])",
+        "target": "calls"
+       }
+      ],
+      "set": 3
+     },
+     {
+      "arguments": [
+       {
+        "source": "np.array([1, 1, 1, 0, 1, 1, 1, 0, 1])",
+        "target": "labels"
+       },
+       {
+        "source": "np.array([1, 0, 1, 1, 0, 1, 0, 1, 0])",
+        "target": "calls"
+       }
+      ],
+      "set": 4
+     },
+     {
+      "arguments": [
+       {
+        "source": "np.array([0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1])",
+        "target": "labels"
+       },
+       {
+        "source": "np.array([1, 1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1])",
+        "target": "calls"
+       }
+      ],
+      "set": 5
+     },
+     {
+      "arguments": [
+       {
+        "source": "np.array([1, 1, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0])",
+        "target": "labels"
+       },
+       {
+        "source": "np.array([0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0])",
+        "target": "calls"
+       }
+      ],
+      "set": 6
+     }
+    ]
+   },
+   "runnable": true,
+   "set": "B",
+   "starter": "import numpy as np\n\n\n# Dataset A (20 examples)\ny_true_a = np.array([0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0])\ny_pred_a = np.array([1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0])\n\n# Dataset B (16 examples)\ny_true_b = np.array([0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0])\ny_pred_b = np.array([0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0])\n\n\n# YOUR CODE HERE\n",
+   "statement_md": "**Banned (zero points): Python `for` and `while` loops and list comprehensions inside both functions.**\n\n*Coding is required.* Two test datasets are provided below.\n\nWrite code to implement both functions, with the exact names and contracts\ngiven:\n\n1. `def confusion_counts(y_true, y_pred):` — takes two equal-length NumPy\n   integer arrays of 0/1 labels and returns the tuple `(TP, FP, FN, TN)` as\n   four Python `int`s.\n2. `def precision_recall_f1(y_true, y_pred):` — returns the tuple\n   `(precision, recall, f1)` as three floats, and **must obtain its counts by\n   calling `confusion_counts`**. You may assume at least one positive call\n   and at least one positive example.\n\n**Banned inside both functions: Python `for` and `while` loops and list\ncomprehensions. Any use of a banned construct scores zero points for this\nproblem.** Use elementwise comparisons, `&`, and `np.sum`, as covered in\nF1-scientific-python. Apply both functions to both datasets and print the\nresults.\n\n```python\nimport numpy as np\n```\n\n```python\n# Dataset A (20 examples)\ny_true_a = np.array([0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0])\ny_pred_a = np.array([1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0])\n\n# Dataset B (16 examples)\ny_true_b = np.array([0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0])\ny_pred_b = np.array([0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0])\n```\n\n```python\n# YOUR CODE HERE\n```",
+   "stretch": false,
+   "title": "Practice p10",
+   "type": "constrained-coding"
+  }
+ ],
+ "lesson": {
+  "parts": [
+   {
+    "blocks": [
+     {
+      "concepts": [],
+      "files": [],
+      "key": "aio-ml/06-C1-ml-fundamentals/lesson/a8697c6c",
+      "md": "This unit introduces the core ideas of machine learning: what it means for a\ncomputer to *learn a rule from examples*, how to measure honestly whether the\nrule works, and the classic ways such measurements mislead. Everything is\nbuilt from plain NumPy arrays and a little matplotlib, as covered in\nF1-scientific-python — no machine-learning library appears; seeing the ideas\nbuilt from raw arrays is the point.\n\n## What you will learn\n\n- telling **supervised** from **unsupervised** problems, and what\n  **clustering** finds in unlabeled data;\n- the **train/test split** discipline and why held-out data is the only\n  honest yardstick;\n- **overfitting** — recognizing it from the train-test gap;\n- the **flexible-vs-rigid** spectrum of rules (an intuitive preview of a\n  tradeoff made precise in later units);\n- the error-type metrics **accuracy, precision, recall, F1**, computed from\n  confusion-matrix counts;\n- **macro-F1** for multi-class tasks;\n- why **class imbalance** makes plain accuracy lie, and which metrics expose\n  the truth.\n\n## Prerequisites (from F1-scientific-python)\n\nYou should be comfortable with: creating NumPy arrays; indexing, slicing, and\nboolean masks; elementwise operations; axis-wise aggregation\n(`sum(axis=...)`, `mean`); seeded random generators\n(`np.random.default_rng`); and basic matplotlib plots. Calculus AB algebra is\nall the math required.\n\n## Session map\n\n| Session | Notebook | Time | Covers |\n|---|---|---|---|\n| 1 | `lessons/01-learning-and-task-types.ipynb` | ~75 min | learning from data; supervised vs. unsupervised; clustering; recognizing task types; pitfalls; exam register |\n| 2 | `lessons/02-generalization-train-test-overfitting.ipynb` | ~85 min | train/test discipline; seeded splits; the memorizer vs. the threshold; overfitting; flexible vs. rigid; leakage pitfalls |\n| 3 | `lessons/03-metrics-and-imbalance.ipynb` | ~80 min | confusion counts; accuracy, precision, recall, F1; macro-F1; class imbalance; metric pitfalls; exam register |\n\nEach session is one sitting: work every code cell, attempt every checkpoint\nbefore reading the answers collected at that session's end.\n\n## Practice sets (see `manifest.yaml` for the full tags)\n\n| Set | Problems | Character |\n|---|---|---|\n| A — fundamentals | p01–p06, p15 | one drill per concept; do after (or during) the matching session |\n| B — exam register | p07, p09–p12, p16–p19, p23 | five-option MC, normal-form numeric MC, constrained coding with banned constructs, proof-style reasoning |\n| C — integration + challenge | p08, p13, p14, p20–p22, p24 | multi-part arcs, scenario judgment, challenge tier |\n\nSuggested cadence: session 1 → A-set drills p01/p15 → session 2 → p02, p03 →\nsession 3 → remaining A drills → set B → set C → `review.ipynb`.\n\n## Review\n\n`review.ipynb` at the unit root holds the concept summary, the metric formula\nsheet, a self-quiz spanning every concept, and pointers on which problems to\nredo for each weak spot.\n\n## Conventions\n\nAll seeded computation in this unit uses `SEED = 20260804` with\n`np.random.default_rng(SEED)`. Solution notebooks run top-to-bottom clean and\nend with an `### Answer check` assert cell.",
+      "needs_prelude": false,
+      "prelude": [],
+      "probe": null,
+      "tags": [],
+      "type": "prose"
+     }
+    ],
+    "title": "Machine Learning Fundamentals"
+   }
+  ]
+ },
+ "outro": [],
+ "packages": [
+  "matplotlib",
+  "numpy"
+ ],
+ "review": {
+  "blocks": [
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/06-C1-ml-fundamentals/review/62cfa990",
+    "md": "Use this notebook after finishing the three sessions and (ideally) the\npractice sets: skim the summaries, take the self-quiz cold, then follow the\nredo pointers for anything that felt shaky.",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "code": "import numpy as np\n\nSEED = 20260804\nrng = np.random.default_rng(SEED)",
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/06-C1-ml-fundamentals/review/e360448a",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "runnable": false,
+    "tags": [],
+    "type": "code"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/06-C1-ml-fundamentals/review/355bf765",
+    "md": "## Concept summary\n\n| Concept | One-line summary | Session |\n|---|---|---|\n| supervised vs. unsupervised | Supervised = the answer is a label column in the data; unsupervised = no labels, find structure. | 1 |\n| clustering | Group unlabeled items so similar ones share a group; delivers membership, never meaning or names. | 1 |\n| train/test split | Seeded shuffle, same permutation for inputs and labels, slice; the test set is touched exactly once, at the end. | 2 |\n| overfitting | Much better on training than on new data — the rule latched onto specifics; the train-test gap is the tell. | 2 |\n| `bias-variance-intuition` | Rigid rules err systematically (poor everywhere); flexible rules soak up quirks (great train, poor test); good rules sit between. | 2 |\n| accuracy / precision / recall | Fraction right overall; fraction of positive *calls* that were right; fraction of *real* positives found. | 3 |\n| F1 | Harmonic mean of precision and recall — stays low unless both are decent. | 3 |\n| macro-F1 | Per-class one-vs-rest F1, averaged with equal class weights; rare classes count fully. | 3 |\n| class imbalance | When one class dominates, accuracy flatters do-nothing rules; compare to the majority baseline, then use recall/F1. | 3 |\n\n## Formula and idiom sheet\n\n**Metric formulas** (positive class = label `1`):\n\n- accuracy = (TP + TN) / (TP + TN + FP + FN)\n- precision = TP / (TP + FP)  •  recall = TP / (TP + FN)\n- F1 = 2 · precision · recall / (precision + recall); convention: F1 = 0\n  when no true positives are found\n- per-class (table rows = actual): precision_k = C[k,k] / column-k sum,\n  recall_k = C[k,k] / row-k sum; macro-F1 = mean of per-class F1\n- majority baseline accuracy = larger class fraction of `y_true`\n\n**NumPy idioms** (all from F1-scientific-python):\n\n```python\nTP = np.sum((y_true == 1) & (y_pred == 1))        # bucket counts via masks\norder = np.random.default_rng(SEED).permutation(n) # seeded shuffle\nX_tr, y_tr = X[order][:k], y[order][:k]            # same order, both arrays\ndiag = np.diag(C); C.sum(axis=0); C.sum(axis=1)    # table -> per-class sums\n```",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/06-C1-ml-fundamentals/review/f77892c1",
+    "md": "## Self-quiz (13 items)\n\nWork every item without looking anything up; answers are collapsed at the\nend.\n\n1. Classify: predict delivery time for new orders from past deliveries,\n   each recorded with its actual delivery time.\n2. True or false: what makes a task supervised is that the answers exist as\n   a label column *in the dataset*, not merely in an expert's head.\n3. What does clustering output, and what must a human still supply?\n4. Why must the same permutation reorder both `X` and `y` in a split?\n5. After a seeded 80/20 shuffle-split of 40 labeled examples, what are the\n   shapes of the four arrays?\n6. A rule scores 99% train / 68% test. Name the phenomenon and the number\n   pair that reveals it.\n7. Where does the memorizer sit on the rigid–flexible spectrum, and what is\n   the symptom of each end?\n8. TP = 10, FP = 5, FN = 2, TN = 33. Compute accuracy, precision, recall.\n9. Continuing item 8: compute F1 as a fraction in lowest terms.\n10. For the 2-class table `[[8, 2], [3, 7]]` (rows = actual), compute both\n    per-class F1 scores and the macro-F1 (decimals fine).\n11. A dataset is 1% positive. What accuracy does \"always negative\" score,\n    what is its recall, and which metric family exposes it?\n12. A screening program's misses are far costlier than its false alarms.\n    Which metric should drive its evaluation, and why?\n13. Spot the leakage: a cutoff is chosen using candidate midpoints computed\n    from train **and** test values, then \"evaluated\" on the test set.",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "code": "# Optional: verify your item 8-10 arithmetic.\nTP, FP, FN, TN = 10, 5, 2, 33\nacc = (TP + TN) / 50\nprec = TP / 15\nrec = TP / 12\nf1 = 2 * prec * rec / (prec + rec)\nprint(f\"Q8: accuracy={acc}  precision={prec:.4f}  recall={rec:.4f}\")\nprint(f\"Q9: F1={f1:.4f}  (20/27 = {20 / 27:.4f})\")\n\nC2x2 = np.array([[8, 2], [3, 7]])\nd = np.diag(C2x2).astype(float)\np = d / C2x2.sum(axis=0)\nr = d / C2x2.sum(axis=1)\nf = 2 * p * r / (p + r)\nprint(f\"Q10: per-class F1 = {np.round(f, 4)}  macro-F1 = {f.mean():.4f}\")",
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/06-C1-ml-fundamentals/review/caaac732",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "runnable": false,
+    "tags": [],
+    "type": "code"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/06-C1-ml-fundamentals/review/2fe573f9",
+    "md": "## Self-quiz answers",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/06-C1-ml-fundamentals/review/2fe573f9#2",
+    "md": "**Show all answers**\n\n1. **Supervised** — each past delivery carries the answer (its actual time).\n2. **True.** Expert knowledge becomes supervision only once it is recorded\n   as labels.\n3. The groups themselves (which items belong together). A human supplies\n   the interpretation and the names.\n4. Each label belongs to one specific input; independent shuffles pair\n   inputs with other examples' labels and the dataset becomes scrambled\n   nonsense.\n5. `(32,)`, `(32,)`, `(8,)`, `(8,)`.\n6. **Overfitting**; the train-test gap (99% vs 68%).\n7. The extreme flexible end. Flexible-end symptom: great train, poor test\n   (the gap). Rigid-end symptom: train and test both poor and close\n   together.\n8. accuracy = 43/50 = 0.86; precision = 10/15 = 2/3; recall = 10/12 = 5/6.\n9. F1 = 2 · (2/3)(5/6) / (2/3 + 5/6) = (10/9)/(3/2) = **20/27** (gcd(20,\n   27) = 1).\n10. Class 0: precision 8/11, recall 8/10 → F1 = 16/21 ≈ 0.762. Class 1:\n    precision 7/9, recall 7/10 → F1 = 14/19 ≈ 0.737. Macro-F1 ≈ **0.749**.\n11. Accuracy 0.99; recall 0; the metrics that respect the rare class —\n    recall and F1 (with precision undefined for a rule that never flags).\n12. **Recall** — it counts the fraction of real cases caught, and a miss is\n    the costly error; false alarms cost only follow-ups (precision tracks\n    that burden).\n13. The candidate list depends on test values, so the test set influenced\n    rule-building before the final measurement — the reported score is\n    inflated; candidates must come from training data only.",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "summary": "Answers",
+    "tags": [],
+    "type": "answer-reveal"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/06-C1-ml-fundamentals/review/2fe573f9#3",
+    "md": "## What to redo, per weak spot\n\n| Shaky on… | Redo |\n|---|---|\n| task types / clustering | p01, p15, p17, p21, p22 |\n| train/test splitting | p02, p16, p20 (a) |\n| overfitting and the gap | p03, p19, p23, p07 |\n| flexible vs. rigid reasoning | p03 (task 3), p07, p19 (c) |\n| confusion counts and the metric formulas | p04, p09, p10 |\n| F1 and its behaviour | p05, p09, p12 (c), p18 |\n| macro-F1 | p06, p11, p13 |\n| class imbalance judgment | p05, p08, p13 (c), p18 |\n| the full workflow under exam constraints | p14, p20 |\n\nIf a whole session felt thin, re-run its notebook top to bottom and attempt\nevery checkpoint again before returning to the practice sets.",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/06-C1-ml-fundamentals/review/api-card-f28ecc4c",
+    "md": "## Code you met in this unit\n\nA quick reference for the library calls in this unit's code. Each one is explained in a comment (or in the text beside the code) where it first appears.\n\n**New in this unit:**\n\n- `np.diff` — differences of neighbors: `a[1] - a[0], a[2] - a[1], ...`\n- `.scatter` — `ax.scatter(x, y)`: one marker per point on these axes\n- `.set_yticks` — where the y-axis tick marks go\n- `.set_yticklabels` — the text shown at the y-axis ticks\n- `np.bincount` — counts how often each small non-negative integer occurs\n- `np.diag` — the diagonal entries of a matrix (or a diagonal matrix from a vector)\n- `enumerate` — gives `(index, item)` pairs while looping\n- `np.trace` — the sum of the diagonal entries\n- `all` — True when every item is True\n\n**Also used here (met earlier):**\n\n- `zip` — pair up items of sequences (first explained in F4)\n- `np.ones` — array of ones (first explained in F1)\n- `np.mean` — average of the entries (first explained in F3)\n- `np.round` — round to given decimals (first explained in F5)\n- `.copy` — independent copy of the array (first explained in F1)\n- `np.all` — True if every entry is True (first explained in F2)\n- `np.where` — entrywise if/else: `cond, a, b` (first explained in F1)\n- `np.maximum` — entrywise larger of two values (first explained in F1)\n- `.plot` — draw a line on axes (first explained in F4)\n- `np.arange` — evenly stepped integers, stop excluded (first explained in F1)",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "notice"
+   }
+  ],
+  "title": "Unit Review"
+ },
+ "schema_version": "3.6.0"
+}

@@ -201,3 +201,67 @@ describe('revision stability across the 3.1.0 -> 3.2.0 rebuild (plan acsl-cases-
     expect(itemRevision(eleven)).not.toBe(itemRevision({ ...eleven, cases: eleven.cases!.slice(0, 10) }));
   });
 });
+
+describe('an aio item with program cases (schema 3.5.0; plan aio-006; design 019 D12)', () => {
+  const part = { index: 0, what: 'gaps', observe: 'gaps', rounding: { decimals: 4 }, strict: 'float', container: 'array' as const };
+  const item = {
+    key: 'aio-ml/01-F1-demo/p03/c1',
+    kind: 'practice',
+    files: [],
+    check: { kind: 'program-cases', turtle: false, confirmed: false },
+    cases: [{ n: 1, set: 1, part: 0, hash: `sha256:${'1'.repeat(64)}` }],
+    single_set: true,
+    completion: 'cases+checklist',
+    also_check: ['a sentence'],
+    program: {
+      given: 'a = 1\n',
+      editor: 'gaps = ...\n',
+      placeholders: [{ target: 'gaps', source: '...' }],
+      sets: [{ set: 1 }, { set: 2, replace: [{ target: 'a', expected: '1', source: '2' }] }],
+      parts: [part],
+      forbid: [{ banned: ['for'], scope: 'editor' }],
+      bans: ['Your code may not use a `for` loop.'],
+      presence: [{ name: 'preds', kind: 'array' }],
+    },
+  } as unknown as Item;
+  const program = item.program!;
+  const withProgram = (change: object): Item => ({ ...item, program: { ...program, ...change } });
+
+  it('covers every grading field, the presence checks and the checklist', () => {
+    const changed: Record<string, Item> = {
+      'a hash': { ...item, cases: [{ ...item.cases![0]!, hash: `sha256:${'2'.repeat(64)}` }] },
+      'the checklist': { ...item, also_check: ['another sentence'] },
+      'no checklist': { ...item, also_check: undefined },
+      'the given code': withProgram({ given: 'a = 2\n' }),
+      placeholders: withProgram({ placeholders: [] }),
+      sets: withProgram({ sets: [{ set: 1 }] }),
+      setup: withProgram({ sets: [program.sets[0], { set: 2, arguments: [{ target: 'v', source: '1' }], setup: 'w = v' }] }),
+      forbid: withProgram({ forbid: [{ banned: ['for', 'while'], scope: 'editor' }] }),
+      'no forbid': withProgram({ forbid: undefined }),
+      presence: withProgram({ presence: [{ name: 'preds', kind: 'list' }] }),
+      ...Object.fromEntries(
+        [{ observe: 'gaps + 0' }, { rounding: { digits: 4 } }, { rounding: undefined }, { strict: 'float64' }, { container: undefined }, { raises: 'ValueError' }].map((change) => [
+          JSON.stringify(change),
+          withProgram({ parts: [{ ...part, ...change }] }),
+        ]),
+      ),
+    };
+    const seen = new Map([[itemRevision(item), 'the item itself']]);
+    for (const [name, other] of Object.entries(changed)) {
+      expect(seen.get(itemRevision(other)), name).toBeUndefined();
+      seen.set(itemRevision(other), name);
+    }
+  });
+
+  it('leaves out what is only shown', () => {
+    for (const change of [{ editor: 'gaps = ...  # here\n' }, { bans: ['No loops.'] }, { parts: [{ ...part, what: 'the gaps' }] }]) {
+      expect(itemRevision(withProgram(change)), JSON.stringify(change)).toBe(itemRevision(item));
+    }
+  });
+
+  it('adds nothing to an item without a program', () => {
+    const medal = v320.items.find((i) => i.cases !== undefined)!;
+    expect(Object.keys(checkData({ ...medal, also_check: ['x'] })).sort()).toEqual(Object.keys(checkData(medal)).sort());
+    expect(itemRevision({ ...medal, also_check: ['x'] })).toBe(itemRevision(medal));
+  });
+});

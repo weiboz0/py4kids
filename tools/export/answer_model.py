@@ -202,6 +202,9 @@ FIELD_TIES = {
     "given": "case inputs",
     # schema 3.4.0, aio books only (plan aio-005 D): package names, a folder and a session name.
     "packages": "aio runs", "needs": "aio runs", "cwd": "aio runs", "session": "aio runs",
+    # schema 3.5.0, aio books only (plan aio-006 C): what a program case runs, and how it is graded.
+    "target": "aio runs", "expected": "aio runs", "editor": "aio runs", "what": "aio runs",
+    "strict": "aio runs", "raises": "aio runs", "banned": "aio runs", "allow": "aio runs", "bans": "aio runs",
 }
 TREE_TIES = {"release": "release", "pdfs": "release", "settings": "settings"}  # book.json config
 CARD_TIED = frozenset({"definition_md", "term"})  # a concept card repeats its glossary record

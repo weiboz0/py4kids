@@ -364,6 +364,8 @@ export interface TocTryit {
   scoring: 'cases' | 'check' | 'self';
   /** A case item's number of cases (plan acsl-cases-002); absent for every other item. */
   cases?: number;
+  /** It declares fewer than ten cases (plan aio-006). */
+  singleSet?: boolean;
 }
 
 export interface TocCard {

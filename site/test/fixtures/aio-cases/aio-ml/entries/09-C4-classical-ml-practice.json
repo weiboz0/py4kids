@@ -1,0 +1,432 @@
+{
+ "cards": [
+  {
+   "concept": "cross-validation",
+   "definition_md": "Splitting the data into $k$ folds and validating on each fold in turn to get a steadier performance estimate.",
+   "distractors": [
+    "CSV data loading",
+    "Feature scaling",
+    "k-nearest neighbors (kNN)"
+   ],
+   "key": "aio-ml/back-matter/glossary/cross-validation",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Cross-validation"
+  },
+  {
+   "concept": "csv-data-loading",
+   "definition_md": "Reading a comma-separated file into a `DataFrame` with `pd.read_csv` and checking its columns and types.",
+   "distractors": [
+    "Feature scaling",
+    "k-nearest neighbors (kNN)",
+    "pandas basics"
+   ],
+   "key": "aio-ml/back-matter/glossary/csv-data-loading",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "CSV data loading"
+  },
+  {
+   "concept": "feature-scaling",
+   "definition_md": "Putting features on comparable scales, for example by standardizing, so no feature dominates a distance.",
+   "distractors": [
+    "k-nearest neighbors (kNN)",
+    "pandas basics",
+    "scikit-learn pipeline"
+   ],
+   "key": "aio-ml/back-matter/glossary/feature-scaling",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Feature scaling"
+  },
+  {
+   "concept": "knn",
+   "definition_md": "Predicting from the labels of the $k$ training examples closest to the query point.",
+   "distractors": [
+    "pandas basics",
+    "scikit-learn pipeline",
+    "Tabular feature engineering"
+   ],
+   "key": "aio-ml/back-matter/glossary/knn",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "k-nearest neighbors (kNN)"
+  },
+  {
+   "concept": "pandas-basics",
+   "definition_md": "Working with tables as `DataFrame`s and `Series`: selecting, filtering, grouping, and summarizing columns.",
+   "distractors": [
+    "scikit-learn pipeline",
+    "Tabular feature engineering",
+    "Cross-validation"
+   ],
+   "key": "aio-ml/back-matter/glossary/pandas-basics",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "pandas basics"
+  },
+  {
+   "concept": "sklearn-pipelines",
+   "definition_md": "A `Pipeline` that chains preprocessing and a model, so both are fit only on training data.",
+   "distractors": [
+    "Tabular feature engineering",
+    "Cross-validation",
+    "CSV data loading"
+   ],
+   "key": "aio-ml/back-matter/glossary/sklearn-pipelines",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "scikit-learn pipeline"
+  },
+  {
+   "concept": "tabular-feature-engineering",
+   "definition_md": "Building, encoding, and transforming table columns to give a model more useful inputs.",
+   "distractors": [
+    "Cross-validation",
+    "CSV data loading",
+    "Feature scaling"
+   ],
+   "key": "aio-ml/back-matter/glossary/tabular-feature-engineering",
+   "kind": "concept",
+   "mode": "choice",
+   "term": "Tabular feature engineering"
+  }
+ ],
+ "entry": {
+  "concepts": {
+   "introduces": [
+    "knn",
+    "feature-scaling",
+    "pandas-basics",
+    "csv-data-loading",
+    "sklearn-pipelines",
+    "cross-validation",
+    "tabular-feature-engineering"
+   ],
+   "practices": [
+    "numpy-arrays",
+    "array-indexing-slicing",
+    "elementwise-ops",
+    "broadcasting",
+    "vectorization",
+    "aggregation-axis",
+    "random-seeding",
+    "matplotlib-basics",
+    "vectors-and-norms",
+    "distance-metrics",
+    "variance",
+    "train-test-split",
+    "overfitting",
+    "accuracy-precision-recall",
+    "f1-score",
+    "supervised-vs-unsupervised"
+   ]
+  },
+  "id": "09-C4-classical-ml-practice",
+  "kind": "unit",
+  "title": "Classical ML Practice with sklearn and pandas"
+ },
+ "files": [
+  "files/09-C4-classical-ml-practice/practice/data/beans.csv",
+  "files/09-C4-classical-ml-practice/practice/data/sensors.csv"
+ ],
+ "intro": [],
+ "items": [
+  {
+   "also_check": [
+    "`y_rest` is right",
+    "nn5_raw_labels, as a NumPy array",
+    "`vote_raw` is right",
+    "nn5_scaled_labels, as a NumPy array",
+    "`vote_scaled` is right",
+    "(c) one sentence on why the two neighbor lists differ so sharply",
+    "(d) who is right, what is wrong with Vera's claim, and the extra fact about pressure_pa",
+    "I kept to this problem's rules: its allowed and banned tools, and the methods it asks for"
+   ],
+   "answer_visibility": "none",
+   "before": [],
+   "cases": [
+    {
+     "hash": "sha256:6dd3602a6b8f12c9b8e9a1cb3347307f2ada50c7d38f6afabc37b451f0de8f13",
+     "n": 1,
+     "part": 0,
+     "set": 1
+    },
+    {
+     "hash": "sha256:88255904cf7bf7ce34ed8be0c2ef8289665b10ddc5d36dc57d7ef7e92d7a4fea",
+     "n": 2,
+     "part": 1,
+     "set": 1
+    },
+    {
+     "hash": "sha256:df80a9fd5aee154d6b2aa46b70374121a15c62242f0a283237be6eb25cc8487e",
+     "n": 3,
+     "part": 2,
+     "set": 1
+    }
+   ],
+   "check": {
+    "confirmed": false,
+    "kind": "program-cases",
+    "turtle": false
+   },
+   "completion": "cases+checklist",
+   "concepts": [
+    "feature-scaling",
+    "knn"
+   ],
+   "cwd": "units/09-C4-classical-ml-practice/practice",
+   "difficulty": "core",
+   "division": [],
+   "files": [
+    "files/09-C4-classical-ml-practice/practice/data/beans.csv",
+    "files/09-C4-classical-ml-practice/practice/data/sensors.csv"
+   ],
+   "key": "aio-ml/09-C4-classical-ml-practice/p16/p16-c00",
+   "kind": "practice",
+   "label": "C4-p16",
+   "number": 16,
+   "packages": [
+    "numpy",
+    "pandas"
+   ],
+   "program": {
+    "bans": [
+     "Your code may not use a `for` loop, a `while` loop, a comprehension (a loop inside brackets) or `sklearn`."
+    ],
+    "editor": "q = ...                 # YOUR CODE HERE (row 7 features)\nX_rest, y_rest = ..., ...  # YOUR CODE HERE (the other 59 rows)\n\nnn5_raw_labels = ...    # YOUR CODE HERE (shape (5,), nearest first)\nvote_raw = ...          # YOUR CODE HERE\nnn5_scaled_labels = ... # YOUR CODE HERE\nvote_scaled = ...       # YOUR CODE HERE\ncol_stds = ...          # YOUR CODE HERE\n",
+    "forbid": [
+     {
+      "banned": [
+       "for",
+       "while",
+       "comprehension",
+       "sklearn"
+      ],
+      "scope": "editor"
+     }
+    ],
+    "given": "import numpy as np\nimport pandas as pd\n\nSEED = 20260804\nFEATURES = [\"temp_c\", \"vibration_mm_s\", \"pressure_pa\"]\n\nsensors = pd.read_csv(\"data/sensors.csv\")\nXs = sensors[FEATURES].to_numpy()\nys = sensors[\"status\"].to_numpy()\n\nrest = np.arange(60) != 7  # True for every row except row 7\n",
+    "parts": [
+     {
+      "index": 0,
+      "observe": "np.vstack([q, X_rest])[:10]",
+      "rounding": {
+       "digits": 8
+      },
+      "what": "q and X_rest"
+     },
+     {
+      "index": 1,
+      "observe": "np.array_equal(np.insert(np.asarray(X_rest), 7, q, axis=0), Xs)",
+      "what": "q and X_rest: every row"
+     },
+     {
+      "index": 2,
+      "observe": "np.shape(col_stds) == (3,) and min(col_stds) > 0 and np.allclose((np.asarray(X_rest) / np.asarray(col_stds)).var(axis=0), 1)",
+      "what": "col_stds"
+     }
+    ],
+    "placeholders": [
+     {
+      "source": "...",
+      "target": "q"
+     },
+     {
+      "source": "..., ...",
+      "target": "X_rest, y_rest"
+     },
+     {
+      "source": "...",
+      "target": "nn5_raw_labels"
+     },
+     {
+      "source": "...",
+      "target": "vote_raw"
+     },
+     {
+      "source": "...",
+      "target": "nn5_scaled_labels"
+     },
+     {
+      "source": "...",
+      "target": "vote_scaled"
+     },
+     {
+      "source": "...",
+      "target": "col_stds"
+     }
+    ],
+    "presence": [
+     {
+      "kind": "values",
+      "name": "y_rest"
+     },
+     {
+      "kind": "array",
+      "name": "nn5_raw_labels"
+     },
+     {
+      "kind": "text",
+      "name": "vote_raw"
+     },
+     {
+      "kind": "array",
+      "name": "nn5_scaled_labels"
+     },
+     {
+      "kind": "text",
+      "name": "vote_scaled"
+     }
+    ],
+    "sets": [
+     {
+      "set": 1
+     }
+    ]
+   },
+   "runnable": true,
+   "set": "C",
+   "single_set": true,
+   "starter": "import numpy as np\nimport pandas as pd\n\nSEED = 20260804\nFEATURES = [\"temp_c\", \"vibration_mm_s\", \"pressure_pa\"]\n\nsensors = pd.read_csv(\"data/sensors.csv\")\nXs = sensors[FEATURES].to_numpy()\nys = sensors[\"status\"].to_numpy()\n\nrest = np.arange(60) != 7  # True for every row except row 7\n\nq = ...                 # YOUR CODE HERE (row 7 features)\nX_rest, y_rest = ..., ...  # YOUR CODE HERE (the other 59 rows)\n\nnn5_raw_labels = ...    # YOUR CODE HERE (shape (5,), nearest first)\nvote_raw = ...          # YOUR CODE HERE\nnn5_scaled_labels = ... # YOUR CODE HERE\nvote_scaled = ...       # YOUR CODE HERE\ncol_stds = ...          # YOUR CODE HERE\n",
+   "statement_md": "Three teammates must decide whether machine 7 (row 7, counting from 0) in `data/sensors.csv`\nis `ok` or `faulty`, using the *other 59 machines* as the training\nset and 5-NN.\n\n- **Tamar** computes raw Euclidean distances on\n  `(temp_c, vibration_mm_s, pressure_pa)` as loaded.\n- **Uri** first standardizes — statistics from the 59 training rows —\n  then computes distances (query transformed with the same\n  statistics).\n- **Vera** says the choice cannot matter: \"distance is distance.\"\n\n**(a)** In code: `q` = feature row 7; `X_rest`, `y_rest` = features\nand labels of the other 59 rows (0–6 and 8–59), selected with the given\nmask `rest`.\nCompute `nn5_raw_labels` — the labels of the 5 nearest training rows\nunder Tamar's protocol (a NumPy array of shape `(5,)`, in order of increasing distance) — and\n`vote_raw`, the majority label.\n\n**(b)** Same under Uri's protocol → `nn5_scaled_labels`\n(again a NumPy array of shape `(5,)`), `vote_scaled`.\n\n**(c)** `col_stds` — the per-column population stds of `X_rest`\n(a NumPy array of shape `(3,)`).\nOne written sentence: using these three numbers, explain *why*\nTamar's and Uri's neighbor lists differ so sharply.\n\n**(d)** Written (2–3 sentences): who is right to trust their list,\nwhat exactly is wrong with Vera's claim, and what extra fact about\n`pressure_pa` (visible by comparing the two votes' quality or the\nclass means) seals the argument?\n\n**Banned in code (zero points): `sklearn`, loops, comprehensions.**\n\n```python\nimport numpy as np\nimport pandas as pd\n\nSEED = 20260804\nFEATURES = [\"temp_c\", \"vibration_mm_s\", \"pressure_pa\"]\n\nsensors = pd.read_csv(\"data/sensors.csv\")\nXs = sensors[FEATURES].to_numpy()\nys = sensors[\"status\"].to_numpy()\n\nrest = np.arange(60) != 7  # True for every row except row 7\n\nq = ...                 # YOUR CODE HERE (row 7 features)\nX_rest, y_rest = ..., ...  # YOUR CODE HERE (the other 59 rows)\n\nnn5_raw_labels = ...    # YOUR CODE HERE (shape (5,), nearest first)\nvote_raw = ...          # YOUR CODE HERE\nnn5_scaled_labels = ... # YOUR CODE HERE\nvote_scaled = ...       # YOUR CODE HERE\ncol_stds = ...          # YOUR CODE HERE\n```\n\n*Your (c) sentence and (d) answer here.*",
+   "stretch": false,
+   "title": "Practice p16",
+   "type": "scenario"
+  }
+ ],
+ "lesson": {
+  "parts": [
+   {
+    "blocks": [
+     {
+      "concepts": [],
+      "files": [],
+      "key": "aio-ml/09-C4-classical-ml-practice/lesson/lesson-c00",
+      "md": "This is the index notebook for unit **C4-classical-ml-practice**.\nThe teaching material lives in the three session notebooks under\n`lessons/`; this page maps the unit: goals, prerequisites, the session\nplan, the practice sets, and how to study.\n\n## Unit goals\n\nBy the end of this unit you can:\n\n- load a CSV into a **pandas DataFrame** and interrogate it\n  (`shape`, `head`, `dtypes`, `describe`, `value_counts`), select\n  columns and rows (brackets, boolean masks with proper parentheses,\n  `.loc`/`.iloc`), and compute **group summaries** with `groupby`;\n- perform the **table → `(X, y)` bridge** — an explicit feature list,\n  `.to_numpy()`, the label column kept out — with the shape/dtype\n  ritual that catches silent bugs, in the exam starter code's idiom\n  (paraphrased);\n- build **k-nearest neighbors from first principles** — F2 distances\n  via broadcasting, `argsort`, majority vote — and explain the knob\n  $k$: $k=1$ memorizes (training accuracy 1.0 by construction, C1's\n  overfitting), large $k$ smooths;\n- demonstrate the **feature-scaling distortion** with concrete numbers\n  (a big-scale feature carries its spread *squared* in every distance\n  and dictates the neighbors) and fix it by **standardization**\n  $z = (x - \\mu)/\\sigma$, with $\\sigma$ from F5's variance —\n  computing $\\mu, \\sigma$ from **training rows only**;\n- use the sanctioned sklearn surface — `KNeighborsClassifier`,\n  `StandardScaler`, `Pipeline`, `train_test_split`,\n  `cross_val_score` — and *verify* the first two against your own\n  implementations;\n- run **honest evaluation**: seeded stratified splits, the test set\n  touched exactly once, **cross-validation** for comparing candidates\n  (fold arithmetic cold: $K$ models, each row validated once), and\n  the full choose-$k$-honestly arc with the pipeline living *inside*\n  the CV so nothing leaks.\n\n## Prerequisites\n\n**C1-ml-fundamentals** — the evaluation spine: supervised\nclassification, train/test split, overfitting, accuracy (and the\nmetric family the exam grades with).\n**F1-scientific-python** — arrays, indexing, broadcasting, axis\naggregations, seeded randomness, matplotlib; every distance\ncomputation here is F1 broadcasting.\n**F2-vectors** — Euclidean and Manhattan distance between rows;\nranking by squared distance.\n**F5-probability** — variance and standard deviation, the currency of\nstandardization.\nIf any of that feels shaky, redo those units' practice first.\n\n## Session map\n\n| Session | Notebook | Time | Covers |\n|---|---|---|---|\n| 1 | `lessons/01-pandas-and-data-loading.ipynb` | ~80 min | DataFrames and Series; CSV round trip and first-look tools; column/row selection, boolean masks, `.loc`/`.iloc`; `groupby` summaries; the table → `(X, y)` NumPy bridge; a fully worked exam-style loading task; pitfalls I |\n| 2 | `lessons/02-knn-and-scaling.ipynb` | ~85 min | distances between feature rows (F2 recap, broadcasting); kNN from first principles (argsort + vote); the knob $k$ and decision regions; the scaling-distortion worked example; standardization via F5 variance with train-statistics discipline; sklearn as a verified wrapper (+ the exam's sklearn-only-kNN rule as craft, in a worked example); pitfalls II |\n| 3 | `lessons/03-pipelines-and-validation.ipynb` | ~85 min | honest evaluation recap (C1 vocabulary); the manual workflow's two traps; `Pipeline`; cross-validation and its arithmetic; the worked choose-$k$-honestly arc; why the pipeline must live inside CV (leakage numbers); pitfalls III |\n\nSession 3 ends with **Exam Connections** and **Going Deeper** notes for\nthe whole unit.\nCheckpoint answers are collected at the end of each session notebook.\n\n## Datasets\n\nTwo tiny committed CSVs live in `practice/data/`, each produced by a\nseeded generator script next to it (`make_beans.py`,\n`make_sensors.py` — the scripts are the source of truth; the CSVs are\nregenerable convenience copies):\n\n- **`beans.csv`** — 90 beans, 3 species, 4 measurements on comparable\n  scales; the friendly classification table.\n- **`sensors.csv`** — 60 machines, ok/faulty, 3 features including a\n  huge-scale *uninformative* pressure column; the scaling stress\n  test.\n\nsklearn's built-in loaders (`load_iris`, `load_wine`) supply the\nlarger tables.\n\n## Practice sets\n\nTwenty-three problems in `practice/`, organized as three sets (the manifest\ncarries the same grouping):\n\n**Set A — fundamentals** (do these right after the session that\ncovers them):\n\n- `p01` (MC, intro) — pick the expression that counts a masked subset\n  correctly (parentheses and all).\n- `p02` (MC, intro) — which feature decides a raw 1-NN vote when the\n  scales are wildly unequal.\n- `p05` (coding, intro) — `beans.csv`: load, class counts, heavy-bean\n  masks, and the `(X, y)` bridge with pinned shapes.\n- `p06` (coding, intro) — `sensors.csv`: dtype checks, mask counts,\n  column subsets, and a filtered fraction.\n- `p20` (drill, intro) — rapid-fire one-liners over `beans.csv`:\n  shapes, counts, group means, masks, the bridge.\n\n**Set B — exam register** (start after the matching session;\np03, p09–p13 and p21–p22 need Session 3):\n\n- `p03` (MC, core) — 5-fold CV mechanics: what is trained and\n  validated, how often.\n- `p04` (MC, numeric normal form, core) — hand-run 3-NN on five\n  points, then decode via a gcd-style normal form.\n- `p07` (coding, core) — kNN from first principles; **sklearn banned\n  outright**.\n- `p08` (coding, core) — `standardize(X_train, X_test)` by hand with\n  train statistics; scaler banned.\n- `p09` (coding, core) — scaler+kNN `Pipeline` on wine vs the same\n  model unscaled.\n- `p10` (coding, advanced) — manual seeded 5-fold CV on iris;\n  `cross_val_score` banned.\n- `p11` (coding, core) — choose $k$ on a validation split with\n  pipelines; test touched once.\n- `p12` (proof, advanced) — prove the bounded-feature dictatorship of\n  a big-scale column; standardization flips the neighbor (numeric\n  anchor).\n- `p13` (proof, core) — fold-accuracy arithmetic: mean of fold\n  accuracies equals pooled accuracy exactly when folds are equal\n  (with counterexample).\n- `p21` (coding, core) — one engineered interaction column, built\n  inside the pipeline.\n- `p22` (coding, core) — `SelectKBest` inside the pipeline, with an\n  audit that the selection saw training rows only.\n\n**Set C — integration and challenge** (closest to real exam texture —\nsave for last, ideally under time pressure):\n\n- `p14` (integrative, core) — `beans.csv` end-to-end *without\n  sklearn*: load, split, standardize, classify, evaluate.\n- `p15` (integrative, advanced) — the full CV model-selection arc on\n  wine: grid, tie-break, refit, one test number.\n- `p16` (scenario, core) — three teammates, three neighbor lists for\n  the same machine: who is right and why.\n- `p17` (scenario, core) — three CV protocols on the sensor table:\n  raw, leaky pre-scaled, pipeline — which number is reportable.\n- `p18` (challenge, advanced) — the shrink-factor flip threshold:\n  derive it, hit it numerically, compare with what standardization\n  actually applies.\n- `p19` (challenge, advanced) — model selection on pure noise:\n  peeking at the test set versus honest CV, and what the gap means.\n- `p23` (scenario, advanced) — postmortem of a feature-engineering\n  workflow: find the first line that leaks, then repair the order.\n\nEvery problem has a paired `pNN_solution.ipynb` with worked reasoning\nand an answer-check cell — solve first, then compare; do not read\nsolutions as a first resort.\n\n## How to study this unit\n\n1. Work Session 1 top to bottom, running every cell and attempting\n   each checkpoint before opening the answers.\n   Then do `p01`, `p05`, `p06`, and `p20` the same day.\n2. Work Session 2 the same way — its Sections 5–7 (distortion,\n   standardization, sklearn-as-verified-wrapper) are the unit's\n   heart.\n   Then do `p02`, `p04`, `p07`, `p08`, and the proof `p12`; add `p16`\n   if time allows.\n3. Work Session 3, then `p03`, `p09`, `p10`, `p11`, `p21`, `p22`, and\n   the proof `p13`.\n4. Do Set C last — `p14`/`p15` are multi-part arcs whose parts\n   consume earlier results, exactly the real paper's texture; `p17`\n   and `p19` train the protocol judgment the scenario questions\n   probe.\n5. Finish with `review.ipynb`: the summary table, the idiom sheet,\n   and the self-quiz will tell you which problems to redo.\n\nA rough budget: three sessions (~4¼ hours), practice (~7½ hours),\nreview (~45 min).",
+      "needs_prelude": false,
+      "prelude": [],
+      "probe": null,
+      "tags": [],
+      "type": "prose"
+     }
+    ],
+    "title": "Classical ML Practice with sklearn and pandas"
+   }
+  ]
+ },
+ "outro": [],
+ "packages": [
+  "matplotlib",
+  "numpy",
+  "pandas",
+  "scikit-learn"
+ ],
+ "review": {
+  "blocks": [
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/09-C4-classical-ml-practice/review/review-c00",
+    "md": "Work through this notebook *after* the three lesson sessions and\n(ideally) the practice sets.\nIt is a consolidation tool: a concept summary, the pandas and\npipeline idiom sheets, a self-quiz spanning every taught concept, and\npointers to what to redo.\nQuiz answers are collapsed at the very end — commit to your answers\nbefore looking.",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "code": "import numpy as np\nimport pandas as pd",
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/09-C4-classical-ml-practice/review/review-c01",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "runnable": false,
+    "tags": [],
+    "type": "code"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/09-C4-classical-ml-practice/review/review-c02",
+    "md": "## Concept summary\n\n| Concept | One-line summary | Key fact to retain | Session |\n|---|---|---|---|\n| `pandas-basics` | DataFrame = named columns (Series), each with its own dtype; masks, `.loc`/`.iloc`, `groupby` | parenthesize every comparison in a combined mask; `df[\"c\"]` is 1-D, `df[[\"c\"]]` is 2-D | 1 |\n| `csv-data-loading` | `pd.read_csv` / `to_csv(index=False)`; first-look ritual: `shape`, `head`, `dtypes`, `describe`, `value_counts` | a numeric column loading as `object` means a non-numeric cell is hiding in it | 1 |\n| (the bridge) | explicit `FEATURES` list → `df[FEATURES].to_numpy()`, label column separate | `X` must be float `(n, d)`; `y` may be text `(n,)`; column order = list order | 1 |\n| `knn` | distances to all training rows → `argsort` → majority vote of the $k$ nearest | no fitting — kNN memorizes; $k=1$ train accuracy is 1.0 *by construction* (overfitting); odd $k$ dodges binary ties | 2 |\n| `feature-scaling` | feature $j$ contributes $\\sim s_j^2$ to squared distance — units pick the winner unless you standardize: $z = (x-\\mu)/\\sigma$ | $\\mu, \\sigma$ from **training rows only**, applied to train, test, and every query alike | 2 |\n| `sklearn-pipelines` | `Pipeline([(\"scaler\", ...), (\"knn\", ...)])` welds preprocessing + model into one estimator | `fit` fits the scaler on the given (training) data only; `predict`/`score` reuse the stored statistics — the two leakage traps become unwritable | 3 |\n| `cross-validation` | $K$ folds → $K$ models, each validated on its held-out fold; report mean ± spread | each row validated exactly once, trained on $K{-}1$ times; CV compares candidates on *training* data — the test set still waits, and is touched once | 3 |",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/09-C4-classical-ml-practice/review/review-c03",
+    "md": "## Idiom sheet\n\n**pandas (Session 1):**\n\n```python\ndf = pd.read_csv(\"data/beans.csv\")              # load\ndf.shape; df.head(); df.dtypes; df.describe()   # first-look ritual\ndf[\"species\"].value_counts()                    # class balance\ndf[(df[\"mass_g\"] > 0.7) & (df[\"species\"] == \"cava\")]   # mask (parentheses!)\nmask.sum(); mask.mean()                         # count / fraction\ndf.loc[mask, [\"length_mm\", \"mass_g\"]]           # rows by mask, columns by name\ndf.iloc[0]                                      # row by position\ndf.groupby(\"species\")[\"mass_g\"].mean()          # per-class summary\n```\n\n**The bridge (every applied task starts here):**\n\n```python\nFEATURES = [\"length_mm\", \"width_mm\", \"mass_g\", \"moisture_pct\"]\nX = df[FEATURES].to_numpy()          # (n, d) float64  -- verify!\ny = df[\"species\"].to_numpy()         # (n,)\n```\n\n**First-principles kNN (Session 2 — the sklearn-banned register):**\n\n```python\nd2 = ((X_tr[None, :, :] - X_q[:, None, :]) ** 2).sum(axis=2)   # (m, n)\nnearest = np.argsort(d2, axis=1)[:, :k]                        # (m, k)\npreds = (y_tr[nearest].mean(axis=1) > 0.5).astype(int)         # 0/1 vote, odd k\n```\n\n**Manual standardization (train statistics, always):**\n\n```python\nmu, sd = X_tr.mean(axis=0), X_tr.std(axis=0)\nZ_tr, Z_te = (X_tr - mu) / sd, (X_te - mu) / sd\n```\n\n**The sanctioned sklearn surface (Sessions 2–3):**\n\n```python\nfrom sklearn.neighbors import KNeighborsClassifier\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.pipeline import Pipeline\nfrom sklearn.model_selection import cross_val_score, train_test_split\n\nX_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25,\n                                          random_state=SEED, stratify=y)\npipe = Pipeline([(\"scaler\", StandardScaler()),\n                 (\"knn\", KNeighborsClassifier(n_neighbors=5))])\npipe.fit(X_tr, y_tr); pipe.score(X_te, y_te)      # leak-proof by construction\nscores = cross_val_score(pipe, X_tr, y_tr, cv=5)  # pipeline INSIDE the CV\nscores.mean(), scores.std()                       # report mean, never max\n```\n\n**The honest choose-k arc (Session 3 §5):**\nCV-score each candidate on the training part → best mean, smallest\n$k$ on ties → refit on the full training part → one test evaluation.",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/09-C4-classical-ml-practice/review/review-c04",
+    "md": "## Self-quiz\n\nWork every item on paper (and NumPy where asked) *before* opening the\nanswers at the end.\n\n1. `df[\"mass_g\"]` versus `df[[\"mass_g\"]]`: what does each return, and\n   what are the shapes after `.to_numpy()` for a 90-row table?\n2. Fix this line and say why it fails:\n   `df[df[\"mass_g\"] > 0.7 & (df[\"species\"] == \"cava\")]`.\n3. What does `index=False` in `to_csv` prevent — and, on loading,\n   what does a numeric-looking column with dtype `object` tell you?\n4. Write the three-line bridge from a DataFrame with columns\n   `[\"status\", \"temp_c\", \"vibration_mm_s\", \"pressure_pa\"]` (label:\n   `status`) to `(X, y)` using `temp_c` and `vibration_mm_s` only.\n5. Training rows $(0,0), (2,0), (0,3), (4,4)$ with labels\n   $0, 0, 1, 1$; query $(1, 1)$.\n   Compute all four squared distances and classify with $k=1$ and\n   $k=3$.\n6. Why is $k=1$ training accuracy always 1.0 (distinct rows), and\n   which C1 concept does that illustrate?\n7. 7 queries, 50 training rows, 4 features: give the shapes of the\n   difference block `X_tr[None,:,:] - X_q[:,None,:]`, the distance\n   matrix, and the prediction array.\n8. A column has $\\mu = 10$, $\\sigma = 2$.\n   Standardize $x = 14$; then state the mean and variance of the\n   whole standardized column, and the F5 facts that guarantee them.\n9. Features with spreads $\\approx 0.1$ and $\\approx 100$: what is the\n   approximate influence ratio in squared Euclidean distance, and\n   which feature picks the neighbors?\n10. Give both reasons the scaler's $\\mu, \\sigma$ must come from\n    training rows only.\n11. List, in order, what happens inside\n    `Pipeline([(\"scaler\", ...), (\"knn\", ...)]).fit(X_tr, y_tr)` —\n    and what happens to `X_te` during `.score(X_te, y_te)`.\n12. Why does passing the *pipeline* to `cross_val_score` prevent the\n    pre-scaling leak?\n    What exactly leaks in the pre-scaled protocol?\n13. 5-fold CV on 40 rows: how many models, trained on how many rows\n    each, each row validated how often?\n    And: when is the mean of fold accuracies exactly the pooled\n    accuracy?\n14. Rank as \"the number to report\": best fold score, mean CV score of\n    the chosen model, final once-only test accuracy — and justify.\n15. Exam craft (paraphrased rule): on the applied problem, which\n    model family does the paper's sklearn permission actually cover,\n    and which five imports from this unit form the sanctioned\n    toolkit?",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/09-C4-classical-ml-practice/review/review-c05",
+    "md": "## What to redo, per weak spot\n\n| Shaky on … | Redo |\n|---|---|\n| brackets, masks, `groupby` | Session 1 §3–5; `p01`, `p20` |\n| CSV loading + first look | Session 1 §2; `p06` |\n| the `(X, y)` bridge | Session 1 §6–7; `p05`, `p14`(a) |\n| kNN mechanics by hand | Session 2 §2–3; `p04`, `p07` |\n| choosing $k$, overfitting story | Session 2 §4; Session 3 §5; `p11`, `p15` |\n| scaling distortion + standardization | Session 2 §5–6; `p02`, `p08`, `p12`, `p16`, `p18` |\n| pipelines and leakage | Session 3 §2–3, §6; `p09`, `p17` |\n| cross-validation mechanics | Session 3 §4; `p03`, `p10`, `p13` |\n| honest protocol end-to-end | Session 3 §5, §7; `p14`, `p15`, `p19` |",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/09-C4-classical-ml-practice/review/review-c06",
+    "md": "## Quiz answers",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/09-C4-classical-ml-practice/review/review-c06#2",
+    "md": "**Answers 1–15 (open only after committing to yours)**\n\n1. A Series (1-D) vs a one-column DataFrame (2-D); `.to_numpy()`\n   gives `(90,)` vs `(90, 1)`.\n2. `df[(df[\"mass_g\"] > 0.7) & (df[\"species\"] == \"cava\")]` — `&` binds\n   tighter than `>`, so the original evaluates\n   `0.7 & (...)` first: wrong computation (TypeError or garbage).\n3. It keeps the row index out of the file (no `Unnamed: 0` column on\n   reload).\n   An `object` dtype on a numeric-looking column means at least one\n   cell is not a number (typo, unit string, placeholder).\n4. ```python\n   FEATURES = [\"temp_c\", \"vibration_mm_s\"]\n   X = df[FEATURES].to_numpy()\n   y = df[\"status\"].to_numpy()\n   ```\n5. Squared distances: $(0,0)\\!: 2$; $(2,0)\\!: 2$; $(0,3)\\!: 5$;\n   $(4,4)\\!: 18$.\n   $k=1$: tie at distance² 2 between two label-0 rows — either way\n   label **0**.\n   $k=3$: labels $\\{0, 0, 1\\}$ → **0**.\n6. Each training row's nearest neighbor is itself (distance 0), so\n   its own label wins: perfect training score with no generalization\n   content — **overfitting** (memorization).\n7. `(7, 50, 4)`; `(7, 50)`; `(7,)`.\n8. $z = (14 - 10)/2 = 2$; the standardized column has mean 0 and\n   variance 1 — subtracting a constant shifts the mean to 0 and\n   leaves variance unchanged; dividing by $\\sigma$ divides variance\n   by $\\sigma^2$ (F5 scaling rule).\n9. $(100/0.1)^2 = 10^6$ — the big-spread feature outweighs the other\n   a million-fold and effectively picks the neighbors alone.\n10. (i) A single query/test row has no spread of its own to\n    standardize by; (ii) letting test rows into $\\mu, \\sigma$ leaks\n    evaluation data into the model's coordinates, so the test stops\n    measuring generalization.\n11. `fit`: scaler fits on `X_tr` (stores $\\mu, \\sigma$) → transforms\n    `X_tr` → kNN fits on the result.\n    `score`: `X_te` is *transformed with the stored training\n    statistics* (never refit), then predicted and compared to\n    `y_te`.\n12. The clone-per-fold refits the scaler on each fold's training\n    portion only, so validation rows never touch the statistics.\n    Pre-scaled protocol: every $\\mu_j, \\sigma_j$ was computed from\n    all rows — including each fold's validation rows — before the\n    split.\n13. 5 models, each trained on 32 rows; each row validated exactly\n    once.\n    Mean of fold accuracies = pooled accuracy exactly when all folds\n    have equal size (weighted vs unweighted average coincide).\n14. test > mean CV > best fold.\n    The final test number measured a pre-chosen model on rows that\n    influenced nothing; the mean CV of the chosen model is honest\n    data-flow but selection-tilted (the winner was picked for it);\n    the best fold is the max of noisy draws — upward-biased by\n    construction.\n15. k-nearest neighbors only (paraphrased rule: sklearn allowed,\n    model family restricted to kNN); the toolkit:\n    `KNeighborsClassifier`, `StandardScaler`, `Pipeline`,\n    `train_test_split`, `cross_val_score` (plus dataset loaders).",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "summary": "Answers",
+    "tags": [],
+    "type": "answer-reveal"
+   },
+   {
+    "concepts": [],
+    "files": [],
+    "key": "aio-ml/09-C4-classical-ml-practice/review/api-card-f877e074",
+    "md": "## Code you met in this unit\n\nA quick reference for the library calls in this unit's code. Each one is explained in a comment (or in the text beside the code) where it first appears.\n\n**New in this unit:**\n\n- `pd.DataFrame` — a table; each dict key names a column, its list holds the values\n- `pathlib.Path` — a path object (written `Path(...)` after `from pathlib import Path`); `folder / \"name\"` joins path parts\n- `tempfile.mkdtemp` — creates a new empty scratch folder and returns its path\n- `.to_csv` — writes the table to a CSV file (`index=False` leaves out the row labels)\n- `.read_text` — the whole file's contents as one string\n- `pd.read_csv` — reads a CSV file into a DataFrame\n- `.describe` — summary statistics (count, mean, std, quartiles) of the numeric columns\n- `.head` — the first few rows (5 by default)\n- `.value_counts` — how many times each distinct value occurs\n- `.groupby` — splits rows into groups by a column, for per-group summaries\n- `.size` — the number of rows in each group\n- `.to_numpy` — the column or table as a NumPy array\n- `os.environ.get` — an environment variable's value, or `None` if it is not set\n- `.resolve` — the absolute form of a path\n- `pathlib.Path.cwd` — the folder Python is running in (written `Path.cwd()` here)\n- `next` — the first item an iterator produces\n- `.is_file` — True if the path exists as a file\n- `.is_dir` — True if the path exists as a folder\n- `json.loads` — parses a JSON string into Python dicts and lists\n- `np.vstack` — stacks arrays as rows, e.g. `(25, 2)` and `(25, 2)` into `(50, 2)`\n- `plt.grid` — faint background grid lines\n- `np.argsort` — the indices that would sort an array, smallest first\n- `.ravel` — all entries as one flat 1-D array\n- `.contourf` — shades regions of the plane by the value on a grid\n- `.fit` — learns from training data (a model's parameters, a scaler's statistics)\n- `KNeighborsClassifier` — k-nearest-neighbors classifier; `n_neighbors` is `k`\n- `.predict` — the fitted model's predicted labels for new rows\n- `StandardScaler` — standardizes each column with the training mean and standard deviation\n- `.transform` — applies a fitted transformer (for example a scaler) to `X`\n- `RobustScaler` — scales each column by its median and IQR, so outliers barely matter\n- `.score` — the fitted classifier's accuracy on `(X, y)`\n- `load_wine` — the wine data: 178 rows, 13 features, 3 classes\n- `np.unique` — the distinct values, sorted (with counts if `return_counts=True`)\n- `train_test_split` — splits arrays into train and test parts (`test_size`, `stratify`, `random_state`)\n- `Pipeline` — named steps run in order as one model, e.g. scaler then classifier\n- `cross_val_score` — fits and scores a model on `cv` folds; one held-out score per fold\n- `load_iris` — the iris data: 150 rows, 4 features, 3 classes\n- `.fit_transform` — fits on `X`, then returns `X` transformed\n- `np.array_split` — cuts an array into nearly equal consecutive pieces\n- `PolynomialFeatures` — adds powers and products of the features\n- `SelectKBest` — keeps the `k` features with the best scores\n- `.get_support` — True for each feature the selector kept\n- `np.median` — the middle value\n- `make_classification` — a seeded synthetic classification dataset `(X, y)`\n- `FunctionTransformer` — a pipeline step that applies your function to its input\n- `f_classif` — per-feature ANOVA F-scores for classification\n\n**Also used here (met earlier):**\n\n- `.round` — round to given decimals (first explained in F1)\n- `.reshape` — same entries, new shape (first explained in F1)\n- `.all` — True if every entry is True (first explained in C2)\n- `np.full` — array filled with one value (first explained in F1)",
+    "needs_prelude": false,
+    "prelude": [],
+    "probe": null,
+    "tags": [],
+    "type": "prose"
+   }
+  ],
+  "title": "Review"
+ },
+ "schema_version": "3.6.0"
+}

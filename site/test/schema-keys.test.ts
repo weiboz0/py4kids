@@ -22,6 +22,8 @@ import { distinctReads, makeDeclared, Recorder, undeclaredReads } from './helper
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'bundles', 'demo');
 const AIO_FIXTURE = join(import.meta.dirname, 'fixtures', 'bundles', 'aio-demo');
+/** aio-ml's pilot items with trial cases (plan aio-006). */
+const AIO_CASES = join(import.meta.dirname, 'fixtures', 'aio-cases', 'aio-ml');
 const CONTENT = join(repoRoot(), 'site', 'content');
 const hasRealBundles = existsSync(CONTENT) && loadable();
 
@@ -162,6 +164,13 @@ describe('the site reads only declared keys', () => {
     expect(undeclaredReads(recorder)).toEqual([]);
     const reads = new Set(recorder.reads.map((r) => r.key));
     for (const key of ['packages', 'needs', 'cwd', 'session']) expect(reads.has(key), key).toBe(true);
+  });
+
+  it('for an aio book with test cases (plan aio-006)', () => {
+    const recorder = new Recorder();
+    run([loadBook(AIO_CASES, { wrap: recorder.wrap })]);
+    expect(recorder.reads.some((r) => r.key === 'completion')).toBe(true);
+    expect(undeclaredReads(recorder)).toEqual([]);
   });
 
   // Every consumer renders every real book through recording proxies: about a minute once the

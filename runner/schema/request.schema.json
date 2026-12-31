@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://py4kids.local/runner/request.schema.json",
   "title": "Runner request (site -> runner)",
-  "description": "Design 012 D7, plans 104, 105, cases-001 and aio-005: the only messages the runner page accepts. Validated on both sides (runner/src/envelope.ts is the hand-written twin; runner/test/envelope.test.ts proves they agree). Every message carries its envelope version \"v\": 4 (aio-005), 3 (cases-001) or 2 (plan 105), which saved pages may still speak; version 1 (plan 104, without \"v\") is not accepted. Version 3 adds a run's optional \"case\" and the check {\"kind\": \"case\"}; a version-2 run carries neither. Version 4 adds optional \"packages\" to run, reset, ping and precache, and \"cwd\", \"echo\", \"figures\" and \"cases\" (with the check {\"kind\": \"cases\"}) to run; an older message carries none of them.",
+  "description": "Design 012 D7, plans 104, 105, cases-001, aio-005 and aio-006: the only messages the runner page accepts. Validated on both sides (runner/src/envelope.ts is the hand-written twin; runner/test/envelope.test.ts proves they agree). Every message carries its envelope version \"v\": 5 (aio-006), 4 (aio-005), 3 (cases-001) or 2 (plan 105), which saved pages may still speak; version 1 (plan 104, without \"v\") is not accepted. Version 3 adds a run's optional \"case\" and the check {\"kind\": \"case\"}; a version-2 run carries neither. Version 4 adds optional \"packages\" to run, reset, ping and precache, and \"cwd\", \"echo\", \"figures\" and \"cases\" (with the check {\"kind\": \"cases\"}) to run; version 5 adds \"program\" to run, with program cases in its \"cases\". An older message carries nothing newer.",
   "oneOf": [
     {
       "$ref": "#/$defs/run_v2"
@@ -14,16 +14,19 @@
       "$ref": "#/$defs/run_v4"
     },
     {
+      "$ref": "#/$defs/run_v5"
+    },
+    {
       "$ref": "#/$defs/reset_v3"
     },
     {
-      "$ref": "#/$defs/reset_v4"
+      "$ref": "#/$defs/reset"
     },
     {
       "$ref": "#/$defs/ping_v3"
     },
     {
-      "$ref": "#/$defs/ping_v4"
+      "$ref": "#/$defs/ping"
     },
     {
       "$ref": "#/$defs/interrupt"
@@ -32,7 +35,7 @@
       "$ref": "#/$defs/precache_v3"
     },
     {
-      "$ref": "#/$defs/precache_v4"
+      "$ref": "#/$defs/precache"
     },
     {
       "$ref": "#/$defs/prepare_activate"
@@ -153,38 +156,11 @@
       ],
       "additionalProperties": false
     },
-    "reset_v3": {
+    "reset": {
       "type": "object",
       "properties": {
         "v": {
-          "enum": [
-            2,
-            3
-          ]
-        },
-        "type": {
-          "const": "reset"
-        },
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "session": {
-          "$ref": "#/$defs/session"
-        }
-      },
-      "required": [
-        "v",
-        "type",
-        "id",
-        "session"
-      ],
-      "additionalProperties": false
-    },
-    "reset_v4": {
-      "type": "object",
-      "properties": {
-        "v": {
-          "const": 4
+          "$ref": "#/$defs/v_since_4"
         },
         "type": {
           "const": "reset"
@@ -207,34 +183,11 @@
       ],
       "additionalProperties": false
     },
-    "ping_v3": {
+    "ping": {
       "type": "object",
       "properties": {
         "v": {
-          "enum": [
-            2,
-            3
-          ]
-        },
-        "type": {
-          "const": "ping"
-        },
-        "id": {
-          "$ref": "#/$defs/id"
-        }
-      },
-      "required": [
-        "v",
-        "type",
-        "id"
-      ],
-      "additionalProperties": false
-    },
-    "ping_v4": {
-      "type": "object",
-      "properties": {
-        "v": {
-          "const": 4
+          "$ref": "#/$defs/v_since_4"
         },
         "type": {
           "const": "ping"
@@ -278,68 +231,21 @@
       "enum": [
         2,
         3,
-        4
+        4,
+        5
       ],
-      "description": "The envelope version: 4 (plan aio-005), 3 (plan cases-001) or 2 (plan 105): what saved pages may still speak (runner/src/envelope.ts)."
+      "description": "The envelope version: 5 (plan aio-006), 4 (plan aio-005), 3 (plan cases-001) or 2 (plan 105): what saved pages may still speak (runner/src/envelope.ts)."
     },
     "hex64": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
-    "precache_v3": {
-      "type": "object",
-      "description": "cache the runner shell, Pyodide and this book's runner-origin files, and confirm the book for release_id (refused when release_id is not the runner's own).",
-      "properties": {
-        "v": {
-          "enum": [
-            2,
-            3
-          ]
-        },
-        "type": {
-          "const": "precache"
-        },
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "book": {
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
-        },
-        "content_hash": {
-          "$ref": "#/$defs/hex64"
-        },
-        "files": {
-          "type": "array",
-          "maxItems": 5000,
-          "items": {
-            "type": "string",
-            "maxLength": 300,
-            "pattern": "^/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*)?$"
-          },
-          "description": "Runner-origin paths of the book's own runner files (none today: fixtures and assets travel inside run)."
-        },
-        "release_id": {
-          "$ref": "#/$defs/hex64"
-        }
-      },
-      "required": [
-        "v",
-        "type",
-        "id",
-        "book",
-        "content_hash",
-        "files",
-        "release_id"
-      ],
-      "additionalProperties": false
-    },
-    "precache_v4": {
+    "precache": {
       "type": "object",
       "description": "cache the runner shell, Pyodide and this book's runner-origin files, and confirm the book for release_id (refused when release_id is not the runner's own). packages: the scientific packages the book uses, cached and confirmed with it.",
       "properties": {
         "v": {
-          "const": 4
+          "$ref": "#/$defs/v_since_4"
         },
         "type": {
           "const": "precache"
@@ -439,106 +345,6 @@
         "book"
       ],
       "additionalProperties": false
-    },
-    "run_v3": {
-      "type": "object",
-      "properties": {
-        "v": {
-          "const": 3
-        },
-        "type": {
-          "const": "run"
-        },
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "session": {
-          "$ref": "#/$defs/session"
-        },
-        "code": {
-          "type": "string",
-          "maxLength": 500000
-        },
-        "stdin": {
-          "type": "string",
-          "maxLength": 2000000
-        },
-        "files": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/file"
-          },
-          "maxItems": 64
-        },
-        "check": {
-          "oneOf": [
-            {
-              "type": "null"
-            },
-            {
-              "$ref": "#/$defs/check_output"
-            },
-            {
-              "$ref": "#/$defs/check_fixture"
-            },
-            {
-              "$ref": "#/$defs/check_asserts"
-            },
-            {
-              "$ref": "#/$defs/check_case"
-            }
-          ]
-        },
-        "budget_ms": {
-          "type": "integer",
-          "minimum": 100,
-          "maximum": 60000
-        },
-        "case": {
-          "$ref": "#/$defs/run_case"
-        }
-      },
-      "required": [
-        "v",
-        "type",
-        "id",
-        "session",
-        "code",
-        "stdin",
-        "files",
-        "check",
-        "budget_ms"
-      ],
-      "additionalProperties": false,
-      "description": "A version-3 run: it may carry a test case (plan cases-001), and check a case.",
-      "if": {
-        "properties": {
-          "check": {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "const": "case"
-              }
-            },
-            "required": [
-              "kind"
-            ]
-          }
-        },
-        "required": [
-          "check"
-        ]
-      },
-      "then": {
-        "required": [
-          "case"
-        ],
-        "properties": {
-          "case": {
-            "$ref": "#/$defs/run_case_numbered"
-          }
-        }
-      }
     },
     "run_v4": {
       "type": "object",
@@ -702,6 +508,215 @@
           "else": {
             "properties": {
               "cases": false
+            }
+          }
+        }
+      ]
+    },
+    "run_v5": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 5
+        },
+        "type": {
+          "const": "run"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "session": {
+          "$ref": "#/$defs/session"
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 500000
+        },
+        "stdin": {
+          "type": "string",
+          "maxLength": 2000000
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/file"
+          },
+          "maxItems": 64
+        },
+        "check": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/check_output"
+            },
+            {
+              "$ref": "#/$defs/check_fixture"
+            },
+            {
+              "$ref": "#/$defs/check_asserts"
+            },
+            {
+              "$ref": "#/$defs/check_case"
+            },
+            {
+              "$ref": "#/$defs/check_cases"
+            }
+          ]
+        },
+        "budget_ms": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 60000
+        },
+        "case": {
+          "$ref": "#/$defs/run_case"
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "A cases check's cases, run in order in one worker; budget_ms is each case's own budget. Exclusive with case."
+        },
+        "packages": {
+          "$ref": "#/$defs/packages"
+        },
+        "cwd": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$",
+          "description": "The folder the code runs in, relative to the session's root (no dot segment). Files are then mounted at book-root-relative paths, and AIO_BOOK_ROOT names the root."
+        },
+        "echo": {
+          "type": "boolean",
+          "description": "Show a trailing expression as its repr, as a notebook does."
+        },
+        "figures": {
+          "type": "boolean",
+          "description": "false: close open figures without rendering them (a silent prelude replay)."
+        },
+        "program": {
+          "$ref": "#/$defs/program"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "session",
+        "code",
+        "stdin",
+        "files",
+        "check",
+        "budget_ms"
+      ],
+      "additionalProperties": false,
+      "description": "A version-5 run (plan aio-006): a version-4 run's fields, and program.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "check": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "case"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "check"
+            ]
+          },
+          "then": {
+            "required": [
+              "case"
+            ],
+            "properties": {
+              "case": {
+                "$ref": "#/$defs/run_case_numbered"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "check": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "cases"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "check"
+            ]
+          },
+          "then": {
+            "required": [
+              "cases"
+            ],
+            "properties": {
+              "cases": {},
+              "case": false
+            }
+          },
+          "else": {
+            "properties": {
+              "cases": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "program": {}
+            },
+            "required": [
+              "program"
+            ]
+          },
+          "then": {
+            "properties": {
+              "program": {},
+              "check": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "cases"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              "cases": {
+                "items": {
+                  "$ref": "#/$defs/program_case"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "cases": {
+                "items": {
+                  "$ref": "#/$defs/run_case_numbered"
+                },
+                "type": "array"
+              }
             }
           }
         }
@@ -964,6 +979,304 @@
       ],
       "description": "The case of a case check: its number is required (the seed prelude)."
     },
+    "program_part": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "The part's number in its item; its outcome carries it back."
+        },
+        "observe": {
+          "type": "string",
+          "maxLength": 100000,
+          "description": "The expression whose value answers the part."
+        },
+        "rounding": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "decimals": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 12
+                }
+              },
+              "required": [
+                "decimals"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "digits": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12
+                }
+              },
+              "required": [
+                "digits"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Absolute decimals (absent: 6) or significant digits."
+        },
+        "strict": {
+          "type": "string",
+          "pattern": "^[a-z]{1,16}[0-9]{0,3}$",
+          "description": "The type that the statement demands."
+        },
+        "container": {
+          "const": "array"
+        },
+        "raises": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "The exception class that the statement demands."
+        },
+        "fresh": {
+          "type": "boolean",
+          "description": "The part never shares a call with another."
+        }
+      },
+      "required": [
+        "index",
+        "observe"
+      ],
+      "additionalProperties": false
+    },
+    "program_case": {
+      "type": "object",
+      "description": "Version 5: one input set of a program item (tools/aio/case_program.py; design 019 D3). It is run once for all its parts.",
+      "properties": {
+        "set": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "The input set: 1 is the printed data. It seeds random and numpy.random."
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/program_part"
+          }
+        },
+        "replace": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "expected": {
+                "type": "string",
+                "maxLength": 100000
+              },
+              "source": {
+                "type": "string",
+                "maxLength": 100000
+              }
+            },
+            "required": [
+              "target",
+              "expected",
+              "source"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Inputs set to new values: the assignment to target, whose right-hand side is expected, wherever it stands."
+        },
+        "arguments": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "source": {
+                "type": "string",
+                "maxLength": 100000
+              }
+            },
+            "required": [
+              "target",
+              "source"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Names bound for the parts alone, over the student's globals."
+        },
+        "setup": {
+          "type": "string",
+          "maxLength": 100000,
+          "description": "Statements run after the arguments."
+        }
+      },
+      "required": [
+        "set",
+        "parts"
+      ],
+      "additionalProperties": false
+    },
+    "program": {
+      "type": "object",
+      "description": "Version 5: a program item's check, whose cases are program cases.",
+      "properties": {
+        "given": {
+          "type": "string",
+          "maxLength": 500000,
+          "description": "The locked Given code; the run's code is the editor alone, so line numbers are the editor's."
+        },
+        "placeholders": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "source": {
+                "type": "string",
+                "maxLength": 100000
+              }
+            },
+            "required": [
+              "target",
+              "source"
+            ],
+            "additionalProperties": false
+          },
+          "description": "What the starter holds where the answers go: how untouched work is told."
+        },
+        "forbid": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "properties": {
+              "banned": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "allow": {
+                "type": "array",
+                "minItems": 0,
+                "maxItems": 100,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "scope": {
+                "oneOf": [
+                  {
+                    "const": "editor"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "functions": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      }
+                    },
+                    "required": [
+                      "functions"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "banned",
+              "scope"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "presence": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "kind": {
+                "enum": [
+                  "array",
+                  "values",
+                  "number",
+                  "bool",
+                  "text",
+                  "list",
+                  "tuple",
+                  "dict"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Required answers that are not scored: each must be set, and of its kind."
+        }
+      },
+      "required": [
+        "given"
+      ],
+      "additionalProperties": false
+    },
+    "v_since_4": {
+      "enum": [
+        4,
+        5
+      ],
+      "description": "A message, or a field of it, that version 3 has not."
+    },
     "run_v2": {
       "type": "object",
       "properties": {
@@ -1029,6 +1342,204 @@
       ],
       "additionalProperties": false,
       "description": "A version-2 run: no case."
+    },
+    "run_v3": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 3
+        },
+        "type": {
+          "const": "run"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "session": {
+          "$ref": "#/$defs/session"
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 500000
+        },
+        "stdin": {
+          "type": "string",
+          "maxLength": 2000000
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/file"
+          },
+          "maxItems": 64
+        },
+        "check": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/check_output"
+            },
+            {
+              "$ref": "#/$defs/check_fixture"
+            },
+            {
+              "$ref": "#/$defs/check_asserts"
+            },
+            {
+              "$ref": "#/$defs/check_case"
+            }
+          ]
+        },
+        "budget_ms": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 60000
+        },
+        "case": {
+          "$ref": "#/$defs/run_case"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "session",
+        "code",
+        "stdin",
+        "files",
+        "check",
+        "budget_ms"
+      ],
+      "additionalProperties": false,
+      "description": "A version-3 run: it may carry a test case (plan cases-001), and check a case.",
+      "if": {
+        "properties": {
+          "check": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "case"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        },
+        "required": [
+          "check"
+        ]
+      },
+      "then": {
+        "required": [
+          "case"
+        ],
+        "properties": {
+          "case": {
+            "$ref": "#/$defs/run_case_numbered"
+          }
+        }
+      }
+    },
+    "reset_v3": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "enum": [
+            2,
+            3
+          ]
+        },
+        "type": {
+          "const": "reset"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "session": {
+          "$ref": "#/$defs/session"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "session"
+      ],
+      "additionalProperties": false
+    },
+    "ping_v3": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "enum": [
+            2,
+            3
+          ]
+        },
+        "type": {
+          "const": "ping"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "precache_v3": {
+      "type": "object",
+      "description": "cache the runner shell, Pyodide and this book's runner-origin files, and confirm the book for release_id (refused when release_id is not the runner's own).",
+      "properties": {
+        "v": {
+          "enum": [
+            2,
+            3
+          ]
+        },
+        "type": {
+          "const": "precache"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "book": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "content_hash": {
+          "$ref": "#/$defs/hex64"
+        },
+        "files": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "^/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*)?$"
+          },
+          "description": "Runner-origin paths of the book's own runner files (none today: fixtures and assets travel inside run)."
+        },
+        "release_id": {
+          "$ref": "#/$defs/hex64"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "book",
+        "content_hash",
+        "files",
+        "release_id"
+      ],
+      "additionalProperties": false
     }
   }
 }

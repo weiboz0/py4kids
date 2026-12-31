@@ -19,6 +19,7 @@ const TABLE = {
 let scope: Record<string, unknown> & { onmessage: ((event: { data: ToWorker }) => void) | null };
 let posted: FromWorker[];
 let calls: string[];
+let written: string[];
 let loadOptions: Record<string, unknown> | null;
 let loads: () => Promise<void>;
 let prepare: () => void;
@@ -28,6 +29,7 @@ beforeEach(async () => {
   vi.resetModules();
   posted = [];
   calls = [];
+  written = [];
   loadOptions = null;
   prepare = () => {};
   const loadedPackages: Record<string, string> = {};
@@ -40,7 +42,7 @@ beforeEach(async () => {
     loadedPackages,
     loadPackage: async () => (calls.push('load'), await loads()),
     setInterruptBuffer: () => {},
-    FS: { mkdirTree: () => {}, writeFile: () => {} },
+    FS: { mkdirTree: () => {}, writeFile: (path: string) => void written.push(path) },
     runPython: () => '3',
     pyimport: () => ({
       handle: () => (calls.push('handle'), JSON.stringify(OUT)),
@@ -122,9 +124,24 @@ it('posts each finished case as it finishes, after the seal, then the end', asyn
   send({ type: 'run', job: { ...JOB, check: { kind: 'cases' }, cases: [{ n: 1 }, { n: 2 }] } });
   expect(seen).toEqual([1, 2]);
   expect(posted.slice(1)).toMatchObject([{ type: 'case', index: 0, out: { stdout: '0\n' } }, { type: 'case', index: 1 }, { type: 'done' }]);
+  // A program check's parts go out one by one, before their set.
+  runCases = (done) => {
+    done(JSON.stringify({ index: 0, outcome: { index: 4, status: 'value', text: '1', detail: '' } }));
+    done(JSON.stringify({ index: 0, out: OUT }));
+  };
+  const at = posted.length;
+  send({ type: 'run', job: { ...JOB, check: { kind: 'cases' }, cases: [{ set: 1, parts: [{ index: 4, observe: 'x' }] }], program: { given: '' } } });
+  expect(posted.slice(at)).toMatchObject([{ type: 'part', index: 0, outcome: { index: 4 } }, { type: 'case', index: 0 }, { type: 'done' }]);
   runCases = () => {
     throw new Error('PythonError: KeyboardInterrupt');
   };
   send({ type: 'run', job: { ...JOB, check: { kind: 'cases' }, cases: [{ n: 1 }] } });
   expect(posted.at(-1)).toMatchObject({ type: 'done', out: { status: 'interrupted' } });
+});
+
+it('writes every Python file that the harness needs', async () => {
+  const { pythonFiles } = await import('../scripts/python-files');
+  expect(written.length).toBe(0);
+  await boot([]);
+  expect(written.map((path) => path.split('/').at(-1)).sort()).toEqual(pythonFiles().map(([name]) => name).sort());
 });

@@ -4,7 +4,8 @@
 A package item's cases, and its Runs, share one worker. ``ProcessState(modules)`` records the
 process as the worker booted it; ``restore()`` puts it back before each case or Run:
 
-- the top-level attributes of ``modules``' packages, their direct submodules, ``builtins``,
+- the top-level attributes of the runner's own grading modules (those of their classes too), of
+  ``modules``' packages, their direct submodules, ``builtins``,
   ``math`` and ``random``, and what is in those that are lists, dicts or sets (``numpy.__all__``),
   put back into the same objects;
 - modules loaded from a run's own folder, and ``sys.modules`` entries a program replaced;
@@ -13,7 +14,9 @@ process as the worker booted it; ``restore()`` puts it back before each case or 
   ``rcParams`` and open figures;
 - ``random`` and ``numpy.random`` are reseeded (a case then seeds both with its number).
 
-A patch deeper inside a library (a method of ``DataFrame``) is not undone.
+A patch deeper inside a library (a method of ``DataFrame``) is not undone. Nor is one of an attribute of
+a library's module that was loaded after the snapshot (``scipy.signal``, say, by a program's own import):
+only what was there is recorded. Reloading the page, or any fresh worker, clears both.
 """
 
 from __future__ import annotations
@@ -26,8 +29,12 @@ import random
 import sys
 import types
 import warnings
+from collections.abc import Container
 
 _MISSING = object()
+#: The runner's own modules that grade a check: a program that imports one and changes it does so for its
+#: own check only. (``harness`` is left out: it keeps the worker's state in its names.)
+_OWN = ("case_norm", "case_program", "program_runs", "wide_ints")
 
 
 def _copy(value):
@@ -86,14 +93,19 @@ def _is_under(module, root: str) -> bool:
 
 class ProcessState:
     def __init__(self, modules: list[str]):
-        packages = {name.partition(".")[0] for name in modules}
+        packages = self.packages = {name.partition(".")[0] for name in modules}
         self.modules = dict(sys.modules)
-        watched = [builtins, math, random] + [
+        watched = [builtins, math, random, *(self.modules[name] for name in _OWN if name in self.modules)] + [
             module
             for name, module in self.modules.items()
             if name.partition(".")[0] in packages and name.count(".") <= 1 and isinstance(module, types.ModuleType)
         ]
         self.attributes = [(module, dict(vars(module))) for module in watched]
+        self.classes = [
+            (cls, dict(vars(cls)))
+            for name in _OWN if name in self.modules
+            for cls in vars(self.modules[name]).values() if isinstance(cls, type) and cls.__module__ == name
+        ]
         self.contents = _Contents(self.attributes)
         self.environ = dict(os.environ)
         self.path_list, self.path = sys.path, list(sys.path)
@@ -113,9 +125,14 @@ class ProcessState:
     def restore(self, root: str) -> None:
         """Put the process back; ``root`` is the folder the runs' own folders are in."""
         for module, saved in self.attributes:
-            _restore_attributes(module, saved)
+            _restore_attributes(module, saved, self.modules)
+        for cls, saved in self.classes:
+            _restore_class(cls, saved)
         self.contents.restore()
         self._restore_modules(root)
+        # A library's modules loaded since are clean ones for the next run.
+        self.modules.update((name, module) for name, module in sys.modules.items()
+                            if name not in self.modules and name.partition(".")[0] in self.packages)
         if dict(os.environ) != self.environ:
             os.environ.clear()
             os.environ.update(self.environ)
@@ -141,15 +158,34 @@ class ProcessState:
                 sys.modules[name] = module
 
 
-def _restore_attributes(module, saved: dict) -> None:
+def _from_library(module: types.ModuleType, value: object, loaded: Container[str]) -> bool:
+    """Whether a new name of `module` came with a module of its library that is not among the `loaded` ones of
+    a snapshot, and stays: that module itself, or what loading it adds to another (`sklearn.experimental`
+    does), since a second import would not add it again."""
+    home = value.__name__ if isinstance(value, types.ModuleType) else getattr(value, "__module__", None)
+    package = module.__name__.partition(".")[0]
+    return isinstance(home, str) and home.partition(".")[0] == package and (
+        home in sys.modules and home not in loaded)
+
+
+def _restore_attributes(module, saved: dict, loaded: Container[str]) -> None:
     now = vars(module)
     for name in [name for name in now if name not in saved]:
-        # A library submodule imported since stays loaded, so it stays an attribute too.
-        if sys.modules.get(f"{module.__name__}.{name}") is not now[name]:
+        if _from_library(module, now[name], loaded):
+            saved[name] = now[name]  # from now on part of the clean process, as its module is
+        else:
             del now[name]
     for name, value in saved.items():
         if now.get(name, _MISSING) is not value:
             now[name] = value
+
+
+def _restore_class(cls: type, saved: dict) -> None:
+    for name in [name for name in vars(cls) if name not in saved]:
+        type.__delattr__(cls, name)
+    for name, value in saved.items():
+        if vars(cls).get(name, _MISSING) is not value:
+            type.__setattr__(cls, name, value)
 
 
 def _numpy():

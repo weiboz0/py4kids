@@ -370,7 +370,7 @@ describe('the practice view', () => {
           const source = entry.data.items[i]!;
           expect(it.alsoCheck?.length ?? 0).toBe(source.check.kind === 'self-check' ? 0 : (source.also_check?.length ?? 0));
           // A read-only item (aio, `runnable: false`) has no Run, so no code editor (its starter is a scratch editor).
-          expect(it.editor).toBe(source.runnable !== false && ['fixtures', 'stdin-cases', 'asserts', 'expected-output', 'self-check'].includes(source.check.kind));
+          expect(it.editor).toBe(source.runnable !== false && ['fixtures', 'stdin-cases', 'asserts', 'expected-output', 'program-cases', 'self-check'].includes(source.check.kind));
           expect(it.scratch).toBe(source.runnable === false && source.starter.trim() !== '');
           expect(it.typed).toBe(['answer', 'predict'].includes(source.check.kind));
         });
@@ -381,7 +381,7 @@ describe('the practice view', () => {
 
 describe('a check file newer than the page (it has a fixed address; the page may be a saved one)', () => {
   const files = [{ path: 'units/u/data/a.csv', url: '/a.csv' }];
-  const newer = { kind: 'program-cases', key: 'k', turtle: false, revision: 'r', files, budget_ms: 20_000, packages: ['numpy'], cwd: 'units/u/practice', cases: [{}] } as unknown as ClientCheck;
+  const newer = { kind: 'a-later-kind', key: 'k', turtle: false, revision: 'r', files, budget_ms: 20_000, packages: ['numpy'], cwd: 'units/u/practice', cases: [{}] } as unknown as ClientCheck;
   it('Run takes what the file says a run needs, whatever its kind', () => {
     expect(runSettings(newer)).toEqual({ files, budget_ms: 20_000, packages: ['numpy'], cwd: 'units/u/practice' });
     expect(runSettings({ ...newer, kind: 'self-check', packages: [] } as unknown as ClientCheck)).toEqual({ files, budget_ms: 20_000, packages: [], cwd: 'units/u/practice' });
@@ -391,7 +391,7 @@ describe('a check file newer than the page (it has a fixed address; the page may
     expect(runSettings({ kind: 'later', key: 'k' } as unknown as ClientCheck)).toEqual({ files: [], budget_ms: DEFAULT_BUDGET_MS });
   });
   it('Check is only for the kinds this page knows', () => {
-    expect(['fixtures', 'asserts', 'expected-output', 'cases'].map((kind) => canCheck({ kind } as ClientCheck))).toEqual([true, true, true, true]);
-    for (const kind of ['program-cases', 'later', 'self-check']) expect(canCheck({ kind } as unknown as ClientCheck), kind).toBe(false);
+    for (const kind of ['fixtures', 'asserts', 'expected-output', 'cases', 'program-cases']) expect(canCheck({ kind } as ClientCheck), kind).toBe(true);
+    for (const kind of ['later', 'self-check']) expect(canCheck({ kind } as unknown as ClientCheck), kind).toBe(false);
   });
 });

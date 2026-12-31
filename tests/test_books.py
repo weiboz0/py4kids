@@ -119,7 +119,7 @@ def test_registry_feature_flags_are_booleans():
         "site": ["python-projects", "python-concepts", "usaco-bronze", "acsl", "aio-ml", "aio-dl"],
         "labs": [],  # roar, the only labs book, moved to weiboz0/py4roar (design 016)
         "teaching_markers": ["python-concepts", "acsl"],
-        "test_cases": ["python-concepts", "acsl"],
+        "test_cases": ["python-concepts", "acsl", "aio-ml", "aio-dl"],
         "try_its_complete": ["python-concepts", "acsl"],
         "answer_variants": ["acsl"],
     }
@@ -141,9 +141,8 @@ def test_ci_local_reads_every_flag():
     assert 'has_flag labs "$flags"' in text and "lab-check" in text
     assert 'has_flag teaching_markers "$flags"' in text and "teaching-check" in text
     assert 'has_flag test_cases "$flags"' in text and "cases-check" in text
-    # aio books carry no teaching markers (design 015 D4): step 1 rejects the flag on them.
-    assert ('("judge", "patterns", "acsl", "labs", "teaching_markers", "test_cases", '
-            '"try_its_complete", "answer_variants") if flag in book') in text
+    # An aio book may have test cases, teaching markers and Try-its (design 019).
+    assert '("judge", "patterns", "acsl", "labs", "answer_variants") if flag in book' in text
 
 
 def test_acsl_is_covered_by_the_id_guards():
@@ -398,9 +397,7 @@ def test_registry_content_model_and_aio_round():
             assert "content_model" not in book and "aio_round" not in book, book_id
             assert content_model(REPO, book_id) == "py4kids" and aio_round(REPO, book_id) is None
             continue
-        assert not any(flag in book for flag in ("judge", "patterns", "acsl", "labs",
-                                                 "teaching_markers", "test_cases",
-                                                 "try_its_complete")), book_id
+        assert not any(flag in book for flag in ("judge", "patterns", "acsl", "labs", "answer_variants")), book_id
         assert book.get("publication") is True, book_id  # aio editions (design 014 D6, plan aio-002)
         assert book.get("site") is True, book_id  # the website (design 014 D7, plan aio-003)
     text = (REPO / "books.yaml").read_text(encoding="utf-8")
@@ -478,7 +475,8 @@ def test_ci_local_step1_accepts_the_real_registry():
         cwd=REPO, capture_output=True, text=True, check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert "aio-ml publication site\n" in result.stdout and "aio-dl publication site\n" in result.stdout
+    assert "aio-ml publication site test_cases\n" in result.stdout
+    assert "aio-dl publication site test_cases\n" in result.stdout
 
 
 def test_ci_local_step1_accepts_valid_models(tmp_path):
@@ -524,7 +522,7 @@ def test_ci_local_step1_rejects_bad_aio_entries(tmp_path, entry, message):
         ({"test_cases": True, "teaching_markers": True, "try_its_complete": "true"},
          "try_its_complete must be a boolean"),
         ({"content_model": "aio", "aio_round": 1, "try_its_complete": True},
-         "not allowed on an aio book: try_its_complete"),
+         "try_its_complete requires test_cases and teaching_markers"),
     ],
     ids=["without-test-cases", "without-teaching-markers", "non-boolean", "aio-book"],
 )

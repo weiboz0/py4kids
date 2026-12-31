@@ -10,6 +10,7 @@ import { gunzipSync } from 'node:zlib';
 import { loadBooks, repoRoot } from '../src/lib/bundle';
 import { hasCases, itemRoutes, shipsAnswer, splitAsserts } from '../src/lib/checks';
 import { CASE_KEYS, CASES_CHECK_KEYS } from '../src/lib/check-model';
+import { PROGRAM_CASE_KEYS, PROGRAM_CHECK_KEYS, PROGRAM_PART_KEYS, PROGRAM_SET_KEYS } from '../src/lib/program-check';
 import { CSP, parseHeaders } from './helpers/headers';
 import { pagefindDir } from '../scripts/offline-manifest';
 import { lessonBlocks } from '../src/lib/lesson-blocks';
@@ -156,7 +157,7 @@ describe.skipIf(!built)('site/dist', () => {
       const check = JSON.parse(read(join(DIST, r.book, r.entry, 'practice', 'check', `${r.anchor}.json`))) as { key: string; kind: string };
       expect(check.key).toBe(r.item.key);
       // An item with test cases (plan cases-001) projects the cases kind; every other its own check.
-      expect(check.kind).toBe(hasCases(r.item) ? 'cases' : r.item.check.kind);
+      expect(check.kind).toBe(hasCases(r.item) && r.item.check.kind !== 'program-cases' ? 'cases' : r.item.check.kind);
       if (shipsAnswer(r.item)) {
         // An aio book ships its Set A answers after an attempt (plan aio-003 Global constraints); Set B and C never.
         if (r.item.kind === 'practice') expect(r.item.set, r.item.key).toBe('A');
@@ -170,8 +171,22 @@ describe.skipIf(!built)('site/dist', () => {
   });
 
   const casedRoutes = routes.filter((r) => hasCases(r.item));
+  // Plan aio-006: an aio item's program cases have a projection of their own.
+  const programRoutes = casedRoutes.filter((r) => r.item.check.kind === 'program-cases');
+  it.skipIf(programRoutes.length === 0)('projects an aio item with test cases as its allow-listed keys and its hashes (aio-006, design 019 D5)', () => {
+    const within = (value: object, keys: readonly string[], where: string) => expect(Object.keys(value).filter((k) => !keys.includes(k)), where).toEqual([]);
+    for (const r of programRoutes) {
+      const check = JSON.parse(read(join(DIST, r.book, r.entry, 'practice', 'check', `${r.anchor}.json`))) as Record<'cases' | 'parts' | 'sets', Record<string, unknown>[]>;
+      within(check, PROGRAM_CHECK_KEYS, r.item.key);
+      for (const c of check.cases) within(c, PROGRAM_CASE_KEYS, r.item.key);
+      for (const p of check.parts) within(p, PROGRAM_PART_KEYS, r.item.key);
+      for (const s of check.sets) within(s, PROGRAM_SET_KEYS, r.item.key);
+      expect(check.cases.map((c) => c.hash)).toEqual(r.item.cases!.map((c) => c.hash));
+    }
+  });
+
   it.skipIf(casedRoutes.length === 0)('projects an item with test cases as exactly its cases\' inputs and hashes (cases-001, design 015 D3)', () => {
-    for (const r of casedRoutes) {
+    for (const r of casedRoutes.filter((r) => !programRoutes.includes(r))) {
       const check = JSON.parse(read(join(DIST, r.book, r.entry, 'practice', 'check', `${r.anchor}.json`))) as Record<string, unknown>;
       expect(Object.keys(check).sort(), r.item.key).toEqual([...CASES_CHECK_KEYS].sort());
       const cases = check.cases as Record<string, unknown>[];

@@ -14,6 +14,12 @@
  *   - a single-check item: 1 when an event with the current revision passed, else 0 (a partial
  *     assert or fixtures run never counts as full);
  *   - a self-check item: 1 when its latest checklist on the current revision is done.
+ *   - an aio case item (`completion: 'cases+checklist'`, plan aio-006; design 019 D5) scores as a case
+ *     item, and is **passed** only when a full Check also found its required unscored answers (such
+ *     an event's result is `pass`) and every line of its checklist is ticked on the current
+ *     revision; the unit rule asks for both too. An item without that field, checklist
+ *     beside it or not, passes on its cases alone. `itemPassed` and `meetsUnitRule` are the one place
+ *     that says so: the pager, the strip, the map, the contents and the unit status read them.
  *   Events without a revision (written before revisions existed) or with another revision are
  *   history only: they never count, and a pass among them shows as "earlier version".
  * - mastery = sum(weight x score) / sum(weight) over the concept's attributed cards and items. An
@@ -22,7 +28,7 @@
  * - Nothing attributed: "no practice yet". Something attributed, nothing reviewed or attempted
  *   (on the current revision): "not started".
  * - A unit is **done** when every core (non-stretch) exercise's current-revision best is at least
- *   0.8, and **in progress** once anything in it is attempted; challenges never block done.
+ *   0.8 (`meetsUnitRule`), and **in progress** once anything in it is attempted; challenges never block done.
  */
 
 import { boxOf, KNOWN_BOX, type CardState } from './leitner';
@@ -31,15 +37,24 @@ import type { ConceptRef, EntryId } from './types';
 /** How an item is scored: its test cases, its single check, or its self-check list. */
 export type Scoring = 'cases' | 'check' | 'self';
 
-/** An item in the islands' projection. */
-export interface ProjectedItem {
-  /** Every distinct concept it is attributed to (k = its length). */
-  concepts: ConceptRef[];
+/** What an item's progress is derived from, besides its events. */
+export interface ScoredItem {
   /** Its current check revision (`revision.ts`). */
   revision: string;
   scoring: Scoring;
   /** A case item's number of cases (plan acsl-cases-002); absent: `MIN_CASES`. */
   cases?: number;
+  /** Passed only with its checklist and its required unscored answers too (aio items, plan aio-006). */
+  completion?: Completion;
+  /** With `completion`: how many lines its checklist has; absent or 0, there is nothing to tick. */
+  checklist?: number;
+}
+export type Completion = 'cases+checklist';
+
+/** An item in the islands' projection. */
+export interface ProjectedItem extends ScoredItem {
+  /** Every distinct concept it is attributed to (k = its length). */
+  concepts: ConceptRef[];
   /** A core exercise: not a stretch (Challenge) item. Only core items decide "done". */
   core: boolean;
 }
@@ -77,27 +92,47 @@ export const NOT_STARTED_TEXT = 'not started';
  */
 export const MIN_CASES = 10;
 
-/** A Try-it contents link's attributes (`LessonToc.astro`): its revision, scoring and case count. */
-export interface TryitLinkData {
+/**
+ * What the page says of an item's scoring, in the `data-` attributes of its section
+ * (`PracticeItem.astro`) and of its Try-it contents link (`LessonToc.astro`).
+ */
+export interface ScoredData {
   revision?: string;
   scoring?: string;
   cases?: string;
+  /** Present on an item that declares fewer cases than `MIN_CASES` (`single_set`, plan aio-006). */
+  singleSet?: string;
+  completion?: string;
+  checklist?: string;
+}
+
+/** The item that those attributes describe. */
+export function scoredItem(data: ScoredData): ScoredItem {
+  const completion = data.completion === 'cases+checklist' ? data.completion : undefined;
+  return {
+    revision: data.revision ?? '',
+    scoring: (data.scoring ?? 'check') as Scoring,
+    cases: caseCount(data.cases, data.singleSet !== undefined),
+    ...(completion ? { completion, checklist: Number(data.checklist ?? 0) || 0 } : {}),
+  };
 }
 
 /**
  * A Try-it contents link's score text from its events (oldest first) and its data attributes:
  * "best N%" once attempted on its current revision, else null (the score stays hidden).
  */
-export function tryitLinkScore(events: readonly ScoreEvent[], data: TryitLinkData): string | null {
-  const scoring = (data.scoring ?? 'check') as Scoring;
-  const progress = itemProgress(events, { revision: data.revision ?? '', scoring, cases: caseCount(data.cases) });
+export function tryitLinkScore(events: readonly ScoreEvent[], data: ScoredData): string | null {
+  const progress = itemProgress(events, scoredItem(data));
   return progress.attempted ? `best ${Math.round(progress.best * 100)}%` : null;
 }
 
-/** A `data-cases` attribute's case count: a whole number of at least `MIN_CASES`, else undefined (the minimum). */
-export function caseCount(attribute: string | undefined): number | undefined {
+/**
+ * A `data-cases` attribute's case count: a whole number of at least `MIN_CASES` (of at least 1 for a
+ * `single_set` item, whose data cannot vary), else undefined (the minimum).
+ */
+export function caseCount(attribute: string | undefined, singleSet = false): number | undefined {
   const n = attribute === undefined ? NaN : Number(attribute);
-  return Number.isInteger(n) && n >= MIN_CASES ? n : undefined;
+  return Number.isInteger(n) && n >= (singleSet ? 1 : MIN_CASES) ? n : undefined;
 }
 
 /** The share of core exercises' best a unit needs for "done" (each at least this). */
@@ -111,7 +146,7 @@ export interface ScoreEvent {
   kind: string;
   result: string;
   revision?: string;
-  detail?: { cases?: readonly { pass: boolean }[] };
+  detail?: { cases?: readonly { pass: boolean }[]; checklist?: readonly boolean[] };
 }
 
 /** The kinds a Check (or a typed answer) writes. */
@@ -127,6 +162,14 @@ export interface ItemProgress {
   touched: boolean;
   /** A pass (a done checklist, for a self-check item) on a revisionless or other revision. */
   earlier: boolean;
+  /** Only on a `completion` item: what its cases do not show and it still needs. */
+  open?: {
+    checklist: boolean;
+    /** Its best Check did not find every required answer that is not scored. */
+    answers: boolean;
+    /** The best score of a Check that did. */
+    complete: number;
+  };
 }
 
 export const NO_PROGRESS: ItemProgress = { best: 0, attempted: false, touched: false, earlier: false };
@@ -134,31 +177,64 @@ export const NO_PROGRESS: ItemProgress = { best: 0, attempted: false, touched: f
 /** The scoring of a practice item from its check kind (`data-check-kind`). */
 export const scoringOf = (checkKind: string): Scoring => (checkKind === 'cases' ? 'cases' : checkKind === 'self-check' ? 'self' : 'check');
 
+/** Is the item passed: every case, and all else that its `completion` asks for? */
+export const itemPassed = (progress: ItemProgress): boolean => (progress.open?.complete ?? progress.best) >= 1 && !progress.open?.checklist;
+
+/** Does the item count toward its unit's "done"? */
+export const meetsUnitRule = (progress: ItemProgress | undefined): boolean =>
+  progress !== undefined && (progress.open?.complete ?? progress.best) >= DONE_THRESHOLD && !progress.open?.checklist;
+
+/** Is every line ticked in the last checklist that `events` recorded at `revision`? */
+function ticked(events: readonly ScoreEvent[], revision: string | undefined, lines: number): boolean {
+  if (lines === 0) return true;
+  const last = events.filter((e) => e.kind === 'self-check' && e.revision !== undefined && e.revision === revision).at(-1);
+  const list = last?.detail?.checklist ?? [];
+  return list.length === lines && list.every(Boolean);
+}
+
 /** An item's progress on its current revision (see the module comment). */
-export function itemProgress(events: readonly ScoreEvent[], item: { revision: string; scoring: Scoring; cases?: number }): ItemProgress {
+export function itemProgress(events: readonly ScoreEvent[], item: ScoredItem): ItemProgress {
   const self = item.scoring === 'self';
   const attempts = events.filter((e) => (self ? e.kind === 'self-check' : CHECK_KINDS.has(e.kind)));
   const current = attempts.filter((e) => e.revision !== undefined && e.revision === item.revision);
   const passed = (e: ScoreEvent) => e.result === (self ? 'done' : 'pass');
   let best = 0;
+  let complete = 0;
   if (item.scoring === 'cases') {
     const total = item.cases ?? MIN_CASES;
     for (const e of current) {
       const cases = e.detail?.cases ?? [];
       if (cases.length !== total) continue; // stopped (or not a full case run): never scored
-      best = Math.max(best, cases.filter((c) => c.pass).length / total);
+      const share = cases.filter((c) => c.pass).length / total;
+      best = Math.max(best, share);
+      // A Check records whether it found the required answers beside its cases (`detail.checklist`).
+      if (e.detail?.checklist?.every(Boolean) ?? (share < 1 || passed(e))) complete = Math.max(complete, share);
     }
   } else if (self) {
     best = current.length > 0 && passed(current[current.length - 1]!) ? 1 : 0;
   } else {
     best = current.some(passed) ? 1 : 0;
   }
-  return {
+  const progress: ItemProgress = {
     best,
     attempted: current.length > 0,
     touched: events.length > 0,
     earlier: attempts.some((e) => e.revision !== item.revision && passed(e)),
   };
+  if (item.completion === undefined) return progress;
+  const lines = item.checklist ?? 0;
+  progress.open = {
+    checklist: !ticked(events, item.revision, lines),
+    answers: best > complete,
+    complete,
+  };
+  // An earlier version was passed only with its own checklist (as long as it was then).
+  progress.earlier = attempts.some((e) => {
+    if (e.revision === undefined || e.revision === item.revision || !passed(e)) return false;
+    const list = events.filter((x) => x.kind === 'self-check' && x.revision === e.revision).at(-1)?.detail?.checklist;
+    return list === undefined ? lines === 0 : list.every(Boolean);
+  });
+  return progress;
 }
 
 /** Every projected item's progress, from the store's events (any order; any book). */
@@ -302,8 +378,8 @@ export function evidenceText(e: Evidence): { pct: number | null; text: string } 
 export type UnitStatus = 'done' | 'in-progress' | 'not-started';
 
 /**
- * An entry's status: done when it has core exercises and every one's current-revision best is at
- * least `DONE_THRESHOLD`; in progress once any of its items has an event or any of its strip cards
+ * An entry's status: done when it has core exercises and every one meets the unit rule
+ * (`meetsUnitRule`); in progress once any of its items has an event or any of its strip cards
  * is reviewed; else not started.
  */
 export function unitStatus(
@@ -314,7 +390,7 @@ export function unitStatus(
 ): UnitStatus {
   const keys = projection.entry_items?.[entryId] ?? [];
   const core = keys.filter((key) => projection.items[key]?.core);
-  if (core.length > 0 && core.every((key) => (progress.get(key)?.best ?? 0) >= DONE_THRESHOLD)) return 'done';
+  if (core.length > 0 && core.every((key) => meetsUnitRule(progress.get(key)))) return 'done';
   const touched = keys.some((key) => progress.get(key)?.touched === true);
   const reviewed = Object.values(projection.units[entryId] ?? {}).some((cards) => cards.some((key) => states.has(key)));
   return touched || reviewed ? 'in-progress' : 'not-started';
