@@ -227,6 +227,7 @@ Items p13 and p30 fail too; an item's row says no more than that.
 16. The two origins' workers are activated and completed separately, so a device cut off during an update can hold the new pages beside the old runner. Found by the browser test of the first upgrade: the earlier tests looked at each origin alone.
     The page then speaks version 3 to that runner, which is all that a Python book asks; package code is refused, and the page says how to finish the update.
     A new runner shell that is only begun does not take the place of the old whole one offline.
+    A download then has the waiting runner take over when this is the only tab; otherwise the page asks to close every tab.
 
 **Latency** (design 019 D11; `site/e2e/packages.spec.ts` in Chromium, warm, 2026-12-30, before the review's fixes):
 
@@ -239,7 +240,7 @@ Items p13 and p30 fail too; an item's row says no more than that.
 The machine was under load from other work.
 
 **The Python books' browser suites** (2026-12-30, before the review's fixes): 262 tests in the `site` and `site-sw` projects passed, as did Lighthouse (4) and the offline suites (34 passed, then 10 of 10 on the test-hooks build).
-The reference-solver suite (`e2e:solvers`) was started and stopped for load, so it has no result here.
+After the merge of main (`3f953c2d`), with one worker: 356 tests of the Python books, the reference solvers (`e2e:solvers`, 314 solvers and 1,682 cases), Lighthouse (4) and every offline suite (36, and 10 on the test-hooks build) passed.
 Of these suites' specs the plan changed only the ones about its own subject: the envelope version, the cache names, and the aio books.
 
 **The Python books' bundles** against the merge base (`2187c82d`): the same files in all four, byte-identical except `schema_version` and `release.content_hash`.

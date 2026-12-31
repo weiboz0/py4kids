@@ -11,8 +11,8 @@
  * `ENVELOPE_VERSION` (4): every message the site sends carries `v: 4`. Each runner release must
  * accept version N−1 too (the update handshake leaves runner B serving site A until the site's
  * worker activates), so the runner accepts versions 3 and 4 and answers in the request's own
- * version; versions 1 and 2 are no longer accepted (the N−1 policy). The site accepts only its own
- * version. A request whose `v` is newer than the runner's is answered with `version-mismatch` (a
+ * version; versions 1 and 2 are no longer accepted (the N−1 policy). The site accepts only the
+ * version it is speaking. A request whose `v` is newer than the runner's is answered with `version-mismatch` (a
  * version-independent reply), so a newer site page asks an older runner again in
  * version N−1, with whatever that version can say (site/src/lib/runner-client.ts).
  * Version 2 added the offline messages: `precache` (cache a book's runner files and confirm it
