@@ -105,9 +105,10 @@ def changed_program(reference: str, results: list[str], functions: list[str], ch
 
 @dataclass
 class RunsTask(site_cases.DigestTask):
-    """`DigestTask` with the hashes that the exporter made."""
+    """`DigestTask` with the hashes that the exporter made and the packages of the item's Python."""
 
     hashes: list[str] = field(default_factory=list)
+    packages: list[str] = field(default_factory=list)
 
 
 def _verdicts(cased: site_cases.Cased, submission: cp.Submission, right: dict[tuple[int, int], str],
@@ -141,7 +142,8 @@ def _programs(task: RunsTask, folder: str) -> dict[str, Any] | str:
         functions = check.functions(check.runs[cased.cases[0].set])
         sources = [("reference", check.reference)]
         sources += [(change, changed_program(check.reference, check.results(), functions, change))
-                    for change in ("lists", "numbers", *audit.MUTANTS)]
+                    for change in ("lists", "numbers", *audit.MUTANTS)
+                    if change != "numbers" or task.packages]  # each of the packages brings numpy
         for number, (what, old, new) in enumerate(task.mistakes, 1):
             if check.reference.count(old) != 1:
                 return f"{task.item}: run cases-check: the mistake {what!r} does not apply"
@@ -187,7 +189,7 @@ def write_jobs(repo_root: Path, book: str, out: Path, *, jobs: int | None = None
             cased.id, cased.set_, cased.row, cased.entry, str(cased.statement), str(cased.solution),
             str(cased.book), cc.read_mistakes(tests / cc.MISTAKES / file).get(cased.id, []),
             cc.read_independent(tests / cc.INDEPENDENT / file).get(cased.id, []), cased.cells, key=key,
-            hashes=facts["cases"]))
+            hashes=facts["cases"], packages=facts["packages"]))
         folder_name = cased.statement.parent.relative_to(exporter.root).as_posix()
         names = exporter.runnable.files(exporter.rel(unit_dir(exporter.root, unit)))
         items.append({"key": key + site_runnable.CASES, "salt": key, "packages": facts["packages"], "cwd": folder_name,
