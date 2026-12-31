@@ -443,14 +443,10 @@ def test_py4kids_build_book_refuses_an_aio_publication_book_before_rendering():
 
 def test_ci_local_reads_content_model_separately_from_the_flags():
     text = (REPO / "scripts/ci-local.sh").read_text(encoding="utf-8")
-    # Design 014 D2 / plan aio-001 Phase E: content_model and aio_round are VALUES on their own
-    # line ("<id> <model> <aio_round-or-empty>"), never boolean flags.
-    assert (
-        'print(book["id"], book.get("content_model") or "py4kids", book.get("aio_round") or "")'
-        in text
-    )
+    # Design 014 D2 / plan ci-003: content_model is a VALUE on its own line ("<id> <model>"),
+    # never a boolean flag.
+    assert 'print(book["id"], book.get("content_model") or "py4kids")' in text
     assert "declare -A MODEL" in text
-    assert "declare -A ROUND" in text
     flags_line = next(line for line in text.splitlines() if line.strip().startswith("flags = ["))
     assert "content_model" not in flags_line and "aio_round" not in flags_line
 

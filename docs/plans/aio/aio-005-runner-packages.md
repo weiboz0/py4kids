@@ -160,6 +160,17 @@ The Python books download nothing new and behave as before.
 
 ## Content Review
 
+**Round 2, on `d379e264`** (2026-12-30): `[codex]` REJECT, `[opus]` APPROVE WITH NITS.
+1. `[WONTFIX]` `[codex]` MUST: taking over the waiting runner can interrupt another download in the same tab. → Shown not to happen, by tests with this release's and the deployed release's own workers (`site/test/offline-workers.test.ts`).
+   The page takes over only when the site is already of the new release, and then the old runner refuses every download its pages ask for, so none runs.
+   What can be cut off is a download that a page of the old release had begun before it was closed: finished books stay, and that one downloads again.
+   One queue for all downloads was considered and left out: "Try again" after a stalled download would wait behind it.
+2. `[WONTFIX]` `[codex]` MUST: a second tab can open between the count of the tabs and the takeover. → Shown harmless by a test: that tab's old runner page still gets its worker script, Python and packages, online and offline, and cleanup deletes nothing of its release until it closes.
+   The count is already the last step before the takeover; the skip itself is done by the old release's page, which cannot be changed.
+3. `[FIXED]` `[opus]` NIT: the runner gets 20 s to report its state, and "Reload this page" shows only when the runner is known to be of the site's release; otherwise the page asks to close every tab.
+4. `[FIXED]` `[opus]` NIT: a browser test with a second tab: the sentence shows, the runner's update goes on waiting, and closing both tabs finishes it.
+5. `[FIXED]` `[opus]` NIT: the lock test counts the waiting requests right before the install registers, and again after it has looked at the caches.
+
 ## Post-Execution Report
 
 **Phases A and B: deviations** (confirmed by the coordinator, 2026-12-30):
@@ -183,29 +194,30 @@ The Python books download nothing new and behave as before.
 6. A package file whose hash does not match is fetched once more, past the cache.
 7. The download's ten-minute limit counts from its last progress.
 
-**Phase D: what runs** (rows of `tools/aio/browser_runs.json`, 2026-12-30). The items that the rule passes are exactly the parity audit's `code` items.
+**Phase D: what runs** (rows of `tools/aio/browser_runs.json`, 2026-12-31, on the books of py4aio `488a919f`). The items that the rule passes are exactly the parity audit's `code` items.
 
 | | Candidates | Run in the browser |
 |---|---|---|
-| `aio-ml` lesson blocks | 506 | 501 |
-| `aio-ml` items | 241 | 239 |
+| `aio-ml` lesson blocks | 507 | 502 |
+| `aio-ml` items | 241 | 238 |
 | `aio-dl` lesson blocks | 12 | 12 |
-| `aio-dl` items | 8 | 8 |
+| `aio-dl` items | 7 | 7 |
 
-**Read-only although they import nothing missing:** seven in C12.
+**Read-only although they import nothing missing:** seven in C12 and one in F1.
 Two lesson blocks fail because `np.bincount` refuses the `int64` array they pass where the browser's integers have 32 bits (`04-decision-trees/1bef66a4`, `06-kmeans-and-model-comparison/2b294a4c`); three more need what those define (`04-decision-trees/810f7fae`, `b3ccf394`, `06-kmeans-and-model-comparison/5908c51d`).
 Items p13 and p30 fail too; an item's row says no more than that.
+Item p11 of F1 ran before the errata of aio-009 and does not since, for the same reason, in the solution's own check: what the item asks of a student would run.
 
-**Output that differs from the stored one:** 56 of the 501 `aio-ml` blocks, none of the 12 in `aio-dl`. The number of plots is the same everywhere. None changes what a lesson says, except where noted:
+**Output that differs from the stored one:** 56 of the 502 `aio-ml` blocks, none of the 12 in `aio-dl`. The number of plots is the same everywhere. None changes what a lesson says, except where noted:
 - **Last digits** (35): residuals near 1e-15 and seventeenth digits, by unit C12 (1), C8 (1), C9 (2), F4 (2), F5 (7), F6 (22).
-  In `F6/02-spectral-decomposition/dd910211` the "raw eigenvector gap" is 1.89 stored and 3e-16 here: here the two routes choose the same signs, so the block no longer shows the sign flip that it is there to show. The author may want a fixed example.
+  In `F6/02-spectral-decomposition/dd910211` the "raw eigenvector gap" is 1.89 stored and 3e-16 here: here the two routes choose the same signs, so the block no longer shows the sign flip that it is there to show. aio-009 added a sentence to the lesson, not a fixed example.
 - **Library versions** (11): the overviews print them (numpy 2.0.2, pandas 2.2.3, scikit-learn 1.6.1 and matplotlib 3.8.4 here).
 - **`int32` for `int64`** (4): `F1/01-arrays-and-indexing/43d92e38`, `C4/03-pipelines-and-validation/03pipelinesa-c23`, `C11/01-the-contract/01contract-c27`, `C11/02-metric-driven-iteration/02metric-c03`.
 - **`object` for `str`** as a pandas text dtype (3): `C4/01-pandas-and-data-loading/01pandasandd-c03`, `C4/01-pandas-and-data-loading/01pandasandd-c06`, `C11/01-the-contract/01contract-c09`.
 - **A real array for a complex one** (1): `F6/01-eigenvalues-and-eigenvectors/ae2a32ce`.
 - **Timings** (2): `F1/01-arrays-and-indexing/b6014f56`, `F4/02-multiplication-and-gram-matrices/3b745faf`.
 
-**Contamination** (design 019 D11): the 32 runnable solutions of units 01 and 09 give the same observations through `run_cases` in order, in reverse and alone, and again after all the others.
+**Contamination** (design 019 D11): the 31 runnable solutions of units 01 and 09 give the same observations through `run_cases` in order, in reverse and alone, and again after all the others.
 `runner/scripts/browser-runs.ts` repeats this check on every run.
 
 **Phases D and E: decisions beyond the text**
@@ -220,10 +232,16 @@ Items p13 and p30 fail too; an item's row says no more than that.
 9. A page's first Run shows a bar and the seconds, and Stop ends the wait at once while Python goes on loading.
 10. C4 lesson 01 looks upwards for the book's root, which the audit's resolver does not follow; `site_runnable.py` resolves it, not the shared audit.
 11. A runnable item's mounted data files enter its check revision, so that revision changes for the runnable items of the two units with data files (C4 and C11).
-12. `ci-local.sh` runs `scripts/browser-runs.sh --check` beside the site step, when aio books, `tools/aio/` or `runner/` change, or with `--all-books`.
+12. `ci-local.sh` runs neither `scripts/browser-runs.sh --check` nor `tools/aio/tests/test_site_runnable.py`: aio content left this repository's gate with plan ci-003.
+    Both are run by hand before every merge that touches the runner, the aio books or their tools; `python -m tools.ci_scope --browser-runs` says whether a branch does.
+    The gate still notices results that are out of date: `site-check` fails on a missing or stale row of `browser_runs.json`.
 13. The job files and reports of that run lie in each book's own `build/browser-runs/`, since they hold solutions.
 14. Downloads and cleanup refuse to run in a browser without Web Locks.
 15. With pandas or scikit-learn the spare worker starts after the first result, not beside it.
+16. The two origins' workers are activated and completed separately, so a device cut off during an update can hold the new pages beside the old runner. Found by the browser test of the first upgrade: the earlier tests looked at each origin alone.
+    The page then speaks version 3 to that runner, which is all that a Python book asks; package code is refused, and the page says how to finish the update.
+    A new runner shell that is only begun does not take the place of the old whole one offline.
+    A download then has the waiting runner take over when this is the only tab; otherwise the page asks to close every tab.
 
 **Latency** (design 019 D11; `site/e2e/packages.spec.ts` in Chromium, warm, 2026-12-30, before the review's fixes):
 
@@ -236,7 +254,7 @@ Items p13 and p30 fail too; an item's row says no more than that.
 The machine was under load from other work.
 
 **The Python books' browser suites** (2026-12-30, before the review's fixes): 262 tests in the `site` and `site-sw` projects passed, as did Lighthouse (4) and the offline suites (34 passed, then 10 of 10 on the test-hooks build).
-The reference-solver suite (`e2e:solvers`) was started and stopped for load, so it has no result here.
+After the merge of main (`3f953c2d`), with one worker: 356 tests of the Python books, the reference solvers (`e2e:solvers`, 314 solvers and 1,682 cases), Lighthouse (4) and every offline suite (36, and 10 on the test-hooks build) passed.
 Of these suites' specs the plan changed only the ones about its own subject: the envelope version, the cache names, and the aio books.
 
 **The Python books' bundles** against the merge base (`2187c82d`): the same files in all four, byte-identical except `schema_version` and `release.content_hash`.

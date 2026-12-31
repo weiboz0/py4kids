@@ -1,0 +1,329 @@
+# Short-answer variants (design 018 D2, v15; plan sav-003). Each item's generator is in acsl/variants/;
+# `example` is the authored question, and the build checks its answer against solutions.ipynb.
+# `rules` tells the sampler what to aim for and equals `invariants`, which the build checks.
+complete: true
+items:
+  e-002:  # Follow the Signal
+    generator: circuits.evaluate
+    params:
+      netlist:
+        - 'p = NOR({p1}, {p2})'
+        - 'q = XNOR({q1}, {q2})'
+        - 'out = NAND({z1}, {z2})'
+      letters: ['A', 'B', 'C']
+      letters_that_matter: 2
+      given: [['A', '{va}'], ['B', '{vb}'], ['C', '{vc}']]
+      weights: {"0": 1, "1": 1}
+      rules: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'given_bits', 'needs_two_inputs']
+    bind:
+      - {text: 'A', as: 'p1', at: [3], pattern: '[ABC]', keep: [1, 2, 4]}
+      - {text: 'C', as: 'p2', at: [3], pattern: '[ABC]', keep: [1, 2]}
+      - {text: 'B', as: 'q1', at: [3], pattern: '[ABCp]', keep: [1, 2]}
+      - {text: 'p', as: 'q2', at: [3], pattern: '[ABCp]', keep: [1, 2]}
+      - {text: 'q', as: 'z1', at: [2], pattern: '[ABCpq]', keep: [1]}
+      - {text: 'C', as: 'z2', at: [4], pattern: '[ABCpq]', keep: [1, 2]}
+      - {text: '1', as: 'va', at: [1], pattern: '[01]'}
+      - {text: '0', as: 'vb', at: [1], pattern: '[01]'}
+      - {text: '1', as: 'vc', at: [2], pattern: '[01]'}
+    example: {p1: 'A', p2: 'C', q1: 'B', q2: 'p', z1: 'q', z2: 'C', va: '1', vb: '0', vc: '1'}
+    invariants: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'given_bits', 'needs_two_inputs']
+    answer_pattern: '[01]'
+    netlist_fence: true
+    answer_in_prompt:
+      slots: 'the output can equal a given input value'
+  e-004:  # Four Rows
+    generator: circuits.table
+    params:
+      netlist:
+        - 'p = NOT({p1})'
+        - 'q = NAND({q1}, {q2})'
+        - 'out = XOR({z1}, {z2})'
+      letters: ['A', 'B']
+      letters_that_matter: 2
+      rules: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites']
+    bind:
+      - {text: 'A', as: 'p1', at: [2], pattern: '[AB]', keep: [1, 3]}
+      - {text: 'p', as: 'q1', at: [2], pattern: '[ABp]', keep: [1]}
+      - {text: 'B', as: 'q2', at: [3], pattern: '[ABp]', keep: [1, 2]}
+      - {text: 'q', as: 'z1', at: [2], pattern: '[ABpq]', keep: [1]}
+      - {text: 'A', as: 'z2', at: [4], pattern: '[ABpq]', keep: [1, 3]}
+    example: {p1: 'A', q1: 'p', q2: 'B', z1: 'q', z2: 'A'}
+    invariants: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites']
+    answer_pattern: '[01]{4}'
+    netlist_fence: true
+    count: 7
+  e-006:  # When the Lamp Stays Off
+    generator: circuits.tuples
+    params:
+      netlist:
+        - 'p = OR({p1}, {p2})'
+        - 'q = NAND({q1}, {q2})'
+        - 'out = AND({z1}, {z2})'
+      letters: ['A', 'B', 'C']
+      letters_that_matter: 3
+      wanted: 'FALSE'
+      tuples: [1, 8]
+      rules: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'few_tuples']
+    bind:
+      - {text: 'A', as: 'p1', at: [4], pattern: '[ABC]', keep: [1, 2, 3, 5, 6]}
+      - {text: 'B', as: 'p2', at: [3], pattern: '[ABC]', keep: [1, 2]}
+      - {text: 'B', as: 'q1', at: [4], pattern: '[ABCp]', keep: [1, 2]}
+      - {text: 'C', as: 'q2', at: [3], pattern: '[ABCp]', keep: [1, 2]}
+      - {text: 'p', as: 'z1', at: [3], pattern: '[ABCpq]', keep: [1, 2]}
+      - {text: 'q', as: 'z2', at: [2], pattern: '[ABCpq]', keep: [1]}
+    example: {p1: 'A', p2: 'B', q1: 'B', q2: 'C', z1: 'p', z2: 'q'}
+    invariants: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'few_tuples']
+    answer_pattern: '\([01](,[01]){2}\)(, \([01](,[01]){2}\)){0,7}'
+    netlist_fence: true
+  e-008:  # Count the Lit Rows
+    generator: circuits.count
+    params:
+      netlist:
+        - 'p = XOR({p1}, {p2})'
+        - 'q = NOR({q1}, {q2})'
+        - 'out = OR({z1}, {z2})'
+      letters: ['A', 'B', 'C']
+      letters_that_matter: 3
+      wanted: 'TRUE'
+      weights: {"5": 1, "6": 2}
+      rules: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites']
+    bind:
+      - {text: 'A', as: 'p1', at: [3], pattern: '[ABC]', keep: [1, 2]}
+      - {text: 'C', as: 'p2', at: [3], pattern: '[ABC]', keep: [1, 2]}
+      - {text: 'A', as: 'q1', at: [4], pattern: '[ABCp]', keep: [1, 2]}
+      - {text: 'B', as: 'q2', at: [3], pattern: '[ABCp]', keep: [1, 2]}
+      - {text: 'p', as: 'z1', at: [3], pattern: '[ABCpq]', keep: [1, 2]}
+      - {text: 'q', as: 'z2', at: [2], pattern: '[ABCpq]', keep: [1]}
+    example: {p1: 'A', p2: 'C', q1: 'A', q2: 'B', z1: 'p', z2: 'q'}
+    invariants: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites']
+    answer_pattern: '[1-7]'
+    netlist_fence: true
+  e-014:  # Simplify the Circuit
+    generator: circuits.simplify
+    params:
+      netlist:
+        - 'p = NAND({p1}, {p2})'
+        - 'q = OR({q1}, {q2})'
+        - 'out = AND({z1}, {z2})'
+      letters: ['A', 'B', 'C']
+      letters_that_matter: 3
+      wording: 'write'
+      max_products: 3
+      rules: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    bind:
+      - {text: 'A', as: 'p1', at: [3], pattern: '[ABC]', keep: [1, 2, 4]}
+      - {text: 'C', as: 'p2', at: [2], pattern: '[ABC]', keep: [1]}
+      - {text: 'B', as: 'q1', at: [2], pattern: '[ABCp]', keep: [1]}
+      - {text: 'C', as: 'q2', at: [3], pattern: '[ABCp]', keep: [1]}
+      - {text: 'p', as: 'z1', at: [5], pattern: '[ABCpq]', keep: [1, 2, 3, 4]}
+      - {text: 'q', as: 'z2', at: [2], pattern: '[ABCpq]', keep: [1]}
+    example: {p1: 'A', p2: 'C', q1: 'B', q2: 'C', z1: 'p', z2: 'q'}
+    invariants: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    answer_pattern: '~?[A-C]( \* ~?[A-C]){0,2}( \+ ~?[A-C]( \* ~?[A-C]){0,2}){0,2}'
+    netlist_fence: true
+  e-026:  # Sixteen Rows
+    generator: circuits.count
+    params:
+      netlist:
+        - 'p = NAND({p1}, {p2})'
+        - 'q = XOR({q1}, {q2})'
+        - 'r = NOR({r1}, {r2})'
+        - 's = XOR({s1}, {s2})'
+        - 'out = OR({z1}, {z2})'
+      letters: ['A', 'B', 'C', 'D']
+      letters_that_matter: 4
+      wanted: 'TRUE'
+      weights: {"10": 1, "11": 1, "12": 1, "13": 1, "14": 1}
+      rules: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites']
+    bind:
+      - {text: 'A', as: 'p1', at: [4], pattern: '[ABCD]', keep: [1, 2, 3]}
+      - {text: 'B', as: 'p2', at: [3], pattern: '[ABCD]', keep: [1, 2]}
+      - {text: 'C', as: 'q1', at: [3], pattern: '[ABCDp]', keep: [1, 2]}
+      - {text: 'D', as: 'q2', at: [4], pattern: '[ABCDp]', keep: [1, 2, 3]}
+      - {text: 'p', as: 'r1', at: [3], pattern: '[ABCDpq]', keep: [1, 2]}
+      - {text: 'D', as: 'r2', at: [5], pattern: '[ABCDpq]', keep: [1, 2, 3]}
+      - {text: 'q', as: 's1', at: [2], pattern: '[ABCDpqr]', keep: [1]}
+      - {text: 'A', as: 's2', at: [5], pattern: '[ABCDpqr]', keep: [1, 2, 3]}
+      - {text: 'r', as: 'z1', at: [5], pattern: '[ABCDpqrs]', keep: [1, 2, 3, 4]}
+      - {text: 's', as: 'z2', at: [4], pattern: '[ABCDpqrs]', keep: [1, 2, 3]}
+    example: {p1: 'A', p2: 'B', q1: 'C', q2: 'D', r1: 'p', r2: 'D', s1: 'q', s2: 'A', z1: 'r', z2: 's'}
+    invariants: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites']
+    answer_pattern: '[1-9]|1[0-5]'
+    netlist_fence: true
+  e-028:  # The XNOR Chain
+    generator: circuits.tuples
+    params:
+      netlist:
+        - 'p = XNOR({p1}, {p2})'
+        - 'q = XNOR(p, {q2})'
+        - 'r = XNOR(q, {r2})'
+        - 'out = AND(r, {z2})'
+      letters: ['A', 'B', 'C', 'D']
+      letters_that_matter: 4
+      wanted: 'TRUE'
+      tuples: [1, 8]
+      rules: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'few_tuples']
+    bind:
+      - {text: 'A', as: 'p1', at: [3], pattern: '[ABCD]', keep: [1, 2, 4]}
+      - {text: 'B', as: 'p2', at: [3], pattern: '[ABCD]', keep: [1, 2]}
+      - {text: 'C', as: 'q2', at: [3], pattern: '[ABCD]', keep: [1, 2]}
+      - {text: 'D', as: 'r2', at: [3], pattern: '[ABCDp]', keep: [1, 2, 4]}
+      - {text: 'A', as: 'z2', at: [5], pattern: '[ABCDpq]', keep: [1, 2, 4]}
+    example: {p1: 'A', p2: 'B', q2: 'C', r2: 'D', z2: 'A'}
+    invariants: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'few_tuples']
+    answer_pattern: '\([01](,[01]){3}\)(, \([01](,[01]){3}\)){0,7}'
+    netlist_fence: true
+  e-030:  # Four Inputs, Fewer Letters
+    generator: circuits.simplify
+    params:
+      netlist:
+        - 'p = NAND({p1}, {p2})'
+        - 'q = NOR({q1}, {q2})'
+        - 'r = OR({r1}, {r2})'
+        - 's = XNOR({s1}, {s2})'
+        - 'out = AND({z1}, {z2})'
+      letters: ['A', 'B', 'C', 'D']
+      letters_that_matter: 3
+      wording: 'expression'
+      max_products: 3
+      rules: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'exact_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    bind:
+      - {text: 'A', as: 'p1', at: [3], pattern: '[ABCD]', keep: [1, 2, 5]}
+      - {text: 'B', as: 'p2', at: [2], pattern: '[ABCD]', keep: [1]}
+      - {text: 'C', as: 'q1', at: [2], pattern: '[ABCDp]', keep: [1]}
+      - {text: 'D', as: 'q2', at: [3], pattern: '[ABCDp]', keep: [1, 2, 4]}
+      - {text: 'p', as: 'r1', at: [5], pattern: '[ABCDpq]', keep: [1, 2, 3, 4]}
+      - {text: 'q', as: 'r2', at: [2], pattern: '[ABCDpq]', keep: [1]}
+      - {text: 'A', as: 's1', at: [4], pattern: '[ABCDpqr]', keep: [1, 2, 5]}
+      - {text: 'C', as: 's2', at: [3], pattern: '[ABCDpqr]', keep: [1]}
+      - {text: 'r', as: 'z1', at: [5], pattern: '[ABCDpqrs]', keep: [1, 2, 3, 4]}
+      - {text: 's', as: 'z2', at: [8], pattern: '[ABCDpqrs]', keep: [1, 2, 3, 4, 5, 6, 7]}
+    example: {p1: 'A', p2: 'B', q1: 'C', q2: 'D', r1: 'p', r2: 'q', s1: 'A', s2: 'C', z1: 'r', z2: 's'}
+    invariants: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'exact_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    answer_pattern: '~?[A-D]( \* ~?[A-D]){0,3}( \+ ~?[A-D]( \* ~?[A-D]){0,3}){0,2}'
+    netlist_fence: true
+  e-032:  # Only NOR Gates
+    generator: circuits.simplify
+    params:
+      netlist:
+        - 'p = NOR({p1}, {p1})'
+        - 'q = NOR({q1}, {q2})'
+        - 'r = NOR({r1}, {r2})'
+        - 'out = NOR(r, r)'
+      letters: ['A', 'B', 'C']
+      letters_that_matter: 3
+      wording: 'nor_only'
+      max_products: 3
+      rules: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'one_simplest_form']
+    bind:
+      - {text: 'A', as: 'p1', at: [2, 3], pattern: '[ABC]', keep: [1]}
+      - {text: 'B', as: 'q1', at: [2], pattern: '[ABCp]', keep: [1]}
+      - {text: 'C', as: 'q2', at: [2], pattern: '[ABCp]', keep: [1]}
+      - {text: 'p', as: 'r1', at: [5], pattern: '[ABCpq]', keep: [1, 2, 3, 4]}
+      - {text: 'q', as: 'r2', at: [2], pattern: '[ABCpq]', keep: [1]}
+    example: {p1: 'A', q1: 'B', q2: 'C', r1: 'p', r2: 'q'}
+    invariants: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'one_simplest_form']
+    answer_pattern: '~?[A-C]( \* ~?[A-C]){0,2}( \+ ~?[A-C]( \* ~?[A-C]){0,2}){0,2}'
+    netlist_fence: true
+    count: 8
+  e-034:  # The FALSE Side
+    generator: circuits.tuples
+    params:
+      netlist:
+        - 'p = OR({p1}, {p2})'
+        - 'q = XNOR({q1}, {q2})'
+        - 'r = NAND({r1}, {r2})'
+        - 'out = AND({z1}, {z2})'
+      letters: ['A', 'B', 'C', 'D']
+      letters_that_matter: 4
+      wanted: 'FALSE'
+      tuples: [1, 8]
+      rules: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'few_tuples']
+    bind:
+      - {text: 'A', as: 'p1', at: [4], pattern: '[ABCD]', keep: [1, 2, 3, 5, 6]}
+      - {text: 'B', as: 'p2', at: [3], pattern: '[ABCD]', keep: [1, 2]}
+      - {text: 'B', as: 'q1', at: [4], pattern: '[ABCDp]', keep: [1, 2]}
+      - {text: 'D', as: 'q2', at: [3], pattern: '[ABCDp]', keep: [1, 2, 4, 5]}
+      - {text: 'C', as: 'r1', at: [3], pattern: '[ABCDpq]', keep: [1, 2]}
+      - {text: 'q', as: 'r2', at: [2], pattern: '[ABCDpq]', keep: [1]}
+      - {text: 'p', as: 'z1', at: [3], pattern: '[ABCDpqr]', keep: [1, 2]}
+      - {text: 'r', as: 'z2', at: [5], pattern: '[ABCDpqr]', keep: [1, 2, 3, 4]}
+    example: {p1: 'A', p2: 'B', q1: 'B', q2: 'D', r1: 'C', r2: 'q', z1: 'p', z2: 'r'}
+    invariants: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'few_tuples']
+    answer_pattern: '\([01](,[01]){3}\)(, \([01](,[01]){3}\)){0,7}'
+    netlist_fence: true
+  e-042:  # Six Gates Deep
+    generator: circuits.simplify
+    params:
+      netlist:
+        - 'p = XOR({p1}, {p2})'
+        - 'q = NAND({q1}, {q2})'
+        - 'r = NOR({r1}, {r2})'
+        - 's = XNOR({s1}, {s2})'
+        - 't = OR({t1}, {t2})'
+        - 'out = NAND({z1}, {z2})'
+      letters: ['A', 'B', 'C', 'D']
+      letters_that_matter: 4
+      wording: 'expression'
+      max_products: 4
+      rules: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    bind:
+      - {text: 'A', as: 'p1', at: [2], pattern: '[ABCD]', keep: [1, 3, 5]}
+      - {text: 'B', as: 'p2', at: [2], pattern: '[ABCD]', keep: [1]}
+      - {text: 'p', as: 'q1', at: [5], pattern: '[ABCDp]', keep: [1, 2, 3, 4]}
+      - {text: 'C', as: 'q2', at: [2], pattern: '[ABCDp]', keep: [1]}
+      - {text: 'B', as: 'r1', at: [3], pattern: '[ABCDpq]', keep: [1]}
+      - {text: 'D', as: 'r2', at: [3], pattern: '[ABCDpq]', keep: [1, 2, 4]}
+      - {text: 'q', as: 's1', at: [2], pattern: '[ABCDpqr]', keep: [1]}
+      - {text: 'r', as: 's2', at: [5], pattern: '[ABCDpqr]', keep: [1, 2, 3, 4]}
+      - {text: 's', as: 't1', at: [8], pattern: '[ABCDpqrs]', keep: [1, 2, 3, 4, 5, 6, 7]}
+      - {text: 'A', as: 't2', at: [4], pattern: '[ABCDpqrs]', keep: [1, 3, 5]}
+      - {text: 't', as: 'z1', at: [9], pattern: '[ABCDpqrst]', keep: [1, 2, 3, 4, 5, 6, 7, 8]}
+      - {text: 'D', as: 'z2', at: [5], pattern: '[ABCDpqrst]', keep: [1, 2, 4]}
+    example: {p1: 'A', p2: 'B', q1: 'p', q2: 'C', r1: 'B', r2: 'D', s1: 'q', s2: 'r', t1: 's', t2: 'A', z1: 't', z2: 'D'}
+    invariants: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    answer_pattern: '~?[A-D]( \* ~?[A-D]){0,3}( \+ ~?[A-D]( \* ~?[A-D]){0,3}){0,3}'
+    netlist_fence: true
+  u13t01:  # Down the Netlist
+    generator: circuits.evaluate
+    params:
+      netlist:
+        - 'p = XOR({p1}, {p2})'
+        - 'q = NOR({q1}, {q2})'
+        - 'r = NAND({r1}, {r2})'
+        - 'out = XNOR({z1}, {z2})'
+      letters: ['A', 'B', 'C']
+      letters_that_matter: 3
+      given: [['A', '{va}'], ['B', '{vb}'], ['C', '{vc}']]
+      weights: {"0": 3, "1": 2}
+      rules: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'given_bits']
+    bind:
+      - {text: 'A', as: 'p1', at: [3], pattern: '[ABC]', keep: [1, 2, 4]}
+      - {text: 'B', as: 'p2', at: [3], pattern: '[ABC]', keep: [1, 2]}
+      - {text: 'p', as: 'q1', at: [3], pattern: '[ABCp]', keep: [1, 2]}
+      - {text: 'C', as: 'q2', at: [3], pattern: '[ABCp]', keep: [1, 2]}
+      - {text: 'A', as: 'r1', at: [5], pattern: '[ABCpq]', keep: [1, 2, 4]}
+      - {text: 'q', as: 'r2', at: [2], pattern: '[ABCpq]', keep: [1]}
+      - {text: 'r', as: 'z1', at: [3], pattern: '[ABCpqr]', keep: [1, 2]}
+      - {text: 'B', as: 'z2', at: [4], pattern: '[ABCpqr]', keep: [1, 2]}
+      - {text: '0', as: 'va', at: [1], pattern: '[01]'}
+      - {text: '1', as: 'vb', at: [1], pattern: '[01]'}
+      - {text: '0', as: 'vc', at: [2], pattern: '[01]'}
+    example: {p1: 'A', p2: 'B', q1: 'p', q2: 'C', r1: 'A', r2: 'q', z1: 'r', z2: 'B', va: '0', vb: '1', vc: '0'}
+    invariants: ['legal_wiring', 'names_used', 'inputs_used', 'not_constant', 'enough_letters_matter', 'different_inputs', 'no_repeats', 'no_opposites', 'given_bits']
+    answer_pattern: '[01]'
+    netlist_fence: true
+    answer_in_prompt:
+      slots: 'the output can equal a given input value'
+  "e-010":
+    exempt: "The options are expressions, each written to show one mistake; generated ones would lose that."
+  "e-012":
+    exempt: "The circuit is a text drawing, and the options are whole netlists."
+  "e-016":
+    exempt: "The options are the gates themselves, and very few result columns leave a choice between gates."
+  "e-018":
+    exempt: "One input stays unused (the title), so only two circuits remain, and both have the authored count."
+  "e-038":
+    exempt: "The options are circuits, each written to show one mistake; generated ones would lose that."
+  "e-040":
+    exempt: "The options are circuits, each written to show one mistake; generated ones would lose that."

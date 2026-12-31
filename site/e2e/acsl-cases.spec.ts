@@ -423,6 +423,8 @@ test('a passing Check and a correct short answer move the concept strip and the 
   await box.locator('[data-answer]').fill(typed);
   await box.locator('[data-answer-form] button[type="submit"]:not([hidden])').click();
   await expect(box.locator('[data-result] .verdict')).toHaveText('Correct.');
+  // The verdict is shown just before the result is saved; the form is free again after it.
+  await expect(box.locator('[data-answer-form] button[type="submit"]:not([hidden])')).toBeEnabled();
   await openUnit(page);
   await expect(stripRow(page, answerConcept)).toHaveAttribute('data-state', 'percent');
   await expect(await mapPct(page, answerConcept)).toHaveText(/^[1-9]\d*%$/);

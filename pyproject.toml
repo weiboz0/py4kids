@@ -24,7 +24,7 @@ dev = [
 ]
 
 # The `aio` books' stack (design 014 D8): the aio-ml and aio-dl books imported from usaaio.
-# Selected only when `ci-local.sh` routes an aio book through `uv run --group aio`; the other
+# Used by the website's export of an aio book and its tests, through `uv run --group aio`; the other
 # books never require or import these. The lower bounds mirror usaaio's pyproject (numpy >=2.5.1,
 # pandas >=3.0.5, torch >=2.13, ...). torch/torchvision come from the CPU-only index (below).
 # External artifacts (GloVe vectors, ResNet weights) are not packages: they are fetched into the

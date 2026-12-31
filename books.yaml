@@ -57,8 +57,8 @@ books_version: 2
 #
 # `content_model` (string, not a boolean flag; design 014 D1): `py4kids` (the default when
 # absent) or `aio`. An `aio` book is an imported usaaio olympiad book (design 014): it follows
-# the aio-book law and runs the `tools/aio/` checks, and every py4kids tool that walks all
-# registered books filters to `content_model: py4kids`. The `judge`, `patterns`, `acsl` and
+# the aio-book law, whose checks run in weiboz0/py4aio (plan ci-003), and every py4kids tool
+# that walks all registered books filters to `content_model: py4kids`. The `judge`, `patterns`, `acsl` and
 # `labs` flags are rejected on an `aio` book. It is read in ci-local step 1 as a SEPARATE line,
 # like `dependency_group`.
 #
