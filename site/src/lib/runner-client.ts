@@ -17,10 +17,12 @@
  * Envelope version (plans 105, cases-001, aio-005, aio-006): every request carries `v: 5`
  * (`ENVELOPE_VERSION`), and only version-5 replies are accepted. A `version-mismatch` reply comes from
  * an older runner: each origin's service worker is activated and completed by itself, so a device
- * that was cut off during an update can hold the new page beside the runner of the release before
- * (plan aio-005). The client then goes on in that release's version (N−1) with whatever it can say,
- * which is all but the test cases of a program (`program`); those are refused with
- * `RunnerVersionError`, and the page says that the update has to be finished online. Version
+ * that was cut off during an update can hold the new page beside the runner of an earlier release
+ * (plan aio-005). The client then goes on in the highest version that both speak, with whatever that
+ * can say: version 4 lacks only the test cases of a program (`program`); version 3 (a runner from
+ * before aio-005) also packages, folders, echo and batches, and still runs every Python and ACSL
+ * book. The rest is refused with `RunnerVersionError`, and the page says that the update has to be
+ * finished online. Version
  * 2 added `precache` (with progress), the update handshake's `prepareActivate`, and `state` (the
  * runner's own offline record); version 3 a run's test `case` and the result's raw `observation`;
  * version 4 (plan aio-005) the scientific packages:
@@ -188,9 +190,11 @@ interface Pending {
   restart: () => void;
   on: Listeners;
   /** Post the request (again), in the version this client speaks now. */
-  send: () => void;
+  send: () => Promise<void>;
   /** The version it was last posted in. */
   v?: Version;
+  /** A run: Stop was pressed. The runner may not have had the run yet, so Stop goes again after a new posting. */
+  stopped?: boolean;
 }
 
 /** What a request takes besides its answer. */
@@ -208,8 +212,8 @@ interface Listeners {
 /** Why `receive` dropped a message (for tests and debugging); `accepted` when it did not. */
 export type Verdict = 'accepted' | 'wrong-origin' | 'wrong-source' | 'invalid' | 'unknown-id';
 
-/** The version of the release before: what an older runner is spoken to in. */
-const PREVIOUS: Version = ACCEPTED_VERSIONS[0];
+/** What to speak to an older runner: the highest version that both know, if any. */
+const common = (supported: readonly number[]): Version | undefined => ACCEPTED_VERSIONS.filter((v) => v < ENVELOPE_VERSION && supported.includes(v)).at(-1);
 
 export class RunnerClient {
   private readonly pending = new Map<string, Pending>();
@@ -218,7 +222,7 @@ export class RunnerClient {
   private readonly newId: () => string;
   private readonly options: RunnerClientOptions;
   private disposed = false;
-  /** The version this client speaks: its own, or the one before to an older runner. */
+  /** The version this client speaks: its own, or an earlier one to an older runner. */
   private version: Version = ENVELOPE_VERSION;
 
   constructor(options: RunnerClientOptions) {
@@ -245,17 +249,19 @@ export class RunnerClient {
     const pending = this.pending.get(reply.id);
     if (!pending) return 'unknown-id';
     if (reply.type === 'version-mismatch') {
-      if (pending.v === PREVIOUS) {
-        // The request has been sent again already: this one refuses its Stop, pressed before that.
-        this.interrupt(reply.id);
+      const version = common(reply.supported);
+      if (version !== undefined && pending.v === version) {
+        // The request has been sent again already: this one refuses its Stop, which went after it.
         return 'accepted';
       }
-      if (reply.supported.includes(PREVIOUS)) {
-        // Again, as the runner of the release before knows it (`post` refuses what it does not).
-        this.version = PREVIOUS;
-        pending.v = PREVIOUS;
+      if (version !== undefined) {
+        // Again, as that runner knows it (`post` refuses what it does not).
+        this.version = version;
+        pending.v = version;
         pending.restart();
-        pending.send();
+        void pending.send().then(() => {
+          if (pending.stopped) this.interrupt(reply.id);
+        });
         return 'accepted';
       }
       this.pending.delete(reply.id);
@@ -339,14 +345,14 @@ export class RunnerClient {
         },
         on,
         send: () =>
-          void this.post(request).catch((error: unknown) => {
+          this.post(request).catch((error: unknown) => {
             clearTimeout(pending.timer);
             this.pending.delete(request.id);
             reject(error instanceof Error ? error : new Error(String(error)));
           }),
       };
       this.pending.set(request.id, pending);
-      pending.send();
+      void pending.send();
     });
   }
 
@@ -396,7 +402,9 @@ export class RunnerClient {
 
   /** The Stop button: the run's own result answers (status `interrupted`). */
   interrupt(runId: string): void {
-    if (!this.pending.has(runId)) return;
+    const pending = this.pending.get(runId);
+    if (!pending) return;
+    pending.stopped = true;
     void this.post({ type: 'interrupt', id: runId }).catch(() => {});
   }
 

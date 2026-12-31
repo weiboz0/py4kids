@@ -151,6 +151,15 @@ const VALID_REQUESTS: unknown[] = [
   { v: 4, type: 'prepare-activate', id: 'pa-1', release_id: RID },
   { v: 4, type: 'get-state', id: 'gs-1', book: 'python-projects' },
   { v: 4, type: 'get-state', id: 'gs-2', book: null },
+  // Version 3: what a page from before aio-005 sends, from its cache.
+  { v: 3, type: 'run', id: 'o-1', session: 'check-9', code: '', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000, case: { n: 3, observe: 'x' } },
+  { v: 3, type: 'run', id: 'o-2', session: 'u03', code: 'print(1)', stdin: '', files: [], check: null, budget_ms: 5000 },
+  { v: 3, type: 'reset', id: 'o-3', session: 'u01' },
+  { v: 3, type: 'ping', id: 'o-4' },
+  { v: 3, type: 'interrupt', id: 'o-2' },
+  { v: 3, type: 'precache', id: 'o-5', book: 'python-projects', content_hash: HASH, files: [], release_id: RID },
+  { v: 3, type: 'prepare-activate', id: 'o-6', release_id: RID },
+  { v: 3, type: 'get-state', id: 'o-7', book: null },
 ];
 
 const RESULT = {
@@ -248,7 +257,13 @@ const VALID_REPLIES: unknown[] = [
   { v: 4, type: 'runner-activated', id: 'pa-1', release_id: RID },
   { v: 4, type: 'state', id: 'gs-1', active: RID, waiting: null, installing: false, record: { content_hash: HASH, release_id: RID } },
   { v: 4, type: 'state', id: 'gs-2', active: null, waiting: RID, installing: true, record: null },
-  { type: 'version-mismatch', id: 'x', supported: [4, 5] },
+  // Version 3.
+  { v: 3, ...RESULT, results: [], observation: { stdout: 'Silver\n', observed: false }, student_stdout: '' },
+  { v: 3, type: 'ready', id: 'p', python: '3.12.7', pyodide: '0.27.8', isolated: true, boot_ms: 1500 },
+  { v: 3, type: 'restarted', id: 'r', boot_ms: 1100 },
+  { v: 3, type: 'precached', id: 'pc-1', ok: true, bytes: 15_000_000, persisted: false },
+  { v: 3, type: 'state', id: 'gs-1', active: RID, waiting: null, installing: false, record: { content_hash: HASH, release_id: RID } },
+  { type: 'version-mismatch', id: 'x', supported: [3, 4, 5] },
 ];
 
 // Replacement values that probe types, ranges, patterns and lengths.
@@ -391,24 +406,24 @@ describe('reply envelopes', () => {
 });
 
 describe('envelope versions (plans 105, cases-001, aio-005, aio-006)', () => {
-  it('speaks version 5 and accepts version N-1 (4); versions 1 (no v), 2 and 3 are dropped', () => {
+  it('speaks version 5 and accepts 4 and 3, for a page from before aio-005; versions 1 (no v) and 2 are dropped', () => {
     expect(ENVELOPE_VERSION).toBe(5);
-    expect([...ACCEPTED_VERSIONS]).toEqual([ENVELOPE_VERSION - 1, ENVELOPE_VERSION]);
+    expect([...ACCEPTED_VERSIONS]).toEqual([3, 4, 5]);
     for (const r of [...VALID_REQUESTS, ...VALID_REPLIES]) {
       if ((r as { type: string }).type === 'version-mismatch') continue;
       const { v: _, ...v1 } = r as Record<string, unknown>;
       expect(versionOf(v1)).toBe(1);
-      for (const old of [v1, { ...v1, v: 2 }, { ...v1, v: 3 }]) {
+      for (const old of [v1, { ...v1, v: 2 }]) {
         expect(parseRequest(old) ?? parseReply(old), JSON.stringify(old)).toBeNull();
         expect(requestSchema(old) || replySchema(old)).toBe(false);
       }
     }
     expect(VALID_REQUESTS.filter((r) => versionOf(r) === 4).length).toBeGreaterThanOrEqual(8);
   });
-  it('has the offline messages in versions 4 and 5, and refuses any other v', () => {
+  it('has the offline messages in versions 3 to 5, and refuses any other v', () => {
     const precache = VALID_REQUESTS.find((r) => (r as { type: string }).type === 'precache') as Record<string, unknown>;
-    for (const v of [4, 5]) expect(parseRequest({ ...precache, v })).not.toBeNull();
-    for (const v of [0, 1, 2, 3, 6, '4', '5', null]) {
+    for (const v of [3, 4, 5]) expect(parseRequest({ ...precache, v })).not.toBeNull();
+    for (const v of [0, 1, 2, 6, '3', '4', '5', null]) {
       expect(parseRequest({ ...precache, v })).toBeNull();
       expect(parseRequest({ type: 'ping', id: 'p', v })).toBeNull();
       expect(requestSchema({ type: 'ping', id: 'p', v })).toBe(false);
@@ -416,9 +431,26 @@ describe('envelope versions (plans 105, cases-001, aio-005, aio-006)', () => {
     expect(versionOf({ type: 'ping', id: 'p', v: 6 })).toBe(6);
     expect(versionOf({ type: 'ping', id: 'p' })).toBe(1);
   });
-  it('takes every version-4 message in version 5 too, except its own result shape', () => {
+  it('takes every older message in the newer versions too', () => {
+    for (const r of VALID_REQUESTS as Record<string, unknown>[]) if (r.v === 3) for (const v of [4, 5]) expect(parseRequest({ ...r, v }), JSON.stringify(r)).not.toBeNull();
+    for (const r of VALID_REPLIES as Record<string, unknown>[]) if (r.v === 3) for (const v of [4, 5]) expect(parseReply({ ...r, v }), JSON.stringify(r)).not.toBeNull();
     for (const r of VALID_REQUESTS as Record<string, unknown>[]) if (r.v === 4) expect(parseRequest({ ...r, v: 5 }), JSON.stringify(r)).not.toBeNull();
     for (const r of VALID_REPLIES as Record<string, unknown>[]) if (r.v === 4) expect(parseReply({ ...r, v: 5 }), JSON.stringify(r)).not.toBeNull();
+  });
+  it('carries packages, folders, echo, figures, batches, plots and the boot replies only since version 4', () => {
+    const plain = VALID_REQUESTS.find((r) => (r as { id: string }).id === 'o-2') as Record<string, unknown>;
+    const precache = VALID_REQUESTS.find((r) => (r as { id: string }).id === 'o-5') as Record<string, unknown>;
+    const since4 = [
+      ...[{ packages: [] }, { cwd: 'units/x' }, { echo: true }, { figures: false }, { check: { kind: 'cases' }, cases: [{ n: 1 }] }].map((more) => ({ ...plain, ...more })),
+      ...[{ type: 'ping', id: 'p' }, { type: 'reset', id: 'p', session: 's' }, precache].map((base) => ({ ...base, packages: ['numpy'] })),
+    ];
+    for (const r of since4) {
+      expect([parseRequest({ ...r, v: 4 }) !== null, requestSchema({ ...r, v: 4 })], JSON.stringify(r)).toEqual([true, true]);
+      expect([parseRequest({ ...r, v: 3 }) !== null, requestSchema({ ...r, v: 3 })], JSON.stringify(r)).toEqual([false, false]);
+    }
+    const replies = (VALID_REPLIES as Record<string, unknown>[]).filter((r) => ['case-result', 'boot-progress', 'boot-failed'].includes(r.type as string) || 'images' in r || 'ran' in r);
+    expect(replies.length).toBeGreaterThan(4);
+    for (const r of replies) expect([parseReply({ ...r, v: 3 }) !== null, replySchema({ ...r, v: 3 })], JSON.stringify(r)).toEqual([false, false]);
   });
   it('carries program, its cases and their answers only in version 5', () => {
     for (const id of ['pr-1', 'pr-2']) {
@@ -541,9 +573,17 @@ describe('request to reply, end to end (cases-001: main.ts answers through versi
     const ready = versioned({ type: 'ready', id: 'p', python: '3', pyodide: '0.27.8', isolated: true, boot_ms: 1 }, 4);
     expect(parseReply(ready)).toEqual({ v: 4, type: 'ready', id: 'p', python: '3', pyodide: '0.27.8', isolated: true, boot_ms: 1 });
   });
+  it('answers a version-3 request in version 3, never with a newer field', () => {
+    const req = parseRequest(VALID_REQUESTS.find((r) => (r as { id: string }).id === 'o-2'));
+    const reply = versioned(unversioned as Unversioned, req!.v);
+    expect([parseReply(reply) !== null, replySchema(reply)]).toEqual([true, true]);
+    expect(reply).toHaveProperty('v', 3);
+    for (const key of ['observation', 'student_stdout', 'redefines']) expect(reply).toHaveProperty(key);
+    for (const key of ['images', 'ran', 'problems', 'presence']) expect(reply).not.toHaveProperty(key);
+  });
   it('passes version-mismatch through without a version', () => {
     const reply = versioned({ type: 'version-mismatch', id: 'x', supported: [...ACCEPTED_VERSIONS] } as Unversioned, 4);
-    expect(reply).toEqual({ type: 'version-mismatch', id: 'x', supported: [4, 5] });
+    expect(reply).toEqual({ type: 'version-mismatch', id: 'x', supported: [3, 4, 5] });
     expect(parseReply(reply)).not.toBeNull();
   });
 });

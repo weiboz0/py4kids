@@ -93,7 +93,7 @@ import {
   type VariantsFile,
   type VariantUnit,
 } from '../lib/variants';
-import { checkSets, runSet, type ProgramRun, type Start } from './program-item';
+import { checkSets, practised, runSet, type ProgramRun, type Start } from './program-item';
 import { mountEditor, tabInserts, textareaEditor, type CodeEditor } from './editor';
 import {
   drawing,
@@ -1036,22 +1036,23 @@ async function runVariantSet(ctx: ItemContext, n: number, code: string): Promise
   }
 }
 
-/** "Check these values" on an input set: every answer of it, graded as Check grades them. Whether all passed. */
-async function checkVariantSet(ctx: ItemContext, n: number, code: string): Promise<boolean> {
+/** "Check these values" on an input set: every answer of it, graded as Check grades them. What it counts as in the practice line. */
+async function checkVariantSet(ctx: ItemContext, n: number, code: string): Promise<ReturnType<typeof practised>> {
   const got = await readySet(ctx, n);
-  if (got === null) return false;
+  if (got === null) return null;
   const run = await checkProgramSets(ctx, got.check, [got.one], got.client, code);
   if (run === null) {
     caseStopped(ctx, n, { row: false });
-    return false;
+    return null;
   }
   const total = got.check.cases.filter((c) => c.set === n).length;
   const passed = run.cases.filter((c) => c.pass).length;
-  if (run.end !== 'not-scored' && run.end !== 'banned' && run.end !== 'stopped') {
+  const counts = practised(run, total);
+  if (counts !== null) {
     ctx.result.prepend(el('p', `verdict verdict-${passed === total ? 'pass' : 'fail'}`, `Set ${n}: ${casesVerdictText(passed, total)}`));
     ctx.result.append(el('p', 'run-note', 'This is practice: it does not count toward your score.'));
   }
-  return run.end === 'finished' && passed === total && !ctx.stopped;
+  return ctx.stopped ? null : counts;
 }
 
 /**
@@ -1068,9 +1069,9 @@ async function onVariantCheck(ctx: ItemContext): Promise<void> {
   status(ctx, startingText());
   try {
     if (v.form === 'program') {
-      const pass = await checkVariantSet(ctx, n, code);
-      if (v.book !== undefined) {
-        if (pass) recordVariantPass(v.book, ctx.key, v.revision, n);
+      const counts = await checkVariantSet(ctx, n, code);
+      if (v.book !== undefined && counts !== null) {
+        if (counts === 'right') recordVariantPass(v.book, ctx.key, v.revision, n);
         else recordSetsTried(v.book, ctx.key, v.revision);
         showFeedback(ctx);
       }

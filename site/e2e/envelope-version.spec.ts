@@ -1,16 +1,16 @@
 /**
  * Envelope versions across the real boundary (plans 105, cases-001, aio-005 and aio-006
- * "Compatibility"): the runner speaks version 5 and still serves version N−1 (4), answering each
- * request in its own version, which keeps a site page of the previous release working while the
- * update handshake has activated only the runner. A version-4 reply never carries the version-5
- * fields. Versions 1 (plan 104's, without `v`), 2 and 3 are dropped (the N−1 policy). A request newer
- * than the runner gets `version-mismatch`, and a newer page then speaks version N−1 to it.
+ * "Compatibility"): the runner speaks version 5 and still serves 4 and 3, answering each request in its own
+ * version, which keeps older site pages working: those of a saved book stay until it is opened again
+ * online. An older reply never carries a newer version's fields. A request of any other version, older
+ * (1, plan 104's, has no `v`) or newer, gets `version-mismatch`; a page then speaks the highest version
+ * that both know.
  */
 import { expect, test } from '@playwright/test';
 import { RUNNER_URL } from './helpers/env';
 import { openRunner } from './helpers/runner';
 
-test('the runner answers version 4 in version 4 (runs, cases, offline messages), version 5 in version 5, drops versions 1 to 3, and answers a newer one with version-mismatch', async ({ page }) => {
+test('the runner answers versions 3, 4 and 5 each in its own version (runs, cases, offline messages), and any other with version-mismatch', async ({ page }) => {
   await openRunner(page, '/');
   const replies = await page.evaluate(async (runner) => {
     const iframe = document.querySelector<HTMLIFrameElement>('iframe')!;
@@ -21,10 +21,12 @@ test('the runner answers version 4 in version 4 (runs, cases, offline messages),
     const send = (m: object) => iframe.contentWindow!.postMessage(m, runner);
     const run = { type: 'run', stdin: '', files: [], budget_ms: 5000 };
     send({ type: 'ping', id: 'v1-ping' });
-    for (const v of [2, 3]) {
-      send({ v, type: 'ping', id: `v${v}-ping` });
-      send({ v, ...run, id: `v${v}-run`, session: `v${v}-session`, code: 'print(1)', check: null });
-    }
+    send({ v: 2, ...run, id: 'v2-run', session: 'v2-session', code: 'print(1)', check: null });
+    send({ v: 3, type: 'ping', id: 'v3-ping' });
+    send({ v: 3, ...run, id: 'v3-run', session: 'v3-session', code: 'print(1)', check: null });
+    send({ v: 3, ...run, id: 'v3-case', session: 'check-v3case', code: 'print(int(input()) + 1)', check: { kind: 'case' }, case: { n: 2, stdin_lines: ['4'] } });
+    // A version-3 message with a version-4 field is not an envelope.
+    send({ v: 3, type: 'ping', id: 'v3-packages', packages: [] });
     send({ v: 4, type: 'ping', id: 'v4-ping', packages: [] });
     send({ v: 4, ...run, id: 'v4-run', session: 'v4-session', code: 'print(6 * 7)\n5', check: null, echo: true });
     send({
@@ -44,13 +46,18 @@ test('the runner answers version 4 in version 4 (runs, cases, offline messages),
     send({ v: 5, ...program, id: 'v5-program', session: 'v5-program' });
     send({ v: 6, type: 'ping', id: 'v6-ping' });
     const deadline = Date.now() + 60_000;
-    while (got.length < 9 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
+    while (got.length < 14 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
     // Give a (wrong) answer to the dropped requests a moment to arrive.
     await new Promise((r) => setTimeout(r, 500));
     return got;
   }, RUNNER_URL);
   const byId = new Map(replies.map((r) => [r.id as string, r])); // the last answer of each
-  for (const id of ['v1-ping', 'v2-ping', 'v2-run', 'v3-ping', 'v3-run', 'v4-program']) expect(byId.has(id), id).toBe(false);
+  for (const id of ['v3-packages', 'v4-program']) expect(byId.has(id), id).toBe(false);
+  for (const id of ['v1-ping', 'v2-run', 'v6-ping']) expect(byId.get(id)).toEqual({ type: 'version-mismatch', id, supported: [3, 4, 5] });
+  expect(byId.get('v3-ping')).toMatchObject({ v: 3, type: 'ready', isolated: true });
+  expect(byId.get('v3-run')).toMatchObject({ v: 3, type: 'result', stdout: '1\n', status: 'ok' });
+  expect(byId.get('v3-case')).toMatchObject({ v: 3, type: 'result', status: 'ok', observation: { stdout: '5\n', observed: false } });
+  for (const key of ['images', 'ran', 'problems', 'presence']) expect(byId.get('v3-run')).not.toHaveProperty(key);
   expect(byId.get('v4-ping')).toMatchObject({ v: 4, type: 'ready', isolated: true });
   expect(byId.get('v4-run')).toMatchObject({ v: 4, type: 'result', stdout: '42\n5\n', status: 'ok' });
   for (const key of ['problems', 'presence']) expect(byId.get('v4-run')).not.toHaveProperty(key);
@@ -59,5 +66,4 @@ test('the runner answers version 4 in version 4 (runs, cases, offline messages),
   expect(byId.get('v5-ping')).toMatchObject({ v: 5, type: 'ready' });
   expect(replies.filter((r) => r.id === 'v5-program').map((r) => r.type)).toEqual(['part-result', 'case-result', 'result']);
   expect(byId.get('v5-program')).toMatchObject({ v: 5, status: 'ok', ran: 1, presence: [] });
-  expect(byId.get('v6-ping')).toEqual({ type: 'version-mismatch', id: 'v6-ping', supported: [4, 5] });
 });
