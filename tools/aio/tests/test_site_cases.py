@@ -131,7 +131,7 @@ def test_a_scored_item_ships_its_program_its_cases_and_its_checklist(book: Book)
     assert item["check"] == {"kind": "program-cases", "turtle": False, "confirmed": False}
     assert item["completion"] == "cases+checklist" and "single_set" not in item
     assert item["runnable"] and item["packages"] == ["numpy"] and item["cwd"] == f"{UNIT}/practice"
-    assert item["also_check"] == ["verdict", "one sentence on `share`", site_cases.RULES_LINE]
+    assert item["also_check"] == ["`verdict` is right", "one sentence on `share`", site_cases.RULES_LINE]
     program = item["program"]
     assert program["given"] == "import numpy as np\na = np.linspace(0.15, 2.3, 9)\n"
     assert program["editor"].startswith("# (a)\ngaps = ...") and "limit = 3.5" in program["editor"]

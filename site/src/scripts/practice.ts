@@ -70,7 +70,7 @@ import {
 } from '../lib/check-model';
 import { CHECK_EVENT, CHECK_START_EVENT, CHECKLIST_EVENT, checklistOf, notify, PROGRESS_IMPORTED_EVENT, type CheckEventDetail, type CheckStartDetail } from '../lib/dom-events';
 import { itemProgress, scoredItem, scoringOf } from '../lib/mastery-score';
-import { completionText, programOutcome, setCount, setValues, type ClientSet, type ProgramCheck } from '../lib/program-check';
+import { completionText, programOutcome, setCount, setValues, givenWords, TICKS_COUNT, type ClientSet, type ProgramCheck, type SetValues } from '../lib/program-check';
 import { recordCheck, sharedProgress, type Attempt, type ProgressStore } from '../lib/progress';
 import type { ResultReply, RunCase, RunFile, RunnerClient } from '../lib/runner-client';
 import {
@@ -190,6 +190,10 @@ interface VariantControls extends FeedbackLine {
   values: HTMLElement;
   /** The Given panel's `<code>` (a given-values item). */
   given: HTMLElement | null;
+  /** An aio item's Given panel, closed over the problem's own values: its box and its words. */
+  givenBox: HTMLDetailsElement | null;
+  givenWords: HTMLElement | null;
+  givenText: string;
   /** The Input or Called-with panel and its `<code>` (a stdin or expression item). */
   panel: HTMLElement | null;
   panelCode: HTMLElement | null;
@@ -651,7 +655,9 @@ async function checkItemProgram(ctx: ItemContext, check: ProgramCheck, client: R
   if (run.cases.length > 0) {
     const passed = run.cases.filter((c) => c.pass).length;
     const open = passed === total && outcome !== 'pass' ? ' An answer that is needed but not scored is missing.' : '';
-    ctx.result.prepend(el('p', `verdict verdict-${outcome}`, casesVerdictText(passed, total) + open));
+    const score = el('p', `verdict verdict-${outcome}`, casesVerdictText(passed, total) + open);
+    ctx.result.prepend(score);
+    if (ctx.section.querySelector('[data-also-check]')) score.after(el('p', 'ticks-count', TICKS_COUNT));
   }
   return { cases: run.cases, outcome, scored: true };
 }
@@ -867,18 +873,31 @@ function selectCase(ctx: ItemContext, n: number, check: CasesCheck | ProgramChec
   v.run.textContent = runLabel(n, v.runText, v.unit);
   v.check.hidden = shown === null;
   v.back.hidden = shown === null;
-  if (v.given) v.given.textContent = shown?.given ?? ctx.givenBlock ?? '';
+  if (v.given) v.given.replaceChildren(...(shown?.values ? markedLines(shown.values) : [shown?.given ?? ctx.givenBlock ?? '']));
+  if (v.givenBox && v.givenWords) {
+    const names = shown?.values?.names ?? [];
+    v.givenBox.open = names.length > 0;
+    v.givenWords.textContent = names.length > 0 ? givenWords(names) : v.givenText;
+  }
   if (v.panel && v.panelCode) {
     v.panel.hidden = !shown?.panel;
     v.panelCode.textContent = shown?.panel ?? '';
   }
 }
 
+/** The Given code of a set, with its changed lines marked. */
+function markedLines({ given, changed }: SetValues): (Node | string)[] {
+  return given.split('\n').flatMap((line, i, all) => {
+    const end = i < all.length - 1 ? '\n' : '';
+    return changed.includes(i) ? [el('mark', undefined, line), end] : [line + end];
+  });
+}
+
 /** Variant `n`'s two panels: the Given block's text, and the other panel's (null: not shown). */
-function variantTexts(check: CasesCheck | ProgramCheck, n: number, form: CaseForm | 'program'): { given: string | null; panel: string | null } {
+function variantTexts(check: CasesCheck | ProgramCheck, n: number, form: CaseForm | 'program'): { given: string | null; panel: string | null; values?: SetValues } {
   if (check.kind === 'program-cases') {
-    const { given, more } = setValues(check.given, setOf(check, n));
-    return { given, panel: more === '' ? null : more };
+    const values = setValues(check.given, setOf(check, n));
+    return { given: values.given, panel: values.more === '' ? null : values.more, values };
   }
   const c = caseOf(check, n);
   if (form === 'program') throw new Error(`no input sets for ${check.key}`);
@@ -1109,6 +1128,9 @@ function variantControls(ctx: ItemContext): VariantControls | null {
     values,
     feedback,
     given: q<HTMLElement>('[data-given-block] code'),
+    givenBox: q<HTMLDetailsElement>('details[data-given]'),
+    givenWords: q<HTMLElement>('[data-given-words]'),
+    givenText: q<HTMLElement>('[data-given-words]')?.textContent ?? '',
     panel,
     panelCode: panel?.querySelector<HTMLElement>('[data-variant-text] code') ?? null,
     book: document.body.dataset.book,

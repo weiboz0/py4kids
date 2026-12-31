@@ -63,8 +63,9 @@ vote_scaled = pd.Series(nn5_scaled_labels).mode()[0]
 `,
 };
 
-const rows = (item: Locator) => item.locator('.program-cases > li');
-const row = (item: Locator, n: number) => item.locator(`.program-cases > li[data-case="${n}"]`);
+const rows = (item: Locator) => item.locator('.program-cases [data-case]');
+const row = (item: Locator, n: number) => item.locator(`.program-cases [data-case="${n}"]`);
+const answer = (item: Locator, name: string) => item.locator('.answers > li', { hasText: name });
 const verdict = (item: Locator) => item.locator('[data-result] .verdict').first();
 const boxes = (item: Locator) => item.locator('[data-also-check] input[type="checkbox"]');
 const completion = (item: Locator) => item.locator('[data-completion-status]');
@@ -99,7 +100,10 @@ test('Set B: the bans before any Check, then every case, the required answers an
   await setCode(page, item, RIGHT['F1-p03']);
   expect(await check(item)).toBe(`${total('F1-p03')}/${total('F1-p03')} cases passed (100%).`);
   await expect(rows(item)).toHaveCount(total('F1-p03'));
-  await expect(item.locator('.program-cases > .case-pass')).toHaveCount(total('F1-p03'));
+  await expect(item.locator('.program-cases [data-case].case-pass')).toHaveCount(total('F1-p03'));
+  await expect(answer(item, 'gaps')).toContainText('gaps: right on all');
+  await expect(item.locator('.ticks-count')).toContainText('Passing also needs the ticks');
+  await expect(item.locator('details[data-given]')).not.toHaveAttribute('open', '');
   await expect(completion(item)).toHaveText(/^To pass: tick all \d+ lines above\.$/);
   await expect(jump(page, 'F1-p03')).toContainText('100% of the test cases passed, but not finished');
   const count = await boxes(item).count();
@@ -171,8 +175,10 @@ test('Set A: not set yet, not reached and a wrong value in words; the solution o
   await expect(row(item, 1)).toContainText('✓');
   await expect(row(item, 2)).toContainText('not the expected value. Yours: shape (5,): [0, 1, 2, 3, 4]');
   await expect(row(item, 4)).toContainText('not reached');
-  await expect(row(item, 3)).toContainText('IndexError');
-  await expect(row(item, 4)).toContainText('not reached, for the same reason');
+  const stopped = item.locator('.program-cases .case-group');
+  await expect(stopped).toHaveCount(1);
+  await expect(stopped).toContainText('IndexError');
+  await expect(stopped.locator('+ ul > li', { hasText: 'tuesday' })).toBeVisible();
   await expect(item.locator('[data-result]')).toContainText('Show the error');
   await expect(slot).toBeVisible();
   expect(asked.filter((url) => url.includes('/practice/answer/'))).toHaveLength(1);
@@ -193,6 +199,9 @@ test('Try other values steps over the sets; Run and "Check these values" on one 
   await item.locator('[data-variant-next]').click();
   await expect(item.locator('[data-variant-values]')).toHaveText(`Values: set 2 of ${sets}`);
   await expect(given).toContainText(f.item.program!.sets.find((s) => s.set === 2)!.replace![0]!.source);
+  await expect(given).toBeVisible();
+  await expect(given.locator('mark')).toHaveCount(3);
+  await expect(item.locator('[data-given-words]')).toContainText('Changed, and marked: a, b and weights');
   await item.getByRole('button', { name: 'Run on set 2' }).click();
   await expect(item.locator('[data-result]')).toContainText('Your answers on these values:', { timeout: 90_000 });
   await expect(item.locator('[data-result]')).not.toContainText('✓');
@@ -224,7 +233,7 @@ test('a function item: its arguments in a panel of their own, every set in one C
   // The right numbers in the wrong type.
   await setCode(page, item, RIGHT['C1-p10'].replace('return both, p1 - both, y1 - both, len(y) - y1 - p1 + both', 'return np.int64(both), p1 - both, y1 - both, len(y) - y1 - p1 + both'));
   expect(await check(item)).not.toContain('100%');
-  await expect(item.locator('.program-cases > .case-fail').first()).toContainText('must be a plain Python int');
+  await expect(item.locator('.answers > .case-fail').first()).toContainText('must be a plain Python int');
 });
 
 test('an item with one input set and two cases reaches "passed", and offers no other values', async ({ page }) => {
@@ -250,17 +259,18 @@ test('Stop midway keeps what was answered and is never scored; a loop that never
   const loops = `import itertools\n${slow}if not np.array_equal(a, ${first}):\n    sum(map(int, itertools.repeat(1)))\n`;
   await setCode(page, item, loops);
   await item.locator('[data-check-item]').click();
-  await expect(item.locator('.program-cases > .case-pass')).toHaveCount(f.item.cases!.filter((c) => c.set === f.item.program!.sets[0]!.set).length, { timeout: 90_000 });
+  await expect(answer(item, 'costs').or(item.locator('.program-cases > li', { hasText: 'costs' }))).toContainText('1 of', { timeout: 90_000 });
   await item.locator('[data-stop]').click();
   await expect(item.locator('[data-result]')).toContainText('A stopped Check does not count toward your score.', { timeout: 30_000 });
-  await expect(rows(item).last()).toContainText('not run (stopped)');
+  await expect(answer(item, 'costs')).toContainText('not run');
   await expect(item.locator('[data-check-item]')).toBeEnabled();
   await expect(completion(item)).toContainText('tick all');
 
   const started = Date.now();
   expect(await check(item)).toMatch(/^2\/\d+ cases passed/);
   expect(Date.now() - started).toBeLessThan(60_000);
-  await expect(rows(item).last()).toContainText('not run: time limit');
+  await expect(answer(item, 'costs')).toContainText('not run');
+  await expect(row(item, total('F1-p03'))).toContainText('not run: time limit');
   await expect(item.locator('[data-result]')).toContainText('Look for a loop that never ends');
 });
 

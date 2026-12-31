@@ -562,8 +562,6 @@ export interface PracticeItem {
   checkHref: string;
   /** The item's check revision (`revision.ts`, plan cases-001 D.1): status and checklist events read it. */
   revision: string;
-  /** An aio case item whose input sets give the Given code other values. */
-  givenVaries: boolean;
   /** A case item's number of cases (plan acsl-cases-002), for the scores read from the page; null otherwise. */
   cases: number | null;
   /** An aio case item whose data cannot vary: it may have fewer than ten cases (plan aio-006). */
@@ -709,6 +707,15 @@ const divisionName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
 const EDITOR_KINDS = new Set<CheckKind>(['fixtures', 'stdin-cases', 'asserts', 'expected-output', 'self-check', 'cases']);
 
+/**
+ * An aio statement without its code blocks that hold only the "YOUR CODE HERE" comment: the editor has
+ * the same line, and is where the code goes. A block whose line the editor lacks stays.
+ */
+export function withoutPlaceholders(md: string, editorCode: string): string {
+  const kept = new Set(editorCode.split('\n').map((line) => line.trim()));
+  return md.replace(/^```[\w-]*\n([ \t]*#[ \t]*YOUR CODE HERE[^\n]*)\n```[ \t]*(?:\n+|$)/gm, (block, line: string) => (kept.has(line.trim()) ? '' : block));
+}
+
 function practiceItem(book: string, entry: string, item: Item, anchor: string, contentHash: string, aio = false): PracticeItem {
   const check = item.check;
   const requirements = (texts: string[], prefix: string) =>
@@ -726,6 +733,7 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
   const editor = !readOnly && EDITOR_KINDS.has(checkKind);
   const scratch = readOnly && item.starter.trim() !== '';
   const generated = variantsFile(item);
+  const starterCode = editor && program ? program.editor : editor && given ? given.body : editor || scratch ? item.starter : '';
   const typedFormat = check.kind === 'answer' || check.kind === 'predict' ? check.answer_format : null;
   // Narrow by kind, never with `in`: the schema-key test records every probe.
   const hint =
@@ -743,7 +751,7 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     before: renderBlocks(item.before, item.label, { focusMath: aio }),
     group: null,
     groupStart: false,
-    statement: renderStatement(item.statement_md, aio),
+    statement: renderStatement(aio && editor ? withoutPlaceholders(item.statement_md, starterCode) : item.statement_md, aio),
     starter: editor || scratch || item.starter.trim() === '' ? null : highlightCode(item.starter, 'python'),
     checkLine: renderInline(cased ? casesCheckLine(item) : checkLine(check)),
     formatHint: hint || null,
@@ -751,7 +759,7 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     alsoCheck,
     checkKind,
     editor,
-    starterCode: editor && program ? program.editor : editor && given ? given.body : editor || scratch ? item.starter : '',
+    starterCode,
     givenBlock: editor && program ? program.given || null : editor && given ? given.block : null,
     typed: typedFormat !== null,
     exact: typedFormat?.whitespace === 'exact',
@@ -760,7 +768,6 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     checkHref: checkUrl(book, entry, anchor),
     revision: itemRevision(item),
     cases: cased ? item.cases!.length : null,
-    givenVaries: program !== undefined && program.sets.some((one) => (one.replace ?? []).length > 0),
     singleSet: item.single_set === true,
     completion: item.completion ?? null,
     bans: (program?.bans ?? []).map((text) => renderInline(text)),

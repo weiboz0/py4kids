@@ -28,6 +28,8 @@ from tools.aio import parity_audit as audit
 
 RULES_LINE = ("I kept to this problem's rules: its allowed and banned tools, and the methods it asks for")
 COMPLETION = "cases+checklist"
+#: A checklist answer that is only a result's name; one in words keeps its words.
+_NAME = re.compile(r"\A`?([^\W\d]\w*)`?\Z")
 #: Words with which a statement sets a rule about the way an answer is found.
 _RULE = re.compile(
     r"\b(?:ban(?:ned|s)?|forbidden|allowed|disallowed|must(?: not)?|may not|cannot|do not|don't|never|only|"
@@ -69,7 +71,8 @@ class Cased:
 
     def checklist(self) -> list[str]:
         """The answers that the student ticks, and the standard line about the problem's rules."""
-        lines = [answer["what"] for answer in self.row["answers"] if answer["place"] == "checklist"]
+        lines = [_NAME.sub(r"`\1` is right", answer["what"]) for answer in self.row["answers"]
+                 if answer["place"] == "checklist"]
         shown = "\n".join(cell.source for cell in audit.read_cells(self.statement))
         return [*lines, RULES_LINE] if self.row.get("forbid") or _RULE.search(shown) else lines
 

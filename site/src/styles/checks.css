@@ -103,6 +103,32 @@
   outline-offset: 2px;
 }
 
+details.given > summary {
+  cursor: pointer;
+}
+
+/* A set's changed lines: weight and a line under them, not colour alone. */
+.given-code mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* An aio item's results: each answer, with its cases inside. */
+.answers {
+  padding-left: 0;
+  list-style: none;
+}
+
+.answer-sets > summary {
+  cursor: pointer;
+}
+
+.ticks-count {
+  margin: 0.25rem 0;
+}
+
 /* What an aio problem bans (plan aio-006), beside the editor before any Check. */
 .bans {
   margin: 0 0 0.6rem;

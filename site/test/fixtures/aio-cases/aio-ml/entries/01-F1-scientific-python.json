@@ -382,10 +382,10 @@
   },
   {
    "also_check": [
-    "same_a",
-    "same_b",
-    "close_count",
-    "cheap_fraction",
+    "`same_a` is right",
+    "`same_b` is right",
+    "`close_count` is right",
+    "`cheap_fraction` is right",
     "I kept to this problem's rules: its allowed and banned tools, and the methods it asks for"
    ],
    "answer_visibility": "none",
@@ -633,9 +633,9 @@
   },
   {
    "also_check": [
-    "lonely",
-    "crowded",
-    "quiet_empty",
+    "`lonely` is right",
+    "`crowded` is right",
+    "`quiet_empty` is right",
     "I kept to this problem's rules: its allowed and banned tools, and the methods it asks for"
    ],
    "answer_visibility": "none",

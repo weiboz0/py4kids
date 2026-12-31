@@ -134,11 +134,11 @@
  "items": [
   {
    "also_check": [
-    "y_rest",
-    "nn5_raw_labels",
-    "vote_raw",
-    "nn5_scaled_labels",
-    "vote_scaled",
+    "`y_rest` is right",
+    "`nn5_raw_labels` is right",
+    "`vote_raw` is right",
+    "`nn5_scaled_labels` is right",
+    "`vote_scaled` is right",
     "(c) one sentence on why the two neighbor lists differ so sharply",
     "(d) who is right, what is wrong with Vera's claim, and the extra fact about pressure_pa",
     "I kept to this problem's rules: its allowed and banned tools, and the methods it asks for"

@@ -9,15 +9,19 @@ import { describe, expect, it } from 'vitest';
 import { parseRequest } from '../../runner/src/envelope';
 import { loadBook } from '../src/lib/bundle';
 import { answerProjection, checkProjection, itemRoutes, shipsAnswer } from '../src/lib/checks';
-import { practiceView, warmPipeline } from '../src/lib/entry';
+import { practiceView, warmPipeline, withoutPlaceholders } from '../src/lib/entry';
 import { projectedItem } from '../src/lib/mastery';
 import { caseCount, itemPassed, itemProgress, meetsUnitRule, scoredItem, unitStatus, type MasteryProjection, type ScoreEvent } from '../src/lib/mastery-score';
 import { caseHash, frameObservation } from '../src/lib/normalise';
 import { statusOf, statusText, stepStatus } from '../src/lib/pager';
 import {
+  answersOf,
+  arrange,
   casesOf,
   caseName,
+  causeOf,
   completionText,
+  givenWords,
   hasOtherSets,
   observed,
   partPasses,
@@ -30,8 +34,10 @@ import {
   programOutcome,
   setCount,
   setValues,
+  soFar,
   valueText,
   whyNot,
+  type CaseResult,
   type ProgramCheck,
 } from '../src/lib/program-check';
 import { MemoryProgress, recordCheck, recordChecklist } from '../src/lib/progress';
@@ -146,16 +152,69 @@ describe('the answers', () => {
   });
 });
 
+describe('the results by answer', () => {
+  const pass: CaseResult = { state: 'pass', words: '✓' };
+  const wrong = (yours: string): CaseResult => ({ state: 'fail', words: `not the expected value. Yours: ${yours}` });
+  const check = checkOf('F1-p03');
+  const all = (of: (c: { set: number; part: number }) => CaseResult) => new Map(check.cases.map((c) => [c.n, of(c)]));
+  const brief = (results: Map<number, CaseResult>, of = check) => arrange(of, of.cases, results).answers.map((a) => `${a.what}: ${a.summary}`);
+
+  it('make a line for each answer, with the sets that are not right first', () => {
+    const { answers, causes } = arrange(check, check.cases, all((c) => (c.part === 0 ? pass : c.set === 4 ? wrong('4') : pass)));
+    expect(answers.map((a) => [a.what, a.summary, a.state])).toEqual([['gaps', 'right on all 5 sets', 'pass'], ['costs', 'wrong on 1 of 5 sets', 'fail']]);
+    expect(answers[1]!.rows.map((r) => r.name)).toEqual(['Case 6, set 4', 'Case 2, set 2', 'Case 4, set 3', 'Case 8, set 5', 'Case 10, set 6']);
+    expect(causes).toEqual([]);
+    expect(brief(all((c) => (c.part === 0 ? pass : wrong('4'))))).toEqual(['gaps: right on all 5 sets', 'costs: wrong on 5 of 5 sets']);
+  });
+
+  it('tell one error once, with every answer that it stopped', () => {
+    const error = causeOf(outcome('not-reached', '', 'Your program stopped before this part. IndexError: too far (line 3)'));
+    expect(error).toBe('Your program stopped before these answers. IndexError: too far (line 3)');
+    const cut: CaseResult = { state: 'fail', words: 'not reached. …', cause: error };
+    const long = checkOf('F1-p01');
+    const results = new Map(long.cases.map((c) => [c.n, c.part === 0 ? pass : c.part === 1 ? wrong('5') : cut]));
+    const { answers, causes } = arrange(long, long.cases, results);
+    expect(answers.map((a) => `${a.what}: ${a.summary}`)).toEqual(['hours: right', 'markers: wrong']);
+    expect(causes).toHaveLength(1);
+    expect(causes[0]!.text).toBe(error);
+    expect(causes[0]!.answers).toHaveLength(answersOf(long, long.cases).length - 2);
+    // An answer that was reached in some sets keeps its own line, and says the error once in its cases.
+    const some = arrange(check, check.cases, all((c) => (c.part === 0 || c.set < 4 ? pass : cut)));
+    expect(some.answers[1]!.summary).toBe('right on 2 of 5 sets, not reached on 3');
+    expect(some.answers[1]!.rows.map((r) => r.words)).toEqual(['not reached. …', ...Array(2).fill('not reached, for the same reason'), '✓', '✓']);
+  });
+
+  it('say what is not set, and what was not run', () => {
+    const unset: CaseResult = { state: 'fail', words: '`gaps` is not set yet.', unset: true };
+    expect(brief(all(() => unset))[0]).toBe('gaps: `gaps` is not set yet.');
+    const limit: CaseResult = { state: 'stopped', words: 'not run: time limit', cause: 'Not run: time limit' };
+    expect(brief(all((c) => (c.set === 2 ? pass : limit)))).toEqual(['gaps: right on 1 of 5 sets, 4 not run', 'costs: right on 1 of 5 sets, 4 not run']);
+    expect(arrange(check, check.cases, all(() => limit))).toEqual({ answers: [], causes: [{ text: 'Not run: time limit', answers: ['gaps', 'costs'] }] });
+  });
+
+  it('are one answer when the statement calls two parts the same, and count while they come', () => {
+    const twice = { ...check, parts: check.parts.map((p) => ({ ...p, what: 'gaps' })) };
+    expect(answersOf(twice, twice.cases).map((a) => a.cases.length)).toEqual([10]);
+    const mine = answersOf(check, check.cases)[0]!.cases;
+    expect(soFar(mine, new Map())).toBe('waiting');
+    expect(soFar(mine, new Map([[mine[0]!.n, pass], [mine[1]!.n, wrong('1')]]))).toBe('2 of 5 done, 1 not right');
+  });
+});
+
 describe("a set's values (design 019 D9)", () => {
   it('stand in the Given code where the problem has them there', () => {
     const check = checkOf('F1-p03');
-    const { given, more } = setValues(check.given, check.sets.find((s) => s.set === 2)!);
-    expect(more).toBe('');
+    const { given, more, names, changed } = setValues(check.given, check.sets.find((s) => s.set === 2)!);
+    expect([more, names]).toEqual(['', ['a', 'b', 'weights']]);
     expect(given).toContain('a = np.array([1.5, 6.25, 3.0, 8.75])');
     expect(given).not.toContain('a = np.array([2.0, 9.0, 4.0, 7.0])');
     // Nothing else moves.
     expect(given.split('\n')).toHaveLength(check.given.split('\n').length);
-    expect(given.split('\n').filter((line, i) => line !== check.given.split('\n')[i])).toHaveLength(3);
+    expect(given.split('\n').flatMap((line, i) => (line !== check.given.split('\n')[i] ? [i] : []))).toEqual(changed);
+    expect(changed).toHaveLength(3);
+    expect(givenWords(names)).toBe('Given code with other values; it runs before yours. Changed, and marked: a, b and weights');
+    // A value over two lines marks both, and no other.
+    expect(setValues('x = 1\nn = 3\ny = 2\n', { set: 2, replace: [{ target: 'n', expected: '3', value: '[1,\n 2]' }] })).toEqual({ given: 'x = 1\nn = [1,\n 2]\ny = 2\n', names: ['n'], changed: [1, 2], more: '' });
   });
 
   it('are lines of their own for an input further down, an argument and a setup', () => {
@@ -163,7 +222,7 @@ describe("a set's values (design 019 D9)", () => {
     const { given, more } = setValues(check.given, check.sets.at(-1)!);
     expect(given).toBe(check.given);
     expect(more).toMatch(/^labels = np\.array\(\[.*\]\)\ncalls = np\.array\(\[.*\]\)\n$/);
-    expect(setValues('n = 3\n', { set: 2, replace: [{ target: 'k', expected: '3', value: '5' }], setup: 'm = 1\n' })).toEqual({ given: 'n = 3\n', more: 'k = 5\nm = 1\n' });
+    expect(setValues('n = 3\n', { set: 2, replace: [{ target: 'k', expected: '3', value: '5' }], setup: 'm = 1\n' })).toEqual({ given: 'n = 3\n', names: [], changed: [], more: 'k = 5\nm = 1\n' });
     // A name inside another, a pair, and a `$` in the value.
     expect(setValues('nn = 3\nn = 3  # rows\n', { set: 2, replace: [{ target: 'n', expected: '3', value: "'$&'" }] }).given).toBe("nn = 3\nn = '$&'  # rows\n");
     expect(setValues('p, q = 1, 2\n', { set: 2, replace: [{ target: 'p, q', expected: '1, 2', value: '3, 4' }] }).given).toBe('p, q = 3, 4\n');
@@ -195,6 +254,30 @@ describe('the practice view', () => {
     expect(item.checkLine).toBe('Checked by running your program on 5 sets of values, and comparing 10 answers with the expected ones. What it prints is not checked.');
     expect(view('F1-p01').bans).toEqual([]);
     expect(view('C4-p16').checkLine).toBe('Checked by running your program and comparing 2 answers with the expected ones. What it prints is not checked.');
+  });
+});
+
+describe("the statement's empty code blocks", () => {
+  const block = (code: string) => `\`\`\`python\n${code}\n\`\`\`\n`;
+  it('are left out when the editor has their line, and only then', () => {
+    const md = `**Task A.** Set x.\n\n${block('# YOUR CODE HERE')}\n**Task B.** Set y.\n\n${block('# YOUR CODE HERE (part b)')}`;
+    expect(withoutPlaceholders(md, '# YOUR CODE HERE\n\n# YOUR CODE HERE (part b)\n')).toBe('**Task A.** Set x.\n\n**Task B.** Set y.\n\n');
+    expect(withoutPlaceholders(md, 'x = 1\n')).toBe(md);
+    const code = block('x = 1\n# YOUR CODE HERE');
+    expect(withoutPlaceholders(code, '# YOUR CODE HERE\n')).toBe(code);
+  });
+
+  it('are not on an item page with an editor, whose given code stays', () => {
+    expect(itemOf('F1-p03').statement_md).toContain('YOUR CODE HERE');
+    expect(view('F1-p03').statement).not.toContain('YOUR CODE HERE');
+    expect(view('F1-p03').statement).toContain('gaps_loop');
+    expect(view('F1-p03').starterCode).toContain('YOUR CODE HERE');
+  });
+
+  it('leave the checklist to say what each tick means', () => {
+    const lines = itemOf('F1-p03').also_check!;
+    expect(lines[0]).toBe('`same_a` is right');
+    expect(itemOf('C1-p10').also_check![0]).toBe('precision_recall_f1 obtains its counts by calling confusion_counts');
   });
 });
 

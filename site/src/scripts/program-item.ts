@@ -1,10 +1,11 @@
 /**
  * An aio item's program check on its page (plan aio-006 Phase D; design 019 D3, D5, D9, D11): one
- * `run` with every input set, one row per case, filled in as the runner answers each part. Used by
+ * `run` with every input set, a line per answer that counts its cases as the runner answers them, and
+ * at the end each answer with its cases. Used by
  * `practice.ts` for Check, "Check these values" and a variant's Run; it writes no progress and
  * knows nothing of the item's state but whether it was stopped.
  *
- * The list of rows is not a live region of its own while it fills (up to a hundred short changes);
+ * The list is not a live region of its own (up to a hundred short changes);
  * the line above it and the verdict are announced, as the result area around it is.
  */
 
@@ -12,7 +13,9 @@ import type { ResultReply, RunFile, RunnerClient } from '../lib/runner-client';
 import type { Outcome } from '../lib/runner-client';
 import {
   BANNED,
-  caseName,
+  answersOf,
+  arrange,
+  causeOf,
   casesOf,
   INPUT_CHANGED,
   observed,
@@ -20,8 +23,12 @@ import {
   PRESENCE_LABEL,
   programCases,
   programOf,
+  soFar,
   TIME_LIMIT,
   whyNot,
+  type AnswerRow,
+  type AnswerView,
+  type CaseResult,
   type ClientProgramCase,
   type ClientSet,
   type ProgramCheck,
@@ -59,12 +66,74 @@ function problemList(reply: ResultReply): HTMLElement {
   return list;
 }
 
-/** The row's words before its verdict: "Case 3, set 2: <the answer, as the statement calls it>". */
-function rowHead(check: ProgramCheck, c: ClientProgramCase): Node[] {
-  const what = el('span');
+/** An answer in the statement's words. */
+function words(what: string): HTMLElement {
+  const span = el('span');
   // Rendered at build time by the site's own Markdown pipeline (no inline style or script).
-  what.innerHTML = check.parts.find((part) => part.index === c.part)!.what;
-  return [document.createTextNode(`${caseName(check, c)}: `), what];
+  span.innerHTML = what;
+  return span;
+}
+
+function rowList(rows: readonly AnswerRow[]): HTMLElement {
+  const list = el('ul', 'case-list');
+  for (const row of rows) {
+    const li = el('li', `case case-${row.state}`);
+    li.dataset.case = String(row.n);
+    li.append(`${row.name} — `, ...withCode(row.state === 'fail' ? `✗ — ${row.words}` : row.words));
+    list.append(li);
+  }
+  return list;
+}
+
+/**
+ * The results by answer. An answer with several sets opens to its cases; one that is not right in some
+ * stands open at the first such set, with the others a click away.
+ */
+function answerItem(view: AnswerView): HTMLElement {
+  const li = el('li', `case answer case-${view.state}`);
+  const head: (Node | string)[] = [`${view.state === 'pass' ? '✓' : view.state === 'fail' ? '✗' : '–'} `, words(view.what), ': ', ...withCode(view.summary)];
+  const [first, ...others] = view.rows as [AnswerRow, ...AnswerRow[]];
+  if (others.length === 0) {
+    li.dataset.case = String(first.n);
+    if (first.state === 'fail' && !first.unset) head.push(' — ', ...withCode(first.words));
+    li.append(...head);
+    return li;
+  }
+  const box = el('details', 'answer-sets');
+  const summary = el('summary');
+  summary.append(...head);
+  box.append(summary);
+  if (view.state === 'fail' && !first.unset) {
+    box.open = true;
+    const rest = el('details', 'answer-sets');
+    rest.append(el('summary', undefined, others.length === 1 ? 'The other set' : `The other ${others.length} sets`), rowList(others));
+    box.append(rowList([first]), rest);
+  } else box.append(rowList(view.rows));
+  li.append(box);
+  return li;
+}
+
+function answerList(check: ProgramCheck, cases: readonly ClientProgramCase[], results: ReadonlyMap<number, CaseResult>): HTMLElement {
+  const { answers, causes } = arrange(check, cases, results);
+  const box = el('div', 'program-cases');
+  box.setAttribute('aria-live', 'off'); // the score above it is announced
+  if (answers.length > 0) {
+    const list = el('ul', 'case-list answers');
+    list.append(...answers.map(answerItem));
+    box.append(list);
+  }
+  for (const { text, answers: stopped } of causes) {
+    const why = el('p', 'case-group');
+    why.append(...withCode(text));
+    const list = el('ul', 'case-list');
+    for (const what of stopped) {
+      const li = el('li', 'case case-stopped');
+      li.append(words(what));
+      list.append(li);
+    }
+    box.append(why, list);
+  }
+  return box;
 }
 
 interface Output {
@@ -121,41 +190,36 @@ export async function checkSets(
 ): Promise<ProgramRun> {
   const cases = casesOf(check, sets);
   const progress = el('p', 'check-status', 'Checking…');
-  const list = el('ol', 'case-list program-cases');
+  // While it runs, a line per answer; when it ends, the answers with their cases (`answerList`).
+  const list = el('ul', 'case-list program-cases');
   list.setAttribute('aria-live', 'off');
-  const verdicts = new Map<number, HTMLElement>();
-  for (const c of cases) {
+  const results = new Map<number, CaseResult>();
+  const lines = answersOf(check, cases).map((group) => {
+    const count = el('span', undefined, soFar(group.cases, results));
     const li = el('li', 'case case-waiting');
-    li.dataset.case = String(c.n);
-    const verdict = el('span', 'case-verdict', 'waiting');
-    li.append(...rowHead(check, c), document.createTextNode(' — '), verdict);
-    verdicts.set(c.n, verdict);
+    li.append(words(group.what), ': ', count);
     list.append(li);
-  }
+    return { ...group, count };
+  });
   region.replaceChildren(progress, list);
-  const say = (c: ClientProgramCase, state: 'pass' | 'fail' | 'stopped', words: string) => {
-    const verdict = verdicts.get(c.n)!;
-    verdict.parentElement!.className = `case case-${state}`;
-    verdict.replaceChildren(...withCode(words));
-  };
 
-  const results = new Map<number, boolean>();
   const outputs: Output[] = [];
   const judging: Promise<void>[] = [];
-  // One error stops many answers: it is told once, and then only that they were not reached.
-  const told = new Set<string>();
   const reply = await start({
     ...request(check, sets, code, files, true),
     onPart: ({ index, outcome }) => {
       const c = cases.find((x) => x.set === sets[index]?.set && x.part === outcome.index);
       if (!c) return;
-      const again = outcome.status === 'not-reached' && told.has(outcome.detail);
-      if (outcome.status === 'not-reached') told.add(outcome.detail);
-      const why = again ? 'not reached, for the same reason' : whyNot(outcome);
       judging.push(
         partPasses(check, c, outcome).then((pass) => {
-          results.set(c.n, pass);
-          say(c, pass ? 'pass' : 'fail', pass ? '✓' : `✗ — ${why}`);
+          results.set(c.n, {
+            state: pass ? 'pass' : 'fail',
+            words: pass ? '✓' : whyNot(outcome),
+            ...(outcome.status === 'not-set' ? { unset: true } : {}),
+            ...(outcome.status === 'not-reached' ? { cause: causeOf(outcome) } : {}),
+          });
+          const line = lines.find((l) => l.cases.includes(c))!;
+          line.count.textContent = soFar(line.cases, results);
           progress.textContent = `Checking… ${results.size} of ${cases.length} cases done.`;
         }),
       );
@@ -176,10 +240,11 @@ export async function checkSets(
 
   const end = reply.status === 'interrupted' || isStopped() ? 'stopped' : reply.status === 'timeout' ? 'time-limit' : hasCrashed(reply) ? 'crashed' : 'finished';
   const waiting = cases.filter((c) => !results.has(c.n));
-  for (const c of waiting) {
-    say(c, 'stopped', end === 'time-limit' ? TIME_LIMIT : end === 'crashed' ? 'not run: Python stopped' : 'not run (stopped)');
-    if (end !== 'stopped') results.set(c.n, false);
-  }
+  const why = end === 'time-limit' ? TIME_LIMIT : end === 'crashed' ? 'not run: Python stopped' : 'not run (stopped)';
+  // A copy: the cases that were not run have no result of their own, only words.
+  const shown = new Map(results);
+  for (const c of waiting) shown.set(c.n, { state: 'stopped', words: why, cause: `${why[0]!.toUpperCase()}${why.slice(1)}` });
+  list.replaceWith(answerList(check, cases, shown));
   const seconds = Math.round(check.budget_ms / 1000);
   progress.textContent =
     end === 'stopped'
@@ -208,8 +273,8 @@ export async function checkSets(
   region.append(...extras);
   // Stopped after its last case, it has as many results as a finished Check: none are given, so that
   // a stopped Check is never scored.
-  const given = end === 'stopped' && waiting.length === 0 ? [] : cases.filter((c) => results.has(c.n));
-  return { cases: given.map((c) => ({ n: c.n, pass: results.get(c.n)! })), presence, end };
+  const given = end === 'stopped' && waiting.length === 0 ? [] : cases.filter((c) => end !== 'stopped' || results.has(c.n));
+  return { cases: given.map((c) => ({ n: c.n, pass: results.get(c.n)?.state === 'pass' })), presence, end };
 }
 
 /** Runs `code` on one set and shows what it printed and each answer's value, never judged. */
@@ -232,9 +297,7 @@ export async function runSet(region: HTMLElement, check: ProgramCheck, one: Clie
     const list = el('ul', 'case-list');
     for (const { part, outcome } of answers) {
       const li = el('li', 'case');
-      const what = el('span');
-      what.innerHTML = check.parts.find((p) => p.index === part)!.what;
-      li.append(what, ': ', ...withCode(observed(outcome)));
+      li.append(words(check.parts.find((p) => p.index === part)!.what), ': ', ...withCode(observed(outcome)));
       list.append(li);
     }
     parts.push(el('p', 'case-group', 'Your answers on these values:'), list);

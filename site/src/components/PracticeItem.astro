@@ -84,9 +84,15 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
   {item.editor && (
     <div class="work" data-work>
       {item.variants && <p class="variant-values" data-variant-values data-case-form={item.caseForm} data-total={program ? item.variantTotal : undefined} aria-live="polite">{valuesLabel(1, item.variantTotal, program ? 'set' : 'case')}</p>}
-      {item.givenBlock !== null && (
+      {item.givenBlock !== null && program && (
+        <details class="given" data-given>
+          <summary class="given-label" id={`${item.anchor}-given`} data-given-words>Given code, as above; it runs before yours</summary>
+          <pre class="given-code" tabindex="0" aria-labelledby={`${item.anchor}-given`} data-given-block><code>{item.givenBlock}</code></pre>
+        </details>
+      )}
+      {item.givenBlock !== null && !program && (
         <div class="given" data-given>
-          <p class="given-label" id={`${item.anchor}-given`}>Given <span class="given-note">{program ? (item.givenVaries ? '(locked: it runs before your code, and Check gives it other values too)' : '(locked: it runs before your code)') : '(locked: each test case puts its own values here)'}</span></p>
+          <p class="given-label" id={`${item.anchor}-given`}>Given <span class="given-note">(locked: each test case puts its own values here)</span></p>
           <pre class="given-code" tabindex="0" aria-labelledby={`${item.anchor}-given`} data-given-block><code>{item.givenBlock}</code></pre>
         </div>
       )}
@@ -207,7 +213,7 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
   {item.alsoCheck && (
     <fieldset class="self-check also-check" data-also-check data-item-key={item.key}>
       <legend>Also check yourself</legend>
-      <p class="also-note">The automatic check cannot see these, so tick each one when your work does it.</p>
+      <p class="also-note">The automatic check cannot see these, so tick each one when your work does it.{item.completion ? ' These ticks count toward passing.' : ''}</p>
       <ul>
         {item.alsoCheck.map((req) => (
           <li>
