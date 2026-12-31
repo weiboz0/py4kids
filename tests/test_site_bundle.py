@@ -383,7 +383,7 @@ def test_site_check_cache_key_covers_the_case_module(site_root):
     git(site_root, "add", "-A")
     git(site_root, "commit", "-q", "-m", "fixture")
     first = cache_key(site_root, "demo")
-    assert first is not None and first.startswith("v10;") and ";runner/py=" in first
+    assert first is not None and first.startswith("v11;") and ";runner/py=" in first
     (runner / "case_norm.py").write_text("# v2\n")
     assert cache_key(site_root, "demo") is None  # dirty: never read or write the cache
     git(site_root, "commit", "-qam", "case module change")
