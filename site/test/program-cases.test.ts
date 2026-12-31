@@ -199,6 +199,16 @@ describe('the results by answer', () => {
     expect(some.answers[1]!.rows.map((r) => r.words)).toEqual(['not reached. …', ...Array(2).fill('not reached, for the same reason'), '✓', '✓']);
   });
 
+  it('keep different causes apart: an error on some sets and the time limit on others are both told', () => {
+    const error: CaseResult = { state: 'fail', words: 'not reached. IndexError', cause: 'IndexError' };
+    const limit: CaseResult = { state: 'stopped', words: 'not run: time limit', cause: 'Not run: time limit' };
+    const { answers, causes } = arrange(check, check.cases, all((c) => (c.part === 0 ? error : c.set < 4 ? error : limit)));
+    // `gaps` failed for one cause everywhere; `costs` for two, so it keeps its line and its sets.
+    expect(causes).toEqual([{ text: 'IndexError', answers: ['gaps'] }]);
+    expect(answers.map((a) => `${a.what}: ${a.summary}`)).toEqual(['costs: not reached on 2 of 5 sets, 3 not run']);
+    expect(answers[0]!.rows.map((r) => r.words)).toEqual([...Array(2).fill('not reached, for the same reason'), ...Array(3).fill('not run: time limit')]);
+  });
+
   it('say what is not set, and what was not run', () => {
     const unset: CaseResult = { state: 'fail', words: '`gaps` is not set yet.', unset: true };
     expect(brief(all(() => unset))[0]).toBe('gaps: `gaps` is not set yet.');

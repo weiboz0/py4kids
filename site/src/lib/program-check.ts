@@ -232,11 +232,14 @@ function summaryOf(rows: readonly AnswerRow[]): string {
   const unreached = rows.filter((r) => r.state === 'fail' && r.cause !== undefined).length;
   const stopped = rows.filter((r) => r.state === 'stopped').length;
   const wrong = total - right - unreached - stopped;
-  const parts = [wrong > 0 ? `wrong on ${wrong} of ${total} sets` : `right on ${right} of ${total} sets`];
-  if (unreached > 0) parts.push(`not reached on ${unreached}`);
+  const parts = wrong > 0 ? [`wrong on ${wrong} of ${total} sets`] : right > 0 ? [`right on ${right} of ${total} sets`] : [];
+  if (unreached > 0) parts.push(`not reached on ${unreached}${parts.length === 0 ? ` of ${total} sets` : ''}`);
   if (stopped > 0) parts.push(`${stopped} not run`);
   return parts.join(', ');
 }
+
+/** The one cause that stopped all of these cases; none when any was reached, or when they had several. */
+const onlyCause = (rows: readonly AnswerRow[]): string | undefined => (rows.every((r) => r.cause === rows[0]!.cause) ? rows[0]!.cause : undefined);
 
 /**
  * The results as the page groups them: a line per answer, and the answers that one cause stopped
@@ -247,12 +250,12 @@ export function arrange(check: ProgramCheck, cases: readonly ClientProgramCase[]
   const causes = new Map<string, string[]>();
   const groups = answersOf(check, cases).map((group) => ({ ...group, rows: group.cases.map((c): AnswerRow => ({ ...results.get(c.n)!, n: c.n, name: caseName(check, c) })) }));
   for (const { what, rows } of groups) {
-    const cause = rows[0]!.cause;
-    if (cause !== undefined && rows.every((r) => r.cause !== undefined)) causes.set(cause, [...(causes.get(cause) ?? []), what]);
+    const cause = onlyCause(rows);
+    if (cause !== undefined) causes.set(cause, [...(causes.get(cause) ?? []), what]);
   }
   const told = new Set(causes.keys());
   for (const { what, rows } of groups) {
-    if (rows.every((r) => r.cause !== undefined)) continue;
+    if (onlyCause(rows) !== undefined) continue;
     const summary = summaryOf(rows);
     const state = rows.some((r) => r.state === 'fail') ? 'fail' : rows.some((r) => r.state === 'stopped') ? 'stopped' : 'pass';
     const ordered = [...rows.filter((r) => r.state === 'fail'), ...rows.filter((r) => r.state !== 'fail')].map((r) => {
