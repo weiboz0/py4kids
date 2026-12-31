@@ -329,6 +329,16 @@ def test_nothing_of_a_solution_is_in_the_bundle(book: TryItBook) -> None:
     assert texts and not [text for text in [*texts, json.dumps(result.report)] if HIDDEN in text]
 
 
+def test_case_data_that_shows_the_solution_stops_the_export(book: TryItBook) -> None:
+    book.entries["t-centre"]["answers"][0]["observe"] = "centred + 0 * prices.mean()"
+    with pytest.raises(AioExportError) as raised:
+        book.document()
+    assert raised.value.findings == ["FAIL: F1-alpha: Try-it t-centre is not well formed: run cases-check"]
+    reason = "REASONTEXT: the title says so"
+    book.entries["t-centre"]["discloses"] = {"expression `prices.mean()`": reason}
+    assert "REASONTEXT" not in json.dumps(book.document())
+
+
 @pytest.mark.parametrize("answer", ["7", "(90, 5)"])
 @pytest.mark.parametrize("where", ["statement_md", "title", "starter", "md", "code", "hint"])
 def test_a_short_answer_in_its_own_item_or_panel_is_a_leak(book: TryItBook, monkeypatch, answer: str,
