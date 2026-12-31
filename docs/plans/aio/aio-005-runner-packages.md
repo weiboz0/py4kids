@@ -160,6 +160,17 @@ The Python books download nothing new and behave as before.
 
 ## Content Review
 
+**Round 2, on `d379e264`** (2026-12-30): `[codex]` REJECT, `[opus]` APPROVE WITH NITS.
+1. `[WONTFIX]` `[codex]` MUST: taking over the waiting runner can interrupt another download in the same tab. → Shown not to happen, by tests with this release's and the deployed release's own workers (`site/test/offline-workers.test.ts`).
+   The page takes over only when the site is already of the new release, and then the old runner refuses every download its pages ask for, so none runs.
+   What can be cut off is a download that a page of the old release had begun before it was closed: finished books stay, and that one downloads again.
+   One queue for all downloads was considered and left out: "Try again" after a stalled download would wait behind it.
+2. `[WONTFIX]` `[codex]` MUST: a second tab can open between the count of the tabs and the takeover. → Shown harmless by a test: that tab's old runner page still gets its worker script, Python and packages, online and offline, and cleanup deletes nothing of its release until it closes.
+   The count is already the last step before the takeover; the skip itself is done by the old release's page, which cannot be changed.
+3. `[FIXED]` `[opus]` NIT: the runner gets 20 s to report its state, and "Reload this page" shows only when the runner is known to be of the site's release; otherwise the page asks to close every tab.
+4. `[FIXED]` `[opus]` NIT: a browser test with a second tab: the sentence shows, the runner's update goes on waiting, and closing both tabs finishes it.
+5. `[FIXED]` `[opus]` NIT: the lock test counts the waiting requests right before the install registers, and again after it has looked at the caches.
+
 ## Post-Execution Report
 
 **Phases A and B: deviations** (confirmed by the coordinator, 2026-12-30):
