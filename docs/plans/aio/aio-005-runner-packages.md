@@ -216,3 +216,6 @@ Items p13 and p30 fail too; an item's row says no more than that.
 7. A `## Task` with multiple-choice options keeps the generic checklist line.
 8. Standard error from a program that finished is labelled "Warnings" on aio pages.
 9. A page's first Run shows a bar and the seconds, and Stop ends the wait at once while Python goes on loading.
+10. C4 lesson 01 looks upwards for the book's root, which the audit's resolver does not follow; `site_runnable.py` resolves it, not the shared audit.
+11. A runnable item's mounted data files enter its check revision, so that revision changes for the runnable items of the two units with data files (C4 and C11).
+12. `ci-local.sh` runs `scripts/browser-runs.sh --check` beside the site step, when aio books, `tools/aio/` or `runner/` change, or with `--all-books`.

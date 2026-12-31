@@ -596,6 +596,16 @@ if [[ "$decision" == render:* ]]; then
 else
   echo "SKIP: site (${decision#skip: })"
 fi
+# The aio books' code in the browser's Python (plan aio-005): every block and solution the site
+# offers to run, under Node with the runner's own Pyodide, against tools/aio/browser_runs.json.
+# It takes minutes, so it is scoped too (tools/ci_scope.py --browser-runs); --all-books runs it.
+decision="$(uv run python -m tools.ci_scope --browser-runs "${scope_args[@]}")"
+echo "browser runs: $decision"
+if [[ "$decision" == render:* ]]; then
+  bash scripts/browser-runs.sh --check
+else
+  echo "SKIP: browser runs (${decision#skip: })"
+fi
 
 step "7/7 pre-merge guard"
 bash scripts/pre-merge-guard.sh

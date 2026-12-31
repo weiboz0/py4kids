@@ -9,10 +9,9 @@ its solution do. The rule is computed by the parity audit's own reader, never se
 passes: the digest of exactly what was run, and `ok` or what went wrong. Only `ok` for the current
 digest is runnable. A missing or stale row is a `site-check` failure; the rows are written by
 
-    uv run --group aio python -m tools.aio.site_runnable jobs --book aio-ml --out build/browser-runs/aio-ml.jobs.json
-    node runner/scripts/browser-runs.ts build/browser-runs/aio-ml.jobs.json
+    scripts/browser-runs.sh --write
 
-which run every one under Node with the runner's own Pyodide, packages and harness. An item's row
+which has this module write each book's jobs and runs every one under Node with the runner's own Pyodide, packages and harness. An item's row
 never says more than `ok` or `failed`: the job file holds solutions, so it stays in `build/`.
 """
 
@@ -217,7 +216,7 @@ class Runnable:
         if row is None or row.get("digest") != digest:
             state = "no row" if row is None else "a stale row"
             self.findings.append(f"FAIL: {key}: {state} in tools/aio/browser_runs.json; "
-                                 "run tools/aio/site_runnable.py (see its docstring)")
+                                 "run scripts/browser-runs.sh --write")
             return False
         return row.get("result") == "ok"
 

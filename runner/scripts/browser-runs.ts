@@ -10,11 +10,12 @@
  * - An item's solution runs as a practice Run does, on a worker reset before each.
  * - One Python per package set, so that code using a package it does not declare fails here too.
  *
- * It writes the rows of tools/aio/browser_runs.json (key, digest, result), and beside the job file a
- * report for review: the failures, and the blocks whose output or image count differs from the
+ * `--write` writes the rows of tools/aio/browser_runs.json (key, digest, result); `--check` compares
+ * with them, changes nothing and fails on a difference (scripts/browser-runs.sh runs both). Beside the job
+ * file it leaves a report for review: the failures, and the blocks whose output or image count differs from the
  * notebook's stored one. An item's row and report line say `ok` or `failed`, never why.
  *
- * Usage: node runner/scripts/browser-runs.ts build/browser-runs/<book>.jobs.json
+ * Usage: node runner/scripts/browser-runs.ts --write|--check build/browser-runs/<book>.jobs.json
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -77,7 +78,7 @@ const lines = (text: string) =>
     .join('\n')
     .trim();
 
-async function main(path: string): Promise<void> {
+async function main(write: boolean, path: string): Promise<boolean> {
   const jobs = JSON.parse(readFileSync(path, 'utf-8')) as Jobs;
   const rows: Record<string, Row> = {};
   const report: string[] = [];
@@ -142,23 +143,33 @@ async function main(path: string): Promise<void> {
   }
 
   const old = existsSync(jobs.rows) ? (JSON.parse(readFileSync(jobs.rows, 'utf-8')) as { rows: Record<string, Row> }).rows : {};
+  const mine = Object.fromEntries(Object.entries(old).filter(([key]) => key.startsWith(`${jobs.book}/`)));
+  const changed = [...new Set([...Object.keys(mine), ...Object.keys(rows)])].sort().filter((key) => mine[key]?.digest !== rows[key]?.digest || mine[key]?.result !== rows[key]?.result);
   const all = { ...Object.fromEntries(Object.entries(old).filter(([key]) => !key.startsWith(`${jobs.book}/`))), ...rows };
   const sorted = Object.fromEntries(Object.entries(all).sort(([a], [b]) => (a < b ? -1 : 1)));
   // One row per line, so that a change reads well in review.
   const text = Object.entries(sorted).map(([key, row]) => `  ${JSON.stringify(key)}: ${JSON.stringify({ digest: row.digest, result: row.result })}`);
-  writeFileSync(jobs.rows, `{"comment": "Written by runner/scripts/browser-runs.ts; see tools/aio/site_runnable.py.",\n "rows": {\n${text.join(',\n')}\n}}\n`);
+  if (write) writeFileSync(jobs.rows, `{"comment": "Written by runner/scripts/browser-runs.ts; see tools/aio/site_runnable.py.",\n "rows": {\n${text.join(',\n')}\n}}\n`);
   const ok = Object.values(rows).filter((r) => r.result === 'ok').length;
   const summary = `${jobs.book}: ${ok} of ${Object.keys(rows).length} ok; ${differs.length} blocks differ from the stored output; slowest ${(slowest / 1000).toFixed(1)} s`;
   const out = path.replace(/\.jobs\.json$/, '.report.txt');
   writeFileSync(out, `${summary}\n\n${report.join('\n')}\n\nDIFFERENT OUTPUT\n\n${differs.join('\n')}\n`);
   console.log(`${summary}\nreport: ${out}`);
+  if (write || changed.length === 0) return true;
+  const say = (row: Row | undefined) => row?.result ?? 'no row';
+  for (const key of changed) {
+    const stale = mine[key] && rows[key] && mine[key].digest !== rows[key].digest ? ', for code that has changed' : '';
+    console.error(`FAIL: ${key}: ${say(rows[key])} here, ${say(mine[key])} in tools/aio/browser_runs.json${stale}`);
+  }
+  console.error('If that is meant: scripts/browser-runs.sh --write, then read the report');
+  return false;
 }
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
-  const path = process.argv[2];
-  if (!path?.endsWith('.jobs.json')) {
-    console.error('usage: node runner/scripts/browser-runs.ts build/browser-runs/<book>.jobs.json');
+  const [mode, path] = process.argv.slice(2);
+  if ((mode !== '--write' && mode !== '--check') || !path?.endsWith('.jobs.json')) {
+    console.error('usage: node runner/scripts/browser-runs.ts --write|--check build/browser-runs/<book>.jobs.json');
     process.exit(2);
   }
-  await main(path);
+  process.exit((await main(mode === '--write', path)) ? 0 : 1);
 }
