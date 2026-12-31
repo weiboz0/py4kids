@@ -20,15 +20,18 @@ import { bookPage, glossaryView, notationView, referenceView } from './book-page
 import { slideDecks } from './slide-view';
 import { buildLessonSlides } from './slides';
 import { renderStatement, variantsFile, variantsUrl } from './answer-variants';
-import { answerProjection, answerUrl, checkUrl, fileUrl, hasCases, isRunnable, itemAnchors, itemRoutes, runUrl, shipsAnswer } from './checks';
+import { answerProjection, answerUrl, checkUrl, fileUrl, hasCases, isRunnable, itemAnchors, itemRoutes, lessonPackages, runUrl, shipsAnswer } from './checks';
 import { eventKindOf, type CheckKind, type EventKind } from './check-model';
+import { hasOtherSets, setCount } from './program-check';
+import { wordList } from './words';
 import { groupLabels, saysChallenge } from './pager';
 import { lessonBlocks, lessonParts } from './lesson-blocks';
 import { itemRevision } from './revision';
 import { chips as conceptChips, contentModel, lessonTree, stepBadges, tocOf, type LessonTree, type SectionBand, type SectionCard, type TocTryit, type TocView } from './sections';
 import { isTryit, TRYIT_LABEL, tryitAnchorsOf } from './tryits';
 import { scoringOf, type Scoring } from './mastery-score';
-import type { Block, Case, Check, ConceptRef, EntryKind, Item } from './types';
+import { packageSet, type PackageName } from '../../../runner/src/envelope';
+import type { Block, Case, Check, ConceptRef, EntryKind, Item, ItemProgram } from './types';
 
 export { ISSUES_URL, REPORT_LABEL, reportHref };
 
@@ -37,8 +40,17 @@ export const practiceHref = (book: string, entry: string) => `${entryHref(book, 
 export const slidesHref = (book: string, entry: string) => `${entryHref(book, entry)}slides/`;
 export const reviewHref = (book: string, entry: string) => `${entryHref(book, entry)}review/`;
 
-/** Design 012 D4's plain line on read-only code (aio-003: the runner loads no packages yet). */
-export const READ_ONLY_LINE = "This course's code runs in your own Python (Jupyter); this site can't run or check it yet.";
+/** Read-only code whose reason is not a missing package (plan aio-005 Phase D). */
+export const READ_ONLY_LINE = "This code doesn't run on this site. Run it in Jupyter.";
+/** The packages by the names their users know them. */
+const PACKAGE_TITLES: Record<string, string> = { torch: 'PyTorch' };
+
+/** Why code is read-only: the packages it `needs` that no browser Python has, or the plain line. */
+export function readOnlyLine(needs: readonly string[] = []): string {
+  if (needs.length === 0) return READ_ONLY_LINE;
+  return `This code needs ${wordList(needs.map((name) => PACKAGE_TITLES[name] ?? name))}, which a browser can't run. Run it in Jupyter.`;
+}
+
 /** The mock-test view's line: nothing hidden ships (aio-003 Global constraints). */
 export const MOCKTEST_LINE = 'Data files and solutions are not provided online.';
 /** The alt text of an export-time output image. */
@@ -83,6 +95,8 @@ export interface RenderOptions {
   runnable?: boolean;
   /** The book id, for the URLs of a block's output images (aio). */
   book?: string;
+  /** Say under each read-only code block why it does not run (a page that mixes them with runnable ones). */
+  readOnlyLines?: boolean;
   /** Make display math keyboard-reachable (`focusableMath`; aio books). */
   focusMath?: boolean;
   /**
@@ -152,6 +166,9 @@ export function renderBlock(block: Block, heading: string, options: RenderOption
     const book = options.book;
     const imgs = images.map((path) => `<img class="output-image" src="${escapeHtml(fileUrl(book, path))}" alt="${OUTPUT_IMAGE_ALT}" loading="lazy">`);
     parts.push(`<div class="io io-images">${imgs.join('')}</div>`);
+  }
+  if (options.readOnlyLines && block.runnable === false && block.code !== undefined) {
+    parts.push(`<p class="read-only-note" data-read-only>${escapeHtml(readOnlyLine(block.needs))}</p>`);
   }
   const classes = ['block', `block-${type}`];
   if (PANEL_TYPES.has(type)) classes.push('panel', `panel-${type}`);
@@ -240,8 +257,13 @@ export interface ReadingView {
   /** The on-page contents (bands, their cards and Try-its); null for a flat lesson or no lesson. */
   toc: TocView | null;
   hasLesson: boolean;
-  /** Any lesson code is read-only (aio): the page says so once (design 012 D4). */
-  readOnlyCode: boolean;
+  /**
+   * All the lesson's code is read-only (aio): why, said once for the page. Null when some of it runs
+   * (each read-only block then says why itself), or there is none.
+   */
+  readOnlyNote: string | null;
+  /** The runner's packages the lesson uses (aio; `[]`: none); null for a py4kids lesson. */
+  packages: PackageName[] | null;
   /** `/<book>/<entry>/review/` when the unit has a review (aio). */
   reviewHref: string | null;
   /** The lesson's run data (`run.json`) when it has a runnable block; null otherwise. */
@@ -330,7 +352,8 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
   const itemCount = data.items.filter((item) => !isTryit(item)).length;
   const tryits = lesson === null ? [] : tryitPanels(book, entryId);
   const byPanel = new Map(tryits.map((t) => [t.blockKey, t]));
-  const options: RenderOptions = { runnable: lesson !== null, book: book.id, focusMath: isAioBook(book), tryits: byPanel };
+  const runs = all.some(isRunnable);
+  const options: RenderOptions = { runnable: lesson !== null, book: book.id, focusMath: isAioBook(book), tryits: byPanel, readOnlyLines: runs };
   const tree = lesson === null ? null : lessonTree(lesson, contentModel(book));
   const blocks =
     lesson === null || tree === null
@@ -353,9 +376,10 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
     tryits,
     toc: tree === null ? null : tocOf(tree, tocTryits(tryits)),
     hasLesson: lesson !== null,
-    readOnlyCode: all.some((b) => b.runnable === false && b.code !== undefined),
+    readOnlyNote: runs ? null : readOnlyNote(all),
+    packages: lessonPackages(entry) ?? null,
     reviewHref: data.review !== undefined ? reviewHref(book.id, entryId) : null,
-    runHref: lesson !== null && all.some(isRunnable) ? runUrl(book.id, entryId) : null,
+    runHref: lesson !== null && runs ? runUrl(book.id, entryId) : null,
     // Exactly the entries `slideDecks` builds a deck for (the slide route set).
     slidesHref: lesson !== null && buildLessonSlides(parts).length > 0 ? slidesHref(book.id, entryId) : null,
     practiceHref: itemCount > 0 ? practiceHref(book.id, entryId) : null,
@@ -365,9 +389,15 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
   };
 }
 
+/** The one line for a page whose code is all read-only: what it needs between it; null without code. */
+function readOnlyNote(blocks: readonly Block[]): string | null {
+  const code = blocks.filter((b) => b.runnable === false && b.code !== undefined);
+  return code.length === 0 ? null : readOnlyLine([...new Set(code.flatMap((b) => b.needs ?? []))].sort());
+}
+
 /** The contents' Try-it entries by panel block key (design 015 D8). */
 function tocTryits(tryits: readonly TryitPanel[]): Map<string, TocTryit> {
-  return new Map(tryits.map((t) => [t.blockKey, { id: t.anchor, title: t.label, key: t.key, revision: t.revision, scoring: t.scoring, ...(t.cases !== null ? { cases: t.cases } : {}) }]));
+  return new Map(tryits.map((t) => [t.blockKey, { id: t.anchor, title: t.label, key: t.key, revision: t.revision, scoring: t.scoring, ...(t.cases !== null ? { cases: t.cases } : {}), ...(t.item.singleSet ? { singleSet: true } : {}) }]));
 }
 
 /** A lesson part's heading in the reading view (aio). */
@@ -438,7 +468,8 @@ export interface ReviewView {
   /** The review's own title ("Unit Review"). */
   title: string;
   blocks: string[];
-  readOnlyCode: boolean;
+  /** Why the review's code is read-only (it always is); null without code. */
+  readOnlyNote: string | null;
   reportHref: string;
 }
 
@@ -462,7 +493,7 @@ export function reviewView(book: LoadedBook, entryId: string): ReviewView {
     readingHref: entryHref(book.id, entryId),
     title: review.title,
     blocks: renderBlocks(review.blocks, review.title, { runnable: false, book: book.id, focusMath: true }),
-    readOnlyCode: review.blocks.some((b) => b.runnable === false && b.code !== undefined),
+    readOnlyNote: readOnlyNote(review.blocks),
     reportHref: reportHref(`${book.id}/${entryId}/review`, book.book.release.content_hash),
   };
 }
@@ -514,6 +545,7 @@ export interface PracticeItem {
   /**
    * The item's locked Given block (plan cases-001, design 015 D2): the starter's given lines,
    * case 1's values, shown above the editor and sent as the Run's prelude; null without givens.
+   * An aio case item's Given code (plan aio-006): everything above its editor's first line.
    */
   givenBlock: string | null;
   /** A typed answer (answer, predict); `exact`: whitespace is kept, Tab types a tab. */
@@ -532,11 +564,20 @@ export interface PracticeItem {
   revision: string;
   /** A case item's number of cases (plan acsl-cases-002), for the scores read from the page; null otherwise. */
   cases: number | null;
+  /** An aio case item whose data cannot vary: it may have fewer than ten cases (plan aio-006). */
+  singleSet: boolean;
+  /** Passed only with its checklist and required answers too: aio case items alone (plan aio-006). */
+  completion: Item['completion'] | null;
+  /** An aio case item's bans in words, shown beside the editor before any Check; `[]` without. */
+  bans: string[];
   /**
    * A case item's form (design 017 D2), from its case 1: `given` (given-values), `stdin` or
-   * `expr` (expression); it picks the variant panel. Null for an item without cases.
+   * `expr` (expression), or `program` (an aio item); it picks the variant panel. Null for an item
+   * without cases.
    */
-  caseForm: 'given' | 'stdin' | 'expr' | null;
+  caseForm: 'given' | 'stdin' | 'expr' | 'program' | null;
+  /** The variants' count, the worked example included: its cases, or an aio item's input sets. */
+  variantTotal: number;
   /**
    * The item offers its other cases as variants (design 017 D1): a case exercise or Try-it with an
    * editor; never a checkpoint or project item.
@@ -558,8 +599,12 @@ export interface PracticeItem {
   points: string | null;
   /** A mock-test problem's day; null otherwise. */
   day: number | null;
-  /** `runnable: false` (aio): no Run or Check of code; the page says so (design 012 D4). */
+  /** `runnable: false` (aio): no Run or Check of code. */
   readOnly: boolean;
+  /** Why a read-only item's code does not run; null when it has none to run (multiple choice, a proof). */
+  readOnlyNote: string | null;
+  /** A runnable aio item's packages (the island sends them with each run); null for a py4kids item. */
+  packages: PackageName[] | null;
   /** A read-only item's scratch editor (its starter; kept on this device, never run). */
   scratch: boolean;
   /** A self-check whose answer unlocks on the checklist alone (`unlock: checklist`). */
@@ -578,6 +623,8 @@ export interface PracticeView {
   intro: string[];
   items: PracticeItem[];
   outro: string[];
+  /** The runner's packages the page's items use (aio; `[]`: none); null when no item says. */
+  packages: PackageName[] | null;
   /** The pager's jump list (plan 106), in item order: ungrouped items and groups of items. */
   jump: JumpEntry[];
 }
@@ -608,6 +655,7 @@ export function casesCheckLine(item: Item): string {
   const count = plural(cases.length, 'case');
   const first = cases[0];
   if (item.check.kind === 'stdin-cases') return checkLine(item.check, cases.length);
+  if (item.program !== undefined) return programCheckLine(item.program, cases.length);
   const names = (item.given?.names ?? []).map((n) => `\`${n}\``);
   if (first?.expr !== undefined)
     return `Checked by running your code, then trying it on ${count} and comparing what comes back with the expected results.`;
@@ -615,6 +663,14 @@ export function casesCheckLine(item: Item): string {
     return `Checked by running your program on ${count}, each with its own typed input, and comparing what it prints with the expected output.`;
   const given = names.length === 0 ? 'its own given values' : `its own value${names.length === 1 ? '' : 's'} for ${names.join(', ')}`;
   return `Checked by running your code on ${count}, each with ${given} in the Given panel's place, and comparing what it prints with the expected output.`;
+}
+
+/** An aio case item's line (plan aio-006): its answers, its sets, and what the student ticks. */
+export function programCheckLine(program: ItemProgram, cases: number): string {
+  const compares = `comparing ${plural(cases, 'answer')} with the expected ${cases === 1 ? 'one' : 'ones'}`;
+  return program.sets.length > 1
+    ? `Checked by running your program on ${plural(program.sets.length, 'set')} of values, and ${compares}. What it prints is not checked.`
+    : `Checked by running your program and ${compares}. What it prints is not checked.`;
 }
 
 /** The "How this is checked" line for a check kind. Reads no hidden field. */
@@ -629,6 +685,8 @@ export function checkLine(check: Check, caseCount = 0): string {
     }
     case 'stdin-cases':
       return `Checked by running your program on ${plural(caseCount, 'test input')}, each with its own input, and comparing its output with the expected output line by line.${turtle}`;
+    case 'program-cases':
+      return `Checked by running your program on ${plural(caseCount, 'test case')}.`;
     case 'answer':
       return `Checked by comparing your answer with the expected answer${check.answer_format.case === 'insensitive' ? ', ignoring capital letters' : ''}.${turtle}`;
     case 'expected-output':
@@ -649,6 +707,15 @@ const divisionName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
 const EDITOR_KINDS = new Set<CheckKind>(['fixtures', 'stdin-cases', 'asserts', 'expected-output', 'self-check', 'cases']);
 
+/**
+ * An aio statement without its code blocks that hold only the "YOUR CODE HERE" comment: the editor has
+ * the same line, and is where the code goes. A block whose line the editor lacks stays.
+ */
+export function withoutPlaceholders(md: string, editorCode: string): string {
+  const kept = new Set(editorCode.split('\n').map((line) => line.trim()));
+  return md.replace(/^```[\w-]*\n([ \t]*#[ \t]*YOUR CODE HERE[^\n]*)\n```[ \t]*(?:\n+|$)/gm, (block, line: string) => (kept.has(line.trim()) ? '' : block));
+}
+
 function practiceItem(book: string, entry: string, item: Item, anchor: string, contentHash: string, aio = false): PracticeItem {
   const check = item.check;
   const requirements = (texts: string[], prefix: string) =>
@@ -659,12 +726,14 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
   const readOnly = item.runnable === false;
   // Test cases (plan cases-001) take precedence over the item's single check.
   const cased = hasCases(item);
-  const checkKind: CheckKind = cased ? 'cases' : check.kind;
+  const checkKind: CheckKind = cased || check.kind === 'program-cases' ? 'cases' : check.kind;
+  const program = item.program;
   const given = cased && item.given !== undefined && item.given.names.length > 0 ? item.given : null;
   // A read-only item has no Run: its starter opens in a scratch editor instead (when it has one).
   const editor = !readOnly && EDITOR_KINDS.has(checkKind);
   const scratch = readOnly && item.starter.trim() !== '';
   const generated = variantsFile(item);
+  const starterCode = editor && program ? program.editor : editor && given ? given.body : editor || scratch ? item.starter : '';
   const typedFormat = check.kind === 'answer' || check.kind === 'predict' ? check.answer_format : null;
   // Narrow by kind, never with `in`: the schema-key test records every probe.
   const hint =
@@ -682,7 +751,7 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     before: renderBlocks(item.before, item.label, { focusMath: aio }),
     group: null,
     groupStart: false,
-    statement: renderStatement(item.statement_md, aio),
+    statement: renderStatement(aio && editor ? withoutPlaceholders(item.statement_md, starterCode) : item.statement_md, aio),
     starter: editor || scratch || item.starter.trim() === '' ? null : highlightCode(item.starter, 'python'),
     checkLine: renderInline(cased ? casesCheckLine(item) : checkLine(check)),
     formatHint: hint || null,
@@ -690,8 +759,8 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     alsoCheck,
     checkKind,
     editor,
-    starterCode: editor && given ? given.body : editor || scratch ? item.starter : '',
-    givenBlock: editor && given ? given.block : null,
+    starterCode,
+    givenBlock: editor && program ? program.given || null : editor && given ? given.block : null,
     typed: typedFormat !== null,
     exact: typedFormat?.whitespace === 'exact',
     turtle: check.turtle,
@@ -699,8 +768,12 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     checkHref: checkUrl(book, entry, anchor),
     revision: itemRevision(item),
     cases: cased ? item.cases!.length : null,
-    caseForm: cased ? caseFormOf(item.cases![0]!) : null,
-    variants: editor && checkKind === 'cases' && eventKindOf(item.kind) === 'exercise',
+    singleSet: item.single_set === true,
+    completion: item.completion ?? null,
+    bans: (program?.bans ?? []).map((text) => renderInline(text)),
+    caseForm: program ? 'program' : cased ? caseFormOf(item.cases![0]!) : null,
+    variantTotal: program ? setCount(program.sets) : (item.cases ?? []).length,
+    variants: editor && checkKind === 'cases' && eventKindOf(item.kind) === 'exercise' && (program === undefined || hasOtherSets(program.sets)),
     answerVariants: generated && {
       href: variantsUrl(book, entry, anchor, generated.version),
       version: generated.version,
@@ -713,6 +786,8 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     points: item.kind === 'mocktest' && item.points !== undefined ? plural(item.points, 'point') : null,
     day: item.kind === 'mocktest' ? (item.day ?? null) : null,
     readOnly,
+    readOnlyNote: readOnly && item.needs !== undefined ? readOnlyLine(item.needs) : null,
+    packages: item.packages ?? null,
     scratch,
     unlock: check.kind === 'self-check' && check.unlock === 'checklist' ? 'checklist' : null,
   };
@@ -764,6 +839,7 @@ export function practiceView(book: LoadedBook, entryId: string): PracticeView {
     intro: renderBlocks(data.intro, entry.record.title, { focusMath: aio }),
     items,
     outro: renderBlocks(data.outro, entry.record.title, { focusMath: aio }),
+    packages: items.some((item) => item.packages !== null) ? packageSet(items.flatMap((item) => item.packages ?? [])) : null,
     jump: jumpEntries(items),
   };
 }

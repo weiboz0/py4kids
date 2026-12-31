@@ -39,13 +39,15 @@ from tools.books import content_model, site_config, site_config_errors
 from .bundle import ExportError, dumps, export_book
 from .ids import continuity_findings
 
-CACHE_VERSION = 9  # 2: the answer-model checks (plan 101 F); 3: the statement tie (plan 102);
+CACHE_VERSION = 11  # 2: the answer-model checks (plan 101 F); 3: the statement tie (plan 102);
 # 4: runner/py joins the key (the case module and the fake turtle; plan cases-001 B.4);
 # 5: schema 3.0.0, Try-it items and panels (plan tryit-001 B);
 # 6: schema 3.1.0, the stdin-cases kind and answer-model check 8 (plan acsl-cases-001);
 # 7: schema 3.2.0, ten cases a minimum (plan acsl-cases-002);
 # 8: uv.lock joins the key: markdown-it-py decides the variants (plan sav-001);
-# 9: schema 3.3.0, an item's variants and answer-model check 9 (plan sav-001)
+# 9: schema 3.3.0, an item's variants and answer-model check 9 (plan sav-001);
+# 10: schema 3.4.0, what runs in an aio book, and its browser runs (plan aio-005 D)
+# 11: schema 3.5.0, an aio item's program cases (plan aio-006 C)
 
 
 def answer_model_findings(root: Path, book: str, bundle_dir: Path) -> list[str]:
@@ -64,7 +66,9 @@ def _git(root: Path, *args: str) -> str | None:
 
 def cache_key(root: Path, book: str) -> str | None:
     """The committed tree hashes the findings depend on, or None when a path is dirty (or no git)."""
-    paths = [book, "tools", "runner/py", "books.yaml", "uv.lock", "site/ids"]
+    # An aio book's runnable code depends on the runner's packages too (plan aio-005 Phase D).
+    aio = ["runner/packages.json", "runner/package.json"] if content_model(root, book) == "aio" else []
+    paths = [book, "tools", "runner/py", "books.yaml", "uv.lock", *aio, "site/ids"]
     status = _git(root, "status", "--porcelain", "--untracked-files=all", "--", *paths)
     if status is None:
         return None
@@ -73,7 +77,7 @@ def cache_key(root: Path, book: str) -> str | None:
         if not path.startswith("site/ids/") or Path(path).name.startswith(book):
             return None
     parts = []
-    for path in (book, "tools", "runner/py", "books.yaml", "uv.lock"):
+    for path in (book, "tools", "runner/py", "books.yaml", "uv.lock", *aio):
         tree = _git(root, "rev-parse", f"HEAD:{path}")
         if tree is None:
             return None
@@ -119,6 +123,7 @@ def _compute(root: Path, book: str, out_dir: Path) -> list[str]:
     findings += report["tag_findings"]
     findings += report["metadata_findings"]
     findings += report["concept_findings"]
+    findings += report.get("browser_runs", [])  # aio (plan aio-005 Phase D)
     if content_model(root, book) != "aio":
         # An aio book: the adapter's structural answer rule and its D.10 leak scan take this role
         # (plan aio-003 H.5); answer_model's `entries()` path is py4kids-only.

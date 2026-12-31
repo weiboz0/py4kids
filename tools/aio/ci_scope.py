@@ -244,6 +244,10 @@ EXEC_GLOBAL_EXACT = frozenset({
     "scripts/ci-local.sh", "books.yaml", "pyproject.toml", "uv.lock", ".python-version",
 })
 EXEC_GLOBAL_PREFIXES = ("tools/aio/", "scripts/aio/")
+# Book files that no notebook reads: a review table, checked by `parity-audit` alone, and the units'
+# `cases.yaml`, checked by `cases-check` alone.
+EXEC_IGNORED = frozenset({"curriculum/parity-audit.yaml"})
+EXEC_IGNORED_IN_UNIT = frozenset({"cases.yaml"})
 
 
 def is_exec_global_input(path: str) -> bool:
@@ -257,7 +261,9 @@ def route_exec(books: Iterable[tuple[str, str]], changed: Iterable[str], *,
     - `full`: every solution, practice-solution, mock-test-solution and lesson notebook; for
       `--all-books`, a missing merge-base (fail-safe), a global input (`is_exec_global_input`),
       or any change under the book root outside `units/<unit folder>/` and
-      `mocktests/<test id>/` (curriculum, data, reference, syllabus, front/back matter, …);
+      `mocktests/<test id>/` (curriculum, data, reference, syllabus, front/back matter, …), except
+      `curriculum/parity-audit.yaml`, which no notebook reads (plan aio-004); a unit's
+      `cases.yaml` is read by none either (plan aio-006);
     - `scoped`: only the notebooks under the changed unit folders (`Route.units` holds folder
       names, e.g. `10-C5-embeddings`) and mock-test folders (`Route.mocktests`);
     - `none`: nothing under the book or any global input changed.
@@ -283,7 +289,11 @@ def route_exec(books: Iterable[tuple[str, str]], changed: Iterable[str], *,
         for path in paths:
             if not path.startswith(prefix):
                 continue
+            if path[len(prefix):] in EXEC_IGNORED:
+                continue
             parts = path[len(prefix):].split("/")
+            if parts[0] == "units" and len(parts) == 3 and parts[2] in EXEC_IGNORED_IN_UNIT:
+                continue
             if parts[0] == "units" and len(parts) > 2:
                 route.add_unit(parts[1], f"{path} changed")
             elif parts[0] == "mocktests" and len(parts) > 2:

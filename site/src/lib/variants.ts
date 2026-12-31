@@ -25,13 +25,17 @@ export type CaseForm = 'given' | 'stdin' | 'expr';
 /** The case after `n` of `total`: n + 1, or 1 (the worked example) after the last. */
 export const nextCase = (n: number, total: number): number => (n >= total ? 1 : n + 1);
 
+/** What a variant is one of: a test case, or an aio item's input set (design 019 D9). */
+export type VariantUnit = 'case' | 'set';
+
 /** The values label: "Values: case 4 of 10", or "Values: the worked example (case 1)". */
-export function valuesLabel(n: number, total: number): string {
+export function valuesLabel(n: number, total: number, unit: VariantUnit = 'case'): string {
+  if (unit === 'set') return n === 1 ? "Values: the problem's own (set 1)" : `Values: set ${n} of ${total}`;
   return n === 1 ? 'Values: the worked example (case 1)' : `Values: case ${n} of ${total}`;
 }
 
 /** Run's label: the item's own on case 1 ("Run", "Run on the sample"), else "Run on case 4". */
-export const runLabel = (n: number, original: string): string => (n === 1 ? original : `Run on case ${n}`);
+export const runLabel = (n: number, original: string, unit: VariantUnit = 'case'): string => (n === 1 ? original : `Run on ${unit} ${n}`);
 
 /** Text as lines, each ended by `\n` (one final `\n` of the text dropping no line). */
 function lines(text: string): string[] {

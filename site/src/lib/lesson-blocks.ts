@@ -8,12 +8,15 @@
  */
 
 import type { LoadedBook } from './bundle';
-import type { Block, Lesson } from './types';
+import type { Block, Lesson, LessonPartData } from './types';
 
 /** One part of a lesson: an aio part has its title; a py4kids lesson is one part titled null. */
 export interface LessonPart {
   title: string | null;
   blocks: Block[];
+  /** An aio part with runnable code: the folder it runs in and its own session. */
+  cwd?: string;
+  session?: string;
 }
 
 /**
@@ -23,7 +26,7 @@ export interface LessonPart {
 export function lessonParts(lesson: Lesson | null | undefined): LessonPart[] {
   if (lesson === null || lesson === undefined) return [];
   if (Object.hasOwn(lesson, 'parts')) {
-    return (lesson as { parts: { title: string; blocks: Block[] }[] }).parts.map((p) => ({ title: p.title, blocks: p.blocks }));
+    return (lesson as { parts: LessonPartData[] }).parts.map((p) => ({ title: p.title, blocks: p.blocks, ...(p.cwd !== undefined ? { cwd: p.cwd, session: p.session } : {}) }));
   }
   return [{ title: null, blocks: (lesson as { blocks: Block[] }).blocks }];
 }

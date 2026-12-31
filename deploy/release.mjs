@@ -11,16 +11,23 @@
  * - **`release.json`** (written into both dists, never cached: the service workers fetch it
  *   network-only) carries the id and what each origin's service worker needs to know about the
  *   release: the app shell's files (URL and size), and for the site the books' download summaries
- *   and the runner's total size, for the runner the versioned Pyodide runtime.
+ *   and the runner's total size, for the runner the versioned Pyodide runtime and the scientific
+ *   packages (plan aio-005), which are in neither the shell nor the Pyodide set: only a book that
+ *   uses them downloads them.
  * - **Size check:** Cloudflare Pages refuses any file over 25 MiB; the build fails first.
  */
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { packageFiles } from './package-sets.mjs';
+
+export { packageFiles };
 
 export const RELEASE_FILE = 'release.json';
 /** Cloudflare Pages' per-file limit. */
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
+/** The closed list of scientific packages the runner serves. */
+const PACKAGE_LIST = join(import.meta.dirname, '..', 'runner', 'packages.json');
 /** Files a dist ships that no service worker caches. */
 const NEVER_CACHED = new Set(['_headers', RELEASE_FILE, 'sw.js']);
 
@@ -94,7 +101,8 @@ function urlSet(dir, paths) {
 /**
  * The site's release description: the app shell (every file outside the books, Pagefind and the
  * download manifests: the site pages, `_astro/*`, the fingerprinted root assets, icons and web
- * manifest) and each book's download summary, read from its manifest in `_offline/`.
+ * manifest) and each book's download summary, read from its manifest in `_offline/`. A manifest may
+ * name the scientific `packages` its book uses (plan aio-005); `writeRelease` adds their size.
  */
 export function describeSite(dir) {
   const files = listFiles(dir);
@@ -103,6 +111,7 @@ export function describeSite(dir) {
   for (const path of manifests) {
     const m = JSON.parse(readFileSync(join(dir, path), 'utf-8'));
     books[m.book] = { content_hash: m.content_hash, bytes: m.bytes, count: m.count, manifest: urlOf(path) };
+    if (m.packages?.length > 0) books[m.book].packages = m.packages;
   }
   const bookDirs = new Set(Object.keys(books));
   const shell = files.filter((p) => {
@@ -112,9 +121,48 @@ export function describeSite(dir) {
   return { app: 'site', shell: urlSet(dir, shell), books };
 }
 
+/** The lock keys of `names` and everything they depend on in a `pyodide-lock.json`, sorted. */
+export function packageClosure(lock, names) {
+  const seen = new Set();
+  const visit = (name) => {
+    if (seen.has(name)) return;
+    const entry = Object.hasOwn(lock.packages, name) ? lock.packages[name] : undefined;
+    if (!entry) throw new Error(`pyodide-lock.json has no package ${name}`);
+    seen.add(name);
+    for (const dependency of entry.depends) visit(dependency);
+  };
+  for (const name of names) visit(name);
+  return [...seen].sort();
+}
+
+/**
+ * The scientific packages under `pyodide-packages/<dir>/` (plan aio-005 Phase A), one set per name
+ * of runner/packages.json: its own files, its dependencies' and the lockfile. Null when the dist
+ * has none.
+ */
+function describePackages(dir, files) {
+  const served = files.filter((p) => p.startsWith('pyodide-packages/'));
+  if (served.length === 0) return null;
+  const dirs = new Set(served.map((p) => p.split('/')[1]));
+  if (dirs.size !== 1) throw new Error(`release: runner/dist/pyodide-packages/ must hold exactly one versioned directory, found ${[...dirs].join(', ')}`);
+  const [version] = [...dirs];
+  const locks = served.filter((p) => /\/lock-[0-9a-f]+\.json$/.test(p));
+  if (locks.length !== 1) throw new Error(`release: runner/dist/pyodide-packages/ must hold exactly one lockfile, found ${locks.length}`);
+  const lock = JSON.parse(readFileSync(join(dir, locks[0]), 'utf-8'));
+  const names = Object.keys(JSON.parse(readFileSync(PACKAGE_LIST, 'utf-8')));
+  const sets = Object.fromEntries(
+    names.map((name) => [name, urlSet(dir, [locks[0], ...packageClosure(lock, [name]).map((key) => lock.packages[key].file_name.slice(1))])]),
+  );
+  const listed = new Set(Object.values(sets).flatMap((s) => s.files.map((f) => f.url)));
+  const stray = served.filter((p) => !listed.has(urlOf(p)));
+  if (stray.length > 0) throw new Error(`release: in no package set: ${stray.join(', ')}`);
+  return { dir: version, cache: `packages2-${version}`, sets };
+}
+
 /**
  * The runner's release description: the shell (the page and its content-hashed assets) and the
- * Pyodide runtime under its versioned directory `pyodide/<dir>/`, cached as `pyodide-<dir>`.
+ * Pyodide runtime under its versioned directory `pyodide/<dir>/`, cached as `pyodide2-<dir>`, and
+ * the scientific packages (`packages`, plan aio-005), in neither.
  */
 export function describeRunner(dir) {
   const files = listFiles(dir);
@@ -122,11 +170,13 @@ export function describeRunner(dir) {
   const dirs = new Set(pyodide.map((p) => p.split('/')[1]));
   if (dirs.size !== 1) throw new Error(`release: runner/dist/pyodide/ must hold exactly one versioned directory, found ${[...dirs].join(', ') || 'none'}`);
   const [version] = [...dirs];
-  const shell = files.filter((p) => !NEVER_CACHED.has(p) && !p.startsWith('pyodide/'));
+  const shell = files.filter((p) => !NEVER_CACHED.has(p) && !p.startsWith('pyodide/') && !p.startsWith('pyodide-packages/'));
+  const packages = describePackages(dir, files);
   return {
     app: 'runner',
     shell: urlSet(dir, shell),
-    pyodide: { dir: version, cache: `pyodide-${version}`, ...urlSet(dir, pyodide) },
+    pyodide: { dir: version, cache: `pyodide2-${version}`, ...urlSet(dir, pyodide) },
+    ...(packages ? { packages } : {}),
   };
 }
 
@@ -142,6 +192,9 @@ export function writeRelease({ site, runner }) {
   }
   const siteInfo = describeSite(site);
   const runnerInfo = describeRunner(runner);
+  for (const book of Object.values(siteInfo.books)) {
+    if (book.packages) book.package_bytes = packageFiles(runnerInfo.packages, book.packages).bytes;
+  }
   const releaseId = computeReleaseId({ site, runner });
   // The site's download UI shows the runner's share (its shell and Pyodide) up front too.
   const runnerBytes = { bytes: runnerInfo.shell.bytes + runnerInfo.pyodide.bytes };

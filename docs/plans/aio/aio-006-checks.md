@@ -42,6 +42,17 @@ aio-005 runs `RunCase`s, which have one expression each, share one code text, an
 - **Seeds:** `random` and `numpy.random` are seeded by the **set** number, in the exporter and the runner alike. The part's own case number is used only in its hash.
 - Tests: a correct early part before an exception; a timeout and a Stop midway through a set; version 4 against 5 both ways.
 
+### Rulings from building Phase A (2026-12-30)
+
+- A program case also carries `arguments: [{target, source}]`, `setup` and `fresh`; the run carries `placeholders` (target and starter text), without which the worker cannot tell an untouched `0` from an answer.
+- Set 1 is the printed data, and the run that argument sets share is seeded with 1. Seeds are reset before each part.
+- A part calls the student's function itself when it repeats the call or also reads one of its arguments, so a mutation cannot hide behind a shared result.
+- A wrong type keeps status `value`; its text starts with `!` and `detail` explains. A **reference** outcome with a `detail` fails `cases-check`.
+- `strict: float64` and the like reject plain floats and lists; presence kind `array` means a NumPy array; `transpose` is `.T` and `.mT`, and `x.dot(y)` needs `method:dot`.
+- Nesting over ten deep and texts over 20,000 characters are refused.
+- **Precision:** with `decimals`, a value whose magnitude times 1e-12 exceeds 0.1% of the rounding unit is an authoring error; use `digits`. Six decimals on values above a million are finer than float roundoff.
+- Authors choose sets on which an item's answers differ from each other: with precision equal to recall, swapped answers passed C1-p10.
+
 ## Phase B — `cases.yaml` and its checks
 
 - One file per unit beside `practice/`, keyed by item id. It holds only what the audit table does not: the substituted input sets or argument sets, rounding (`decimals` or `digits`), `setup`, `require`, `unreachable` lines. Forms, parts, flags, bans and checklists are read from `curriculum/parity-audit.yaml`, so nothing is written twice.
@@ -129,3 +140,18 @@ Cases are written by fresh Opus subagents, one per unit, from the table and stat
 ## Content Review
 
 ## Post-Execution Report
+
+## Rulings during implementation (for the content gate)
+
+1. **The leak rule is design 019 D5, read strictly.** In Sets B and C an answer with few plausible values (a choice, label, verdict, count, accuracy or chosen k) is a checklist line with `presence`. No predicate computes it.
+   The first pilot round scored such answers by predicates, on wrong advice from the coordinator; the gate refused that, and the rows were corrected.
+2. **`cases-check` enforces it.** An `observe` of Sets B and C may hold no expression over Given names alone whose value is a named answer, unless the statement prints that value or expression.
+3. **`property` (a proposed amendment to D5).** A predicate may read an answer that has few plausible values, or small whole numbers in an array, when it states a property that gives no value away and the row carries a reviewed reason. Used on F1-p11 (its faces, totals and averages), F1-p13 and C1-p13 (its row and column totals). F1-p11's histogram counts are a checklist line.
+4. **Residuals.** A real-valued scalar may be tested by a residual under printed data (F1-p11 `per_die_mean`, F1-p20). D5 already allows residual bounds.
+5. **`presence` has a kind `values`:** an array, a Series, or a flat list or tuple, for answers whose statement names no container.
+6. **Putting printed values back into a replaced input is refused,** like rebinding it. The check reads the final values, so it does not stop a student who swaps them in and out on purpose. D5's hashes only deter casual reading.
+7. **C4-p15 is `self`.** The parts that the leak rule leaves score only a line that its statement prints.
+8. **The other units' rows** still break ruling 1 (73 warnings in `aio-ml`). Each is corrected at its roll-out. aio-008 must name this as a condition: no unit gets cases while `cases-check` flags its rows.
+9. **`cases-check` grades the independent solutions** of each unit.
+10. **Names added to a library.** A name that a part or a run adds to a library's module goes afterwards, whatever its value (`np.marker = np.linalg` too), unless its value is, or was defined by, a module of that library that was loaded since the last clean state.
+    Such a name came with a late import (`scipy.optimize`, scikit-learn's halving search), so it joins the clean state for later parts, sets and Checks.

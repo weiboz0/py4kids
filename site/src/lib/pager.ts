@@ -5,7 +5,7 @@
  * practice view (src/lib/entry.ts) computes the groups at build time. No DOM, no store here.
  */
 
-import { itemProgress, type ItemProgress, type ScoreEvent, type Scoring } from './mastery-score';
+import { itemPassed, itemProgress, type ItemProgress, type ScoredItem, type ScoreEvent } from './mastery-score';
 
 // ---------------------------------------------------------------------------------------------
 // Addressing
@@ -52,8 +52,9 @@ export const positionText = (index: number, count: number) => `${index + 1} of $
 
 /**
  * An item's status in the jump list (plan cases-001 D.4), on its **current check revision**:
- * - passed: its best is 100%;
- * - percent: a partial best (a case item's 1..N-1 of its N cases), shown as its percentage;
+ * - passed: its best is 100%, with all else that it asks for (`itemPassed`);
+ * - percent: a partial best (a case item's 1..N-1 of its N cases), shown as its percentage; 100% on an
+ *   aio item whose checklist or required answers are still open;
  * - earlier: nothing scored on the current revision, but a pass (a done checklist) on an earlier
  *   one, or on a revisionless event recorded before revisions existed ("passed an earlier version");
  * - tried: any other event (a failed or stopped Check, an `also_check` checklist);
@@ -71,14 +72,14 @@ export interface ItemStatus {
 export type StatusEvent = ScoreEvent;
 
 /** An item's status from its recorded events (oldest first), its revision and how it is scored. */
-export function stepStatus(events: readonly StatusEvent[], item: { revision: string; scoring: Scoring; cases?: number }): ItemStatus {
+export function stepStatus(events: readonly StatusEvent[], item: ScoredItem): ItemStatus {
   return statusOf(itemProgress(events, item));
 }
 
 /** The status an item's progress shows. */
 export function statusOf(progress: ItemProgress): ItemStatus {
   const pct = Math.round(progress.best * 100);
-  if (progress.best >= 1) return { state: 'passed', pct: 100 };
+  if (itemPassed(progress)) return { state: 'passed', pct: 100 };
   if (progress.best > 0) return { state: 'percent', pct };
   if (progress.earlier) return { state: 'earlier', pct: 0 };
   return { state: progress.touched ? 'tried' : 'none', pct: 0 };
@@ -91,7 +92,7 @@ export function statusText(status: ItemStatus | 'checking'): { glyph: string; te
     case 'passed':
       return { glyph: '✓', text: 'passed' };
     case 'percent':
-      return { glyph: `${status.pct}%`, text: `${status.pct}% of the test cases passed` };
+      return { glyph: `${status.pct}%`, text: `${status.pct}% of the test cases passed${status.pct === 100 ? ', but not finished' : ''}` };
     case 'earlier':
       return { glyph: '↺', text: 'passed an earlier version' };
     case 'tried':

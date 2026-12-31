@@ -111,7 +111,7 @@ for book in catalog["books"]:
         rnd = book.get("aio_round")
         if not isinstance(rnd, int) or isinstance(rnd, bool) or rnd < 1:
             sys.exit(f"FAIL: book {book['id']!r}: an aio book requires a positive integer aio_round")
-        forbidden = [flag for flag in ("judge", "patterns", "acsl", "labs", "teaching_markers", "test_cases", "try_its_complete", "answer_variants") if flag in book]
+        forbidden = [flag for flag in ("judge", "patterns", "acsl", "labs", "teaching_markers", "try_its_complete", "answer_variants") if flag in book]
         if forbidden:
             sys.exit(f"FAIL: book {book['id']!r}: flags not allowed on an aio book: {', '.join(forbidden)}")
     elif "aio_round" in book:
@@ -595,6 +595,16 @@ if [[ "$decision" == render:* ]]; then
   "${SITE_PNPM[@]}" -C site e2e:solvers
 else
   echo "SKIP: site (${decision#skip: })"
+fi
+# The aio books' code in the browser's Python (plan aio-005): every block and solution the site
+# offers to run, under Node with the runner's own Pyodide, against tools/aio/browser_runs.json.
+# It takes minutes, so it is scoped too (tools/ci_scope.py --browser-runs); --all-books runs it.
+decision="$(uv run python -m tools.ci_scope --browser-runs "${scope_args[@]}")"
+echo "browser runs: $decision"
+if [[ "$decision" == render:* ]]; then
+  bash scripts/browser-runs.sh --check
+else
+  echo "SKIP: browser runs (${decision#skip: })"
 fi
 
 step "7/7 pre-merge guard"

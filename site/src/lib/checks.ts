@@ -25,6 +25,7 @@ import {
   caseBudget,
   DEFAULT_BUDGET_MS,
   orderCases,
+  PACKAGES_BUDGET_MS,
   type CasesCheck,
   type ClientAnswer,
   type ClientCheck,
@@ -34,9 +35,11 @@ import {
   type LessonRun,
   type RunBlock,
 } from './check-model';
-import { lessonBlocks } from './lesson-blocks';
+import { packageSet, type PackageName } from '../../../runner/src/envelope';
+import { lessonBlocks, lessonParts } from './lesson-blocks';
 import { itemRevision } from './revision';
-import { focusableMath, renderMarkdown } from './markdown';
+import { focusableMath, renderInline, renderMarkdown } from './markdown';
+import type { ProgramCheck } from './program-check';
 import { turtleSvg } from './turtle';
 import type { AnswerFormat, Block, BundlePath, Case, Item } from './types';
 
@@ -67,11 +70,15 @@ export const runUrl = (book: string, entry: string) => `/${book}/${entry}/run.js
 /** A bundle file's same-origin URL: `files/<entry>/<path>` is served at `/<book>/files/<entry>/<path>`. */
 export const fileUrl = (book: string, path: BundlePath) => `/${book}/${path}`;
 
-/** A bundle file mounted in a run's working directory, at its path inside the entry directory. */
-export function clientFile(book: string, path: BundlePath): ClientFile {
+/**
+ * A bundle file mounted in a run's working directory, at its path inside the entry directory; for
+ * code that runs in a folder of the book (`cwd`, aio), at its path from the book's root.
+ */
+export function clientFile(book: string, path: BundlePath, cwd?: string): ClientFile {
   const parts = path.split('/');
   if (parts[0] !== 'files' || parts.length < 3) throw new Error(`not a bundle file path: ${path}`);
-  return { path: parts.slice(2).join('/'), url: fileUrl(book, path) };
+  const root = cwd === undefined ? [] : ['units', parts[1]!];
+  return { path: [...root, ...parts.slice(2)].join('/'), url: fileUrl(book, path) };
 }
 
 /**
@@ -200,11 +207,53 @@ export function casesProjection(book: string, item: Item): CasesCheck {
   };
 }
 
+/**
+ * An aio item's program check (plan aio-006): what runs and each case's hash. A value's source is under
+ * `value` here, since no projection has a `source`, an `answer_md` or a `program` (the dist test).
+ */
+export function programProjection(book: string, item: Item): ProgramCheck {
+  const program = item.program!;
+  const bound = (list: readonly { target: string; source: string }[]) => list.map(({ target, source }) => ({ target, value: source }));
+  return {
+    kind: 'program-cases',
+    key: item.key,
+    revision: itemRevision(item),
+    given: program.given,
+    placeholders: bound(program.placeholders),
+    sets: program.sets.map((one) => ({
+      set: one.set,
+      ...(one.replace !== undefined ? { replace: one.replace.map(({ target, expected, source }) => ({ target, expected, value: source })) } : {}),
+      ...(one.arguments !== undefined ? { arguments: bound(one.arguments) } : {}),
+      ...(one.setup !== undefined ? { setup: one.setup } : {}),
+    })),
+    parts: program.parts.map((part) => ({
+      index: part.index,
+      what: renderInline(part.what),
+      observe: part.observe,
+      ...(part.rounding !== undefined ? { rounding: part.rounding } : {}),
+      ...(part.strict !== undefined ? { strict: part.strict } : {}),
+      ...(part.container !== undefined ? { container: part.container } : {}),
+      ...(part.raises !== undefined ? { raises: part.raises } : {}),
+    })),
+    cases: item.cases!.map((c) => ({ n: c.n, set: c.set!, part: c.part!, hash: c.hash })),
+    ...(program.forbid !== undefined ? { forbid: program.forbid } : {}),
+    ...(program.presence !== undefined ? { presence: program.presence } : {}),
+    budget_ms: budgetFor(item.packages),
+    files: item.files.map((f) => clientFile(book, f, item.cwd)),
+    packages: item.packages ?? [],
+    ...(item.cwd !== undefined ? { cwd: item.cwd } : {}),
+  };
+}
+
+/** An aio item's or block's run fields and budget; none of them for a py4kids one. */
+const budgetFor = (packages: PackageName[] | undefined): number => (packages !== undefined && packages.length > 0 ? PACKAGES_BUDGET_MS : DEFAULT_BUDGET_MS);
+
 /** What the item's check island needs (see the module comment). Cases take precedence. */
 export function checkProjection(book: string, item: Item): ClientCheck {
+  if (item.check.kind === 'program-cases') return programProjection(book, item);
   if (hasCases(item)) return casesProjection(book, item);
   const check = item.check;
-  const files = item.files.map((f) => clientFile(book, f));
+  const files = item.files.map((f) => clientFile(book, f, item.cwd));
   const base = { key: item.key, turtle: check.turtle, revision: itemRevision(item) };
   switch (check.kind) {
     case 'fixtures': {
@@ -234,7 +283,13 @@ export function checkProjection(book: string, item: Item): ClientCheck {
     case 'predict':
       return { ...base, kind: check.kind, hash: check.hash, format: clientFormat(check.answer_format) };
     case 'self-check':
-      return { ...base, kind: 'self-check', budget_ms: DEFAULT_BUDGET_MS, files };
+      return {
+        ...base,
+        kind: 'self-check',
+        budget_ms: budgetFor(item.packages),
+        files,
+        ...(item.packages !== undefined && item.cwd !== undefined ? { packages: item.packages, cwd: item.cwd } : {}),
+      };
     case 'stdin-cases':
       // The schema requires its cases, so `hasCases` has already taken it.
       return casesProjection(book, item);
@@ -275,15 +330,19 @@ export function lessonRunProjection(book: LoadedBook, entry: LoadedEntry): Lesso
   if (entry.data.lesson === null) return null;
   const blocks = lessonBlocks(entry.data.lesson);
   const byKey = new Map(blocks.map((b) => [b.key, b]));
+  const partOf = new Map(lessonParts(entry.data.lesson).flatMap((part) => part.blocks.map((b) => [b, part] as const)));
+  const packages = lessonPackages(entry);
   const out: Record<string, RunBlock> = {};
   const add = (block: Block) => {
     if (out[block.key]) return;
+    const { cwd, session } = partOf.get(block)!;
     out[block.key] = {
       code: block.code ?? '',
       prelude: needsPrelude(block) ? block.prelude.filter((k) => byKey.has(k)) : [],
       stdin: block.stdin === true,
       sample_input: block.sample_input ?? '',
-      files: block.files.map((f) => clientFile(book.id, f)),
+      files: block.files.map((f) => clientFile(book.id, f, cwd)),
+      ...(block.packages !== undefined && cwd !== undefined && session !== undefined ? { packages: block.packages, cwd, session } : {}),
     };
   };
   for (const block of blocks) {
@@ -294,7 +353,13 @@ export function lessonRunProjection(book: LoadedBook, entry: LoadedEntry): Lesso
       if (pre) add(pre);
     }
   }
-  return { session: entry.record.id, budget_ms: DEFAULT_BUDGET_MS, blocks: out };
+  return { session: entry.record.id, budget_ms: budgetFor(packages), ...(packages !== undefined ? { packages } : {}), blocks: out };
+}
+
+/** Every package a lesson's runnable blocks use; undefined when none says (a py4kids lesson). */
+export function lessonPackages(entry: LoadedEntry): PackageName[] | undefined {
+  const named = lessonBlocks(entry.data.lesson).filter((b) => isRunnable(b) && b.packages !== undefined);
+  return named.length === 0 ? undefined : packageSet(named.flatMap((b) => b.packages!));
 }
 
 // ---------------------------------------------------------------------------------------------

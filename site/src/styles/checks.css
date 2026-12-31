@@ -103,6 +103,65 @@
   outline-offset: 2px;
 }
 
+details.given > summary {
+  cursor: pointer;
+}
+
+/* A set's changed lines: weight and a line under them, not colour alone. */
+.given-code mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* An aio item's results: each answer, with its cases inside. */
+.answers {
+  padding-left: 0;
+  list-style: none;
+}
+
+.answer-sets > summary {
+  cursor: pointer;
+}
+
+.ticks-count {
+  margin: 0.25rem 0;
+}
+
+/* What an aio problem bans (plan aio-006), beside the editor before any Check. */
+.bans {
+  margin: 0 0 0.6rem;
+  padding: 0.5rem 0.8rem;
+  border-left: 4px solid var(--panel-error-edge);
+  background: var(--surface);
+}
+
+.bans-label {
+  margin: 0;
+  font-weight: 700;
+}
+
+.bans ul {
+  margin: 0.2rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.case-group {
+  margin: 0.5rem 0 0.2rem;
+  font-weight: 700;
+}
+
+/* What an aio case item still needs to be passed. */
+.completion {
+  margin: 0.75rem 0 0;
+  font-weight: 700;
+}
+
+.completion:empty {
+  display: none;
+}
+
 /* Question variants (plan variants-001, design 017): the values in use, the case n panels (the
    Given panel's classes), a variant Run's case heading and the on-device feedback line. Colours
    are the site's tokens, so light and dark follow them. */
@@ -231,6 +290,54 @@
 
 .io-error .output-text {
   border-color: var(--panel-error-edge);
+}
+
+/* A page with scientific packages (plan aio-005): its first Python, and its runs' plots. */
+.runner-starting {
+  display: grid;
+  grid-template-columns: minmax(8rem, 20rem) auto;
+  gap: 0.35rem 0.75rem;
+  align-items: center;
+}
+
+.runner-starting .check-status {
+  grid-column: 1 / -1;
+}
+
+.runner-starting.is-late > :not(.check-status) {
+  animation: runner-late 0.6s step-end backwards;
+}
+
+@keyframes runner-late {
+  from {
+    visibility: hidden;
+  }
+}
+
+.loading-bar {
+  width: 100%;
+}
+
+.loading-clock {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.run-plots {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.run-plot {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
 }
 
 .cannot-check {

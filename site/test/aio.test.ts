@@ -149,10 +149,11 @@ describe('read-only blocks', () => {
     expect(bundleFiles(aio)).toEqual([code.images![0]!]);
   });
 
-  it('carry the D4 line once in the reading view', () => {
-    expect(readingView(aio, UNIT).readOnlyCode).toBe(true);
-    expect(readingView(demo, 'unit-01-demo').readOnlyCode).toBe(false);
-    expect(READ_ONLY_LINE).toBe("This course's code runs in your own Python (Jupyter); this site can't run or check it yet.");
+  it('say once for the page why nothing on it runs', () => {
+    expect(readingView(aio, UNIT).readOnlyNote).toBe(READ_ONLY_LINE);
+    expect(readingView(aio, UNIT).blocks.join('')).not.toContain('data-read-only');
+    expect(readingView(demo, 'unit-01-demo').readOnlyNote).toBeNull();
+    expect(READ_ONLY_LINE).toBe("This code doesn't run on this site. Run it in Jupyter.");
   });
 });
 
@@ -300,7 +301,7 @@ describe('the review and notation views', () => {
     const view = reviewView(aio, UNIT);
     expect(view.title).toBe('Unit Review');
     expect(view.unitTitle).toBe('Scientific Python Demo');
-    expect(view.readOnlyCode).toBe(true);
+    expect(view.readOnlyNote).toBe(READ_ONLY_LINE);
     const html = view.blocks.join('\n');
     expect(html).toContain('<summary>Self-quiz answers</summary>');
     expect(html).not.toMatch(/<details[^>]*\sopen/);

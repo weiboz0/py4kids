@@ -3,7 +3,7 @@
  * CDN. Built to dist/sw.js by scripts/pwa-build.ts and registered by every page as
  * `/sw.js?r=<release_id>` (from `/release.json`); its bytes change only when this code does.
  *
- * - **Caches** (runner/src/offline.ts): `shell-<release_id>` (the site pages, `_astro/*`, the
+ * - **Caches** (runner/src/offline.ts): `shell2-<release_id>` (the site pages, `_astro/*`, the
  *   content-hashed root assets, icons and web manifest; pages also cached on demand as they are
  *   visited) and `book-<book>-<content_hash>` (a downloaded book: every file in its build-time
  *   manifest, `_offline/<book>.<hash>.json`, which is kept in the same cache).
@@ -21,9 +21,13 @@
  *   a miss re-reads the confirmed records before it gives up.
  * - **Activation is page-mediated:** no `skipWaiting` on install (the page sends `skip-waiting`
  *   in the update handshake); `activate` deletes nothing (it re-reads the records); `cleanup`
- *   deletes other releases' shell caches once no window runs another release (and, while a book
- *   is downloaded, once this release's shell is complete); the active worker sweeps unconfirmed
+ *   deletes other releases' shell caches once no window runs another release and no worker is
+ *   installing or waiting (and, while a book is downloaded, once this release's shell is
+ *   complete); the active worker sweeps unconfirmed
  *   `book-*` caches on start. A new download of a book aborts one still running for it.
+ * - **Never half a download** (runner/src/retention.ts, plan aio-005 Phase C): every installing,
+ *   waiting or active worker holds its complete shell while a book is confirmed, so whichever one
+ *   serves the next offline visit can.
  * - **Privacy:** it requests only this origin's release files and the files a download names.
  */
 /// <reference lib="webworker" />
@@ -45,6 +49,7 @@ import {
   withIsolation,
   type OfflineRecord,
 } from '../../runner/src/offline';
+import { answerOther, cleanUp, completeInstall, completeOther, confirm, filled, lockedIfAny, measureOthers, requireLocks, type FileSet } from '../../runner/src/retention';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -66,6 +71,9 @@ interface BookSummary {
   bytes: number;
   count: number;
   manifest: string;
+  /** The scientific packages the book uses, and their size on the runner's origin (plan aio-005). */
+  packages?: string[];
+  package_bytes?: number;
 }
 interface SiteReleaseInfo {
   release_id: string;
@@ -73,6 +81,10 @@ interface SiteReleaseInfo {
   books: Record<string, BookSummary>;
   runner: { bytes: number };
 }
+
+/** What every downloaded book needs besides its own files. */
+const shellSets = (release: SiteReleaseInfo): FileSet[] => [{ cache: shellCacheName(RELEASE), files: release.shell.files }];
+
 interface BookManifest {
   book: string;
   content_hash: string;
@@ -81,8 +93,11 @@ interface BookManifest {
   files: FileEntry[];
 }
 
+/** While this worker installs: its release's description, once its first cache write is allowed. */
+let described: Promise<SiteReleaseInfo> | null = null;
 let info: Promise<SiteReleaseInfo> | null = null;
 function releaseInfo(): Promise<SiteReleaseInfo> {
+  if (described) return described;
   info ??= (async () => {
     const stored = await (await caches.open(shellCacheName(RELEASE))).match(RELEASE_KEY);
     if (!stored) throw new Error('site service worker: release description missing');
@@ -151,19 +166,27 @@ async function missing(cacheName: string, files: FileEntry[]): Promise<FileEntry
 
 // --- lifecycle -----------------------------------------------------------------------------------
 
+async function describe(): Promise<SiteReleaseInfo> {
+  if (!RELEASE) throw new Error('site service worker: registered without ?r=<release_id>');
+  const response = await fetch('/release.json', { cache: 'no-store' });
+  if (!response.ok) throw new Error(`release.json: HTTP ${response.status}`);
+  const release = (await response.json()) as SiteReleaseInfo;
+  if (release.release_id !== RELEASE) throw new Error('release.json names another release');
+  // A cleanup already running finishes before this worker's first cache write; a later one sees it.
+  await lockedIfAny(async () => {});
+  const cache = await caches.open(shellCacheName(RELEASE));
+  await cache.put(RELEASE_KEY, new Response(JSON.stringify(release), { headers: { 'Content-Type': 'application/json' } }));
+  return release;
+}
+
 self.addEventListener('install', (event) => {
+  described = describe();
   event.waitUntil(
     (async () => {
-      if (!RELEASE) throw new Error('site service worker: registered without ?r=<release_id>');
-      const response = await fetch('/release.json', { cache: 'no-store' });
-      if (!response.ok) throw new Error(`release.json: HTTP ${response.status}`);
-      const described = (await response.json()) as SiteReleaseInfo;
-      if (described.release_id !== RELEASE) throw new Error('release.json names another release');
-      const cache = await caches.open(shellCacheName(RELEASE));
-      await cache.put(RELEASE_KEY, new Response(JSON.stringify(described), { headers: { 'Content-Type': 'application/json' } }));
+      const release = await described!;
       // With a downloaded book on this device, complete this release's shell before it can
       // activate (its books are re-confirmed by the pages after the update).
-      if ((await loadRecords()).length > 0) await ensure(shellCacheName(RELEASE), described.shell.files, () => {});
+      await completeInstall((records) => (records.length > 0 ? shellSets(release) : []));
     })(),
   );
 });
@@ -298,6 +321,7 @@ async function download(book: string, port: MessagePort, delayMs: number): Promi
   const signal = control.signal;
   try {
     if (!isActive()) throw new Error('not the active worker');
+    requireLocks();
     const described = await releaseInfo();
     // An own key only: `book` comes from a page, and `books` is a plain object.
     const summary = Object.hasOwn(described.books, book) ? described.books[book] : undefined;
@@ -305,7 +329,7 @@ async function download(book: string, port: MessagePort, delayMs: number): Promi
     const cacheName = bookCacheName(book, summary.content_hash);
     const previous = records.find((r) => r.book === book);
     const shellMissing = await missing(shellCacheName(RELEASE), described.shell.files);
-    const total = summary.bytes + shellMissing.reduce((n, f) => n + f.bytes, 0);
+    let total = summary.bytes + shellMissing.reduce((n, f) => n + f.bytes, 0) + (await measureOthers(self.registration, {}));
     let done = 0;
     let files = 0;
     let last = 0;
@@ -338,11 +362,24 @@ async function download(book: string, port: MessagePort, delayMs: number): Promi
       bytes: summary.bytes,
       confirmed_at: new Date().toISOString(),
     };
-    await putRecord(record);
+    const ours = done;
+    await confirm({
+      registration: self.registration,
+      isActive: () => isActive() && !signal.aborted,
+      completeOther: async (worker) => {
+        const before = done;
+        await completeOther(worker, {}, (bytes, size) => {
+          done = before + bytes;
+          total = Math.max(total, before + size);
+          port.postMessage({ type: 'progress', bytes: done, total, files });
+        });
+      },
+      write: () => putRecord(record),
+    });
     await loadRecords();
     // Only now may the book's previous cache go.
     for (const name of replacedBookCaches(await caches.keys(), record)) await caches.delete(name);
-    port.postMessage({ type: 'done', ok: true, content_hash: summary.content_hash, release_id: RELEASE, bytes: done });
+    port.postMessage({ type: 'done', ok: true, content_hash: summary.content_hash, release_id: RELEASE, confirmed_at: record.confirmed_at, bytes: ours });
   } catch (error) {
     port.postMessage({ type: 'done', ok: false, error: String(error).slice(0, 300) });
   } finally {
@@ -369,15 +406,20 @@ async function cleanup(port: MessagePort | undefined): Promise<void> {
   await started;
   let deleted: string[] = [];
   try {
-    const described = await releaseInfo();
+    const release = await releaseInfo();
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const releases = await Promise.all(clients.map(askRelease));
-    const complete = (await missing(shellCacheName(RELEASE), described.shell.files)).length === 0;
-    // Gated on a complete shell only when a book is downloaded (offline.ts `cleanupAllowed`): a
-    // visitor who never downloads one never completes a shell, and must not keep every old one.
-    const allowed = cleanupAllowed(complete, (await loadRecords()).length);
-    deleted = cleanupPlan(await caches.keys(), { release_id: RELEASE }, releases, allowed);
-    for (const name of deleted) await caches.delete(name);
+    deleted = await cleanUp({
+      registration: self.registration,
+      isActive,
+      plan: async () => {
+        // Gated on a complete shell only when a book is downloaded (offline.ts `cleanupAllowed`): a
+        // visitor who never downloads one never completes a shell, and must not keep every old one.
+        // (Records that cannot be read stop the cleanup.)
+        const allowed = cleanupAllowed(await filled(shellSets(release)), (await allRecords()).length);
+        return cleanupPlan(await caches.keys(), { release_id: RELEASE }, releases, allowed);
+      },
+    });
   } catch {
     deleted = [];
   }
@@ -396,8 +438,14 @@ async function status(port: MessagePort): Promise<void> {
 
 self.addEventListener('message', (event) => {
   const data = event.data as { type?: unknown; book?: unknown } | null;
-  if (!data || typeof data !== 'object' || !(event.source instanceof Client)) return;
+  if (!data || typeof data !== 'object') return;
   const port = event.ports[0];
+  // From the active worker of this origin, while this one is installing or waiting.
+  if (data.type === 'measure' || data.type === 'complete') {
+    if (port) event.waitUntil(answerOther(data.type, async () => shellSets(await releaseInfo()), port));
+    return;
+  }
+  if (!(event.source instanceof Client)) return;
   switch (data.type) {
     case 'skip-waiting':
       event.waitUntil(self.skipWaiting());

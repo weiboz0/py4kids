@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
-import { ACCEPTED_VERSIONS, ENVELOPE_VERSION, parseReply, parseRequest, versioned, versionOf, type Unversioned } from '../src/envelope';
+import { ACCEPTED_VERSIONS, ENVELOPE_VERSION, PACKAGE_NAMES, packageSet, parseReply, parseRequest, versioned, versionOf, type Unversioned } from '../src/envelope';
 
 const RID = 'a'.repeat(64);
 const HASH = '0123456789abcdef'.repeat(4);
@@ -19,7 +19,7 @@ const replySchema = ajv.compile(JSON.parse(readFileSync(join(SCHEMA, 'reply.sche
 
 const VALID_REQUESTS: unknown[] = [
   {
-    v: 3,
+    v: 5,
     type: 'run',
     id: 'r-1',
     session: 'u03-loops',
@@ -30,7 +30,7 @@ const VALID_REQUESTS: unknown[] = [
     budget_ms: 5000,
   },
   {
-    v: 3,
+    v: 5,
     type: 'run',
     id: 'abc_DEF-123',
     session: 'check-9f2',
@@ -44,7 +44,7 @@ const VALID_REQUESTS: unknown[] = [
     budget_ms: 100,
   },
   {
-    v: 3,
+    v: 5,
     type: 'run',
     id: 'x',
     session: 's',
@@ -54,11 +54,11 @@ const VALID_REQUESTS: unknown[] = [
     check: { kind: 'asserts', asserts: ['assert f(1) == 1', 'assert f(2) == 2'], turtle: false },
     budget_ms: 60000,
   },
-  { v: 3, type: 'run', id: 'x', session: 's', code: '', stdin: '', files: [], check: { kind: 'output', turtle: true }, budget_ms: 1000 },
-  { v: 3, type: 'run', id: 'x', session: 's', code: '', stdin: '', files: [], check: { kind: 'fixture', expected: '', match: 'line', turtle: true }, budget_ms: 1000 },
-  // Version 3 (plan cases-001): test cases.
+  { v: 5, type: 'run', id: 'x', session: 's', code: '', stdin: '', files: [], check: { kind: 'output', turtle: true }, budget_ms: 1000 },
+  { v: 5, type: 'run', id: 'x', session: 's', code: '', stdin: '', files: [], check: { kind: 'fixture', expected: '', match: 'line', turtle: true }, budget_ms: 1000 },
+  // Test cases (version 3, plan cases-001).
   {
-    v: 3,
+    v: 5,
     type: 'run',
     id: 'c-1',
     session: 'check-1',
@@ -69,28 +69,88 @@ const VALID_REQUESTS: unknown[] = [
     budget_ms: 5000,
     case: { n: 2, given_names: ['score'], given_block: 'score = 85\n', observe: 'score', files: [{ path: 'extra.txt', data: 'x', encoding: 'utf-8' }] },
   },
-  { v: 3, type: 'run', id: 'c-2', session: 'check-2', code: 'def f(x):\n    return x\n', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000, case: { n: 10, setup: 'xs = [1]', expr: 'f(xs)' } },
-  { v: 3, type: 'run', id: 'c-3', session: 'check-3', code: 'name = input("Name? ")\n', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000, case: { n: 1, stdin_lines: ['Sam', ''] } },
-  { v: 3, type: 'run', id: 'c-4', session: 'check-4', code: '', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000, case: { n: 3 } },
+  { v: 5, type: 'run', id: 'c-2', session: 'check-2', code: 'def f(x):\n    return x\n', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000, case: { n: 10, setup: 'xs = [1]', expr: 'f(xs)' } },
+  { v: 5, type: 'run', id: 'c-3', session: 'check-3', code: 'name = input("Name? ")\n', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000, case: { n: 1, stdin_lines: ['Sam', ''] } },
+  { v: 5, type: 'run', id: 'c-4', session: 'check-4', code: '', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000, case: { n: 3 } },
   // The Given panel's Run: the block as a prelude, Run semantics kept.
-  { v: 3, type: 'run', id: 'g-1', session: 'check-5', code: 'print(score)\n', stdin: '', files: [], check: { kind: 'output', turtle: false }, budget_ms: 5000, case: { given_block: 'score = 95\n' } },
-  { v: 3, type: 'reset', id: 'r2', session: 'u01' },
-  { v: 3, type: 'ping', id: 'p' },
-  { v: 3, type: 'interrupt', id: 'r-1' },
-  { v: 3, type: 'precache', id: 'pc-3', book: 'python-concepts', content_hash: HASH, files: [], release_id: RID },
-  { v: 3, type: 'prepare-activate', id: 'pa-3', release_id: RID },
-  { v: 3, type: 'get-state', id: 'gs-3', book: null },
-  // Version 2 (plan 105; N-1): the same requests with v: 2, and the offline messages.
-  { v: 2, type: 'run', id: 'r-2', session: 'u03', code: 'print(1)', stdin: '', files: [], check: null, budget_ms: 5000 },
-  { v: 2, type: 'run', id: 'r-5', session: 's', code: '', stdin: '', files: [], check: { kind: 'output', turtle: true }, budget_ms: 1000 },
-  { v: 2, type: 'reset', id: 'r3', session: 'u01' },
-  { v: 2, type: 'ping', id: 'p2' },
-  { v: 2, type: 'interrupt', id: 'r-2' },
-  { v: 2, type: 'precache', id: 'pc-1', book: 'python-projects', content_hash: HASH, files: [], release_id: RID },
-  { v: 2, type: 'precache', id: 'pc-2', book: 'acsl', content_hash: HASH, files: ['/books/acsl/a.txt', '/x'], release_id: RID },
-  { v: 2, type: 'prepare-activate', id: 'pa-1', release_id: RID },
-  { v: 2, type: 'get-state', id: 'gs-1', book: 'python-projects' },
-  { v: 2, type: 'get-state', id: 'gs-2', book: null },
+  { v: 5, type: 'run', id: 'g-1', session: 'check-5', code: 'print(score)\n', stdin: '', files: [], check: { kind: 'output', turtle: false }, budget_ms: 5000, case: { given_block: 'score = 95\n' } },
+  { v: 5, type: 'reset', id: 'r2', session: 'u01' },
+  { v: 5, type: 'ping', id: 'p' },
+  { v: 5, type: 'interrupt', id: 'r-1' },
+  { v: 5, type: 'precache', id: 'pc-3', book: 'python-concepts', content_hash: HASH, files: [], release_id: RID },
+  { v: 5, type: 'prepare-activate', id: 'pa-3', release_id: RID },
+  { v: 5, type: 'get-state', id: 'gs-3', book: null },
+  // Version 4 (plan aio-005): packages, the working folder, echo, figures and a cases check.
+  { v: 5, type: 'ping', id: 'p-pk', packages: ['numpy'] },
+  { v: 5, type: 'ping', id: 'p-none', packages: [] },
+  { v: 5, type: 'precache', id: 'pc-pk', book: 'aio-ml', content_hash: HASH, files: [], release_id: RID, packages: ['numpy', 'pandas'] },
+  { v: 5, type: 'reset', id: 'r-pk', session: 'u01', packages: ['matplotlib', 'numpy', 'pandas', 'scikit-learn', 'scipy'] },
+  {
+    v: 5,
+    type: 'run',
+    id: 'l-1',
+    session: 'f6-part-1',
+    code: 'import numpy as np\nnp.arange(3)',
+    stdin: '',
+    files: [{ path: 'units/u/practice/data/beans.csv', data: 'a,b\n', encoding: 'utf-8' }],
+    check: null,
+    budget_ms: 20000,
+    packages: ['numpy', 'pandas'],
+    cwd: 'units/u/lessons',
+    echo: true,
+    figures: false,
+  },
+  {
+    v: 5,
+    type: 'run',
+    id: 'b-1',
+    session: 'check-b1',
+    code: 'print(n)',
+    stdin: '',
+    files: [],
+    check: { kind: 'cases' },
+    budget_ms: 20000,
+    packages: ['numpy'],
+    cases: [{ n: 1, given_block: 'n = 1\n' }, { n: 2, expr: 'f(2)' }],
+  },
+  // Version 5 (plan aio-006): a program item's check.
+  {
+    v: 5,
+    type: 'run',
+    id: 'pr-1',
+    session: 'check-p1',
+    code: 'gaps = ...\n',
+    stdin: '',
+    files: [],
+    check: { kind: 'cases' },
+    budget_ms: 20000,
+    packages: ['numpy'],
+    cwd: 'units/u/practice',
+    program: {
+      given: 'import numpy as np\nSEED = 7\n',
+      placeholders: [{ target: 'gaps', source: '...' }],
+      forbid: [{ banned: ['for', 'np.linalg'], scope: 'editor', allow: ['np.linalg.eigh'] }, { banned: ['matmul'], scope: { functions: ['f'] } }],
+      presence: [{ name: 'preds', kind: 'array' }, { name: 'y', kind: 'values' }],
+    },
+    cases: [
+      { set: 1, parts: [{ index: 0, observe: 'gaps', rounding: { decimals: 4 }, strict: 'float64', container: 'array' }] },
+      { set: 2, replace: [{ target: 'SEED', expected: '7', source: '11' }], parts: [{ index: 1, observe: 'f(gaps)', rounding: { digits: 3 }, raises: 'ValueError', fresh: true }] },
+      { set: 3, arguments: [{ target: 'a, b', source: '1, 2' }], setup: 'c = a', parts: [{ index: 2, observe: 'f(c)' }] },
+    ],
+  },
+  { v: 5, type: 'run', id: 'pr-2', session: 's', code: '', stdin: '', files: [], check: { kind: 'cases' }, budget_ms: 1000, program: { given: '' }, cases: [{ set: 1, parts: [{ index: 0, observe: 'x' }] }] },
+  // Version 4 (N-1): the same requests with v: 4, and the offline messages.
+  { v: 4, type: 'run', id: 'c-v3', session: 'check-9', code: '', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000, case: { n: 3, observe: 'x' } },
+  { v: 4, type: 'run', id: 'r-2', session: 'u03', code: 'print(1)', stdin: '', files: [], check: null, budget_ms: 5000 },
+  { v: 4, type: 'run', id: 'r-5', session: 's', code: '', stdin: '', files: [], check: { kind: 'output', turtle: true }, budget_ms: 1000 },
+  { v: 4, type: 'reset', id: 'r3', session: 'u01' },
+  { v: 4, type: 'ping', id: 'p2' },
+  { v: 4, type: 'interrupt', id: 'r-2' },
+  { v: 4, type: 'precache', id: 'pc-1', book: 'python-projects', content_hash: HASH, files: [], release_id: RID },
+  { v: 4, type: 'precache', id: 'pc-2', book: 'acsl', content_hash: HASH, files: ['/books/acsl/a.txt', '/x'], release_id: RID },
+  { v: 4, type: 'prepare-activate', id: 'pa-1', release_id: RID },
+  { v: 4, type: 'get-state', id: 'gs-1', book: 'python-projects' },
+  { v: 4, type: 'get-state', id: 'gs-2', book: null },
 ];
 
 const RESULT = {
@@ -109,9 +169,9 @@ const RESULT = {
 };
 
 const VALID_REPLIES: unknown[] = [
-  { v: 3, ...RESULT },
+  { v: 5, ...RESULT },
   {
-    v: 3,
+    v: 5,
     type: 'result',
     id: 'r-2',
     session: 'c',
@@ -125,21 +185,51 @@ const VALID_REPLIES: unknown[] = [
     truncated: true,
     segments: [],
   },
-  // Version 3 (plan cases-001): a case's observation, an expression case's own output, redefines.
-  { v: 3, ...RESULT, results: [], observation: { stdout: 'Silver\n', observed: false } },
-  { v: 3, ...RESULT, results: [], observation: { stdout: '', observed: true, canonical: 'None' }, student_stdout: '12\n' },
-  { v: 3, ...RESULT, results: [], stdout: '', redefines: ['score', 'n_2'] },
-  { v: 3, type: 'ready', id: 'p', python: '3.12.7 (main, ...)', pyodide: '0.27.8', isolated: true, boot_ms: 1500 },
-  { v: 3, type: 'restarted', id: 'r', boot_ms: 1100 },
-  { v: 3, type: 'precache-progress', id: 'pc-3', bytes: 1, total: 2 },
-  { v: 3, type: 'precached', id: 'pc-3', ok: false, bytes: 0, persisted: true },
-  { v: 3, type: 'runner-activated', id: 'pa-3', release_id: RID },
-  { v: 3, type: 'state', id: 'gs-3', active: null, waiting: null, installing: false, record: null },
-  // Version 2 (plan 105; N-1).
-  { v: 2, type: 'ready', id: 'p', python: '3.12.7', pyodide: '0.27.8', isolated: true, boot_ms: 1500 },
-  { v: 2, type: 'restarted', id: 'r', boot_ms: 1100 },
+  // A case's observation, an expression case's own output, redefines.
+  { v: 5, ...RESULT, results: [], observation: { stdout: 'Silver\n', observed: false } },
+  { v: 5, ...RESULT, results: [], observation: { stdout: '', observed: true, canonical: 'None' }, student_stdout: '12\n' },
+  { v: 5, ...RESULT, results: [], stdout: '', redefines: ['score', 'n_2'] },
+  { v: 5, type: 'ready', id: 'p', python: '3.12.7 (main, ...)', pyodide: '0.27.8', isolated: true, boot_ms: 1500 },
+  { v: 5, type: 'restarted', id: 'r', boot_ms: 1100 },
+  { v: 5, type: 'precache-progress', id: 'pc-3', bytes: 1, total: 2 },
+  { v: 5, type: 'precached', id: 'pc-3', ok: false, bytes: 0, persisted: true },
+  { v: 5, type: 'runner-activated', id: 'pa-3', release_id: RID },
+  { v: 5, type: 'state', id: 'gs-3', active: null, waiting: null, installing: false, record: null },
+  // Version 4 (plan aio-005): images, a cases check's count and cases, package loading.
+  { v: 5, ...RESULT, images: [{ png: 'iVBORw0KGgo=', width: 640, height: 480 }] },
+  { v: 5, ...RESULT, results: [], status: 'timeout', ran: 2 },
+  { v: 5, type: 'case-result', id: 'b-1', index: 0, stdout: '1\n', stderr: '', status: 'ok', run_ms: 12.5, truncated: false, segments: [], observation: { stdout: '1\n', observed: false } },
+  { v: 5, type: 'case-result', id: 'b-1', index: 99, stdout: '', stderr: 'x', status: 'error', run_ms: 0, truncated: true, segments: [], student_stdout: '', redefines: ['n'] },
+  { v: 5, type: 'boot-progress', id: 'p-pk', loaded: 1024, total: 3_061_133 },
+  { v: 5, type: 'boot-failed', id: 'p-pk', reason: 'packages' },
+  { v: 5, type: 'boot-failed', id: 'p', reason: 'python' },
+  // Version 5 (plan aio-006): a program check's parts, sets, problems and presence.
+  { v: 5, type: 'part-result', id: 'pr-1', index: 0, outcome: { index: 3, status: 'value', text: 'number[2] [1, 2]', detail: '' } },
   {
-    v: 2,
+    v: 5,
+    type: 'case-result',
+    id: 'pr-1',
+    index: 1,
+    stdout: '',
+    stderr: '',
+    status: 'error',
+    run_ms: 3,
+    truncated: false,
+    segments: [],
+    outcomes: [
+      { index: 0, status: 'not-set', text: '', detail: '`x` is not set yet.' },
+      { index: 1, status: 'not-reached', text: '', detail: 'stopped' },
+      { index: 2, status: 'error', text: '', detail: 'TypeError' },
+    ],
+  },
+  { v: 5, ...RESULT, results: [], problems: [{ kind: 'forbidden', name: 'for', line: 3, message: 'Line 3' }, { kind: 'changed-input', name: 'X, y', line: null, message: 'm' }, { kind: 'unreadable', name: 'code', line: 2, message: 'm' }] },
+  { v: 5, ...RESULT, results: [], ran: 2, presence: [{ index: 0, status: 'value', text: 'set', detail: '' }] },
+  // Version 4 (N-1).
+  { v: 4, ...RESULT, results: [], observation: { stdout: 'Silver\n', observed: false }, student_stdout: '' },
+  { v: 4, type: 'ready', id: 'p', python: '3.12.7', pyodide: '0.27.8', isolated: true, boot_ms: 1500 },
+  { v: 4, type: 'restarted', id: 'r', boot_ms: 1100 },
+  {
+    v: 4,
     type: 'result',
     id: 'r-3',
     session: 'c',
@@ -153,12 +243,12 @@ const VALID_REPLIES: unknown[] = [
     truncated: false,
     segments: [],
   },
-  { v: 2, type: 'precache-progress', id: 'pc-1', bytes: 1024, total: 15_000_000 },
-  { v: 2, type: 'precached', id: 'pc-1', ok: true, bytes: 15_000_000, persisted: false },
-  { v: 2, type: 'runner-activated', id: 'pa-1', release_id: RID },
-  { v: 2, type: 'state', id: 'gs-1', active: RID, waiting: null, installing: false, record: { content_hash: HASH, release_id: RID } },
-  { v: 2, type: 'state', id: 'gs-2', active: null, waiting: RID, installing: true, record: null },
-  { type: 'version-mismatch', id: 'x', supported: [2, 3] },
+  { v: 4, type: 'precache-progress', id: 'pc-1', bytes: 1024, total: 15_000_000 },
+  { v: 4, type: 'precached', id: 'pc-1', ok: true, bytes: 15_000_000, persisted: false },
+  { v: 4, type: 'runner-activated', id: 'pa-1', release_id: RID },
+  { v: 4, type: 'state', id: 'gs-1', active: RID, waiting: null, installing: false, record: { content_hash: HASH, release_id: RID } },
+  { v: 4, type: 'state', id: 'gs-2', active: null, waiting: RID, installing: true, record: null },
+  { type: 'version-mismatch', id: 'x', supported: [4, 5] },
 ];
 
 // Replacement values that probe types, ranges, patterns and lengths.
@@ -190,6 +280,22 @@ const PROBES: unknown[] = [
   { kind: 'output', turtle: false },
   2,
   3,
+  4,
+  5,
+  'editor',
+  'array',
+  { decimals: 13 },
+  { digits: 0 },
+  { functions: ['f'] },
+  ['numpy'],
+  ['numpy', 'matplotlib'],
+  ['torch'],
+  { kind: 'cases' },
+  { n: 1 },
+  [{ n: 1 }],
+  'packages',
+  'iVBORw0KGgo=',
+  1601,
   'b'.repeat(64),
   'A'.repeat(64),
   ['/ok'],
@@ -284,51 +390,106 @@ describe('reply envelopes', () => {
   });
 });
 
-describe('envelope versions (plans 105, cases-001)', () => {
-  it('speaks version 3 and accepts version N-1 (2); version 1 (no v) is dropped', () => {
-    expect(ENVELOPE_VERSION).toBe(3);
+describe('envelope versions (plans 105, cases-001, aio-005, aio-006)', () => {
+  it('speaks version 5 and accepts version N-1 (4); versions 1 (no v), 2 and 3 are dropped', () => {
+    expect(ENVELOPE_VERSION).toBe(5);
     expect([...ACCEPTED_VERSIONS]).toEqual([ENVELOPE_VERSION - 1, ENVELOPE_VERSION]);
     for (const r of [...VALID_REQUESTS, ...VALID_REPLIES]) {
       if ((r as { type: string }).type === 'version-mismatch') continue;
       const { v: _, ...v1 } = r as Record<string, unknown>;
       expect(versionOf(v1)).toBe(1);
-      expect(parseRequest(v1) ?? parseReply(v1), JSON.stringify(v1)).toBeNull();
-      expect(requestSchema(v1) || replySchema(v1)).toBe(false);
+      for (const old of [v1, { ...v1, v: 2 }, { ...v1, v: 3 }]) {
+        expect(parseRequest(old) ?? parseReply(old), JSON.stringify(old)).toBeNull();
+        expect(requestSchema(old) || replySchema(old)).toBe(false);
+      }
     }
-    expect(VALID_REQUESTS.filter((r) => versionOf(r) === 2).length).toBeGreaterThanOrEqual(8);
+    expect(VALID_REQUESTS.filter((r) => versionOf(r) === 4).length).toBeGreaterThanOrEqual(8);
   });
-  it('has the offline messages in versions 2 and 3, and refuses any other v', () => {
+  it('has the offline messages in versions 4 and 5, and refuses any other v', () => {
     const precache = VALID_REQUESTS.find((r) => (r as { type: string }).type === 'precache') as Record<string, unknown>;
-    const { v: _, ...v1 } = precache;
-    expect(parseRequest(v1)).toBeNull();
-    for (const v of [2, 3]) expect(parseRequest({ ...precache, v })).not.toBeNull();
-    for (const v of [0, 1, 4, '2', '3', null]) {
+    for (const v of [4, 5]) expect(parseRequest({ ...precache, v })).not.toBeNull();
+    for (const v of [0, 1, 2, 3, 6, '4', '5', null]) {
       expect(parseRequest({ ...precache, v })).toBeNull();
       expect(parseRequest({ type: 'ping', id: 'p', v })).toBeNull();
       expect(requestSchema({ type: 'ping', id: 'p', v })).toBe(false);
     }
-    expect(versionOf({ type: 'ping', id: 'p', v: 4 })).toBe(4);
+    expect(versionOf({ type: 'ping', id: 'p', v: 6 })).toBe(6);
     expect(versionOf({ type: 'ping', id: 'p' })).toBe(1);
   });
-  it('carries a case, the case check and the observation fields only in version 3', () => {
-    const caseRun = VALID_REQUESTS.find((r) => (r as { id: string }).id === 'c-1') as Record<string, unknown>;
-    expect(parseRequest(caseRun)).not.toBeNull();
-    expect(parseRequest({ ...caseRun, v: 2 })).toBeNull();
-    expect(requestSchema({ ...caseRun, v: 2 })).toBe(false);
-    const { case: _, ...noCase } = caseRun;
-    // The case check alone is version 3 only, too.
-    expect(parseRequest({ ...noCase, v: 2 })).toBeNull();
-    // A version-3 case check without its case is refused too (it needs case.n for the seed).
-    expect(parseRequest({ ...noCase, v: 3 })).toBeNull();
-    const plainV2 = VALID_REQUESTS.find((r) => (r as { id: string }).id === 'r-2') as Record<string, unknown>;
-    expect(parseRequest({ ...plainV2, case: { given_block: 'x = 1\n' } })).toBeNull();
-    for (const field of [{ observation: { stdout: '', observed: false } }, { student_stdout: '' }, { redefines: ['n'] }]) {
-      const v2 = { v: 2, ...RESULT, ...field };
-      const v3 = { v: 3, ...RESULT, ...field };
-      expect(parseReply(v2)).toBeNull();
-      expect(replySchema(v2)).toBe(false);
-      expect(parseReply(v3)).not.toBeNull();
-      expect(replySchema(v3)).toBe(true);
+  it('takes every version-4 message in version 5 too, except its own result shape', () => {
+    for (const r of VALID_REQUESTS as Record<string, unknown>[]) if (r.v === 4) expect(parseRequest({ ...r, v: 5 }), JSON.stringify(r)).not.toBeNull();
+    for (const r of VALID_REPLIES as Record<string, unknown>[]) if (r.v === 4) expect(parseReply({ ...r, v: 5 }), JSON.stringify(r)).not.toBeNull();
+  });
+  it('carries program, its cases and their answers only in version 5', () => {
+    for (const id of ['pr-1', 'pr-2']) {
+      const run = VALID_REQUESTS.find((r) => (r as { id: string }).id === id) as Record<string, unknown>;
+      const { program: _, ...bare } = run;
+      for (const bad of [{ ...run, v: 4 }, bare, { ...bare, v: 4 }]) {
+        expect(parseRequest(bad)).toBeNull();
+        expect(requestSchema(bad)).toBe(false);
+      }
+    }
+    for (const r of VALID_REPLIES as Record<string, unknown>[]) {
+      if (r.type !== 'part-result' && !('outcomes' in r) && !('problems' in r) && !('presence' in r)) continue;
+      expect(parseReply({ ...r, v: 4 }), JSON.stringify(r)).toBeNull();
+      expect(replySchema({ ...r, v: 4 })).toBe(false);
+    }
+  });
+  it('pairs program with a cases check of program cases', () => {
+    const run = VALID_REQUESTS.find((r) => (r as { id: string }).id === 'pr-1') as Record<string, unknown>;
+    const { cases, ...none } = run;
+    const list = cases as Record<string, unknown>[];
+    const part = { index: 0, observe: 'x' };
+    const bad: unknown[] = [
+      none,
+      { ...run, cases: [{ n: 1 }] },
+      { ...run, cases: [list[0], { n: 1 }] },
+      { ...run, check: null },
+      { ...run, check: { kind: 'output', turtle: false } },
+      { ...none, check: null },
+      { ...run, case: { n: 1 } },
+      { ...run, cases: Array.from({ length: 101 }, () => list[0]) },
+      ...[{ set: 0 }, { parts: [] }, { replace: [] }, { arguments: [] }, { n: 1 }, { parts: Array.from({ length: 101 }, () => part) }].map((change) => ({ ...run, cases: [{ ...list[0], ...change }] })),
+      ...[{ rounding: { decimals: 13 } }, { rounding: { decimals: 2, digits: 2 } }, { strict: 'Float' }, { container: 'list' }, { index: 1000 }, { expected: '3' }, { raises: '' }].map((change) => ({ ...run, cases: [{ set: 1, parts: [{ ...part, ...change }] }] })),
+      ...[{ forbid: [{ banned: [], scope: 'editor' }] }, { forbid: [{ banned: ['for'], scope: 'cell' }] }, { presence: [{ name: 'x', kind: 'float' }] }, { hint: '' }, { given: 3 }].map((change) => ({ ...run, program: { given: '', ...change } })),
+    ];
+    for (const r of bad) {
+      expect(parseRequest(r), JSON.stringify(r).slice(0, 400)).toBeNull();
+      expect(requestSchema(r), JSON.stringify(r).slice(0, 400)).toBe(false);
+    }
+  });
+  it('takes only the closed package names, sorted and once each', () => {
+    const list = JSON.parse(readFileSync(join(SCHEMA, '..', 'packages.json'), 'utf-8')) as Record<string, { provides: string[] }>;
+    expect(Object.keys(list).sort()).toEqual([...PACKAGE_NAMES]);
+    expect(packageSet(['scipy', 'numpy', 'torch', 'numpy'])).toEqual(['numpy', 'scipy']);
+    for (const packages of [['torch'], ['numpy', 'numpy'], ['numpy', 'matplotlib'], ['Numpy'], 'numpy', [1], { 0: 'numpy' }]) {
+      expect(parseRequest({ v: 5, type: 'ping', id: 'p', packages }), JSON.stringify(packages)).toBeNull();
+      expect(requestSchema({ v: 5, type: 'ping', id: 'p', packages })).toBe(false);
+    }
+  });
+  it('pairs the cases check with its cases, never with case', () => {
+    const batch = VALID_REQUESTS.find((r) => (r as { id: string }).id === 'b-1') as Record<string, unknown>;
+    const { cases, ...none } = batch;
+    const bad: unknown[] = [
+      none,
+      { ...batch, cases: [] },
+      { ...batch, cases: [{ given_block: '' }] },
+      { ...batch, case: { n: 1 } },
+      { ...batch, cases: Array.from({ length: 101 }, () => ({ n: 1 })) },
+      { ...none, check: { kind: 'output', turtle: false }, cases },
+      { ...none, check: { kind: 'case' }, case: { n: 1 }, cases },
+      { ...none, check: null, cases },
+    ];
+    for (const r of bad) {
+      expect(parseRequest(r), JSON.stringify(r).slice(0, 200)).toBeNull();
+      expect(requestSchema(r)).toBe(false);
+    }
+  });
+  it('refuses an unsafe working folder', () => {
+    const base = VALID_REQUESTS.find((r) => (r as { id: string }).id === 'l-1') as Record<string, unknown>;
+    for (const cwd of ['', '.', '..', '../x', '/units', 'units/', 'units/../x', 'units/.git', 'a'.repeat(201)]) {
+      expect(parseRequest({ ...base, cwd }), cwd).toBeNull();
+      expect(requestSchema({ ...base, cwd })).toBe(false);
     }
   });
   it('rejects an inconsistent observation, a bad given name and an out-of-range case number', () => {
@@ -338,8 +499,8 @@ describe('envelope versions (plans 105, cases-001)', () => {
       { stdout: 1, observed: false },
       { observed: false },
     ]) {
-      expect(parseReply({ v: 3, ...RESULT, observation }), JSON.stringify(observation)).toBeNull();
-      expect(replySchema({ v: 3, ...RESULT, observation })).toBe(false);
+      expect(parseReply({ v: 5, ...RESULT, observation }), JSON.stringify(observation)).toBeNull();
+      expect(replySchema({ v: 5, ...RESULT, observation })).toBe(false);
     }
     const caseRun = VALID_REQUESTS.find((r) => (r as { id: string }).id === 'c-1') as Record<string, unknown>;
     for (const c of [{ n: 0 }, { n: 1001 }, { n: 1.5 }, { given_names: ['1x'] }, { given_names: ['a b'] }, { stdin_lines: [1] }, { extra: '' }, { files: [{ path: '../x', data: '', encoding: 'utf-8' }] }]) {
@@ -359,35 +520,36 @@ describe('envelope versions (plans 105, cases-001)', () => {
 });
 
 describe('request to reply, end to end (cases-001: main.ts answers through versioned)', () => {
-  const { v: _, ...unversioned } = { v: 3, ...RESULT, results: [], observation: { stdout: 'Gold\n', observed: false }, student_stdout: '', redefines: [] };
-  it('answers a version-3 request in version 3 with its observation', () => {
+  const { v: _, ...unversioned } = { v: 5, ...RESULT, results: [], observation: { stdout: 'Gold\n', observed: false }, student_stdout: '', redefines: [], images: [{ png: 'aGk=', width: 1, height: 1 }], ran: 1, presence: [] };
+  it('answers a version-5 request in version 5 with its observation, images and presence', () => {
     const req = parseRequest(VALID_REQUESTS.find((r) => (r as { id: string }).id === 'c-1'));
-    expect(req?.v).toBe(3);
+    expect(req?.v).toBe(5);
     const reply = versioned(unversioned as Unversioned, req!.v);
     expect(parseReply(reply)).not.toBeNull();
     expect(replySchema(reply)).toBe(true);
-    expect(reply).toMatchObject({ v: 3, observation: { stdout: 'Gold\n', observed: false } });
+    expect(reply).toMatchObject({ v: 5, observation: { stdout: 'Gold\n', observed: false }, images: [{ width: 1 }], ran: 1, presence: [] });
   });
-  it('answers a version-2 request in version 2, never with a version-3 field', () => {
+  it('answers a version-4 request in version 4, never with a version-5 field', () => {
     const req = parseRequest(VALID_REQUESTS.find((r) => (r as { id: string }).id === 'r-2'));
-    expect(req?.v).toBe(2);
+    expect(req?.v).toBe(4);
     const reply = versioned(unversioned as Unversioned, req!.v);
     expect(parseReply(reply)).not.toBeNull();
     expect(replySchema(reply)).toBe(true);
-    expect(reply).toHaveProperty("v", 2);
-    for (const key of ['observation', 'student_stdout', 'redefines']) expect(reply).not.toHaveProperty(key);
-    const ready = versioned({ type: 'ready', id: 'p', python: '3', pyodide: '0.27.8', isolated: true, boot_ms: 1 }, 2);
-    expect(parseReply(ready)).toEqual({ v: 2, type: 'ready', id: 'p', python: '3', pyodide: '0.27.8', isolated: true, boot_ms: 1 });
+    expect(reply).toHaveProperty('v', 4);
+    for (const key of ['observation', 'student_stdout', 'redefines', 'images', 'ran']) expect(reply).toHaveProperty(key);
+    for (const key of ['problems', 'presence']) expect(reply).not.toHaveProperty(key);
+    const ready = versioned({ type: 'ready', id: 'p', python: '3', pyodide: '0.27.8', isolated: true, boot_ms: 1 }, 4);
+    expect(parseReply(ready)).toEqual({ v: 4, type: 'ready', id: 'p', python: '3', pyodide: '0.27.8', isolated: true, boot_ms: 1 });
   });
   it('passes version-mismatch through without a version', () => {
-    const reply = versioned({ type: 'version-mismatch', id: 'x', supported: [...ACCEPTED_VERSIONS] } as Unversioned, 3);
-    expect(reply).toEqual({ type: 'version-mismatch', id: 'x', supported: [2, 3] });
+    const reply = versioned({ type: 'version-mismatch', id: 'x', supported: [...ACCEPTED_VERSIONS] } as Unversioned, 4);
+    expect(reply).toEqual({ type: 'version-mismatch', id: 'x', supported: [4, 5] });
     expect(parseReply(reply)).not.toBeNull();
   });
 });
 
 describe('a case check needs its case and case number (cases-001 content review)', () => {
-  const base = { v: 3, type: 'run', id: 'c-9', session: 'check-9', code: '', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000 };
+  const base = { v: 5, type: 'run', id: 'c-9', session: 'check-9', code: '', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000 };
   it('rejects a case check with no case, or a case without n', () => {
     expect(parseRequest(base)).toBeNull();
     expect(parseRequest({ ...base, case: {} })).toBeNull();

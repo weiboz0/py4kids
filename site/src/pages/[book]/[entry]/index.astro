@@ -6,8 +6,8 @@
  * All bundle data comes through readingView (site/src/lib/entry.ts). Runnable blocks get Run and
  * Reset from the run island (src/scripts/lesson-run.ts, plan 104), which fetches `run.json`.
  *
- * aio books (plan aio-003 F): a lesson in titled parts has a heading per part, its code is
- * read-only with its output and images, and its answer units are collapsed reveals; a unit with a
+ * aio books (plan aio-003 F): a lesson in titled parts has a heading per part, its code has its
+ * output and images and either runs (plan aio-005) or says why it does not, and its answer units are collapsed reveals; a unit with a
  * review links to `/<book>/<entry>/review/`. A mock test's page is the MocktestView component.
  *
  * Plan site-ux-001 (design 015 D5, D7, D8): the lesson renders as its section tree (an opening,
@@ -28,7 +28,7 @@ import LessonToc from '../../../components/LessonToc.astro';
 import MocktestView from '../../../components/MocktestView.astro';
 import PracticeItem from '../../../components/PracticeItem.astro';
 import { getBook, getBooks } from '../../../lib/bundle';
-import { entryPaths, readingView, READ_ONLY_LINE, REPORT_LABEL } from '../../../lib/entry';
+import { entryPaths, readingView, REPORT_LABEL } from '../../../lib/entry';
 import { PRACTICE_LABELS } from '../../../lib/book-page';
 import '../../../styles/checks.css';
 import '../../../styles/sections.css';
@@ -60,10 +60,10 @@ const practiceLabel = PRACTICE_LABELS[view.kind];
         {view.reviewHref && <li><a class="button-link" href={view.reviewHref} data-review-link>Review</a></li>}
       </ul>
     )}
-    {view.readOnlyCode && <p class="read-only-note" data-read-only>{READ_ONLY_LINE}</p>}
+    {view.readOnlyNote && <p class="read-only-note" data-read-only>{view.readOnlyNote}</p>}
   </Fragment>
   {view.toc && <LessonToc slot="toc" toc={view.toc} />}
-  <article class="lesson" data-pagefind-body data-run-href={view.runHref ?? undefined}>
+  <article class="lesson" data-pagefind-body data-run-href={view.runHref ?? undefined} data-runner-packages={view.packages?.join(',')}>
     {view.segments.map((segment) =>
       segment.kind === 'html' ? <Fragment set:html={segment.html} /> : <PracticeItem item={segment.tryit.item} level={4} />,
     )}

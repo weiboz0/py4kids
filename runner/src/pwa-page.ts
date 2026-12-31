@@ -11,7 +11,8 @@
  *   `/release.json` named; the worker asks it (`which-release`) before deleting old caches.
  * - **State** (`get-state`): this origin's own confirmed record for a book, read from its own store
  *   (so the site never takes a record on another origin's word), and the releases of its active,
- *   waiting and installing workers (the site waits while a new release is still installing).
+ *   waiting and installing workers (the site waits while a new release is still installing, or a
+ *   waiting one is still completing a download's files).
  */
 import { releaseOfScript, STEP_TIMEOUT_MS, workerScriptUrl } from './offline';
 import { getRecord } from './offline-store';
@@ -100,20 +101,49 @@ export async function runnerState(book: string | null): Promise<RunnerState> {
     const r = await getRecord(book).catch(() => null);
     record = r ? { content_hash: r.content_hash, release_id: r.release_id } : null;
   }
+  const waiting = reg?.waiting;
   return {
     active: releaseOfScript(reg?.active?.scriptURL),
     waiting: releaseOfScript(reg?.waiting?.scriptURL),
-    installing: Boolean(reg?.installing),
+    installing: Boolean(reg?.installing) || Boolean(waiting && !(await isReady(waiting))),
     record,
   };
 }
+
+/**
+ * Does the waiting `worker` hold the complete files of every confirmed download (plan aio-005
+ * Phase C)? One that does not completes them now, in the background. A release from before the
+ * question existed (a rollback) must not be held back for ever by it: its answer to `release` does
+ * not name `ready` among what it answers. A worker that says neither in time is not ready.
+ */
+export function isReady(worker: Pick<ServiceWorker, 'postMessage'>, timeoutMs = READY_TIMEOUT_MS): Promise<boolean> {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const release = new MessageChannel();
+    const settle = (ready: boolean) => {
+      clearTimeout(timer);
+      channel.port1.close();
+      release.port1.close();
+      resolve(ready);
+    };
+    const timer = setTimeout(() => settle(false), timeoutMs);
+    channel.port1.onmessage = (event: MessageEvent<{ ready?: unknown }>) => settle(event.data?.ready === true);
+    release.port1.onmessage = (event: MessageEvent<{ release_id?: unknown; answers?: unknown }>) => {
+      const { release_id, answers } = event.data ?? {};
+      if (typeof release_id === 'string' && answers === undefined) settle(true);
+    };
+    worker.postMessage({ type: 'ready' }, [channel.port2]);
+    worker.postMessage({ type: 'release' }, [release.port2]);
+  });
+}
+const READY_TIMEOUT_MS = 5000;
 
 /**
  * Forward a `precache` to the active worker. Resolves `{ ok, bytes }`; progress is reported as
  * the worker caches files.
  */
 export async function precache(
-  message: { book: string; content_hash: string; files: string[]; release_id: string },
+  message: { book: string; content_hash: string; files: string[]; release_id: string; packages?: string[] },
   onProgress: (bytes: number, total: number) => void,
 ): Promise<{ ok: boolean; bytes: number }> {
   if (!sw) return { ok: false, bytes: 0 };
@@ -122,11 +152,12 @@ export async function precache(
   if (!active) return { ok: false, bytes: 0 };
   return new Promise((resolve) => {
     const channel = new MessageChannel();
-    channel.port1.onmessage = (event: MessageEvent<{ type: string; ok?: boolean; bytes?: number; total?: number }>) => {
+    channel.port1.onmessage = (event: MessageEvent<{ type: string; ok?: boolean; bytes?: number; total?: number; error?: string }>) => {
       const data = event.data;
       if (data.type === 'progress') onProgress(data.bytes ?? 0, data.total ?? 0);
       else if (data.type === 'done') {
         channel.port1.close();
+        if (data.ok !== true) console.warn('runner: the download was not confirmed:', data.error);
         resolve({ ok: data.ok === true, bytes: data.bytes ?? 0 });
       }
     };
@@ -164,7 +195,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /**
  * The update handshake's step 2 (plan 105): make the worker for `releaseId` control this page.
  * If it already does, done at once (the step is idempotent). Otherwise wait for it to finish
- * installing, tell it to `skipWaiting`, and wait for this page's `controllerchange` (or, for a
+ * installing, check that it holds every download's files (it does no downloading in this step), tell it to `skipWaiting`, and wait for this page's `controllerchange` (or, for a
  * page no worker controlled, for it to become the active worker). Resolves true when done, false
  * when it did not happen within the step timeout.
  */
@@ -177,13 +208,13 @@ export async function activate(releaseId: string, timeoutMs = STEP_TIMEOUT_MS): 
     const reg = await sw.getRegistration('/');
     if (!sw.controller && releaseOfScript(reg?.active?.scriptURL) === releaseId) return true;
     const waiting = reg?.waiting;
-    if (waiting && releaseOfScript(waiting.scriptURL) === releaseId) {
+    if (waiting && releaseOfScript(waiting.scriptURL) === releaseId && (await isReady(waiting))) {
       const changed = new Promise<void>((resolve) => sw.addEventListener('controllerchange', () => resolve(), { once: true }));
       waiting.postMessage({ type: 'skip-waiting' });
       await Promise.race([changed, sleep(Math.max(0, deadline - Date.now()))]);
       continue;
     }
-    // Still installing (or this page's own update check has not registered it yet).
+    // Still installing or completing (or this page's own update check has not registered it yet).
     await sleep(100);
   }
   return controls();
