@@ -4,7 +4,7 @@
  * request in its own version, which keeps a site page of the previous release working while the
  * update handshake has activated only the runner. A version-4 reply never carries the version-5
  * fields. Versions 1 (plan 104's, without `v`), 2 and 3 are dropped (the N−1 policy). A request newer
- * than the runner gets `version-mismatch`, so a newer page asks for a reload.
+ * than the runner gets `version-mismatch`, and a newer page then speaks version N−1 to it.
  */
 import { expect, test } from '@playwright/test';
 import { RUNNER_URL } from './helpers/env';

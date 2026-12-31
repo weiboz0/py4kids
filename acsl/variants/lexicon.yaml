@@ -2,3 +2,27 @@
 # ASCII "-", "/" and "." are left out: here they are part of a numeral (-11, 11/16, 0.34).
 keywords: [NOT, AND, OR, XOR, LSHIFT, RSHIFT, LCIRC, RCIRC]
 symbols: ["⊕", "&", "~", "+", "×", "−", "₂", "₈", "₁₀", "₁₆"]
+# Entries of one unit alone, used together with the lists above.
+units:
+  unit-02-recursive-functions:
+    keywords: [if, and, or, mod, abs, floor]
+    symbols: ["<", ">", "=", "*"]
+  unit-04-prefix-infix-postfix:
+    keywords: []
+    symbols: ["*", "/", "-", "↑", "^", "(", ")"]
+  unit-07-lisp:
+    keywords: [ADD, SUB, MULT, DIV, SQUARE, EXP, EQ, POS, NEG, ATOM, CAR, CDR, CONS, REVERSE, EVAL,
+               CADR, CDDR, CADDR, CAAR, CDAR, CDDAR, SETQ, SET, DEF, DEFUN, NIL, "true"]
+    symbols: ["'", "(", ")", "*", "/"]
+  unit-08-boolean-algebra:
+    keywords: []
+    symbols: ["*", "⊙", "(", ")"]
+  unit-09-data-structures:
+    keywords: [PUSH, POP, NIL]
+    symbols: ["-", "*", "+", "="]
+  unit-13-digital-electronics:
+    keywords: [NAND, NOR, XNOR, INPUTS, GATE]
+    symbols: []
+  unit-15-assembly-language:
+    keywords: [DC, LOAD, STORE, ADD, SUB, MULT, DIV, BE, BG, BL, BU, READ, PRINT, END]
+    symbols: []

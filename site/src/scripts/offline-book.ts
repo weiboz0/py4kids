@@ -23,6 +23,7 @@ const MESSAGES = {
   checking: 'Checking that this book is ready to use offline…',
   available: 'Available offline.',
   updating: 'Updating…',
+  unfinished: 'The update of this book is not finished. Connect to the internet and open this page to finish it.',
   none: 'Not downloaded yet.',
   'runner-missing':
     'Python is no longer saved on this device, so code will not run offline. Download the book again.',
@@ -31,6 +32,8 @@ const MESSAGES = {
     'The Python packages for this book are not saved on this device, so its code will not run offline. Connect to the internet and download the book again.',
   stalled: 'The download stopped. Try again.',
   failed: 'The download did not finish. Check the connection and try again.',
+  tabs: 'The update of this site is not finished on this device. Close every tab of this site, then open this page again while connected to the internet.',
+  reload: 'Python has been updated. Reload this page to finish the update of this book.',
 } as const;
 
 async function start(root: HTMLElement): Promise<void> {
@@ -59,7 +62,7 @@ async function start(root: HTMLElement): Promise<void> {
       size.textContent = `Download size: ${mb(state.summary.bytes)} for this book (${state.summary.count} files), plus ${mb(state.runnerBytes)} for Python${state.packageBytes > 0 ? ` and ${mb(state.packageBytes)} for its packages` : ''}, stored once for every book.`;
       size.hidden = false;
     }
-    status.textContent = MESSAGES[state.status];
+    status.textContent = MESSAGES[state.status === 'updating' && !navigator.onLine ? 'unfinished' : state.status];
     button.hidden = true;
     if (state.status === 'none' && state.summary) offer('Download this book');
     else if ((state.status === 'runner-missing' || state.status === 'unverified' || state.status === 'packages-missing') && state.summary) offer('Download again');
@@ -95,15 +98,17 @@ async function start(root: HTMLElement): Promise<void> {
     if (!result.ok) {
       // The details go to the console only; the student gets a plain sentence and a retry.
       if (result.error) console.warn(`py4kids: the download of ${book} did not finish:`, result.error);
-      root.dataset.status = result.stalled ? 'stalled' : 'failed';
-      status.textContent = result.stalled ? MESSAGES.stalled : MESSAGES.failed;
-      offer('Try again');
+      const why = result.stalled ? 'stalled' : (result.update ?? 'failed');
+      root.dataset.status = why;
+      status.textContent = MESSAGES[why];
+      offer(why === 'reload' ? 'Reload the page' : 'Try again');
       return;
     }
     render(await check());
   };
 
   button.addEventListener('click', () => {
+    if (root.dataset.status === 'reload') return location.reload();
     // Inside the gesture: Firefox prompts for persistent storage only from a user action.
     const persisted = requestPersistence();
     void run(persisted);

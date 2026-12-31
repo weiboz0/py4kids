@@ -14,9 +14,15 @@ FORMAT = {"case": "sensitive", "hint": "one line"}
 
 
 def family(sample: str, answer: str, *, invariants: str = '{"domain": lambda v, p: True}',
-           check: str = "[]", boundaries: str | None = None, top: str = "") -> str:
+           check: str = "[]", boundaries: str | None = None, top: str = "",
+           key: str | None = None) -> str:
     """A generator module `gen.py` with one family `item`, from the expressions its functions return
-    (over `draw`, `params`, `values`, `example`, `statement_md`)."""
+    (over `draw`, `params`, `values`, `example`, `statement_md`); `key` is left out without one."""
+    same = "" if key is None else f"""
+    @staticmethod
+    def key(values, params):
+        return {key}
+"""
     edges = boundaries or "[{'x': '1111'}]"
     return f"""{top}
 class item:
@@ -37,7 +43,7 @@ class item:
     @staticmethod
     def boundaries(params):
         return {edges}
-"""
+{same}"""
 
 
 SAMPLE = "{'x': format(draw.bits(4), '04b')}"

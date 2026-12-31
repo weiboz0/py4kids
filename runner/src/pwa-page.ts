@@ -23,6 +23,12 @@ const sw: ServiceWorkerContainer | undefined = 'serviceWorker' in navigator ? na
 const loadedUnder = releaseOfScript(sw?.controller?.scriptURL);
 let pageRelease: string | null = loadedUnder;
 
+/** This page's own script: which release's page it is, whichever worker served it. */
+const ownScript = (): string | undefined => {
+  const src = document.querySelector<HTMLScriptElement>('script[src]')?.src;
+  return src && new URL(src).pathname;
+};
+
 let checked: Promise<string | null> | null = null;
 /** The update check (once per page): the release `/release.json` names, or null (offline). */
 export function releaseChecked(): Promise<string | null> {
@@ -51,7 +57,7 @@ export function startPwa(): Promise<void> {
 async function start(): Promise<void> {
   if (!sw) return;
   sw.addEventListener('message', (event: MessageEvent<{ type?: unknown }>) => {
-    if (event.data?.type === 'which-release') event.ports[0]?.postMessage({ release_id: pageRelease });
+    if (event.data?.type === 'which-release') event.ports[0]?.postMessage({ release_id: pageRelease, script: ownScript() });
   });
   const id = await releaseChecked();
   pageRelease ??= id;

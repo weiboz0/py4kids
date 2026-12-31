@@ -1,0 +1,434 @@
+# Short-answer variants (design 018 D2, v15; plan sav-003). Each item's generator is in acsl/variants/;
+# `example` is the authored question, and the build checks its answer against solutions.ipynb.
+# `rules` tells the sampler what to aim for and equals `invariants`, which the build checks.
+complete: true
+items:
+  u08t01:  # Four Rows
+    generator: boolean.table
+    params:
+      expression: '~({x1} {o1} {x2}) {o2} {x3} {o3} ~{x4}'
+      letters: ['A', 'B']
+      operators: ['*', '+']
+      letters_that_matter: 1
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites']
+    bind:
+      - {text: 'A', as: 'x1', at: [1], pattern: '[AB]'}
+      - {text: '+', as: 'o1', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x2', at: [2], pattern: '[AB]', keep: [1]}
+      - {text: '+', as: 'o2', at: [2], operators: ['*', '+']}
+      - {text: 'A', as: 'x3', at: [2], pattern: '[AB]'}
+      - {text: '*', as: 'o3', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x4', at: [3], pattern: '[AB]', keep: [1]}
+    example: {x1: 'A', o1: '+', x2: 'B', o2: '+', x3: 'A', o3: '*', x4: 'B'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites']
+    answer_pattern: '[01]{4}'
+  e-004:  # Build the Truth Table
+    generator: boolean.table
+    params:
+      expression: '~{x1} {o1} {x2} {o2} ~{x3}'
+      letters: ['A', 'B']
+      operators: ['*', '+']
+      letters_that_matter: 1
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats']
+    bind:
+      - {text: 'A', as: 'x1', at: [1], pattern: '[AB]'}
+      - {text: '+', as: 'o1', at: [1], operators: ['*', '+']}
+      - {text: 'A', as: 'x2', at: [2], pattern: '[AB]'}
+      - {text: '*', as: 'o2', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x3', at: [2], pattern: '[AB]', keep: [1]}
+    example: {x1: 'A', o1: '+', x2: 'A', o2: '*', x3: 'B'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats']
+    answer_pattern: '[01]{4}'
+    count: 5
+  e-006:  # Simplify
+    generator: boolean.simplify
+    params:
+      expression: '~({x1} {o1} ~{x2}) {o2} {x3} {o3} {x4}'
+      letters: ['A', 'B']
+      operators: ['*', '+']
+      letters_that_matter: 1
+      max_products: 2
+      weights: {"A + ~B": 1, "~A + B": 1, "A + B": 1}
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    bind:
+      - {text: 'A', as: 'x1', at: [1], pattern: '[AB]'}
+      - {text: '+', as: 'o1', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x2', at: [1], pattern: '[AB]'}
+      - {text: '+', as: 'o2', at: [2], operators: ['*', '+']}
+      - {text: 'A', as: 'x3', at: [2], pattern: '[AB]'}
+      - {text: '*', as: 'o3', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x4', at: [2], pattern: '[AB]'}
+    example: {x1: 'A', o1: '+', x2: 'B', o2: '+', x3: 'A', o3: '*', x4: 'B'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    answer_pattern: '~?[A-B]( \* ~?[A-B]){0,1}( \+ ~?[A-B]( \* ~?[A-B]){0,1}){0,1}'
+    count: 6
+  e-008:  # Count the Pairs
+    generator: boolean.count
+    params:
+      expression: '~({x1} {o1} ~{x2}) {o2} ({x3} {o3} {x4})'
+      letters: ['A', 'B']
+      operators: ['*', '+']
+      letters_that_matter: 1
+      wanted: 'TRUE'
+      weights: {"1": 1, "2": 1, "3": 1}
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites']
+    bind:
+      - {text: 'A', as: 'x1', at: [2], pattern: '[AB]', keep: [1]}
+      - {text: '*', as: 'o1', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x2', at: [2], pattern: '[AB]', keep: [1]}
+      - {text: '*', as: 'o2', at: [2], operators: ['*', '+']}
+      - {text: 'A', as: 'x3', at: [3], pattern: '[AB]', keep: [1]}
+      - {text: '+', as: 'o3', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x4', at: [3], pattern: '[AB]', keep: [1]}
+    example: {x1: 'A', o1: '*', x2: 'B', o2: '*', x3: 'A', o3: '+', x4: 'B'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites']
+    answer_pattern: '[1-3]'
+  e-012:  # Simplify Again
+    generator: boolean.simplify
+    params:
+      expression: '~(~{x1} {o1} {x2}) {o2} {x3} {o3} ~{x4}'
+      letters: ['A', 'B']
+      operators: ['*', '+']
+      letters_that_matter: 2
+      max_products: 3
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    bind:
+      - {text: 'A', as: 'x1', at: [1], pattern: '[AB]'}
+      - {text: '*', as: 'o1', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x2', at: [1], pattern: '[AB]'}
+      - {text: '*', as: 'o2', at: [2], operators: ['*', '+']}
+      - {text: 'A', as: 'x3', at: [2], pattern: '[AB]'}
+      - {text: '+', as: 'o3', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x4', at: [2], pattern: '[AB]'}
+    example: {x1: 'A', o1: '*', x2: 'B', o2: '*', x3: 'A', o3: '+', x4: 'B'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    answer_pattern: '~?[A-B]( \* ~?[A-B]){0,1}( \+ ~?[A-B]( \* ~?[A-B]){0,1}){0,2}'
+  e-014:  # Pairs That Fail
+    generator: boolean.tuples
+    params:
+      expression: '~{x1} {o1} {x2} {o2} {x3} {o3} ~{x4}'
+      letters: ['A', 'B']
+      operators: ['*', '+']
+      letters_that_matter: 1
+      wanted: 'FALSE'
+      tuples: [1, 3]
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'few_tuples']
+    bind:
+      - {text: 'A', as: 'x1', at: [2], pattern: '[AB]', keep: [1, 4]}
+      - {text: '*', as: 'o1', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x2', at: [2], pattern: '[AB]', keep: [1]}
+      - {text: '+', as: 'o2', at: [1], operators: ['*', '+']}
+      - {text: 'A', as: 'x3', at: [3], pattern: '[AB]', keep: [1, 4]}
+      - {text: '*', as: 'o3', at: [2], operators: ['*', '+']}
+      - {text: 'B', as: 'x4', at: [3], pattern: '[AB]', keep: [1]}
+    example: {x1: 'A', o1: '*', x2: 'B', o2: '+', x3: 'A', o3: '*', x4: 'B'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'few_tuples']
+    answer_pattern: '\([01](,[01]){1}\)(, \([01](,[01]){1}\)){0,2}'
+    count: 6
+  e-018:  # De Morgan at Work
+    generator: boolean.tuples
+    params:
+      expression: '~({x1} {o1} {x2}) {o2} ({x3} {o3} ~{x4})'
+      letters: ['A', 'B']
+      operators: ['*', '+']
+      letters_that_matter: 1
+      wanted: 'TRUE'
+      tuples: [1, 3]
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'few_tuples']
+    bind:
+      - {text: 'A', as: 'x1', at: [2], pattern: '[AB]', keep: [1]}
+      - {text: '*', as: 'o1', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x2', at: [2], pattern: '[AB]', keep: [1]}
+      - {text: '*', as: 'o2', at: [2], operators: ['*', '+']}
+      - {text: 'A', as: 'x3', at: [3], pattern: '[AB]', keep: [1]}
+      - {text: '+', as: 'o3', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x4', at: [3], pattern: '[AB]', keep: [1]}
+    example: {x1: 'A', o1: '*', x2: 'B', o2: '*', x3: 'A', o3: '+', x4: 'B'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'few_tuples']
+    answer_pattern: '\([01](,[01]){1}\)(, \([01](,[01]){1}\)){0,2}'
+    count: 9
+  e-022:  # Three Variables, One Column
+    generator: boolean.table
+    params:
+      expression: '{x1} {o1} {x2} {o2} {x3} {o3} ~({x4} {o4} {x5})'
+      letters: ['A', 'B', 'C']
+      operators: ['*', '+', '⊕', '⊙']
+      letters_that_matter: 3
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites']
+    bind:
+      - {text: 'A', as: 'x1', at: [1], pattern: '[ABC]'}
+      - {text: '⊕', as: 'o1', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'B', as: 'x2', at: [2], pattern: '[ABC]', keep: [1]}
+      - {text: '*', as: 'o2', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'C', as: 'x3', at: [1], pattern: '[ABC]'}
+      - {text: '+', as: 'o3', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'A', as: 'x4', at: [2], pattern: '[ABC]'}
+      - {text: '+', as: 'o4', at: [2], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'C', as: 'x5', at: [2], pattern: '[ABC]'}
+    example: {x1: 'A', o1: '⊕', x2: 'B', o2: '*', x3: 'C', o3: '+', x4: 'A', o4: '+', x5: 'C'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites']
+    answer_pattern: '[01]{8}'
+  e-024:  # Shrink It
+    generator: boolean.simplify
+    params:
+      expression: '{x1} {o1} {x2} {o2} {x3} {o3} ~{x4} {o4} {x5} {o5} ~{x6} {o6} {x7}'
+      letters: ['A', 'B', 'C']
+      operators: ['*', '+']
+      letters_that_matter: 3
+      max_products: 3
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    bind:
+      - {text: 'A', as: 'x1', at: [1], pattern: '[ABC]'}
+      - {text: '*', as: 'o1', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x2', at: [1], pattern: '[ABC]'}
+      - {text: '+', as: 'o2', at: [1], operators: ['*', '+']}
+      - {text: 'A', as: 'x3', at: [2], pattern: '[ABC]'}
+      - {text: '*', as: 'o3', at: [2], operators: ['*', '+']}
+      - {text: 'B', as: 'x4', at: [2], pattern: '[ABC]'}
+      - {text: '*', as: 'o4', at: [3], operators: ['*', '+']}
+      - {text: 'C', as: 'x5', at: [1], pattern: '[ABC]'}
+      - {text: '+', as: 'o5', at: [2], operators: ['*', '+']}
+      - {text: 'A', as: 'x6', at: [3], pattern: '[ABC]'}
+      - {text: '*', as: 'o6', at: [4], operators: ['*', '+']}
+      - {text: 'C', as: 'x7', at: [2], pattern: '[ABC]'}
+    example: {x1: 'A', o1: '*', x2: 'B', o2: '+', x3: 'A', o3: '*', x4: 'B', o4: '*', x5: 'C', o5: '+', x6: 'A', o6: '*', x7: 'C'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    answer_pattern: '~?[A-C]( \* ~?[A-C]){0,2}( \+ ~?[A-C]( \* ~?[A-C]){0,2}){0,2}'
+  e-026:  # Two Bars
+    generator: boolean.simplify
+    params:
+      expression: '~(~{x1} {o1} {x2}) {o2} ~({x3} {o3} ~{x4})'
+      letters: ['A', 'B', 'C']
+      operators: ['*', '+']
+      letters_that_matter: 3
+      max_products: 3
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    bind:
+      - {text: 'A', as: 'x1', at: [1], pattern: '[ABC]'}
+      - {text: '+', as: 'o1', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x2', at: [1], pattern: '[ABC]'}
+      - {text: '+', as: 'o2', at: [2], operators: ['*', '+']}
+      - {text: 'A', as: 'x3', at: [2], pattern: '[ABC]'}
+      - {text: '+', as: 'o3', at: [3], operators: ['*', '+']}
+      - {text: 'C', as: 'x4', at: [1], pattern: '[ABC]'}
+    example: {x1: 'A', o1: '+', x2: 'B', o2: '+', x3: 'A', o3: '+', x4: 'C'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    answer_pattern: '~?[A-C]( \* ~?[A-C]){0,2}( \+ ~?[A-C]( \* ~?[A-C]){0,2}){0,2}'
+  e-028:  # Every Triple
+    generator: boolean.tuples
+    params:
+      expression: '({x1} {o1} ~{x2}) {o2} (~{x3} {o3} {x4}) {o4} ~({x5} {o5} {x6})'
+      letters: ['A', 'B', 'C']
+      operators: ['*', '+', '⊕', '⊙']
+      letters_that_matter: 3
+      wanted: 'TRUE'
+      tuples: [1, 8]
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'few_tuples']
+    bind:
+      - {text: 'A', as: 'x1', at: [2], pattern: '[ABC]', keep: [1]}
+      - {text: '+', as: 'o1', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'B', as: 'x2', at: [2], pattern: '[ABC]', keep: [1]}
+      - {text: '*', as: 'o2', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'A', as: 'x3', at: [3], pattern: '[ABC]', keep: [1]}
+      - {text: '+', as: 'o3', at: [2], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'C', as: 'x4', at: [2], pattern: '[ABC]', keep: [1]}
+      - {text: '*', as: 'o4', at: [2], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'B', as: 'x5', at: [3], pattern: '[ABC]', keep: [1]}
+      - {text: '*', as: 'o5', at: [3], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'C', as: 'x6', at: [3], pattern: '[ABC]', keep: [1]}
+    example: {x1: 'A', o1: '+', x2: 'B', o2: '*', x3: 'A', o3: '+', x4: 'C', o4: '*', x5: 'B', o5: '*', x6: 'C'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'few_tuples']
+    answer_pattern: '\([01](,[01]){2}\)(, \([01](,[01]){2}\)){0,7}'
+  e-030:  # Exclusive or Not
+    generator: boolean.simplify
+    params:
+      expression: '{x1} ⊕ {x2} {o1} {x3} {o2} {x4}'
+      letters: ['A', 'B']
+      operators: ['*', '+', '⊕', '⊙']
+      letters_that_matter: 2
+      max_products: 3
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    bind:
+      - {text: 'A', as: 'x1', at: [1], pattern: '[AB]'}
+      - {text: 'B', as: 'x2', at: [1], pattern: '[AB]'}
+      - {text: '+', as: 'o1', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'A', as: 'x3', at: [2], pattern: '[AB]'}
+      - {text: '*', as: 'o2', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'B', as: 'x4', at: [2], pattern: '[AB]'}
+    example: {x1: 'A', x2: 'B', o1: '+', x3: 'A', o2: '*', x4: 'B'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    answer_pattern: '~?[A-B]( \* ~?[A-B]){0,1}( \+ ~?[A-B]( \* ~?[A-B]){0,1}){0,2}'
+  e-032:  # Count the Triples
+    generator: boolean.count
+    params:
+      expression: '{x1} {o1} {x2} {o2} ~{x3}'
+      letters: ['A', 'B', 'C']
+      operators: ['*', '+', '⊕', '⊙']
+      letters_that_matter: 3
+      wanted: 'TRUE'
+      weights: {"1": 1, "4": 2, "5": 2, "6": 2, "7": 1}
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites']
+    bind:
+      - {text: 'A', as: 'x1', at: [2], pattern: '[ABC]', keep: [1]}
+      - {text: '⊙', as: 'o1', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'B', as: 'x2', at: [2], pattern: '[ABC]', keep: [1]}
+      - {text: '+', as: 'o2', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'C', as: 'x3', at: [2], pattern: '[ABC]', keep: [1]}
+    example: {x1: 'A', o1: '⊙', x2: 'B', o2: '+', x3: 'C'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites']
+    answer_pattern: '[1-7]'
+  e-040:  # NOTs Inside NOTs
+    generator: boolean.simplify
+    params:
+      expression: '~(~({x1} {o1} ~{x2}) {o2} ~({x3} {o3} {x4})) {o4} ~{x5} {o5} ~~{x6}'
+      letters: ['A', 'B', 'C']
+      operators: ['*', '+']
+      letters_that_matter: 3
+      max_products: 3
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    bind:
+      - {text: 'A', as: 'x1', at: [1], pattern: '[ABC]'}
+      - {text: '*', as: 'o1', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x2', at: [1], pattern: '[ABC]'}
+      - {text: '+', as: 'o2', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x3', at: [2], pattern: '[ABC]'}
+      - {text: '+', as: 'o3', at: [2], operators: ['*', '+']}
+      - {text: 'C', as: 'x4', at: [1], pattern: '[ABC]'}
+      - {text: '+', as: 'o4', at: [3], operators: ['*', '+']}
+      - {text: 'A', as: 'x5', at: [2], pattern: '[ABC]'}
+      - {text: '*', as: 'o5', at: [2], operators: ['*', '+']}
+      - {text: 'C', as: 'x6', at: [2], pattern: '[ABC]'}
+    example: {x1: 'A', o1: '*', x2: 'B', o2: '+', x3: 'B', o3: '+', x4: 'C', o4: '+', x5: 'A', o5: '*', x6: 'C'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    answer_pattern: '~?[A-C]( \* ~?[A-C]){0,2}( \+ ~?[A-C]( \* ~?[A-C]){0,2}){0,2}'
+  e-042:  # Sixteen Rows
+    generator: boolean.count
+    params:
+      expression: '({x1} {o1} {x2}) {o2} ({x3} {o3} ~{x4}) {o4} ~({x5} {o5} {x6}) {o6} {x7} {o7} {x8}'
+      letters: ['A', 'B', 'C', 'D']
+      operators: ['*', '+', '⊕', '⊙']
+      letters_that_matter: 4
+      wanted: 'TRUE'
+      weights: {"8": 1, "10": 2, "11": 2, "13": 2}
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites']
+    bind:
+      - {text: 'A', as: 'x1', at: [2], pattern: '[ABCD]', keep: [1]}
+      - {text: '⊕', as: 'o1', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'B', as: 'x2', at: [2], pattern: '[ABCD]', keep: [1]}
+      - {text: '*', as: 'o2', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'C', as: 'x3', at: [2], pattern: '[ABCD]', keep: [1]}
+      - {text: '+', as: 'o3', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'D', as: 'x4', at: [2], pattern: '[ABCD]', keep: [1]}
+      - {text: '+', as: 'o4', at: [2], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'A', as: 'x5', at: [3], pattern: '[ABCD]', keep: [1]}
+      - {text: '+', as: 'o5', at: [3], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'C', as: 'x6', at: [3], pattern: '[ABCD]', keep: [1]}
+      - {text: '*', as: 'o6', at: [2], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'B', as: 'x7', at: [3], pattern: '[ABCD]', keep: [1]}
+      - {text: '*', as: 'o7', at: [3], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'D', as: 'x8', at: [3], pattern: '[ABCD]', keep: [1]}
+    example: {x1: 'A', o1: '⊕', x2: 'B', o2: '*', x3: 'C', o3: '+', x4: 'D', o4: '+', x5: 'A', o5: '+', x6: 'C', o6: '*', x7: 'B', o7: '*', x8: 'D'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites']
+    answer_pattern: '[1-9]|1[0-5]'
+  e-044:  # Unpack the XNOR
+    generator: boolean.simplify
+    params:
+      expression: '~({x1} ⊕ {x2}) {o1} {x3} {o2} {x4} {o3} ~(~{x5} {o4} {x6})'
+      letters: ['A', 'B', 'C']
+      operators: ['*', '+', '⊕', '⊙']
+      letters_that_matter: 3
+      max_products: 3
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    bind:
+      - {text: 'A', as: 'x1', at: [1], pattern: '[ABC]'}
+      - {text: 'B', as: 'x2', at: [1], pattern: '[ABC]'}
+      - {text: '*', as: 'o1', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'C', as: 'x3', at: [1], pattern: '[ABC]'}
+      - {text: '+', as: 'o2', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'A', as: 'x4', at: [2], pattern: '[ABC]'}
+      - {text: '*', as: 'o3', at: [2], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'B', as: 'x5', at: [2], pattern: '[ABC]'}
+      - {text: '+', as: 'o4', at: [2], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'C', as: 'x6', at: [2], pattern: '[ABC]'}
+    example: {x1: 'A', x2: 'B', o1: '*', x3: 'C', o2: '+', x4: 'A', o3: '*', x5: 'B', o4: '+', x6: 'C'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    answer_pattern: '~?[A-C]( \* ~?[A-C]){0,2}( \+ ~?[A-C]( \* ~?[A-C]){0,2}){0,2}'
+  e-046:  # Triples That Fail
+    generator: boolean.tuples
+    params:
+      expression: '({x1} ⊙ {x2}) {o1} {x3} {o2} ~{x4}'
+      letters: ['A', 'B', 'C']
+      operators: ['*', '+', '⊕', '⊙']
+      letters_that_matter: 3
+      wanted: 'FALSE'
+      tuples: [1, 8]
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'few_tuples']
+    bind:
+      - {text: 'A', as: 'x1', at: [2], pattern: '[ABC]', keep: [1, 4]}
+      - {text: 'B', as: 'x2', at: [2], pattern: '[ABC]', keep: [1]}
+      - {text: '⊕', as: 'o1', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'C', as: 'x3', at: [2], pattern: '[ABC]', keep: [1]}
+      - {text: '*', as: 'o2', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'A', as: 'x4', at: [3], pattern: '[ABC]', keep: [1, 4]}
+    example: {x1: 'A', x2: 'B', o1: '⊕', x3: 'C', o2: '*', x4: 'A'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'few_tuples']
+    answer_pattern: '\([01](,[01]){2}\)(, \([01](,[01]){2}\)){0,7}'
+  e-048:  # A Flipped XOR
+    generator: boolean.simplify
+    params:
+      expression: '~(A ⊕ ~{x1}) {o1} ~(~A {o2} ~{x2})'
+      letters: ['A', 'B', 'C']
+      operators: ['*', '+', '⊕', '⊙']
+      letters_that_matter: 3
+      max_products: 4
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    bind:
+      - {text: 'B', as: 'x1', at: [1], pattern: '[ABC]'}
+      - {text: '+', as: 'o1', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: '*', as: 'o2', at: [1], operators: ['*', '+', '⊕', '⊙']}
+      - {text: 'C', as: 'x2', at: [1], pattern: '[ABC]'}
+    example: {x1: 'B', o1: '+', o2: '*', x2: 'C'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    answer_pattern: '~?[A-C]( \* ~?[A-C]){0,2}( \+ ~?[A-C]( \* ~?[A-C]){0,2}){0,3}'
+  e-052:  # The Long Simplification
+    generator: boolean.simplify
+    params:
+      expression: '~({x1} {o1} ~({x2} {o2} ~{x3})) {o3} ~(~{x4} {o4} {x5} {o5} ~{x6}) {o6} ({x7} {o7} {x8} {o8} {x9} {o9} {x10})'
+      letters: ['A', 'B', 'C', 'D']
+      operators: ['*', '+']
+      letters_that_matter: 4
+      max_products: 5
+      rules: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    bind:
+      - {text: 'A', as: 'x1', at: [1], pattern: '[ABCD]'}
+      - {text: '*', as: 'o1', at: [1], operators: ['*', '+']}
+      - {text: 'B', as: 'x2', at: [1], pattern: '[ABCD]'}
+      - {text: '+', as: 'o2', at: [1], operators: ['*', '+']}
+      - {text: 'C', as: 'x3', at: [1], pattern: '[ABCD]'}
+      - {text: '*', as: 'o3', at: [2], operators: ['*', '+']}
+      - {text: 'A', as: 'x4', at: [2], pattern: '[ABCD]'}
+      - {text: '*', as: 'o4', at: [3], operators: ['*', '+']}
+      - {text: 'B', as: 'x5', at: [2], pattern: '[ABCD]'}
+      - {text: '*', as: 'o5', at: [4], operators: ['*', '+']}
+      - {text: 'D', as: 'x6', at: [1], pattern: '[ABCD]'}
+      - {text: '*', as: 'o6', at: [5], operators: ['*', '+']}
+      - {text: 'A', as: 'x7', at: [3], pattern: '[ABCD]'}
+      - {text: '+', as: 'o7', at: [2], operators: ['*', '+']}
+      - {text: 'B', as: 'x8', at: [3], pattern: '[ABCD]'}
+      - {text: '+', as: 'o8', at: [3], operators: ['*', '+']}
+      - {text: 'C', as: 'x9', at: [2], pattern: '[ABCD]'}
+      - {text: '+', as: 'o9', at: [4], operators: ['*', '+']}
+      - {text: 'D', as: 'x10', at: [2], pattern: '[ABCD]'}
+    example: {x1: 'A', o1: '*', x2: 'B', o2: '+', x3: 'C', o3: '*', x4: 'A', o4: '*', x5: 'B', o5: '*', x6: 'D', o6: '*', x7: 'A', o7: '+', x8: 'B', o8: '+', x9: 'C', o9: '+', x10: 'D'}
+    invariants: ['not_constant', 'all_letters_used', 'enough_letters_matter', 'no_repeats', 'no_opposites', 'one_simplest_form']
+    answer_pattern: '~?[A-D]( \* ~?[A-D]){0,3}( \+ ~?[A-D]( \* ~?[A-D]){0,3}){0,4}'
+  "e-002":
+    exempt: "Its comparisons hold a `<`, which the source scan refuses."
+  "e-010":
+    exempt: "The options are expressions, each written to show one mistake; generated ones would lose that."
+  "e-016":
+    exempt: "The options are expressions, each written to show one mistake; generated ones would lose that."
+  "e-020":
+    exempt: "The expression is typeset mathematics, which holds no slots, so only eight settings of one expression exist."
+  "e-034":
+    exempt: "The expression is typeset mathematics, which holds no slots, and it is all there is to vary."

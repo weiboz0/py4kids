@@ -147,7 +147,7 @@
    "before": [],
    "cases": [
     {
-     "hash": "sha256:91491dd3a6776fcb691596370f8b5b96ab0d847e4079e5e431974b0286f53a60",
+     "hash": "sha256:6dd3602a6b8f12c9b8e9a1cb3347307f2ada50c7d38f6afabc37b451f0de8f13",
      "n": 1,
      "part": 0,
      "set": 1
@@ -194,7 +194,7 @@
     "bans": [
      "Your code may not use a `for` loop, a `while` loop, a comprehension (a loop inside brackets) or `sklearn`."
     ],
-    "editor": "q = ...                 # YOUR CODE HERE (row 0 features)\nX_rest, y_rest = ..., ...  # YOUR CODE HERE (rows 1..59)\n\nnn5_raw_labels = ...    # YOUR CODE HERE (shape (5,), nearest first)\nvote_raw = ...          # YOUR CODE HERE\nnn5_scaled_labels = ... # YOUR CODE HERE\nvote_scaled = ...       # YOUR CODE HERE\ncol_stds = ...          # YOUR CODE HERE\n",
+    "editor": "q = ...                 # YOUR CODE HERE (row 7 features)\nX_rest, y_rest = ..., ...  # YOUR CODE HERE (the other 59 rows)\n\nnn5_raw_labels = ...    # YOUR CODE HERE (shape (5,), nearest first)\nvote_raw = ...          # YOUR CODE HERE\nnn5_scaled_labels = ... # YOUR CODE HERE\nvote_scaled = ...       # YOUR CODE HERE\ncol_stds = ...          # YOUR CODE HERE\n",
     "forbid": [
      {
       "banned": [
@@ -206,7 +206,7 @@
       "scope": "editor"
      }
     ],
-    "given": "import numpy as np\nimport pandas as pd\n\nSEED = 20260804\nFEATURES = [\"temp_c\", \"vibration_mm_s\", \"pressure_pa\"]\n\nsensors = pd.read_csv(\"data/sensors.csv\")\nXs = sensors[FEATURES].to_numpy()\nys = sensors[\"status\"].to_numpy()\n",
+    "given": "import numpy as np\nimport pandas as pd\n\nSEED = 20260804\nFEATURES = [\"temp_c\", \"vibration_mm_s\", \"pressure_pa\"]\n\nsensors = pd.read_csv(\"data/sensors.csv\")\nXs = sensors[FEATURES].to_numpy()\nys = sensors[\"status\"].to_numpy()\n\nrest = np.arange(60) != 7  # True for every row except row 7\n",
     "parts": [
      {
       "index": 0,
@@ -218,7 +218,7 @@
      },
      {
       "index": 1,
-      "observe": "np.array_equal(np.vstack([q, X_rest]), Xs)",
+      "observe": "np.array_equal(np.insert(np.asarray(X_rest), 7, q, axis=0), Xs)",
       "what": "q and X_rest: every row"
      },
      {
@@ -288,8 +288,8 @@
    "runnable": true,
    "set": "C",
    "single_set": true,
-   "starter": "import numpy as np\nimport pandas as pd\n\nSEED = 20260804\nFEATURES = [\"temp_c\", \"vibration_mm_s\", \"pressure_pa\"]\n\nsensors = pd.read_csv(\"data/sensors.csv\")\nXs = sensors[FEATURES].to_numpy()\nys = sensors[\"status\"].to_numpy()\n\nq = ...                 # YOUR CODE HERE (row 0 features)\nX_rest, y_rest = ..., ...  # YOUR CODE HERE (rows 1..59)\n\nnn5_raw_labels = ...    # YOUR CODE HERE (shape (5,), nearest first)\nvote_raw = ...          # YOUR CODE HERE\nnn5_scaled_labels = ... # YOUR CODE HERE\nvote_scaled = ...       # YOUR CODE HERE\ncol_stds = ...          # YOUR CODE HERE\n",
-   "statement_md": "Three teammates must decide whether machine 0 in `data/sensors.csv`\nis `ok` or `faulty`, using the *other 59 machines* as the training\nset and 5-NN.\n\n- **Tamar** computes raw Euclidean distances on\n  `(temp_c, vibration_mm_s, pressure_pa)` as loaded.\n- **Uri** first standardizes — statistics from the 59 training rows —\n  then computes distances (query transformed with the same\n  statistics).\n- **Vera** says the choice cannot matter: \"distance is distance.\"\n\n**(a)** In code: `q` = feature row 0; `X_rest`, `y_rest` = features\nand labels of rows 1–59.\nCompute `nn5_raw_labels` — the labels of the 5 nearest training rows\nunder Tamar's protocol (in order of increasing distance) — and\n`vote_raw`, the majority label.\n\n**(b)** Same under Uri's protocol → `nn5_scaled_labels`,\n`vote_scaled`.\n\n**(c)** `col_stds` — the per-column population stds of `X_rest`\n(shape `(3,)`).\nOne written sentence: using these three numbers, explain *why*\nTamar's and Uri's neighbor lists differ so sharply.\n\n**(d)** Written (2–3 sentences): who is right to trust their list,\nwhat exactly is wrong with Vera's claim, and what extra fact about\n`pressure_pa` (visible by comparing the two votes' quality or the\nclass means) seals the argument?\n\n**Banned in code (zero points): `sklearn`, loops.**\n\n```python\nimport numpy as np\nimport pandas as pd\n\nSEED = 20260804\nFEATURES = [\"temp_c\", \"vibration_mm_s\", \"pressure_pa\"]\n\nsensors = pd.read_csv(\"data/sensors.csv\")\nXs = sensors[FEATURES].to_numpy()\nys = sensors[\"status\"].to_numpy()\n\nq = ...                 # YOUR CODE HERE (row 0 features)\nX_rest, y_rest = ..., ...  # YOUR CODE HERE (rows 1..59)\n\nnn5_raw_labels = ...    # YOUR CODE HERE (shape (5,), nearest first)\nvote_raw = ...          # YOUR CODE HERE\nnn5_scaled_labels = ... # YOUR CODE HERE\nvote_scaled = ...       # YOUR CODE HERE\ncol_stds = ...          # YOUR CODE HERE\n```\n\n*Your (c) sentence and (d) answer here.*",
+   "starter": "import numpy as np\nimport pandas as pd\n\nSEED = 20260804\nFEATURES = [\"temp_c\", \"vibration_mm_s\", \"pressure_pa\"]\n\nsensors = pd.read_csv(\"data/sensors.csv\")\nXs = sensors[FEATURES].to_numpy()\nys = sensors[\"status\"].to_numpy()\n\nrest = np.arange(60) != 7  # True for every row except row 7\n\nq = ...                 # YOUR CODE HERE (row 7 features)\nX_rest, y_rest = ..., ...  # YOUR CODE HERE (the other 59 rows)\n\nnn5_raw_labels = ...    # YOUR CODE HERE (shape (5,), nearest first)\nvote_raw = ...          # YOUR CODE HERE\nnn5_scaled_labels = ... # YOUR CODE HERE\nvote_scaled = ...       # YOUR CODE HERE\ncol_stds = ...          # YOUR CODE HERE\n",
+   "statement_md": "Three teammates must decide whether machine 7 (row 7, counting from 0) in `data/sensors.csv`\nis `ok` or `faulty`, using the *other 59 machines* as the training\nset and 5-NN.\n\n- **Tamar** computes raw Euclidean distances on\n  `(temp_c, vibration_mm_s, pressure_pa)` as loaded.\n- **Uri** first standardizes — statistics from the 59 training rows —\n  then computes distances (query transformed with the same\n  statistics).\n- **Vera** says the choice cannot matter: \"distance is distance.\"\n\n**(a)** In code: `q` = feature row 7; `X_rest`, `y_rest` = features\nand labels of the other 59 rows (0–6 and 8–59), selected with the given\nmask `rest`.\nCompute `nn5_raw_labels` — the labels of the 5 nearest training rows\nunder Tamar's protocol (a NumPy array of shape `(5,)`, in order of increasing distance) — and\n`vote_raw`, the majority label.\n\n**(b)** Same under Uri's protocol → `nn5_scaled_labels`\n(again a NumPy array of shape `(5,)`), `vote_scaled`.\n\n**(c)** `col_stds` — the per-column population stds of `X_rest`\n(a NumPy array of shape `(3,)`).\nOne written sentence: using these three numbers, explain *why*\nTamar's and Uri's neighbor lists differ so sharply.\n\n**(d)** Written (2–3 sentences): who is right to trust their list,\nwhat exactly is wrong with Vera's claim, and what extra fact about\n`pressure_pa` (visible by comparing the two votes' quality or the\nclass means) seals the argument?\n\n**Banned in code (zero points): `sklearn`, loops, comprehensions.**\n\n```python\nimport numpy as np\nimport pandas as pd\n\nSEED = 20260804\nFEATURES = [\"temp_c\", \"vibration_mm_s\", \"pressure_pa\"]\n\nsensors = pd.read_csv(\"data/sensors.csv\")\nXs = sensors[FEATURES].to_numpy()\nys = sensors[\"status\"].to_numpy()\n\nrest = np.arange(60) != 7  # True for every row except row 7\n\nq = ...                 # YOUR CODE HERE (row 7 features)\nX_rest, y_rest = ..., ...  # YOUR CODE HERE (the other 59 rows)\n\nnn5_raw_labels = ...    # YOUR CODE HERE (shape (5,), nearest first)\nvote_raw = ...          # YOUR CODE HERE\nnn5_scaled_labels = ... # YOUR CODE HERE\nvote_scaled = ...       # YOUR CODE HERE\ncol_stds = ...          # YOUR CODE HERE\n```\n\n*Your (c) sentence and (d) answer here.*",
    "stretch": false,
    "title": "Practice p16",
    "type": "scenario"

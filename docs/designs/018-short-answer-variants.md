@@ -1,6 +1,11 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
-**Status:** APPROVED v13.2 (2026-12-22). Design-gate consensus in round 13: [codex] gpt-6.3-astra APPROVE WITH NITS and [opus] Opus 5.6 APPROVE WITH NITS, with the nits folded into v13.2.
+**Status:** APPROVED v18 (2026-12-30). v13.2: Design-gate consensus in round 13: [codex] gpt-6.3-astra APPROVE WITH NITS and [opus] Opus 5.6 APPROVE WITH NITS, with the nits folded into v13.2.
+- **v18 (2026-12-30, approved with plan sav-006: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** adds the third language, ACSL LISP, whose fence has its own info string (D2).
+- **v17 (2026-12-30, approved with plan sav-005: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** adds the second language, the cases notation of recursive functions; allows `<` inside a declared program fence only; and lets a unit wait for a language with `complete: false` (D2, D9.3).
+- **v16 (2026-12-30, approved with plan sav-004: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** carries out the author's choice of 2026-12-29 for programs in other languages (D9.3, option a): a program fence whose literals are slots (D2), and one small interpreter per language. It covers assembly now; each further language is added by its own plan, with its grammar.
+- **v15 (2026-12-30, approved with plan sav-003: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** follows two decisions of the author (2026-12-29): a two-input operator of a Boolean expression and an input of a gate may be slot values (D2, §5). The author also chose option (a) of D9.3, a small interpreter per language; its design is a later amendment.
+- **v14 (2026-12-22, approved with plan sav-002: [codex] gpt-6.3-astra APPROVE, [opus] Opus 5.6 APPROVE WITH NITS)** amends six rules: a hidden text that crosses a slot edge is no longer counted (D3.6 step 2); slots are legal in a designated command fence (D3.1); `slots` and `fixed` may be declared together (D3.1); a table that holds `\|` is refused until an item needs one (D3.1, §3); the lexicon may add entries per unit (D3.4); the generator author's snapshot also holds a conventions page and a neutral specification (D10).
 - v13.1 records the author's decision on the verifier threat model (Round 12, codex 1).
 - v13 folds design-gate round 12 ([codex] gpt-6.2-sol REJECT: 1 Must Fix, 3 Should Fix; [opus] APPROVE WITH NITS: 3 Nit).
 - v12 folds design-gate round 11 ([codex] gpt-6.2-sol REJECT: 2 Must Fix, 2 Should Fix; [opus] APPROVE WITH NITS: 4 Nit).
@@ -117,6 +122,29 @@ items:
   - `pattern` is a full-match regular expression for the slot's value: the example's and every generated one.
     It must be narrow: bounded repetition only, and no `.`, whitespace class or other unbounded class, because slot contents are not leak-counted beyond D3.6's rules.
   - **Operators never vary.** No slot value (example or generated) contains a token of the book's operator lexicon (D3.4). An operator and its amount are bound separately (`LCIRC` stays, `11` varies), so operators can be neither changed nor reordered.
+  - **(v15) Operator slots,** the one exception, decided by the author on 2026-12-29. A binding may declare `operators: [...]` in place of `pattern`: at least two of `*`, `+`, `⊕` and `⊙`, the example's among them. No other sign or word can be listed.
+    - The slot covers one whole two-input operator of a Boolean expression, and its value is one of the listed operators. NOT signs and brackets never vary, so every variant is well formed.
+    - Every listed operator must be taught before the item, with its place in the precedence order. The content gate checks each list against the lesson.
+    - The statement's code span must parse as a Boolean expression (letters, `~`, brackets and those four operators) before and after substitution.
+    - The lexicon rules of D3.1 and D3.4 (no slot over an entry, no entry in a slot's value, the same sequence of entries) skip these slots only. Outside them they hold as before.
+  - **(v15) Wiring,** decided by the author on the same day. An entry may declare `netlist_fence: true`: the statement holds one `text` fence, and it is a netlist in the lesson's notation. This is a second legal place for slots in a fence (D3.1), and an entry declares at most one kind of fence.
+    - Slots are gate **inputs** only. The `INPUTS` line, the signal names on the left, the gate names and the number of inputs of each gate never vary.
+    - The builder parses the substituted netlist: each input is a circuit input or an earlier signal, the last line gives `out`, and every other signal is used later. Which circuit inputs are used equals the authored circuit's.
+  - **(v16) Program fences.** An entry may declare `program_fence: <language>`: the statement holds one fence with that language's info string, and it is a program in that language. It is a further legal place for slots in a fence (D3.1); an entry declares at most one kind of fence.
+    - `tools/variants/programs.py` holds each language's line grammar. A program with a line outside it FAILs, and a language without a grammar cannot be declared.
+    - A slot is one whole literal, its sign included. Labels, opcodes, operand names, the `=` of immediate data, the order of the lines and the spacing never vary. For assembly the literals are the number of a `DC` line and the number after `=`. (v17) For `recursion`, the cases notation of Unit 02, they are the whole numbers in the rows, a minus sign between two operands being an operator; its `if`, `and`, `or`, `mod`, `abs`, `floor`, comparisons, signs, function names, variables and brackets never vary.
+    - (v17) A statement whose entry declares a program fence may hold `<` inside that fence, where a comparison needs it. The text of a fence is never read as HTML, by the parser or the site.
+    - (v18) The info string is `text` for `assembly` and `recursion`, and `lisp` for `lisp`; each language has exactly one. The literals are the whole numbers, their minus sign included, and the atoms of quoted data that no statement gives a value; function names, variables, parameters, quotes and brackets never vary.
+    - (v17) A `<` anywhere else, and any `<` in a statement without the declaration, is refused as before.
+    - After substitution the program is parsed again. With every literal taken out, it must equal the authored program with every literal taken out.
+    - The generator gets the program as a template in `params`, and `check_params` compares it with the statement in full, as the netlist families do.
+    - An **interpreter** in `acsl/variants/` computes the answer. It implements exactly the constructs that the unit's lessons define.
+      - A construct outside them is a defect: it raises, and the item FAILs.
+      - A fault that depends on the values (a division by zero, input that runs out, a name without a value, a number beyond the allowed size, the step limit) is a property of the draw. A named invariant, `runs_cleanly`, is false for it, and so is every other rule about the run, so the draw is redrawn.
+      - A case the lessons leave open counts as one or the other, never as a guess.
+    - The interpreter must agree with **every authored item in its language, exempt ones included** (D9.3 a). An exempt item's program is run in the tests against what its question states.
+    - It is independent of the interpreters that already check the solutions (D10): its author never sees them, and the tests' second method is neither of them.
+  - **(v15) Same question, other order.** A family may define `key(values, params) -> str`, which the confined child computes with the answer. A draw whose key equals the authored question's or an earlier version's is a duplicate and is redrawn. The Boolean and circuit families use it, so swapping the operands of a two-input operator or gate never counts as a new version.
   - Variant 1's substitution with `example` reproduces `statement_md` exactly (D3.1).
 - **`generator`** names a function family in the book's generator package `acsl/variants/` (e.g. `acsl/variants/base.py`):
   - `sample(rng, params) -> values`, within `params`' bounds (digit counts, lengths, ranges). **Its keys are exactly the item's binding names** (`as`), no more and no fewer, so every input to the answer is visible in the prompt. Anything else the answer depends on is a fixed `param`, the same for every variant;
@@ -149,17 +177,21 @@ The export generates each registered item's variants and checks them. Any failur
    - Substituting `example` reproduces `statement_md` byte for byte.
    - Every occurrence of each bound `text` is accounted for (in `at`, inside another slot, or in `keep`, D2); slots do not overlap; each slot's example value matches its `pattern`.
    - **Operator spans are protected:** no slot span overlaps a lexicon entry's span in `statement_md`.
+     - (v14) `lexicon.yaml` may add entries for one unit under `units:`, used together with the book's list, because a sign can be an operator in one unit and part of a numeral in another (`-` in Units 04 and 05).
      - Lexicon keywords (`NOT`, `OR`, `LCIRC`) are matched as whole `WORD` tokens, so `OR` is not found inside `XOR`.
      - Lexicon symbols and base subscripts (`⊕`, `&`, `~`, `₂`, `₈`, `₁₆`) are matched by character span, because `WORD` joins a subscript to its digits (`10110₂` is one token).
      - So a slot over the `O` of `OR` FAILs, and a slot that covers `10110₂` and could yield `10110₈` FAILs: bind `10110` and leave `₂` fixed.
    - **Slots are visible text only.** On the unmodified parse of `statement_md` (`markdown-it-py`, below), every slot span must lie wholly inside one of these:
      - one inline `text` token;
      - one `code_inline` token's content;
-     - the content of the item's designated Input fence (D2 *Programs*).
+     - the content of the item's designated Input fence (D2 *Programs*);
+     - (v14) the content of the item's designated **command fence**: the entry declares `command_fence: true`, the statement holds exactly one fence, its info string is `text`, and every line matches `PUSH\(([A-Z]|\d{1,2})( [-+*] ([A-Z]|\d{1,2}))?\)` or `[A-Z] = POP\(\)` in full, before and after substitution. Any other line FAILs, so program text can never be bound this way. A slot is a whole numeral, or the single letter of a `PUSH(X)` whose letter no line assigns. Operators, assigned names and references to them stay fixed;
+     - (v15, v16) the content of the item's designated **netlist fence** or **program fence**, under the rules of D2;
+     - (v14) one table cell's `text` or `code_inline` token.
      That rules out a link destination, an image source, any other fence's content or info string, an attribute and raw HTML. A slot that falls inside a backslash escape or an entity also FAILs, since the token's content differs from the source there.
      **Offsets.** Block tokens carry only line ranges, and inline tokens carry no map, so the parser is instrumented. The source is never rewritten.
      - **At block level**, each inline token's source is recorded as a **segment list** (one segment per source line), where the block rule extracts it. The block rules strip list and blockquote indents and `> ` markers on continuation lines, and trim table cells and unescape their `\|`. So one span per token would misplace slots.
-       A table row's cells are separate inline tokens with no map: in Unit 12 e-026's row `0 | 1 | 0 | 1`, both `1` cells start at local offset zero. So the ported table rule records each cell's segments, and paragraphs, headings and list items record theirs the same way.
+       A table row's cells are separate inline tokens that all carry the row's one-line map, with no column (v14 wording): in Unit 12 e-026's row `0 | 1 | 0 | 1`, both `1` cells start at local offset zero. So the ported table rule records each cell's segments, and paragraphs, headings and list items record theirs the same way.
        The block segments are composed with the inline segments below.
      - **At inline level**, each token keeps a list of **segments**, each pairing a source span with its content span. They are captured at `push` and `pushPending`, and carried through `fragments_join`, the core `text_join`, `stripComments` and the ported `{=latex}` slice.
      - A slot is mapped through those segments. A slot that falls in a non-identity segment (an escape, an entity, a merged delimiter) FAILs.
@@ -180,6 +212,7 @@ The export generates each registered item's variants and checks them. Any failur
    - Such a draw is retried. Exceptions, each with `answer_in_prompt: allowed` and a reason, reviewed at the gate:
      - `slots`: the whole match lies inside one slot;
      - `fixed`: the whole match lies in the statement's fixed text, for an item whose fixed text names small counts or values ("is 1 when", "length 3" in Unit 12 e-026), so the answer space is not skewed.
+       (v14) `slots` and `fixed` may be declared together, each with its reason, for an item whose small answers appear in both places (e-026: a matrix cell, and "is 1 when"). A match must then lie wholly in one of the two. `choices` stands alone.
      - `choices`: the answer is one of a fixed set of choices that the prompt or hint names, such as `YES` / `NO` in Unit 12's two traversability questions ("Answer `YES` or `NO`."). The item declares the **option-list spans** (`choice_spans`, by `text` and `at`, like bindings, in the statement and the hint). Their `at` is resolved against the unmodified statement, and they are carried through the same provenance map as fixed text. The guard ignores the choice tokens only inside those spans. The same token anywhere else (an `Expected: YES`) is still a match. The gate checks that the variants still vary (D3.4's half-differ rule) and that the choices are the authored ones.
      Apart from `choices`, the title and hint never have an exception. Variant 1 is as authored and is not subject to this rule (e-032's authored answer is its own operand).
 2. **Agreement on every authored point:**
@@ -212,16 +245,16 @@ The export generates each registered item's variants and checks them. Any failur
    - The generator sources join the answer-model hidden code corpus, and generated answers join its canonical-text corpus.
    - **The leak audit works in two steps:**
      1. **Equality.** The audit reconstructs each variant statement itself, from the authored `statement_md`, the item's `bind` spans and the variant's slot values **regenerated from its seed** (D3.3), never values parsed back out of the bundle. It requires the bundle's variant `statement_md` to equal that reconstruction exactly. A site build test requires every variant's `statement_html` to equal the site's rendering of the reconstructed statement. A leaked answer appended to a statement fails here.
-     2. **Counting.** Once step 1 proves a variant statement equals its reconstruction, the audit counts it **only through its slot values**.
+     2. **Counting.** Once step 1 proves a variant statement equals its reconstruction, the audit counts nothing in it (v14).
         - Its unchanged text is a copy of the authored statement, which the baseline already holds, so it adds nothing. Nine copies of "5-bit" never count against e-056's authored answer `5`, and nine copies of "base 10" never count against a `10`.
         - A hidden text inside a slot value is allowed in that slot only, subject to D3.1's own-answer rule.
-        - A hidden text that straddles a slot edge is evaluated on the reconstructed statement around that slot: it is allowed only if the same span, with the example's value, occurs in the authored statement. Otherwise it counts, and FAILs if over baseline.
+        - **A straddle is not counted (v14).** A hidden text that crosses a slot edge adds nothing either. Step 1 has proven that the statement is the authored text plus values regenerated from the seed and the reviewed `params`. So the match is a coincidence and tells nothing about another item. Unit 04 shows the need: in `9 - 5 - 2` the fixed minus and a drawn `5` read as another item's `-5`, and nearly every build would fail. (Up to v13 such a match counted unless the authored statement had the same span.)
         - Every other field and string keeps today's rule (shipped count ≤ baseline count).
         - **Generated answers are counted as the grader would accept them.** Each one is matched in rendered visible text with D3.1's grader-equivalent span matcher, provenance included, under the grading normalisation of the item it answers. It is compared against an authored baseline matched the same way. So `A B ^` planted in another item's hint, for a generated `A B ↑` with Unit 04's alias, fails, as does an answer split by Markdown (`A **B** ↑`).
    - **Named in the audit:** variant statements are a new `TIES` entry ("variant statements"), held by step 1's equality, routed by pointer in `tie_of` (`answer_model.py:249`) and listed in `REPEATS`. A tie makes the statement uncounted, so:
-     - each slot value and each slot-edge straddle window is added as a synthetic counted string, with a variant-scoped `where`;
+     - (v14) no synthetic string is added for its slot values or slot edges;
      - check 6 (`_prose_findings` `:1124`) excludes tied variant statements from its shipped text.
-     Checks 1, 2 and 6 (`:731`, `:656`, `:1124`) therefore count a variant statement only through its slot values and straddles, as step 2 says.
+     Checks 1, 2 and 6 (`:731`, `:656`, `:1124`) therefore count nothing in a variant statement, as step 2 says; the equality step holds it.
    - **Inventory:** the audit derives the expected set from authoring: every registered, non-exempt item in every `variants.yaml`. Each must have:
      - bundle rows for exactly `n = 2…K`;
      - its page's `data-variant-version`;
@@ -316,7 +349,7 @@ As design 017 D4:
    - (a) a book interpreter per language, verified by agreement on every authored item in that language;
    - (b) binding the literals inside Python programs' text (the 14 WDTPD Python programs with written-in values), and exempting the pseudocode;
    - (c) exempting those items, and stating the coverage honestly.
-   Until then those units have no `variants.yaml`.
+   (v15) The author chose (a) on 2026-12-29. (v16) `program_fence` (D2) is that amendment. A unit has no `variants.yaml` until its language has a grammar and an interpreter. (v17) A unit with programs in two languages may ship the items of the first with `complete: false`, and a comment that names each item that waits. Its last plan sets `complete: true`.
 
 Every plan's content gate includes a **blind solve**:
 - Each reviewer gets the prompts-only listing (D3.5), with the drawn variants and every boundary fixture.
@@ -328,6 +361,7 @@ Every plan's content gate includes a **blind solve**:
 
 - **Generators:** they compute answers, like solutions.
   - Each unit's generators are written by a fresh Opus subagent given a **snapshot**: the statements (from `exercises.ipynb` and the Try-it statement cells) and the answer formats, copied out to a scratch directory. It works from the snapshot, not the repository.
+  - (v14) The snapshot also holds a page of ACSL conventions that the statements rely on without stating, and a neutral specification of each invariant's name and rule. Neither states an authored answer, a chosen weight or a reachable-answer list.
   - It never sees `solutions.ipynb`, `lesson-solutions.ipynb`, `assets/verify/**` (Unit 05's `bsf_eval.py`), any solution asset, an `answer_md` or the bundle's answers.
   - **Generators are independent of the verifiers, in both directions.** A CI check enforces it:
     - Generator modules (`acsl/variants/**`) may import only the standard library, the sampler `tools/variants/draw.py` and each other.
@@ -412,7 +446,7 @@ Every plan's content gate includes a **blind solve**:
   - A poisoned-statement test appends a generated answer to an otherwise valid variant statement; the audit must FAIL.
   - A variant operand that equals another item's authored answer (Unit 05: an operand `01101`, e-006's authored answer) passes inside its slot. The same token copied into another item's hint fails.
   - e-056's authored answer `5` against nine variant copies of "5-bit" passes; a `10` answer against nine copies of "base 10" passes.
-  - A canonical that straddles a slot edge: allowed only when the authored statement has the same span.
+  - A canonical that straddles a slot edge is not counted (v14). The same text appended to the variant statement fails the equality step.
   - A wrong or swapped variant hash fails check 4. A missing registered item, a missing row and a missing delivered file each fail the inventory. An extra stale file and a page pointing to the wrong version fail exact agreement.
   - A generated answer planted in another item's hint, as an accepted alias (`A B ^`) and split by Markdown, fails the count.
   - A malformed generated answer FAILs at once, even when the next draw is valid.
@@ -427,7 +461,7 @@ Every plan's content gate includes a **blind solve**:
   - Unit 12's two traversability questions with `answer_in_prompt: allowed` as `choices` and their option-list spans: they draw valid variants (before Unit 12 may set `complete: true`), and the same token outside those spans is still matched.
   - All five Unit 00 Input items (Exercises 1, 3, 6, 9 and 12) are found by the exported `**Input**` selector, and their stdin is fed exactly (Exercise 6: line boundaries and the terminating `0` kept). This is required before Unit 00 may set `complete: true`. An ambiguous statement FAILs.
   - Whitespace-mode answers under `exact`: an answer `  42` inside a visible `   42` (two of three spaces) is matched, in the prompt guard and in the cross-item audit. Under `lines`, a span starting on one newline of a longer run is matched.
-  - A two-line list item, a blockquote continuation and a `\|` table cell place slots exactly.
+  - A two-line list item and a blockquote continuation place slots exactly. A table that holds `\|` FAILs as unsupported (v14; no item has one).
   - An unmatched `*` beside a slot is placed exactly.
   - A verifier that reads generator sources or generated data by a relative path, directly or through a subprocess helper, finds nothing in the tree and FAILs. One that names an absolute or escaping path FAILs the static scan.
   - The tree carries an uncommitted edit to a solution notebook (the candidate, not `HEAD`). A generator that calls `os.system` or `os.scandir` outside its copy FAILs.
@@ -446,7 +480,7 @@ The site is redeployed after each merge (standing OK).
 
 - Variants for checkpoints, case items (design 017 covers those), or other books in this rollout.
 - Mastery credit for variants.
-- Changing a question's structure, operators or answer format in a variant. Only slot values change.
+- Changing a question's structure or answer format in a variant. Only slot values change. (v15) An operator of a Boolean expression and an input of a gate can be slot values (D2); an operator anywhere else cannot, nor can a gate's name.
 - Showing worked solutions for variants.
 - Unlimited or random-on-load variants: the set is fixed per commit, so the content gate can review it.
 

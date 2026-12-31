@@ -11,9 +11,10 @@
  * `ENVELOPE_VERSION` (5): every message the site sends carries `v: 5`. Each runner release must
  * accept version N−1 too (the update handshake leaves runner B serving site A until the site's
  * worker activates), so the runner accepts versions 4 and 5 and answers in the request's own
- * version; versions 1 to 3 are no longer accepted (the N−1 policy). The site accepts only its own
- * version. A request whose `v` is newer than the runner's is answered with `version-mismatch` (a
- * version-independent reply), so a newer site page talking to an older runner asks for a reload.
+ * version; versions 1 to 3 are no longer accepted (the N−1 policy). The site accepts only the
+ * version it is speaking. A request whose `v` is newer than the runner's is answered with `version-mismatch` (a
+ * version-independent reply), so a newer site page asks an older runner again in
+ * version N−1, with whatever that version can say (site/src/lib/runner-client.ts).
  * Version 2 added the offline messages: `precache` (cache a book's runner files and confirm it
  * for a release) with `precache-progress` and `precached`, the update handshake's
  * `prepare-activate` with `runner-activated`, and `get-state` with `state` (the runner's own
@@ -387,7 +388,7 @@ export interface StateReply {
   installing: boolean;
   record: { content_hash: string; release_id: string } | null;
 }
-/** Any version: the request's `v` is newer than this runner speaks (`supported`): reload. */
+/** Any version: the request's `v` is newer than this runner speaks (`supported`). */
 export interface VersionMismatchReply {
   type: 'version-mismatch';
   id: Id;

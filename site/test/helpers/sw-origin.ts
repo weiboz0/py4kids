@@ -97,6 +97,8 @@ export class FakeWorker {
   readonly origin: FakeOrigin;
   readonly release: string;
   readonly scriptURL: string;
+  /** The script of its release's own page. */
+  script?: string;
   installed: Promise<boolean> = Promise.resolve(false);
   constructor(origin: FakeOrigin, release: string) {
     this.origin = origin;
@@ -129,6 +131,8 @@ export interface Server {
   /** `/release.json` and every file's body (its URL is its body). */
   release: { release_id: string } & Record<string, unknown>;
   files: Set<string>;
+  /** A file's body, when not its URL. */
+  bodies?: Record<string, string>;
 }
 
 export class FakeOrigin {
@@ -138,8 +142,8 @@ export class FakeOrigin {
   readonly indexedDB = new IDBFactory();
   readonly fetched: string[] = [];
   readonly registration = { installing: null as FakeWorker | null, waiting: null as FakeWorker | null, active: null as FakeWorker | null };
-  /** The releases the open windows report. */
-  windows: string[] = [];
+  /** What the open windows answer `which-release` with. */
+  windows: { release_id: string; script?: string }[] = [];
   server!: Server;
   /** Awaited before a file is served. */
   delay: (url: string) => Promise<void> = async () => {};
@@ -170,11 +174,11 @@ export class FakeOrigin {
   private fetch = async (input: string | Request) => {
     const url = new URL(typeof input === 'string' ? input : input.url, 'http://x').pathname;
     if (this.offline) throw new TypeError('offline');
-    const { release, files } = this.server;
+    const { release, files, bodies = {} } = this.server;
     if (url === '/release.json') return new Response(JSON.stringify(release));
     this.fetched.push(url);
     await this.delay(url);
-    return files.has(url) ? new Response(url) : new Response('', { status: 404 });
+    return files.has(url) ? new Response(Object.hasOwn(bodies, url) ? bodies[url] : url) : new Response('', { status: 404 });
   };
 
   /** What the active worker answers a page's request with: its body, or null when it fails. */
@@ -192,6 +196,7 @@ export class FakeOrigin {
   async register(deployed = false): Promise<FakeWorker> {
     const code = await bundled(deployed ? deployedSource(this.entry) : join(ROOT, this.entry));
     const worker = new FakeWorker(this, this.server.release.release_id);
+    worker.script = (this.server.release.shell as { files: { url: string }[] }).files.find((f) => f.url.endsWith('.js'))?.url;
     // What a worker posts to another arrives with the sender as its source, not a Client.
     const seen = (w: FakeWorker | null) =>
       w && Object.assign(Object.create(w), { postMessage: (data: unknown, ports: MessagePort[]) => w.postMessage(data, ports, worker) });
@@ -222,7 +227,7 @@ export class FakeOrigin {
       },
       addEventListener: (type: string, handler: Handler) => worker.handlers.set(type, handler),
       clients: {
-        matchAll: async () => this.windows.map((release) => ({ postMessage: (_m: unknown, ports: MessagePort[]) => ports[0]!.postMessage({ release_id: release }) })),
+        matchAll: async () => this.windows.map((answer) => ({ postMessage: (_m: unknown, ports: MessagePort[]) => ports[0]!.postMessage(answer) })),
       },
       skipWaiting: async () => this.activate(worker),
     };
@@ -250,6 +255,6 @@ export class FakeOrigin {
     worker.state = 'activating';
     await worker.dispatch('activate');
     worker.state = 'activated';
-    this.windows = [worker.release];
+    this.windows = [{ release_id: worker.release, script: worker.script }];
   }
 }

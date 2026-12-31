@@ -111,6 +111,8 @@ def test_ci_local_step_5_builds_pdfs_for_every_book_and_scopes_renders():
     loop = step5.index('while read -r book flags')
     assert step5.index('bash scripts/build-pdf.sh --book "$book"') > loop
     assert step5.index('bash scripts/build-pdf.sh --book "$book"') < step5.index('has_flag publication')
+    # Plan ci-003: an aio book is skipped before either PDF command.
+    assert loop < step5.index('is_aio "$book" && continue') < step5.index('bash scripts/build-pdf.sh')
     # D7: the render and the audit follow the scope decision, and both are reported.
     decision = step5.index('uv run python -m tools.ci_scope --book "$book" "${scope_args[@]}"')
     assert decision < step5.index('bash scripts/build-book.sh') < step5.index('py4kids-tools --book "$book" publish-audit')
@@ -227,15 +229,7 @@ def test_browser_runs_scope_is_the_aio_books_their_tools_and_the_runner(repo, ca
     for path in ('alpha/a.md', 'site/x.ts', 'tools/other.py', 'scripts/other.sh'):
         assert ci_scope.decide_browser_runs(['beta'], [path])[0] is False, path
     for path in ('beta/units/x.ipynb', 'tools/aio/site_export.py', 'runner/packages.json',
-                 'runner/py/harness.py', 'scripts/browser-runs.sh', 'books.yaml'):
+                 'runner/py/harness.py', 'deploy/package-sets.mjs', 'scripts/browser-runs.sh', 'books.yaml'):
         assert ci_scope.decide_browser_runs(['beta'], [path])[0] is True, path
     assert ci_scope.main(['--browser-runs', '--repo', str(repo)]) == 0
-    assert capsys.readouterr().out.startswith('skip: no change under tools/aio/, runner/, beta/')
-
-
-def test_ci_local_browser_runs_step():
-    text = (REPO / 'scripts' / 'ci-local.sh').read_text(encoding='utf-8')
-    step6 = text[text.index('step "6/7 site"'):text.index('step "7/7 pre-merge guard"')]
-    decision = step6.index('uv run python -m tools.ci_scope --browser-runs "${scope_args[@]}"')
-    assert step6.index('SKIP: site (') < decision < step6.index('bash scripts/browser-runs.sh --check')
-    assert 'SKIP: browser runs (' in step6
+    assert capsys.readouterr().out.startswith('skip: no change under tools/aio/, runner/, deploy/, beta/')

@@ -4,12 +4,16 @@
 `createMarkdown`). A short list of token types is supported, and anything else fails, so an item
 that needs more waits for the plan that adds it with its parity fixtures. Plain parsing leaves the
 site's own syntax (math, comments, containers, raw spans) as ordinary text, so a scan of the source
-refuses that first.
+refuses that first. Only a `<` may stand in the content of a declared program fence, whose text is
+never read as HTML (v17).
 
 **Offsets.** markdown-it gives inline tokens no source position. `Statement` finds them: a content
 line is a suffix of its source line, and the child tokens are then walked in order, where the source
-between two of them must be exactly the delimiters they stand for. Nothing is ever inserted into the
-source to track a position.
+between two of them must be exactly the delimiters they stand for. All cells of a table row carry the
+row's one line, so the row is split at its `|` and each cell gets offsets of its own. A fence at the
+left edge, `text` or a declared program's, is one run, line by line; whether an item may bind in it
+is the builder's question (`commands.py`, `netlists.py`, `programs.py`). Nothing is ever inserted
+into the source to track a position.
 
 **The independent check.** `Placement.render` substitutes the values, parses the result again and
 requires the authored token sequence with only the slots' text replaced, so a wrong offset, a new
@@ -26,6 +30,8 @@ from itertools import pairwise
 
 from markdown_it import MarkdownIt
 
+from .programs import info_string
+
 SOURCE_REFUSED = (
     ("$", "`$` math"), ("<!--", "an HTML comment"), (":::", "a `:::` container"),
     ("{=", "a raw `{=…}` span"), ("<", "a `<`"), ("\r", "a carriage return"),
@@ -33,7 +39,10 @@ SOURCE_REFUSED = (
 BLOCKS = frozenset({
     "inline", "paragraph_open", "paragraph_close", "bullet_list_open", "bullet_list_close",
     "ordered_list_open", "ordered_list_close", "list_item_open", "list_item_close",
+    "table_open", "table_close", "thead_open", "thead_close", "tbody_open", "tbody_close",
+    "tr_open", "tr_close", "th_open", "th_close", "td_open", "td_close",
 })
+FENCE_INFO = "text"  # of every fence but a declared program fence, which has its language's
 DELIMITERS = frozenset({"em_open", "em_close", "strong_open", "strong_close"})
 SPECIAL = {"escape": "a backslash escape", "entity": "an entity", "s": "strikethrough"}
 SOFTBREAK = re.compile(r" ?\n[ \t]*")
@@ -62,23 +71,27 @@ class Slot:
 
 @dataclass(frozen=True)
 class Run:
-    """A `text` or `code_inline` token's content, with the source offset of each character.
-    `token` is its index among the statement's token shapes."""
+    """A `text`, `code_inline` or `fence` token's content, with the source offset of each character.
+    `token` is its index among the statement's token shapes, and `ending` what the token's content
+    holds after the visible part (a fence's last line break)."""
 
     token: int
     content: str
     offsets: tuple[int, ...]
+    ending: str = ""
 
 
 @dataclass(frozen=True)
 class Rendered:
-    """A statement with values in its slots. `owners` gives, for each character of the visible
-    `text`, the index of the slot it belongs to, or None for fixed text."""
+    """A statement with values in its slots. For each character of the visible `text`, `owners`
+    gives the index of the slot it belongs to, or None for fixed text, and `origins` the offset in
+    the authored source of a fixed character, or None for a value or a separator."""
 
     source: str
     slots: tuple[Slot, ...]
     text: str
     owners: tuple[int | None, ...]
+    origins: tuple[int | None, ...]
 
 
 def _refuse(construct: str):
@@ -112,32 +125,118 @@ def _code_text(raw: str) -> tuple[str, int]:
     return (text[1:-1], 1) if trimmed else (text, 0)
 
 
-class Statement:
-    """An authored statement, parsed: its token shapes and its visible text as `pieces` (a `Run`,
-    or the string that separates two of them). A soft line break shows as a space, and a hard one
-    or a new block as a line break. Raises `MarkdownError` on an unsupported construct."""
+def _outside_fence(source: str) -> str:
+    """The source without the lines inside its one fence, or all of it when it has none or more."""
+    fences = [token for token in _parser().parse(source) if token.type == "fence"]
+    if len(fences) != 1:
+        return source
+    first, end = fences[0].map
+    lines = source.split("\n")
+    return "\n".join(lines[:first + 1] + lines[end - 1:])
 
-    def __init__(self, source: str):
+
+class Statement:
+    """An authored statement, parsed: its token shapes, its visible text as `pieces` (a `Run`, or
+    the string that separates two of them) and its `fences`. A soft line break shows as a space, and
+    a hard one or a new block as a line break. A table's cells are separated by a space and its rows
+    by a line break, and a fence keeps its line breaks but the last. `program_fence` is the entry's
+    declaration: with it, a `<` may stand inside the statement's one fence, and a fence has the info
+    string of that language. Raises `MarkdownError` on an unsupported construct."""
+
+    def __init__(self, source: str, program_fence: str | None = None):
         for mark, construct in SOURCE_REFUSED:
-            if mark in source:
+            if mark in (_outside_fence(source) if program_fence and mark == "<" else source):
                 _refuse(construct)
+        self.info = info_string(program_fence) if program_fence else FENCE_INFO
         self.source = source
+        self.lines = source.split("\n")
         found = _parse(source)
         self.shapes = _shapes(found)
         self.pieces: list[Run | str] = []
-        index = 0
+        self.fences: list[Run] = []
+        index = column = columns = 0
+        cells: list[tuple[str, int]] | None = None  # the current row's
         for token in found:
-            if token.type not in BLOCKS:
+            if token.type == "fence":
+                self._separate("\n")
+                self.fences.append(self._fence(token, index))
+                self.pieces.append(self.fences[-1])
+            elif token.type not in BLOCKS:
                 _refuse(token.type.removesuffix("_open"))
-            if token.type == "inline":
-                if self.pieces:
-                    self.pieces.append("\n")
-                self._walk(token, index + 1)
+            elif token.type == "table_open":
+                header = self._cells(token.map[0])
+                columns = len(header)
+                if not self.pieces and not header[0][0].strip():
+                    # Nothing stands before the cell's separator, so the site shows one space less.
+                    _refuse("a table with an empty first header cell at the statement's start")
+            elif token.type == "tr_open":
+                cells, column = self._cells(token.map[0]), 0
+                if len(cells) != columns:
+                    _refuse(f"a table row with {len(cells)} cells under a header with {columns}: "
+                            f"{self.lines[token.map[0]]!r}")
+            elif token.type == "tr_close":
+                cells = None
+            elif token.type == "inline" and cells is not None:
+                self._separate(" " if column else "\n")
+                self._walk(token, index + 1, self._cell_offsets(token, *cells[column]))
+                column += 1
+            elif token.type == "inline":
+                self._separate("\n")
+                self._walk(token, index + 1, self._offsets(token))
             index += 1 + len(token.children or ())
+
+    def _separate(self, separator: str) -> None:
+        if self.pieces:
+            self.pieces.append(separator)
+
+    def _line_start(self, number: int) -> int:
+        return sum(len(before) + 1 for before in self.lines[:number])
+
+    def _fence(self, token, index: int) -> Run:
+        """A closed fence with the expected info string whose delimiters start at the left edge, its
+        lines as written."""
+        first, end = token.map
+        if token.info != self.info:
+            _refuse(f"a fence with the info string {token.info!r}")
+        if self.lines[first] != token.markup + self.info:
+            _refuse(f"a fence that does not start at the left edge: {self.lines[first]!r}")
+        closing = self.lines[end - 1].rstrip()
+        if end - first < 2 or not closing.startswith(token.markup) or closing.strip(token.markup[0]):
+            _refuse("a fence that is not closed at the left edge")
+        lines = self.lines[first + 1:end - 1]
+        if token.content != "".join(f"{line}\n" for line in lines):
+            _refuse("a fence whose lines are not kept as written")
+        start = self._line_start(first + 1)
+        content = token.content.removesuffix("\n")
+        return Run(index, content, tuple(range(start, start + len(content))),
+                   token.content[len(content):])
+
+    def _cells(self, number: int) -> list[tuple[str, int]]:
+        """A table row's cells as written, each with its source offset (the parser's own split: one
+        empty part before the first `|` and one after the last are no cells)."""
+        line = self.lines[number]
+        if "\\|" in line:
+            _refuse("a `\\|` in a table")
+        start = self._line_start(number) + len(line) - len(line.lstrip())
+        cells = []
+        for part in line.strip().split("|"):
+            cells.append((part, start))
+            start += len(part) + 1
+        if cells[0][0] == "":
+            cells.pop(0)
+        if cells and cells[-1][0] == "":
+            cells.pop()
+        return cells
+
+    def _cell_offsets(self, token, cell: str, start: int) -> list[int]:
+        if cell.strip() != token.content:
+            _refuse(f"a table cell that is not kept as written: {cell!r}")
+        start += len(cell) - len(cell.lstrip())
+        return list(range(start, start + len(token.content)))
 
     def _offsets(self, token) -> list[int]:
         """The source offset of each character of an inline token's content."""
-        lines = self.source.split("\n")
+        lines = self.lines
         content = token.content.split("\n")
         first, end = token.map
         if len(content) != end - first:
@@ -147,12 +246,12 @@ class Statement:
             source = lines[number].rstrip() if number == end - 1 else lines[number]
             if not source.endswith(line):
                 _refuse(f"a line that is not kept as written: {lines[number]!r}")
-            start = sum(len(before) + 1 for before in lines[:number]) + len(source) - len(line)
+            start = self._line_start(number) + len(source) - len(line)
             offsets.extend(range(start, start + len(line) + 1))  # the last one is its line break
         return offsets
 
-    def _walk(self, token, index: int) -> None:
-        text, offsets, at = token.content, self._offsets(token), 0
+    def _walk(self, token, index: int, offsets: list[int]) -> None:
+        text, at = token.content, 0
         for child in token.children:
             if child.type == "text_special":
                 _refuse(SPECIAL.get(child.info, child.info))
@@ -187,6 +286,13 @@ class Statement:
             index += 1
         if at != len(text):
             _refuse(f"unplaced text: {text[at:]!r}")
+
+    def code_around(self, slot: Slot) -> str | None:
+        """The content of the code span that holds the slot, or None outside one."""
+        span = tuple(range(slot.start, slot.end))
+        return next((piece.content for piece in self.pieces
+                     if isinstance(piece, Run) and self.shapes[piece.token][0] == "code_inline"
+                     and _find(piece.offsets, span) is not None), None)
 
     def place(self, slots: Iterable[Slot]) -> Placement:
         """The statement with its slots. Each must lie wholly inside one text or code run."""
@@ -225,9 +331,10 @@ class Placement:
             at = slot.end
         return out + source[at:], tuple(slots)
 
-    def _fill(self, run: Run, values: dict[str, str]) -> tuple[str, list[int | None]]:
-        """A run's content with the values in place, and each character's slot index."""
-        text, owners, at = "", [], 0
+    def _fill(self, run: Run, values: dict[str, str]
+              ) -> tuple[str, list[int | None], list[int | None]]:
+        """A run's content with the values in place, and each character's slot index and origin."""
+        text, owners, origins, at = "", [], [], 0
         for index, slot in enumerate(self.slots):
             start = _find(run.offsets, tuple(range(slot.start, slot.end)))
             if start is None:
@@ -235,25 +342,29 @@ class Placement:
             value = values[slot.name]
             text += run.content[at:start] + value
             owners += [None] * (start - at) + [index] * len(value)
+            origins += [*run.offsets[at:start], *[None] * len(value)]
             at = start + slot.end - slot.start
-        return text + run.content[at:], owners + [None] * (len(run.content) - at)
+        return (text + run.content[at:], owners + [None] * (len(run.content) - at),
+                [*origins, *run.offsets[at:]])
 
     def render(self, values: dict[str, str]) -> Rendered:
         source, slots = self._substitute(values)
         expected = list(self.statement.shapes)
-        text, owners = "", []
+        text, owners, origins = "", [], []
         for piece in self.statement.pieces:
             if isinstance(piece, str):
                 text += piece
                 owners += [None] * len(piece)
+                origins += [None] * len(piece)
                 continue
-            content, owned = self._fill(piece, values)
-            expected[piece.token] = (*expected[piece.token][:-1], content)
+            content, owned, origin = self._fill(piece, values)
+            expected[piece.token] = (*expected[piece.token][:-1], content + piece.ending)
             text += content
             owners += owned
+            origins += origin
         if _shapes(_parse(source)) != expected:
             raise MarkdownError(f"the values {values} change more than the slots' text")
-        return Rendered(source, slots, text, tuple(owners))
+        return Rendered(source, slots, text, tuple(owners), tuple(origins))
 
 
 def occurrences(text: str, source: str) -> list[tuple[int, int]]:

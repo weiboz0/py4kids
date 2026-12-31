@@ -18,10 +18,14 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { join } from 'node:path';
 import type { BrowserContext, Frame, Page } from '@playwright/test';
 import { DIST, RUNNER_URL, SITE } from '../e2e/helpers/env';
-import { aioCodeRuns } from '../e2e/helpers/aio';
+import { aioCodeRuns, NUMPY, runBlock } from '../e2e/helpers/aio';
+import { allItems } from '../e2e/helpers/content';
+import { check, open, setCode } from '../e2e/helpers/practice';
 import { loadClient, runnerFrame, type Browserside } from '../e2e/helpers/runner';
 import { packageFiles, writeRelease, type RunnerRelease } from '../../deploy/release.mjs';
 import type { PackageName, ResultReply, RunOptions } from '../src/lib/runner-client';
+import { lessonBlocks } from '../src/lib/lesson-blocks';
+import type { EntryFile } from '../src/lib/types';
 import { assertOfflineContract, cacheNames, NetLog, offlineRecords } from './helpers';
 import { expect, test, type Servers } from './servers';
 
@@ -74,7 +78,7 @@ function deployedContent(out: string): void {
     cpSync(join(SITE, 'content', book), join(out, book), { recursive: true });
     const documents = [join(out, book, 'book.json'), ...readdirSync(join(out, book, 'entries')).map((f) => join(out, book, 'entries', f))];
     for (const path of documents) {
-      const text = JSON.stringify(JSON.parse(readFileSync(path, 'utf-8')), (key, value: unknown) => (gone.has(key) ? undefined : key === 'schema_version' ? '3.3.0' : key === 'runnable' ? false : value));
+      const text = JSON.stringify(JSON.parse(readFileSync(path, 'utf-8')), (key, value: unknown) => (gone.has(key) ? undefined : key === 'schema_version' ? '3.3.0' : key === 'runnable' && book.startsWith('aio-') ? false : value));
       writeFileSync(path, text);
     }
   }
@@ -83,7 +87,7 @@ function deployedContent(out: string): void {
 /** The release before aio-005, built from git for this suite's origins and content (kept in build/). */
 function deployedRelease(): Pair {
   const hashes = readdirSync(join(SITE, 'content')).map((b) => (JSON.parse(readFileSync(join(SITE, 'content', b, 'book.json'), 'utf-8')) as { release: { content_hash: string } }).release.content_hash);
-  const key = createHash('sha256').update([process.env.PY4KIDS_SITE_ORIGIN ?? '', RUNNER_URL, ...hashes].join('|')).digest('hex').slice(0, 16);
+  const key = createHash('sha256').update(['content 2', process.env.PY4KIDS_SITE_ORIGIN ?? '', RUNNER_URL, ...hashes].join('|')).digest('hex').slice(0, 16);
   const root = join(ROOT, 'build', `deployed-${DEPLOYED}`, key);
   const pair = { site: join(root, 'out-site'), runner: join(root, 'out-runner') };
   if (existsSync(join(pair.runner, 'release.json'))) return pair;
@@ -105,6 +109,18 @@ function deployedRelease(): Pair {
   renameSync(making, root);
   return pair;
 }
+
+// A control that is not there fails its step, not the whole test's time.
+test.use({ actionTimeout: 60_000 });
+
+/** What `ask` says of the page's own runner frame; `otherwise` until the frame is there. */
+const ofRunner = async <T>(page: Page, ask: (frame: Frame) => Promise<T>, otherwise: T): Promise<T> => {
+  try {
+    return await ask(runnerFrame(page));
+  } catch {
+    return otherwise;
+  }
+};
 
 test.beforeAll(() => {
   test.setTimeout(400_000);
@@ -362,11 +378,18 @@ test('an install that starts while the record is being written writes nothing be
   await clickDownload(second);
   // A has looked for other workers, found none, and is about to write.
   await expect.poll(() => pending(holder, 'py4kids-test:record-write'), { timeout: 120_000 }).toBe(1);
+  // The site's own part must not be on its way when the servers change; and the pages' own cleanups,
+  // up to 15 s after they load, queue for the lock too.
+  await expect.poll(() => siteRecord(second, BOOK), { timeout: 120_000 }).toMatchObject({ release_id: idOf(A) });
+  await second.waitForTimeout(16_000);
   await serve(servers, B_OVER_A);
+  const queued = await pending(holder, LOCK);
   await register(holder, idB);
-  await expect.poll(() => pending(holder, LOCK), { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => pending(holder, LOCK), { timeout: 30_000 }).toBe(queued + 1);
   expect(await workerUrl(holder, 'installing')).toContain(idB);
   expect(await cacheNames(holder)).not.toContain(`shell2-${idB}`);
+  // (The one more that waits is still the install.)
+  expect(await pending(holder, LOCK)).toBe(queued + 1);
   expect(await offlineRecords(holder)).toEqual([]);
   await letGo(holder, 'py4kids-test:record-write');
   await available(second);
@@ -465,46 +488,157 @@ test('from the deployed release: its lock-free cleanup spares this one, which th
   await aioCodeRuns(open);
 });
 
-test('the deployed release confirms a book after this one has scanned: this one, activated by the browser, still opens it offline, and completes its files on the next visit online', async ({ page, context, servers }) => {
-  test.setTimeout(700_000);
+/** A Python book's own pages: a lesson block prints what it should, and a Check runs its cases. */
+async function pythonBookRuns(page: Page): Promise<void> {
+  const lesson = (() => {
+    for (const file of readdirSync(join(SITE, 'content', PLAIN, 'entries')).sort()) {
+      const entry = JSON.parse(readFileSync(join(SITE, 'content', PLAIN, 'entries', file), 'utf-8')) as EntryFile;
+      const block = lessonBlocks(entry.lesson).find((b) => b.type === 'code' && b.probe === 'standalone' && b.files.length === 0 && /\S/.test(b.output ?? '') && !/input\(|random|time/.test(b.code!));
+      if (block) return { entry: entry.entry.id, block };
+    }
+    throw new Error(`${PLAIN}: no standalone lesson block`);
+  })();
+  await page.goto(`/${PLAIN}/${lesson.entry}/`);
+  const holder = page.locator(`article.lesson [data-key="${lesson.block.key}"]`);
+  await holder.locator('[data-lesson-run]').click();
+  await expect(holder.locator('[data-run-output] .io-output code')).toHaveText(lesson.block.output!.trimEnd(), { timeout: 90_000 });
+  const found = allItems().find((f) => f.book === PLAIN && f.item.check.kind === 'fixtures')!;
+  const item = await open(page, found);
+  await setCode(page, item, 'print("no")\n');
+  expect(await check(item)).toMatch(/^Not yet: 0 of/);
+}
+/** The release the site's record of `book` names. */
+const siteRecord = async (page: Page, book: string) => (await offlineRecords(page)).find((r) => r.book === book);
+
+test('the deployed release confirms books after this one has scanned: this one, activated by the browser, serves them offline from the old files, and completes its own once online', async ({ page, context, servers }) => {
+  test.setTimeout(900_000);
   const deployed = deployedRelease();
   const [idD, idA] = [idOf(deployed), idOf(A)];
   await serve(servers, deployed);
   await settleOn(page, idD);
-  await page.goto(`/${BOOK}/`);
-  await expect(page.locator(STATUS)).toHaveText('Not downloaded yet.', { timeout: 30_000 });
+  const second = await context.newPage();
+  const tabs = [[page, BOOK], [second, PLAIN]] as const;
+  for (const [tab, book] of tabs) {
+    await tab.goto(`/${book}/`);
+    await expect(tab.locator(STATUS)).toHaveText('Not downloaded yet.', { timeout: 30_000 });
+  }
 
   // This release installs beside it, in another tab, with nothing downloaded: it completes nothing.
-  await serve(servers, over('late', deployed, A));
+  // The pages it serves are still the old ones: a download whose files came before the change, and
+  // whose record is written after it. (Later the old scripts are gone, and such a download fails.)
+  const late = over('late', A, deployed);
+  for (const origin of ['site', 'runner'] as const) for (const file of ['release.json', 'sw.js']) cpSync(join(A[origin], file), join(late[origin], file));
+  await serve(servers, late);
   const other = await context.newPage();
   await other.goto('/about/');
   const frame = await embed(other);
   for (const target of [other, frame]) await expect.poll(() => workerUrl(target, 'waiting'), { timeout: 120_000 }).toContain(idA);
   expect(await lacking(frame, A)).not.toEqual([]);
 
-  // Only now the first tab, still the deployed release's, downloads the book.
-  await page.locator('[data-offline-book]').getByRole('button', { name: 'Download this book' }).click();
-  await available(page);
-  expect(await workerUrl(page, 'active')).toContain(idD);
-  expect((await offlineRecords(page))[0]).toMatchObject({ release_id: idD });
+  // Only now the first tabs, still the deployed release's, download their books.
+  for (const [tab, book] of tabs) {
+    await tab.locator('[data-offline-book]').getByRole('button', { name: 'Download this book' }).click();
+    await available(tab);
+    expect(await siteRecord(tab, book)).toMatchObject({ release_id: idD });
+  }
 
   // Every tab closed without an update: the browser activates this release, whose files are not
-  // complete. The deployed release's caches serve the book.
+  // complete. The deployed release's pages, with its runner, go on working.
   const open = await reopenOffline(context, servers, `/${BOOK}/`);
+  await context.setOffline(true);
   await expect(open.locator('[data-offline-book]')).toBeVisible();
   await expect.poll(() => workerUrl(open, 'active'), { timeout: 30_000 }).toContain(idA);
-  const offline = await embed(open);
+  await pythonBookRuns(open);
+  const offline = runnerFrame(open);
   expect(await workerUrl(offline, 'active')).toContain(idA);
-  expect(await run(open, { session: 'plain', code: 'print(6 * 7)' })).toMatchObject({ status: 'ok', stdout: '42\n' });
   expect(await cleanup(offline)).toEqual([]);
   expect(await cacheNames(offline)).toEqual(expect.arrayContaining([`shell-${idD}`, 'pyodide-0.27.8']));
 
-  // Online again, a visit completes this release's files; the old caches go only then.
+  // Online again, the old page confirms the book for this release, and the next visit's page, this
+  // release's, adds the packages it did not know of.
   await context.setOffline(false);
   await servers.start(A);
   await open.goto(`/${BOOK}/`);
-  await expect.poll(() => lacking(runnerFrame(open), A), { timeout: 300_000 }).toEqual([]);
+  await expect.poll(async () => (await siteRecord(open, BOOK))?.runner_release_id, { timeout: 300_000 }).toBe(idA);
+  await open.goto(`/${BOOK}/`);
+  await expect.poll(() => ofRunner(open, (f) => lacking(f, A), ['not yet']), { timeout: 300_000 }).toEqual([]);
   await available(open);
   const last = await reopenOffline(context, servers, `/${BOOK}/`);
   await aioCodeRuns(last);
+  // The other book, not visited since, still has the old pages, and they run.
+  expect(await siteRecord(last, PLAIN)).toMatchObject({ release_id: idD });
+  await pythonBookRuns(last);
+});
+
+for (const [visited, tabs] of [[PLAIN, 1], [BOOK, 1], [PLAIN, 2]] as const) test(`an update cut off between the origins: the new pages beside the old runner still run a Python book offline, and say of package code that the update must be finished; ${tabs === 1 ? `a visit online to ${visited} finishes it` : 'with a second tab open the page asks to close every tab, and that finishes it'}`, async ({ page, context, servers }) => {
+  test.setTimeout(900_000);
+  const deployed = deployedRelease();
+  const [idD, idA] = [idOf(deployed), idOf(A)];
+  await serve(servers, deployed);
+  await settleOn(page, idD);
+  for (const book of [BOOK, PLAIN]) {
+    await clickDownload(page, book);
+    await available(page);
+  }
+
+  // Only the site's update reaches the device: its worker installs, and the browser activates it.
+  await serve(servers, { site: A.site, runner: deployed.runner });
+  await page.goto('/about/');
+  await expect.poll(() => workerUrl(page, 'waiting'), { timeout: 120_000 }).toContain(idA);
+  await page.close();
+  await new Promise((r) => setTimeout(r, 1500));
+  const tab = await context.newPage();
+  for (const book of [BOOK, PLAIN]) {
+    await tab.goto(`/${book}/`);
+    await expect.poll(async () => (await siteRecord(tab, book))?.release_id, { timeout: 120_000 }).toBe(idA);
+    // That was the old release's page, from its cache; the next visit shows this release's, which knows
+    // that trying again cannot help (this server has no new runner yet).
+    await tab.goto(`/${book}/`);
+    await expect(tab.locator(STATUS)).toHaveText(/^The update of this site is not finished on this device\. Close every tab/, { timeout: 60_000 });
+  }
+
+  await servers.stop();
+  await context.setOffline(true);
+  await tab.goto(`/${PLAIN}/`);
+  await expect(tab.locator(STATUS)).toHaveText(/^The update of this book is not finished\. Connect to the internet/, { timeout: 30_000 });
+  await pythonBookRuns(tab);
+  expect(await workerUrl(runnerFrame(tab), 'active')).toContain(idD);
+  const numpy = NUMPY();
+  await tab.goto(`/${BOOK}/${numpy.entry}/`);
+  await expect((await runBlock(tab, numpy)).locator('.runner-unavailable')).toContainText('The update of this site is not finished on this device');
+
+  // Online with a second tab open: the waiting runner is left waiting under both, and the page says what
+  // to do. Closing both does it.
+  if (tabs === 2) {
+    await context.setOffline(false);
+    await servers.start(A);
+    const other = await context.newPage();
+    await other.goto('/about/');
+    await tab.goto(`/${visited}/`);
+    await expect(tab.locator(STATUS)).toHaveText(/^The update of this site is not finished on this device\. Close every tab/, { timeout: 300_000 });
+    expect(await workerUrl(runnerFrame(tab), 'waiting')).toContain(idA);
+    expect(await workerUrl(runnerFrame(tab), 'active')).toContain(idD);
+    await tab.close();
+    await other.close();
+    await new Promise((r) => setTimeout(r, 1500));
+    const again = await context.newPage();
+    await again.goto(`/${visited}/`);
+    await available(again);
+    expect(await siteRecord(again, visited)).toMatchObject({ release_id: idA, runner_release_id: idA });
+    return;
+  }
+
+  // Online, with this the only tab, the page has the waiting runner take over and downloads the
+  // book; a book with packages needs one reload, as the page is still connected to the old runner.
+  await context.setOffline(false);
+  await servers.start(A);
+  await tab.goto(`/${visited}/`);
+  if (visited === BOOK) {
+    await expect(tab.locator(STATUS)).toHaveText(/^Python has been updated\. Reload this page/, { timeout: 300_000 });
+    await tab.locator('[data-offline-book]').getByRole('button', { name: 'Reload the page' }).click();
+  }
+  await available(tab);
+  expect(await siteRecord(tab, visited)).toMatchObject({ release_id: idA, runner_release_id: idA });
+  const last = await reopenOffline(context, servers, `/${visited}/`);
+  await (visited === BOOK ? aioCodeRuns(last) : pythonBookRuns(last));
 });

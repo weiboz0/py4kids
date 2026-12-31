@@ -673,7 +673,11 @@ async function showCompletion(ctx: ItemContext): Promise<void> {
   if (!line) return;
   try {
     const item = scoredItem({ ...ctx.section.dataset, scoring: scoringOf(ctx.kind) });
-    const text = completionText(itemProgress(await (await storeReady).events(ctx.key), item), item.checklist ?? 0);
+    const progress = itemProgress(await (await storeReady).events(ctx.key), item);
+    const text = completionText(progress, item.checklist ?? 0);
+    // The line under a Check's score is about ticks that are still open.
+    const ticks = ctx.result.querySelector<HTMLElement>('.ticks-count');
+    if (ticks) ticks.hidden = progress.open?.checklist === false;
     if (line.textContent !== text) line.textContent = text;
   } catch (error) {
     warn(error);

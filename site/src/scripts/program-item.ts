@@ -268,8 +268,12 @@ export async function checkSets(
     const also = el('ul', 'case-list');
     presence.forEach((p, i) => {
       const li = el('li', `case case-${p.status === 'value' ? 'pass' : 'fail'}`);
-      li.append(el('code', undefined, check.presence![i]!.name), ` — ${p.status === 'value' ? '✓' : '✗ — '}`);
-      if (p.status !== 'value') li.append(...withCode(whyNot(p)));
+      li.dataset.presence = '';
+      const { name } = check.presence![i]!;
+      const why = p.status === 'value' ? '' : whyNot(p);
+      li.append(why === '' ? '✓ ' : '✗ ');
+      if (!why.startsWith(`\`${name}\``)) li.append(el('code', undefined, name), why === '' ? '' : ': ');
+      li.append(...withCode(why));
       also.append(li);
     });
     extras.push(el('p', 'case-group', PRESENCE_LABEL), also);
