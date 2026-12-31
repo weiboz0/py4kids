@@ -47,7 +47,7 @@ const practiceLabel = (f: Found) => `Set ${f.item.set} · ${f.item.type} · ${f.
 const answerUrl = (f: Found) => `${f.page}answer/${f.anchor}.json`;
 
 async function tickAll(item: Locator): Promise<number> {
-  const boxes = item.locator('fieldset[data-self-check] input[type="checkbox"]');
+  const boxes = item.locator('fieldset:is([data-self-check], [data-also-check]) input[type="checkbox"]');
   const count = await boxes.count();
   expect(count).toBeGreaterThan(0);
   for (let i = 0; i < count; i++) {

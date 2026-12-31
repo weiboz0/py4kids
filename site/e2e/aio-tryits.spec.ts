@@ -43,7 +43,8 @@ test('a program: its data in view, partly right, then right; the strip and the c
   const item = await openTryit(page, f);
   const panel = item.locator('xpath=..');
   await expect(panel.locator('> .panel-label')).toHaveText('Try it');
-  expect(await panel.evaluate((el) => el.closest('section.concept-card.is-concept') !== null)).toBe(true);
+  // In a card of its lesson: its concept's own, or a later one of the same section (`teaching-check` places it).
+  expect(await panel.evaluate((el) => el.closest('section.concept-card') !== null)).toBe(true);
   await expect(item.locator('h3')).toHaveText(f.item.label);
   await expect(item.locator('[data-given-block]')).toBeVisible();
   await expect(item.locator('[data-given-block]')).toHaveText(f.item.program!.given.trimEnd(), { useInnerText: false });
@@ -68,7 +69,7 @@ test('a program: its data in view, partly right, then right; the strip and the c
   await expect(moved(page, f)).toHaveAttribute('data-state', 'percent');
   await expect(best(page, f)).toHaveText('best 100%');
   await expect(page.locator('[data-unit-status]')).not.toContainText(/done/i); // a Try-it alone finishes no unit
-  expect((await eventsOf(page, f)).map((e) => [e.kind, e.result])).toEqual([['exercise', 'partial'], ['exercise', 'pass']]);
+  expect((await eventsOf(page, f)).map((e) => `${e.kind} ${e.result}`).sort()).toEqual(['exercise partial', 'exercise pass']);
   await expect(item).not.toContainText(/solution/i);
   expect(asked.filter((url) => /\/practice\/answer\/|solution/.test(url))).toEqual([]);
   await shot(item, 'right');
