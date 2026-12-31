@@ -191,3 +191,29 @@ By subject:
 **Content gate closed.** No `[OPEN]` items.
 
 ## Post-Execution Report
+
+Branch `feature/sav-007-variants-units-06-10`, from main after PR #200.
+
+### What shipped
+
+- **33 more short answers with variants** in ACSL Units 06 (16), 10 (16) and 02 (e07cc1a2). All three units are complete; the book now has 208.
+- **Mechanism:** the languages `wdtpd` (ACSL pseudocode) and `python` for program fences, and slots in a program's input (design 018 v19); `tools/variants/` gains `reading.py`, `pseudocode.py` and `pythoncode.py`.
+- **Interpreter:** `acsl/variants/wdtpd.py`, written from a packet without answers. It matched every authored answer on the first build.
+- **"Often" rules** (content gate): for eight items, two draws out of three aim for a version that catches the usual mistake.
+- **Tests:** a second method that runs the programs in real Python; a second definition of every rule; three items in the browser test.
+- `visibleText` in the site's test helper reads a highlighted Python line. No statement, title, hint or authored answer changed, and no production site file.
+
+### Verification
+
+- Before full CI: 1,483 tests of the new and changed modules, the site answer model's audit of the 208 items, vitest (33 passed; the 13 checks of a built site run in CI), tsc.
+- `scripts/ci-local.sh --all-books`: _pending_.
+- Comparison with the deployed build: _pending_.
+
+### Deviations from the plan
+
+1. The content gate dropped the rule that two items must miss their loop's end, and added "often" rules and three small rules. They are in Part 2.
+2. Names in pseudocode have no capitals, and a Python program is ASCII: stricter than the first draft of Part 1.
+
+### Follow-ups
+
+- Units 03 and 14 (sav-008) add strings, `ELSE IF`, `&&`, `||`, `^` and real numbers to the same two languages.
