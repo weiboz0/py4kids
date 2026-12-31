@@ -3,17 +3,20 @@
 # Node with the runner's own Pyodide, packages and harness (plan aio-005; tools/aio/site_runnable.py
 # decides what runs, runner/scripts/browser-runs.ts runs it).
 #   --check (default): compare with the committed rows, tools/aio/browser_runs.json; change nothing.
-#   --write: write the rows, for a change that is meant to alter them. Read the reports afterwards.
+#   --check --report: the same, and write the reports.
+#   --write: write the rows and the reports, for a change that is meant to alter them. Read the reports afterwards.
 # The jobs hold solutions, so they and the reports (what failed, and which blocks print something else
 # than their notebook stores) stay in the book's git-ignored build/browser-runs/.
-# Usage: scripts/browser-runs.sh [--check | --write]
+# Usage: scripts/browser-runs.sh [--check [--report] | --write]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-mode=--check
-case "${1:---check}" in
-  --check | --write) mode="${1:---check}" ;;
-  *) echo "usage: scripts/browser-runs.sh [--check | --write]" >&2; exit 2 ;;
+mode=(--check)
+case "$*" in
+  '' | --check) ;;
+  '--check --report') mode=(--check --report) ;;
+  --write) mode=(--write) ;;
+  *) echo "usage: scripts/browser-runs.sh [--check [--report] | --write]" >&2; exit 2 ;;
 esac
 
 # shellcheck source=scripts/site-env.sh
@@ -34,6 +37,6 @@ status=0
 while read -r book root; do
   jobs="$root/build/browser-runs/$book.jobs.json"
   uv run --group aio python -m tools.aio.site_runnable jobs --book "$book" --out "$jobs" < /dev/null
-  node runner/scripts/browser-runs.ts "$mode" "$jobs" < /dev/null || status=1
+  node runner/scripts/browser-runs.ts "${mode[@]}" "$jobs" < /dev/null || status=1
 done <<< "$books"
 exit "$status"

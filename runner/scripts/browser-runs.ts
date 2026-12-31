@@ -16,11 +16,11 @@
  *   the items only.
  *
  * `--write` writes the rows of tools/aio/browser_runs.json (key, digest, result); `--check` compares
- * with them, writes nothing outside the job file's `build/` folder and fails on a difference (scripts/browser-runs.sh runs both). Beside the job
- * file it leaves a report for review: the failures, and the blocks whose output or image count differs from the
+ * with them, writes nothing and fails on a difference (scripts/browser-runs.sh runs both). With `--write`, or
+ * `--report`, it leaves a report beside the job file for review: the failures, and the blocks whose output or image count differs from the
  * notebook's stored one. An item's row and report line say `ok` or `failed`, never why.
  *
- * Usage: node runner/scripts/browser-runs.ts --write|--check <book>/build/browser-runs/<book>.jobs.json
+ * Usage: node runner/scripts/browser-runs.ts --write|--check [--report] <book>/build/browser-runs/<book>.jobs.json
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -150,7 +150,7 @@ const lines = (text: string) =>
     .join('\n')
     .trim();
 
-async function main(write: boolean, path: string): Promise<boolean> {
+async function main(write: boolean, wantsReport: boolean, path: string): Promise<boolean> {
   const jobs = JSON.parse(readFileSync(path, 'utf-8')) as Jobs;
   const rows: Record<string, Row> = {};
   const report: string[] = [];
@@ -243,9 +243,10 @@ async function main(write: boolean, path: string): Promise<boolean> {
   if (write) writeFileSync(jobs.rows, `{"comment": "Written by runner/scripts/browser-runs.ts; see tools/aio/site_runnable.py.",\n "rows": {\n${text.join(',\n')}\n}}\n`);
   const ok = Object.values(rows).filter((r) => r.result === 'ok').length;
   const summary = `${jobs.book}: ${ok} of ${Object.keys(rows).length} ok; ${differs.length} blocks differ from the stored output; slowest ${(slowest / 1000).toFixed(1)} s`;
+  console.log(summary);
   const out = path.replace(/\.jobs\.json$/, '.report.txt');
-  writeFileSync(out, `${summary}\n\n${report.join('\n')}\n\nDIFFERENT OUTPUT\n\n${differs.join('\n')}\n`);
-  console.log(`${summary}\nreport: ${out}`);
+  if (wantsReport) writeFileSync(out, `${summary}\n\n${report.join('\n')}\n\nDIFFERENT OUTPUT\n\n${differs.join('\n')}\n`);
+  if (wantsReport) console.log(`report: ${out}`);
   if (write || changed.length === 0) return contamination.length === 0;
   const say = (row: Row | undefined) => row?.result ?? 'no row';
   for (const key of changed) {
@@ -257,10 +258,12 @@ async function main(write: boolean, path: string): Promise<boolean> {
 }
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
-  const [mode, path] = process.argv.slice(2);
-  if ((mode !== '--write' && mode !== '--check') || !path || !/(^|\/)build\/.*\.jobs\.json$/.test(path)) {
-    console.error('usage: node runner/scripts/browser-runs.ts --write|--check <book>/build/browser-runs/<book>.jobs.json');
+  const [mode, ...rest] = process.argv.slice(2);
+  const path = rest.at(-1);
+  const report = rest.length === 2 && rest[0] === '--report';
+  if ((mode !== '--write' && mode !== '--check') || (rest.length !== 1 && !report) || !path || !/(^|\/)build\/.*\.jobs\.json$/.test(path)) {
+    console.error('usage: node runner/scripts/browser-runs.ts --write|--check [--report] <book>/build/browser-runs/<book>.jobs.json');
     process.exit(2);
   }
-  process.exit((await main(mode === '--write', path)) ? 0 : 1);
+  process.exit((await main(mode === '--write', mode === '--write' || report, path)) ? 0 : 1);
 }
