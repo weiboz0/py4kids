@@ -187,6 +187,9 @@ a busy kept worker could be retired for a lesson's Run; lists such as `numpy.__a
 **Round 3, on `2c536031`** (2026-12-30): `[codex]` APPROVE: both points of round 2 closed on the evidence of the tests. `[opus]` APPROVE WITH NITS stands from round 2, its nits fixed. CONSENSUS.
 Afterwards only the merge of runner-001 (reviewed in its own plan), the refreshed rows of the browser run, one pinned slide count and this plan changed.
 
+**Last delta, on `87014b97`** (2026-12-31): the runner serves version 2 again, for books saved between 2026-10-12 and 2026-12-08; Run works with a check file of a later kind; a Stop during the switch is remembered.
+`[codex]` REJECT, both `[FIXED]`: Run took the folder from a check file only together with packages; the browser test did not show that an unknown kind records nothing (now for a program and a typed answer).
+
 ## Post-Execution Report
 
 **Shipped** (2026-12-31, before the full CI):

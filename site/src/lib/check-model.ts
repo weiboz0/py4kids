@@ -159,7 +159,8 @@ export function runSettings(check: ClientCheck): { files: ClientFile[]; budget_m
     files: files ?? [],
     budget_ms: budget_ms ?? DEFAULT_BUDGET_MS,
     // An aio item (plan aio-005): its packages, even when none, and its notebook's folder.
-    ...(packages !== undefined ? { packages, ...(cwd !== undefined ? { cwd } : {}) } : {}),
+    ...(packages !== undefined ? { packages } : {}),
+    ...(cwd !== undefined ? { cwd } : {}),
   };
 }
 

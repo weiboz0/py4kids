@@ -385,6 +385,7 @@ describe('a check file newer than the page (it has a fixed address; the page may
   it('Run takes what the file says a run needs, whatever its kind', () => {
     expect(runSettings(newer)).toEqual({ files, budget_ms: 20_000, packages: ['numpy'], cwd: 'units/u/practice' });
     expect(runSettings({ ...newer, kind: 'self-check', packages: [] } as unknown as ClientCheck)).toEqual({ files, budget_ms: 20_000, packages: [], cwd: 'units/u/practice' });
+    expect(runSettings({ kind: 'later', key: 'k', files, cwd: 'units/u/practice' } as unknown as ClientCheck)).toEqual({ files, budget_ms: DEFAULT_BUDGET_MS, cwd: 'units/u/practice' });
     // A Python book's names no packages, and a file may say nothing at all.
     expect(runSettings({ kind: 'asserts', key: 'k', turtle: false, revision: 'r', asserts: [], files: [], budget_ms: 5000 })).toEqual({ files: [], budget_ms: 5000 });
     expect(runSettings({ kind: 'later', key: 'k' } as unknown as ClientCheck)).toEqual({ files: [], budget_ms: DEFAULT_BUDGET_MS });

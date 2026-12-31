@@ -12,6 +12,7 @@ import { allItems } from './helpers/content';
 import { watchCsp } from './helpers/csp';
 import { open, patchCheck, setCode } from './helpers/practice';
 import { runnerFrame } from './helpers/runner';
+import { stores } from './helpers/site';
 
 test('a numpy block, a scikit-learn fit, a plot and a file-reading item run on their pages, with no CSP violation', async ({ page, context }) => {
   test.setTimeout(240_000);
@@ -238,11 +239,25 @@ test('a check file of a later release, of a kind this page does not know: Run st
   await expect(result.locator('.io-output code')).toHaveText('90');
 });
 
-test('Check on such a file asks for a reload', async ({ page }) => {
-  const found = allItems().find((f) => f.item.check.kind === 'asserts' && f.item.cases === undefined)!;
-  await patchCheck(page, found, (check) => ({ ...check, kind: 'program-cases', cases: [] }) as unknown as typeof check);
-  const item = await open(page, found);
+test('Check on such a file asks for a reload and records nothing, for a program and for a typed answer', async ({ page }) => {
+  test.setTimeout(240_000);
+  const newer = 'Reload this page to check this problem.';
+  const recorded = ({ events, attempts }: Awaited<ReturnType<typeof stores>>) => ({ events: events ?? [], attempts: attempts ?? [] });
+  const program = allItems().find((f) => f.item.check.kind === 'asserts' && f.item.cases === undefined)!;
+  await patchCheck(page, program, (check) => ({ ...check, kind: 'program-cases', cases: [] }) as unknown as typeof check);
+  const item = await open(page, program);
+  const before = await stores(page);
   await setCode(page, item, 'pass\n');
   await item.locator('[data-check-item]').click();
-  await expect(item.locator('[data-result]')).toHaveText('Reload this page to check this problem.', { timeout: 90_000 });
+  await expect(item.locator('[data-result]')).toHaveText(newer, { timeout: 90_000 });
+  expect(recorded(await stores(page))).toEqual(recorded(before));
+
+  const typed = allItems().find((f) => f.item.check.kind === 'answer')!;
+  await patchCheck(page, typed, (check) => ({ ...check, kind: 'later' }) as unknown as typeof check);
+  const short = await open(page, typed);
+  const earlier = await stores(page);
+  await short.locator('textarea[data-answer]').fill('1');
+  await short.locator('[data-answer-form] button[type=submit]').first().click();
+  await expect(short.locator('[data-result]')).toHaveText(newer);
+  expect(recorded(await stores(page))).toEqual(recorded(earlier));
 });
