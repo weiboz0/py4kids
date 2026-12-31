@@ -1,4 +1,4 @@
-"""The program fence of an item (design 018 D2, v16 to v19; plans sav-004 to sav-007, Part 1).
+"""The program fence of an item (design 018 D2, v16 to v20; plans sav-004 to sav-008).
 
 An entry with `program_fence: <language>` may vary the literals inside its statement's program
 fence. Each language has a grammar here, or in a module of its own, and the info string of its fence
@@ -27,27 +27,33 @@ There a slot is one whole number of a row, and a `-` is always an operator. `lis
 
 There a slot is one whole number, its sign included, or one word of quoted data to which no line
 gives a meaning, such as the `X`. `wdtpd` is ACSL pseudocode (`pseudocode.py`), and `python` the part
-of Python that the units use (`pythoncode.py`). There a slot is one whole number, a `-` before it
-left out, and the statement shows after the program the input that it reads:
+of Python that the units use (`pythoncode.py`). There a slot is one whole number of up to four
+digits, or one word of capital letters in a text that a line outside every block gives to a name
+(`reading.literal_spans`). A `-` belongs to the slot only where the number is a line's whole right
+side. The statement shows after the program the input that it reads, in a Try-it with `**Input:**`:
 
-    INPUT n                            n = int(input())
+    INPUT n, S                         n = int(input())
     FOR k = n TO 1 STEP -2             for k in range(n, 0, -2):
+    a = -17                            S = "HANNAH AND ANNA"
 
-    **Input.** `n = 7`                 **Input**, and a `text` fence with the line `7`
+    **Input.** `n = 7`, `S = "CAT"`    **Input**, and a `text` fence with the line `7`
 
-The input's numbers are slots too, and nothing else of such a statement is. In every language the
-order of the lines and the spacing never vary. The parser (`markdown.py`) places the fence; the
-builder asks here whether an item may use it.
+A paragraph before a `wdtpd` program may end with an array that it uses, `A(1) = 4`, `A(2) = 9`,
+each box in a code span, and a full stop. The numbers and words of the input and the numbers of that
+array are slots too, and nothing else of such a statement is. In every language the order of the
+lines and the spacing never vary. The parser (`markdown.py`) places the fence; the builder asks here
+whether an item may use it.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
 from . import pseudocode, pythoncode
-from .reading import Cursor, Fault, numeral_spans
+from .reading import WORD as CAPITALS
+from .reading import Cursor, Fault, literal_spans
 
 NAMES = "a name that the program defines"  # what `assigned_names` holds, for a finding
 
@@ -513,18 +519,21 @@ GRAMMARS = {
     "assembly": _Grammar(_assembly_problems, _assembly_names, _assembly_literals, "text"),
     "recursion": _Grammar(_recursion_problems, _recursion_names, _recursion_literals, "text"),
     "lisp": _Grammar(_lisp_problems, _lisp_names, _lisp_literals, "lisp"),
-    "wdtpd": _Grammar(pseudocode.problems, pseudocode.names, numeral_spans, "text",
+    "wdtpd": _Grammar(pseudocode.problems, pseudocode.names, literal_spans, "text",
                       pseudocode.wanted_input),
-    "python": _Grammar(pythoncode.problems, pythoncode.names, numeral_spans, "python",
+    "python": _Grammar(pythoncode.problems, pythoncode.names, literal_spans, "python",
                        pythoncode.wanted_input),
 }
 LANGUAGES = tuple(GRAMMARS)  # what `program_fence` may name
 INPUT_FORMS = {  # how a statement shows a program's input
-    "wdtpd": "the paragraph `**Input.**` with one code span `name = number`",
+    "wdtpd": ("the paragraph `**Input.**`, in a Try-it `**Input:**`, with one code span `name = "
+              "value` for each name, `, ` between two"),
     "python": ("the paragraph `**Input**` and at once a `text` fence with one line of whole numbers, "
-               "one space between two"),
+               "one space between two, or with one word"),
 }
+INPUT_DIGITS = 5
 NO_INPUT = "**Input.** None: the program reads no input."
+ARRAY_ABOVE = "**Input.** None: the array is given above."
 
 
 def info_string(language: str) -> str:
@@ -537,10 +546,19 @@ def takes_input(language: str | None) -> bool:
     return language in INPUT_FORMS
 
 
-def input_problems(text: str, shown: list[tuple[str | None, str]], language: str) -> list[str]:
+def input_problems(text: str, shown: list[tuple[str | None, str]], language: str,
+                   arrays: Sequence[str] = ()) -> list[str]:
     """Whether the statement shows the input that the program reads. `shown` has each of its input
-    paragraphs: the language whose form it has, or None, and the input, or else the paragraph."""
+    paragraphs: the language whose form it has, or None, and the input, or else the paragraph.
+    `arrays` has each array above the program."""
     wanted = GRAMMARS[language].wanted_input(text)
+    if arrays:
+        problems = (["the statement shows more than one array above the program"]
+                    if len(arrays) > 1 else pseudocode.array_problems(text, arrays[0]))
+        if not problems and [given for _form, given in shown] != [ARRAY_ABOVE]:
+            problems = [("the array stands above the program, and the statement does not say once "
+                         f"after it `{ARRAY_ABOVE}`")]
+        return [f"program_fence: {problem}" for problem in problems]
     if wanted is None:
         return [f"program_fence: the program reads no input, and the statement shows {given!r}"
                 for _form, given in shown if given != NO_INPUT]
@@ -550,14 +568,30 @@ def input_problems(text: str, shown: list[tuple[str | None, str]], language: str
     given = shown[0][1]
     return [] if wanted.fullmatch(given) else [
         (f"program_fence: the input {given!r} is not what the program reads, in whole numbers of up "
-         "to 5 digits")]
+         "to 5 digits and words of up to 15 letters")]
 
 
 def input_slot_problems(text: str, slots: list[tuple[str, int, int]]) -> list[str]:
-    """The slots of an input's text that cover anything but one whole number."""
-    allowed = numeral_spans(text)
+    """The slots of one input, a line or a code span, that cover anything but one whole number or
+    word."""
+    allowed = ({(0, len(text))} if re.fullmatch("[A-Za-z]+", text)
+               else literal_spans(text, INPUT_DIGITS))
+    return [f"program_fence: slot {name!r} ({text[start:end]!r}) is not one whole number or word "
+            "of the input" for name, start, end in slots if (start, end) not in allowed]
+
+
+def array_slot_problems(text: str, slots: list[tuple[str, int, int]]) -> list[str]:
+    """The slots of one code span `A(1) = 4` that cover anything but its value."""
+    allowed = {span for span in literal_spans(text) if span[1] == len(text)}
     return [f"program_fence: slot {name!r} ({text[start:end]!r}) is not one whole number of the "
-            "input" for name, start, end in slots if (start, end) not in allowed]
+            "array" for name, start, end in slots if (start, end) not in allowed]
+
+
+def changed_input_problems(authored: list[str], shown: list[str]) -> list[str]:
+    """The second check of the input: a word of capitals alone stays one, and so does another."""
+    return [f"program_fence: the input {new!r} has not the form of {old!r}"
+            for old, new in zip(authored, shown, strict=True)
+            if bool(re.fullmatch(CAPITALS, old)) != bool(re.fullmatch(CAPITALS, new))]
 
 
 def grammar_problems(text: str, language: str) -> list[str]:

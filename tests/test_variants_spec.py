@@ -273,12 +273,13 @@ def test_a_wrong_units_map_fails(tmp_path, units, message):
     assert message in only(findings)
 
 
-def test_the_books_lexicon_has_entries_for_nine_units():
+def test_the_books_lexicon_has_entries_for_eleven_units():
     """`-` is an operator in Unit 04 and part of a numeral in Units 01 and 05."""
     units = [path.name for path in (ROOT / "acsl/units").iterdir()]
     lexicon, findings = load_lexicon(ROOT / "acsl/variants", units)
     assert findings == [] and set(lexicon.units) == {
-        "unit-02-recursive-functions", "unit-04-prefix-infix-postfix",
+        "unit-02-recursive-functions", "unit-03-wdtpd-branching", "unit-14-wdtpd-strings",
+        "unit-04-prefix-infix-postfix",
         "unit-06-wdtpd-looping", "unit-07-lisp", "unit-10-wdtpd-arrays",
         "unit-08-boolean-algebra", "unit-09-data-structures", "unit-13-digital-electronics",
         "unit-15-assembly-language"}

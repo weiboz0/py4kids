@@ -142,6 +142,7 @@ class ItemBuilder:
         self.entry, self.lexicon, self.package = entry, lexicon, package
         self.canonical, self.format = canonical, answer_format
         self.key, self.title, self.source = item.key, item.title, item.statement_md
+        self.try_it = item.kind == "try-it"
         self.hint = answer_format.get("hint", "")
         self.patterns = {binding.name: binding.pattern for binding in entry.bind}
         self.operators = {binding.name for binding in entry.bind if binding.operators}
@@ -191,17 +192,20 @@ class ItemBuilder:
             and names & set(tokens(statement.source[slot.start:slot.end]))]
 
     def _input_problems(self, statement: Statement, slots: list[Slot]) -> list[str]:
-        """Whether the statement shows the input that its program reads, and the slots outside the
-        program are numbers of it."""
+        """Whether the statement shows the input that its program reads, or the array above it, and
+        the slots outside the program are numbers or words of them."""
         problems = programs.input_problems(statement.fences[0].content, [
-            (shown.form, shown.text) for shown in statement.inputs], *self.language)
+            (shown.form, shown.text) for shown in statement.inputs], *self.language,
+            [array.text for array in statement.arrays])
         if problems:
             return problems
         inside: list[Slot] = []
-        for shown in statement.inputs:
-            if shown.run is not None:
-                inside, spans = _slots_in(shown.run, slots)
-                problems = programs.input_slot_problems(shown.text, spans)
+        for given, rule in ((statement.inputs, programs.input_slot_problems),
+                            (statement.arrays, programs.array_slot_problems)):
+            for run in (run for shown in given for run in shown.runs):
+                found, spans = _slots_in(run, slots)
+                inside += found
+                problems += rule(run.content, spans)
         return problems + [f"program_fence: slot {slot.name!r} is not in the program or its input"
                            for slot in slots if slot not in inside]
 
@@ -253,7 +257,7 @@ class ItemBuilder:
                      for start, end in self.choices["statement"]
                      if slot.start < end and start < slot.end]
         try:
-            statement = Statement(self.source, self.entry.program_fence)
+            statement = Statement(self.source, self.entry.program_fence, try_it=self.try_it)
             problems += self._fence_problems(statement, slots)
             problems += self._operator_problems(statement, slots)
             placement = statement.place(slots)
@@ -330,12 +334,16 @@ class ItemBuilder:
         operator slots, and the lexicon entries outside those slots."""
         authored, problems = placement.statement, []
         if self.fence or self.operators:
-            statement = Statement(rendered.source, self.entry.program_fence)
+            statement = Statement(rendered.source, self.entry.program_fence, try_it=self.try_it)
             if self.fence:
                 problems += FENCE_RULES[self.fence].changed_problems(
                     authored.fences[0].content, statement.fences[0].content, *self.language)
             if not problems and programs.takes_input(self.entry.program_fence):
                 problems += self._fence_problems(statement, list(rendered.slots))
+            if not problems:
+                problems += programs.changed_input_problems(
+                    [shown.text for shown in authored.inputs],
+                    [shown.text for shown in statement.inputs])
             for old, new in zip(placement.slots, rendered.slots, strict=True):
                 if old.name in self.operators:
                     problems += operators.changed_problems(authored.code_around(old),

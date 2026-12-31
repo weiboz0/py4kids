@@ -1,5 +1,5 @@
 """What the languages of a program fence share (`programs.py`): a reader that moves from left to
-right, and the rules of counted loops (plan sav-007, Part 1.3)."""
+right, their literals, and the rules of counted loops (plans sav-007 and sav-008, Part 1)."""
 
 from __future__ import annotations
 
@@ -41,16 +41,28 @@ class Cursor:
             raise Fault(f"{self._rest()!r} does not belong there")
 
 
-# --- whole numbers ------------------------------------------------------------------------------------
+# --- numbers and texts ----------------------------------------------------------------------------
 
-NUMBER = re.compile("0|[1-9][0-9]{0,3}")  # in a program
-GIVEN = "(?:0|[1-9][0-9]{0,4})"  # in an input
-NOT_NUMBER = "is not a whole number of up to 4 digits, written plainly"
+NUMBER = re.compile("0|[1-9][0-9]{0,4}")
+NOT_NUMBER = "is not a whole number of up to 5 digits, written plainly"
+WORDS = re.compile('"(?:[A-Za-z@+]+(?: [A-Za-z@+]+)*)?"')
+NOT_TEXT = "is not a text in double quotes: letters, `@`, `+` and single spaces between words"
+WORD = "[A-Z]{1,15}"  # that may vary
+TEXT, LETTER = "a text", "a letter"  # kinds of a value; a letter is a text too
+SLOT_DIGITS = 4  # of a number of a program that may vary
 
 
-def numeral_spans(text: str) -> set[tuple[int, int]]:
-    """Every whole number; the digits of a name (`d1`) are none, and a minus sign stays outside."""
-    return {match.span() for match in re.finditer(r"(?<![A-Za-z0-9_])[0-9]+", text)}
+def literal_spans(text: str, digits: int = SLOT_DIGITS) -> set[tuple[int, int]]:
+    """The numbers and words of a program that may vary. A minus sign belongs to a number that is
+    the whole right side of a line. A word stands in a text that is the whole right side of a line
+    outside every block, whose left side is a name."""
+    signed = {match.end(): match.start(1) for match in re.finditer(r"(?m) = (-[0-9]+)$", text)}
+    spans = {(signed.get(match.end(), match.start()), match.end())
+             for match in re.finditer(r"(?<![A-Za-z0-9_])[0-9]+", text) if len(match[0]) <= digits}
+    for right in re.finditer(r'(?m)^[A-Za-z0-9_]+ = "([^"\n]*)"$', text):
+        spans |= {(right.start(1) + word.start(), right.start(1) + word.end())
+                  for word in re.finditer("[^ ]+", right[1]) if re.fullmatch(WORD, word[0])}
+    return spans
 
 
 # --- counted loops ------------------------------------------------------------------------------------
@@ -66,6 +78,7 @@ class Step(NamedTuple):
     loop: str = ""  # "for" or "while"
     sized: frozenset[str] = frozenset()  # of a counted loop: the lists whose length it depends on
     bodies: tuple[list[Step], ...] = ()  # of an `if`: one, or two with its `else`
+    output: bool = False  # an OUTPUT line
 
 
 def _inside(steps: list[Step]) -> Iterator[Step]:

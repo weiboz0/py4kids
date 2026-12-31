@@ -7,6 +7,11 @@ units:
   unit-02-recursive-functions:
     keywords: [if, and, or, mod, abs, floor]
     symbols: ["<", ">", "=", "*"]
+  unit-03-wdtpd-branching: &programs
+    keywords: [FOR, TO, STEP, NEXT, WHILE, END, IF, THEN, ELSE, INPUT, OUTPUT, int, abs, sqrt, def,
+               return, for, in, range, while, if, elif, else, and, or, not, print, len, append,
+               input, split, upper, lower, replace, import, math, floor]
+    symbols: ["*", "/", "%", "<", ">", "=", "!", "^", "|"]
   unit-04-prefix-infix-postfix:
     keywords: []
     symbols: ["*", "/", "-", "↑", "^", "(", ")"]
@@ -31,6 +36,7 @@ units:
   unit-13-digital-electronics:
     keywords: [NAND, NOR, XNOR, INPUTS, GATE]
     symbols: []
+  unit-14-wdtpd-strings: *programs
   unit-15-assembly-language:
     keywords: [DC, LOAD, STORE, ADD, SUB, MULT, DIV, BE, BG, BL, BU, READ, PRINT, END]
     symbols: []

@@ -408,13 +408,45 @@ def test_an_input_fence_stands_after_the_program_and_its_paragraph(source, const
     assert str(error.value) == f"unsupported Markdown in the statement: {construct}"
 
 
+def test_an_input_of_several_names_is_placed():
+    source = 'INPUT\n\n```text\nINPUT x, S\nOUTPUT x\n```\n\n**Input:** `x = -4`, `S = "CAT"`\n'
+    slots, problems = bind_slots(source, [Binding("-4", "x", (1,), "x"),
+                                          Binding("CAT", "word", (1,), "x")])
+    assert not problems
+    statement = Statement(source, "wdtpd", try_it=True)
+    assert [(shown.form, shown.text) for shown in statement.inputs] == [
+        ("wdtpd", 'x = -4, S = "CAT"')]
+    assert [run.content for run in statement.inputs[0].runs] == ["x = -4", 'S = "CAT"']
+    rendered = statement.place(slots).render({"x": "12", "word": "OTTER"})
+    assert rendered.text.endswith('\nInput: x = 12, S = "OTTER"')
+    assert owned(rendered) == ["12", "OTTER"]
+    assert Statement(source, "wdtpd").inputs[0].form is None  # an exercise writes `**Input.**`
+
+
+def test_an_array_above_the_program_is_placed():
+    program = "```text\nOUTPUT A(1)\n```\n"
+    source = f"The array `A` holds\n`A(1) = 4`, `A(2) = 9`.\n\n{program}"
+    statement = Statement(source, "wdtpd")
+    assert [array.text for array in statement.arrays] == ["A(1) = 4, A(2) = 9"]
+    slots, problems = bind_slots(source, [Binding("9", "v", (1,), "x")])
+    rendered = statement.place(slots).render({"v": "7"})
+    assert not problems and "The array A holds A(1) = 4, A(2) = 7.\n" in rendered.text
+    for other in (f"Use `A`, `B`.\n\n{program}", f"`A(1) = 4`; `A(2) = 9`\n\n{program}",
+                  f"{program}\n`A(1) = 4`, `A(2) = 9`.\n"):
+        assert Statement(other, "wdtpd").arrays == []
+    assert Statement(source, "assembly").arrays == []
+
+
 def test_every_statement_of_the_units_with_variants_is_supported():
-    """Every short answer of the thirteen units, the exempt ones too, but for three of Unit 08.
-    Units 02, 06, 07 and 10 are read with their declared fences, the exempt items of Unit 07 too: a
-    definition and a program hold `<`, and LISP and Python have their own info strings."""
+    """Every short answer of the fifteen units, the exempt ones too, but for three of Unit 08.
+    Units 02, 03, 06, 07, 10 and 14 are read with their declared fences, the exempt items of
+    Units 07 and 14 too: a definition and a program hold `<`, and LISP and Python have their own
+    info strings."""
     seen, refused = 0, {}
-    languages = {"unit-02": "recursion", "unit-06": "wdtpd", "unit-07": "lisp", "unit-10": "wdtpd"}
+    languages = {"unit-02": "recursion", "unit-06": "wdtpd", "unit-07": "lisp", "unit-10": "wdtpd",
+                 "unit-03": "wdtpd", "unit-14": "wdtpd"}
     for unit in ("unit-01-computer-number-systems", "unit-02-recursive-functions",
+                 "unit-03-wdtpd-branching", "unit-14-wdtpd-strings",
                  "unit-04-prefix-infix-postfix", "unit-05-bit-string-flicking",
                  "unit-06-wdtpd-looping", "unit-07-lisp", "unit-08-boolean-algebra",
                  "unit-09-data-structures", "unit-10-wdtpd-arrays", "unit-11-fsas-regular-expressions",
@@ -430,8 +462,8 @@ def test_every_statement_of_the_units_with_variants_is_supported():
                 continue
             assert statement.place(()).render({}).source == item.statement_md
             seen += 1
-    # sav-002's five units, then 08, 11, 13, 15, 02, 07, 06, 10
-    assert seen == 98 + 21 + 16 + 18 + 14 + 11 + 18 + 16 + 16
+    # sav-002's five units, then 08, 11, 13, 15, 02, 07, 06, 10, 03, 14
+    assert seen == 98 + 21 + 16 + 18 + 14 + 11 + 18 + 16 + 16 + 18 + 16
     assert refused == {("unit-08", "e-002"): "a `<`", ("unit-08", "e-020"): "`$` math",
                        ("unit-08", "e-034"): "`$` math"}
 
