@@ -1,5 +1,5 @@
 /**
- * The short answers the variant tests use (plans sav-001 Part 5, sav-002 to sav-008 Part 3), and their
+ * The short answers the variant tests use (plans sav-001 Part 5, sav-002 to sav-009 Part 3), and their
  * answers, worked out from each statement: the bundle and the site hold only salted hashes.
  */
 import { readFileSync } from 'node:fs';
@@ -233,6 +233,13 @@ function frontOrBack(word: string): string {
   return [...letters.filter((_, at) => at % 2 === 1).reverse(), ...letters.filter((_, at) => at % 2 === 0)].join('');
 }
 
+/** *Trace the Sentinel Loop*: how many numbers stand before the 0, and the sum of those larger than their place, counted from 0. */
+function sentinelLoop(input: string): string {
+  const all = input.split(' ').map(Number);
+  const read = all.slice(0, all.indexOf(0));
+  return `${read.length} ${read.filter((value, at) => value > at).reduce((sum, value) => sum + value, 0)}`;
+}
+
 /** A fence's line with its columns closed up (`exportedText` keeps them). */
 const closedUp = (line: string) => line.replace(/\s+/g, ' ').trim();
 
@@ -315,6 +322,8 @@ const SOLVERS: Record<string, Solver> = {
   'unit-03-wdtpd-branching/0c40ee09': { values: /(?<=`)[xy] = -?\d+(?=`)/g, answer: nestedDecisions },
   // The word of the Input block.
   'unit-14-wdtpd-strings/8724e18e': { values: /^[A-Z]+$/gm, answer: ([word]) => frontOrBack(word!) },
+  // The lines of the Input block, as one value: a single digit also stands in the program.
+  'unit-00-acsl-foundations/cb202366': { values: /(?<=^```text\n)[\d\n]+(?=\n```$)/gm, shown: closedUp, answer: ([input]) => sentinelLoop(input!) },
 };
 
 function solver(f: Found): Solver {

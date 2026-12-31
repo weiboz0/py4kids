@@ -5,8 +5,8 @@
  * plan sav-003 Part 3 those with operators, a machine's table and a netlist,
  * plan sav-004 Part 3 one with an assembly program, plan sav-005 Part 3 a definition by cases,
  * plan sav-006 Part 3 a LISP program, whose lines are highlighted, plan sav-007 Part 3 programs in
- * ACSL pseudocode and in Python, with their input, and plan sav-008 Part 3 a signed input of two names
- * and a word.
+ * ACSL pseudocode and in Python, with their input, plan sav-008 Part 3 a signed input of two names
+ * and a word, and plan sav-009 Part 3 an input of several lines.
  *
  * Items (picked from the exported ACSL bundle by key): *Round and Round* (e-012, one line of code),
  * *Which Is Largest?* (e-052, a list), *How Much Green?* (e-054, bold text and a colour), the Try-it
@@ -20,10 +20,10 @@
  * 0ff04372, a recursive definition), *Four Shortcuts* (Unit 07 1c562367, LISP), *The Best Remainder*
  * (Unit 06 5435da91, pseudocode with its input in a code span), *Digits Backwards* (Unit 06 9b7f57ab,
  * Python with an Input block), *One Pass of Swaps* (Unit 10 b59b6dc0, a Python list), *Nested Decisions*
- * (Unit 03 0c40ee09, two signed numbers in code spans) and *Front or Back* (Unit 14 8724e18e, a word in
- * an Input block).
+ * (Unit 03 0c40ee09, two signed numbers in code spans), *Front or Back* (Unit 14 8724e18e, a word in
+ * an Input block) and *Trace the Sentinel Loop* (Unit 00 cb202366, an Input block of five lines).
  *
- * - the controls: present on those, absent on a checkpoint question and on another unit's short answer;
+ * - the controls: present on those, absent on a checkpoint question and on a short answer left out (exempt);
  * - the switch: the whole statement, the label, Back, the wrap, and variant 1 exactly as it was;
  * - checking by click and by keyboard; the box and the verdict cleared by every switch;
  * - locks: the first fetch, a pending check; failures: an error, a missing file, another version;
@@ -64,6 +64,7 @@ const PYTHON = variantItem('unit-06-wdtpd-looping/exercises/9b7f57ab');
 const ARRAY = variantItem('unit-10-wdtpd-arrays/exercises/b59b6dc0');
 const SIGNED = variantItem('unit-03-wdtpd-branching/exercises/0c40ee09');
 const WORD = variantItem('unit-14-wdtpd-strings/exercises/8724e18e');
+const LINES = variantItem('unit-00-acsl-foundations/exercises/cb202366');
 
 /** The item in a test's name: two of them are called *Sixteen Rows*. */
 const named = (f: Found) => `${f.item.title}, ${f.entry.slice(0, 7)}`;
@@ -156,8 +157,8 @@ const NOTHING = { events: [], attempts: [] };
 // ---------------------------------------------------------------------------------------------
 // The controls and the switch
 
-test('controls: on each shape of short answer and on a Try-it; none on a checkpoint question or another unit\'s short answer', async ({ page }) => {
-  for (const f of [CODE, LIST, COLOUR, ODD, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES, LISP, PSEUDOCODE, PYTHON, ARRAY, SIGNED, WORD]) {
+test('controls: on each shape of short answer and on a Try-it; none on a checkpoint question or an exempt short answer', async ({ page }) => {
+  for (const f of [CODE, LIST, COLOUR, ODD, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES, LISP, PSEUDOCODE, PYTHON, ARRAY, SIGNED, WORD, LINES]) {
     const item = await openItem(page, f);
     await expect(values(item), f.item.key).toHaveText(EXAMPLE);
     await expect(values(item)).toHaveAttribute('aria-live', 'polite');
@@ -172,8 +173,8 @@ test('controls: on each shape of short answer and on a Try-it; none on a checkpo
   }
   const acsl = allItems().filter((f) => f.book === 'acsl' && f.item.check.kind === 'answer');
   const checkpoint = acsl.find((f) => f.item.kind === 'checkpoint')!;
-  const elsewhere = acsl.find((f) => f.item.kind === 'unit' && f.item.variants === undefined)!;
-  for (const f of [checkpoint, elsewhere]) {
+  const exempt = acsl.find((f) => f.item.kind === 'unit' && f.item.variants === undefined)!;
+  for (const f of [checkpoint, exempt]) {
     const item = await openItem(page, f);
     await expect(item.locator('[data-answer-form]'), f.item.key).toBeAttached();
     await expect(item.locator('[data-variant-next], [data-variant-check], [data-variant-back], [data-variant-values], [data-variant-feedback]')).toHaveCount(0);
@@ -182,7 +183,7 @@ test('controls: on each shape of short answer and on a Try-it; none on a checkpo
   }
 });
 
-for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES, LISP, PSEUDOCODE, PYTHON, ARRAY, SIGNED, WORD]) {
+for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES, LISP, PSEUDOCODE, PYTHON, ARRAY, SIGNED, WORD, LINES]) {
   test(`the switch replaces the whole statement and the wrap restores it: ${named(f)}`, async ({ page }) => {
     const item = await openItem(page, f);
     const authored = await statement(item).innerHTML();
@@ -259,6 +260,8 @@ const SHAPES: { f: Found; what: string; displayed: (item: Locator) => Promise<st
   { f: ARRAY, what: 'a Python list', displayed: async (item) => (await lines(item)).slice(0, 1) },
   { f: SIGNED, what: 'pseudocode with a signed input of two names', displayed: (item) => statement(item).locator('p code').allTextContents() },
   { f: WORD, what: 'Python with a word as its input', displayed: (item) => statement(item).locator('pre.shiki').nth(1).locator('.line').allTextContents() },
+  // One value of five lines.
+  { f: LINES, what: 'Python with an input of several lines', displayed: async (item) => [(await statement(item).locator('pre.shiki').nth(1).locator('.line').allTextContents()).join(' ')] },
 ];
 
 for (const { f, what, displayed } of SHAPES) {
@@ -294,7 +297,7 @@ for (const { f, what, displayed } of SHAPES) {
 // ---------------------------------------------------------------------------------------------
 // Checking a variant
 
-for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES, LISP, PSEUDOCODE, PYTHON, ARRAY, SIGNED, WORD]) {
+for (const f of [CODE, LIST, COLOUR, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES, LISP, PSEUDOCODE, PYTHON, ARRAY, SIGNED, WORD, LINES]) {
   test(`checking: a wrong and a right answer to every variant, ${named(f)}`, async ({ page }) => {
     const item = await openItem(page, f);
     for (const { n } of f.item.variants!) {
@@ -658,7 +661,7 @@ const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`axe with a variant shown, ${scheme}`, () => {
     test.use({ colorScheme: scheme });
-    for (const f of [LIST, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES, LISP, PSEUDOCODE, PYTHON, ARRAY, SIGNED, WORD]) {
+    for (const f of [LIST, TRYIT, FENCE, TABLE, CHOICES, OPERATORS, MACHINE, NETLIST, PROGRAM, CASES, LISP, PSEUDOCODE, PYTHON, ARRAY, SIGNED, WORD, LINES]) {
       test(`${named(f)} (${f.item.kind === 'try-it' ? 'the reading view' : 'its practice page'}) with each verdict passes WCAG 2.2 AA`, async ({ page }) => {
         const item = await openItem(page, f);
         await goTo(item, f, 2);

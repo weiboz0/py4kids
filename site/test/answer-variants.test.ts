@@ -286,6 +286,15 @@ describe('visibleText', () => {
     expect(text(md)).toBe(`${program}\nInput\nTiger\nWhat is printed?`);
   });
 
+  // `test_the_visible_text_of_an_input_of_several_lines` in the same file, its values drawn.
+  it('keeps the lines of an input, and reads a pair and a split line, as the export does', () => {
+    const program = 'n = int(input())\nlast = (0, 0)\nwhile n != 0:\n    last = (n, last[0] + 1)\n    n = int(input())\na, b = last[1], last[0]\nprint(a, b)';
+    const md = `\`\`\`python\n${program}\n\`\`\`\n\n**Input**\n\n\`\`\`text\n12\n1\n7\n0\n\`\`\`\n\nWhat is printed?\n`;
+    expect(text(md)).toBe(`${program}\nInput\n12\n1\n7\n0\nWhat is printed?`);
+    const split = 'parts = input().split()\nx = parts[0] + parts[1]\nprint(x)';
+    expect(text(`\`\`\`python\n${split}\n\`\`\``)).toBe(split);
+  });
+
   // `test_an_input_of_several_names_is_placed` in the same file, its values drawn.
   it.each(['Input:', 'Input.'])('reads an input of two names, a signed number and a text, after `**%s**`, as the export does', (label) => {
     const program = 'INPUT x, S\nOUTPUT x';
@@ -406,10 +415,11 @@ describe.skipIf(!built)('the variants in site/dist', () => {
     expect(variantsFindings(items, delivered)).toEqual([]);
   });
 
-  it('covers every registered ACSL item (plans sav-001 to sav-008)', () => {
+  it('covers every registered ACSL item (plans sav-001 to sav-009)', () => {
     const count: Record<string, number> = {};
     for (const i of withVariants) count[`${i.book}/${i.entry}`] = (count[`${i.book}/${i.entry}`] ?? 0) + 1;
     expect(count).toEqual({
+      'acsl/unit-00-acsl-foundations': 5,
       'acsl/unit-01-computer-number-systems': 19,
       'acsl/unit-02-recursive-functions': 11,
       'acsl/unit-03-wdtpd-branching': 18,
@@ -426,7 +436,7 @@ describe.skipIf(!built)('the variants in site/dist', () => {
       'acsl/unit-14-wdtpd-strings': 15,
       'acsl/unit-15-assembly-language': 12,
     });
-    expect(withVariants).toHaveLength(241);
+    expect(withVariants).toHaveLength(246);
   });
 
   /** The export's visible text of every variant, by `<item key>#v<n>`. */

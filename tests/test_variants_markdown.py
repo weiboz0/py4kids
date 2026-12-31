@@ -318,6 +318,17 @@ def test_the_visible_text_of_a_python_fence_with_texts():
     assert owned(rendered) == ["OTTER", "Tiger"]
 
 
+def test_the_visible_text_of_an_input_of_several_lines():
+    """One number on each line, read until the 0 (plan sav-009 Part 3, parity)."""
+    program = ("n = int(input())\nlast = (0, 0)\nwhile n != 0:\n    last = (n, last[0] + 1)\n"
+               "    n = int(input())\na, b = last[1], last[0]\nprint(a, b)")
+    source = f"```python\n{program}\n```\n\n**Input**\n\n```text\n5\n1\n9\n0\n```\n\nWhat is printed?\n"
+    rendered = place(source, ("5", "a", [1]), ("9", "c", [1]),
+                     language="python").render({"a": "12", "c": "7"})
+    assert rendered.text == f"{program}\nInput\n12\n1\n7\n0\nWhat is printed?"
+    assert owned(rendered) == ["12", "7"]
+
+
 def test_the_visible_text_of_pseudocode_and_its_input_span():
     program = "INPUT n\nWHILE n < 40\n   n = n * 3\nEND WHILE\nOUTPUT n"
     source = f"```text\n{program}\n```\n\n**Input.** `n = 7`\n\nWhat **exactly** is output?\n"
