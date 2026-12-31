@@ -198,3 +198,28 @@ By subject:
 **Content gate closed.** No `[OPEN]` items.
 
 ## Post-Execution Report
+
+Branch `feature/sav-008-variants-units-03-14`, stacked on sav-007.
+
+### What shipped
+
+- **33 more short answers with variants** in ACSL Units 03 (18) and 14 (15); 1f485ade is exempt. Both units are complete; the book now has 241.
+- **Mechanism:** texts, signed numbers, `ELSE IF`, `&&`, `||`, `^`, division, inputs of several names and an array above the program, in the two languages of sav-007 (design 018 v20).
+- **Interpreter:** `acsl/variants/wdtpd.py`, now in three modules, written from a packet without answers. It matched every authored answer on the first build.
+- **Words:** one list for each need; words whose pieces could read as rude were taken out of the items that cut them.
+- **Tests:** the second method and a second definition of every rule, now for all 66 items of the family; two items in the browser test. No statement, title, hint or authored answer changed, and no production site file.
+
+### Verification
+
+- Before full CI: 1,019 tests of the family, 754 of the mechanism, the site answer model's audit of the 241 items, vitest (38 passed; the 13 checks of a built site run in CI), tsc. The versions of Units 02, 06 and 10 are the same as before, and a digest pins them.
+- `scripts/ci-local.sh --all-books`: _pending_.
+- Comparison with the deployed build: _pending_.
+
+### Deviations from the plan
+
+1. The generator is split in three modules; the plan named one.
+2. The content gate added `authored`, made one "often" rule firm and changed word lists. They are in Part 2.
+
+### Follow-ups
+
+- Two gaps that no item can reach: the interpreter lets the name of a text become the counter of a loop over numbers (the mechanism refuses it), and `check_params` accepts `apart` beside a slot that holds words.
