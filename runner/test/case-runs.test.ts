@@ -1,0 +1,61 @@
+/**
+ * What the two-runtime run calls the same (scripts/case-runs.ts, plan aio-006 Phase E), with a stand-in for
+ * Python: verdicts case by case, the sets in every order, and a program that did not finish.
+ */
+import { describe, expect, it } from 'vitest';
+import type { CaseMessage } from '../scripts/boot';
+import { runItem } from '../scripts/case-runs';
+import type { ProgramCase } from '../src/envelope';
+import type { HarnessOut } from '../src/worker';
+
+const OUT: HarnessOut = { stdout: '', stderr: '', status: 'ok', results: [], session_new: true, truncated: false, segments: [] };
+const verdict = (...rights: boolean[]) => rights.map((r): [string, 'right' | 'wrong'] => ['value', r ? 'right' : 'wrong']);
+const item = {
+  key: 'b/u/p01/x#cases', salt: 'b/u/p01/x', digest: 'd', packages: ['numpy'], cwd: 'units/u/practice', files: [],
+  program: { given: 'n = 1\n', placeholders: [], forbid: [{ banned: ['for'], scope: 'editor' }], sets: [{ set: 1 }, { set: 2 }], parts: [{ index: 0, observe: 'x', what: 'x' }] },
+  cases: [{ n: 1, set: 1, part: 0, hash: '1:one' }, { n: 2, set: 2, part: 0, hash: '2:two' }],
+  programs: [
+    { name: 'reference', own: false, code: 'right', verdicts: verdict(true, true) },
+    { name: 'zeros', own: false, code: 'zeros', verdicts: verdict(false, false) },
+    { name: 'independent 1: us', own: true, code: 'right', verdicts: verdict(true, true) },
+  ],
+};
+interface Asked { code: string; cases: ProgramCase[]; program: Record<string, unknown> }
+/** Python that answers `right` programs with each set's word, others with a zero. */
+const python = (asked: Asked[], change: (request: Asked, texts: string[]) => string[] = (_r, t) => t, out: Partial<HarnessOut> = {}) =>
+  (request: object, seen: (message: CaseMessage) => void): HarnessOut => {
+    const r = request as Asked;
+    asked.push(r);
+    const texts = change(r, r.cases.map((c) => (r.code === 'right' ? ['', 'one', 'two'][c.set]! : '0')));
+    texts.forEach((text, index) => {
+      seen({ index, outcome: { index: 0, status: 'value', text, detail: '' } });
+      seen({ index, out: { ...OUT, ...out } });
+    });
+    return OUT;
+  };
+const hash = (_salt: string, n: number, text: string) => `${n}:${text}`;
+const wrongOf = async (run: ReturnType<typeof python>) => (await runItem(run, item, () => 's', hash)).wrong;
+
+describe('one item in the browser\'s Python', () => {
+  it('agrees when every case has its verdict; the reference also runs in reverse and set by set', async () => {
+    const asked: Asked[] = [];
+    expect(await wrongOf(python(asked))).toEqual([]);
+    expect(asked.map((r) => [r.code, r.cases.map((c) => c.set).join()])).toEqual([['right', '1,2'], ['right', '2,1'], ['right', '1'], ['right', '2'], ['zeros', '1,2'], ['right', '1,2']]);
+    // Only a student's own program runs under the Given code and the bans.
+    expect(asked.map((r) => 'forbid' in r.program)).toEqual([false, false, false, false, false, true]);
+  });
+
+  it('differs when a wrong program passes, or a set depends on the one before', async () => {
+    expect(await wrongOf(python([], (r, t) => (r.code === 'zeros' ? ['one', '0'] : t)))).toEqual(['zeros: case 1 (set 1): value right here, value wrong in CPython']);
+    expect(await wrongOf(python([], (r, t) => (r.code === 'right' && r.cases[0]!.set === 2 ? t.map(() => 'other') : t)))).toEqual([
+      'reference, in reverse: case 1 (set 1): value wrong here, value right in CPython',
+      'reference, in reverse: case 2 (set 2): value wrong here, value right in CPython',
+      'reference, set 2 alone: case 2 (set 2): value wrong here, value right in CPython',
+    ]);
+  });
+
+  it('differs when a program did not finish, however right its answers were', async () => {
+    const wrong = await wrongOf(python([], undefined, { status: 'error', stderr: 'Traceback\nNameError: x\n' }));
+    expect(wrong[0]).toBe('reference: did not finish: NameError: x');
+  });
+});
