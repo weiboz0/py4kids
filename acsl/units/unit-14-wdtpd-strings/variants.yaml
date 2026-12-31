@@ -1,8 +1,6 @@
 # Short-answer variants (design 018 D2, v20; plan sav-008). Each item's generator is in acsl/variants/;
 # `example` is the authored question, and the build checks its answer against solutions.ipynb.
 # `rules` tells the sampler what to aim for and equals `invariants`, which the build checks.
-# A multiple of equal `branches` keeps their odds; the one chosen lets the shipped versions meet
-# every branch.
 complete: true
 items:
   "a54da589":  # Three Pieces

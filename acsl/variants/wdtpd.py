@@ -483,7 +483,7 @@ def fits_place(pool, place):
             and all(PLACES[place].fullmatch(str(one)) for one in edges))
 
 
-def check_domains(params, slots):
+def check_domains(example, params, slots):
     """Problems with the kinds of the slots and with what they may hold."""
     kinds = [name for kind in ("ranges", "choices", "one_more", "apart", "strings")
              for name in params.get(kind, {})]
@@ -507,6 +507,11 @@ def check_domains(params, slots):
                  or places[name] != "word"]
     if params.get("both_parities") not in (None, *params.get("choices", {})):
         problems.append("both_parities must name a slot with words of its own")
+    authored = params.get("authored", {})
+    if not isinstance(authored, dict) or any(
+            name not in params.get("choices", {}) or word != example[name] or word in found[name]
+            for name, word in authored.items()):
+        problems.append("authored holds words of the example that its slots never draw")
     if params.get("solve") not in (None, *found):
         problems.append("solve must name a slot with numbers of its own")
     return problems
@@ -631,7 +636,7 @@ class output:
                                 "intro", "note", "short_question", "try_it", "key", "key_counts",
                                 "tie_fixture", "often", "weights", "branches", "both_parities",
                                 "solve", *RULE_PARAMS.values()))
-        problems = problems or check_domains(params, slots) + check_words(params)
+        problems = problems or check_domains(example, params, slots) + check_words(params)
         if problems:
             return problems
         try:

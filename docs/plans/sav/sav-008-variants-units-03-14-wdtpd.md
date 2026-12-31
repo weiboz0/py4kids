@@ -188,4 +188,13 @@ By subject:
   1. `[FIXED]` The first list of e640753c had 24 words, not 25 → three more.
   2. `[FIXED]` [opus]'s notes: SEAHORSE also leaves "Python's Own Slices". `[WONTFIX]` a fixture that repeats a version, a space inside an answer, two equal answers.
 
+### Round 3 (97a9f8fa) — CONSENSUS
+
+- **Blind solve 3,** the 2 changed items (22 rows): [opus] 22 of 22; [codex] 21 of 22. Its one difference is a slip in reversing ZEBRA PROGRAM, worked out again by hand.
+- [codex] gpt-6.1-terra: **APPROVE**.
+- [opus] Opus 5.6, on 950517dd: **APPROVE WITH NITS**. Its evaluator agrees on 8,943 more draws; Units 02, 06 and 10 are unchanged; it accepts every `[WONTFIX]`.
+  1. `[FIXED]` `authored` was not checked against the example and the lists → it is. A comment stood in the wrong file.
+
+**Content gate closed.** No `[OPEN]` items.
+
 ## Post-Execution Report
