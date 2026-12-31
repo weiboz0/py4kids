@@ -14,6 +14,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Outcome, ProgramCase, ProgramPart, RunFile } from '../src/envelope.ts';
 import { bootCases } from './boot.ts';
+import { splitRows, type Row, type Rows } from './rows.ts';
 
 /** Design 019 D11's target for a Check on a warm page. */
 const SLOW_MS = 10_000;
@@ -48,10 +49,6 @@ interface Jobs {
   book: string;
   rows: string;
   items: Item[];
-}
-interface Row {
-  digest: string;
-  result: string;
 }
 
 type Run = Awaited<ReturnType<typeof bootCases>>;
@@ -129,11 +126,12 @@ async function main(write: boolean, path: string): Promise<boolean> {
     console.log(`${jobs.book}: [${packages || 'no packages'}] ${items.length} items, ${items.reduce((n, item) => n + item.programs.length, 0)} programs, ${((Date.now() - started) / 1000).toFixed(0)} s`);
   }
 
-  const isMine = (key: string) => key.startsWith(`${jobs.book}/`) && key.endsWith('#cases');
-  const old = existsSync(jobs.rows) ? (JSON.parse(readFileSync(jobs.rows, 'utf-8')) as { comment: string; rows: Record<string, Row> }) : { comment: '', rows: {} };
-  const mine = Object.fromEntries(Object.entries(old.rows).filter(([key]) => isMine(key)));
+  const old = existsSync(jobs.rows) ? (JSON.parse(readFileSync(jobs.rows, 'utf-8')) as { comment: string; rows: Rows }) : { comment: '', rows: {} };
+  const { blocks, cases } = splitRows(old.rows);
+  const ofBook = (yes: boolean) => Object.fromEntries(Object.entries(cases).filter(([key]) => key.startsWith(`${jobs.book}/`) === yes));
+  const mine = ofBook(true);
   if (write) {
-    const kept = { ...Object.fromEntries(Object.entries(old.rows).filter(([key]) => !isMine(key))), ...rows };
+    const kept = { ...blocks, ...ofBook(false), ...rows };
     const text = Object.entries(kept).sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, row]) => `  ${JSON.stringify(key)}: ${JSON.stringify({ digest: row.digest, result: row.result })}`);
     writeFileSync(jobs.rows, `{"comment": ${JSON.stringify(old.comment)},\n "rows": {\n${text.join(',\n')}\n}}\n`);
   }

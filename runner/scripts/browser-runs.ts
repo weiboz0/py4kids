@@ -23,6 +23,7 @@ import type { RunFile } from '../src/envelope.ts';
 import type { HarnessOut } from '../src/worker.ts';
 import { cacheDir, closeOver, fillCache, readLock, readPackageList } from './packages.ts';
 import { pythonFiles } from './python-files.ts';
+import { splitRows } from './rows.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const LIB = '/home/pyodide/py4kids-runner';
@@ -142,8 +143,9 @@ async function main(path: string): Promise<void> {
     console.log(`${jobs.book}: [${key || 'no packages'}] ${parts.reduce((n, p) => n + p.blocks.length, 0)} blocks, ${items.length} items, ${((Date.now() - started) / 1000).toFixed(0)} s`);
   }
 
-  const old = existsSync(jobs.rows) ? (JSON.parse(readFileSync(jobs.rows, 'utf-8')) as { rows: Record<string, Row> }).rows : {};
-  const all = { ...Object.fromEntries(Object.entries(old).filter(([key]) => !key.startsWith(`${jobs.book}/`))), ...rows };
+  // The test cases' rows are case-runs.ts's: they are kept as they are.
+  const { blocks: old, cases } = splitRows(existsSync(jobs.rows) ? (JSON.parse(readFileSync(jobs.rows, 'utf-8')) as { rows: Record<string, Row> }).rows : {});
+  const all = { ...Object.fromEntries(Object.entries(old).filter(([key]) => !key.startsWith(`${jobs.book}/`))), ...cases, ...rows };
   const sorted = Object.fromEntries(Object.entries(all).sort(([a], [b]) => (a < b ? -1 : 1)));
   // One row per line, so that a change reads well in review.
   const text = Object.entries(sorted).map(([key, row]) => `  ${JSON.stringify(key)}: ${JSON.stringify({ digest: row.digest, result: row.result })}`);

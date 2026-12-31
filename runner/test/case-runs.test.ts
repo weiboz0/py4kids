@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CaseMessage } from '../scripts/boot';
 import { runItem } from '../scripts/case-runs';
+import { splitRows } from '../scripts/rows';
 import type { ProgramCase } from '../src/envelope';
 import type { HarnessOut } from '../src/worker';
 
@@ -35,6 +36,11 @@ const python = (asked: Asked[], change: (request: Asked, texts: string[]) => str
   };
 const hash = (_salt: string, n: number, text: string) => `${n}:${text}`;
 const wrongOf = async (run: ReturnType<typeof python>) => (await runItem(run, item, () => 's', hash)).wrong;
+
+it('keeps the rows of the test cases apart from the blocks and solutions', () => {
+  const row = { digest: 'd', result: 'ok' };
+  expect(splitRows({ 'b/u/lesson/x': row, 'b/u/p01/x': row, 'b/u/p01/x#cases': row })).toEqual({ blocks: { 'b/u/lesson/x': row, 'b/u/p01/x': row }, cases: { 'b/u/p01/x#cases': row } });
+});
 
 describe('one item in the browser\'s Python', () => {
   it('agrees when every case has its verdict; the reference also runs in reverse and set by set', async () => {
