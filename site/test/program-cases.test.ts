@@ -1,6 +1,6 @@
 /**
  * An aio item with test cases on its page (plan aio-006 Phase D; design 019 D3, D5, D9), over real
- * pilot items with trial cases (fixtures/aio-cases, made by fixtures/make_aio_cases.py): the
+ * pilot items with their own cases (fixtures/aio-cases, made by fixtures/make_aio_cases.py): the
  * client projection and the request made from it, the words, the practice view, when it is passed, and
  * that an item without `completion` is scored as before.
  */
@@ -59,10 +59,10 @@ const view = (label: string) => practiceView(book, items.get(label)!.entry).item
 const outcome = (status: Outcome['status'], text = '', detail = ''): Outcome => ({ index: 0, status, text, detail });
 
 describe('the fixture', () => {
-  it('has every kind of pilot item: Sets A, B and C, a function, and one input set with two cases', () => {
-    expect(LABELS).toEqual(['F1-p01', 'F1-p03', 'F1-p13', 'C1-p10', 'C4-p16']);
-    expect(LABELS.map((l) => itemOf(l).set)).toEqual(['A', 'B', 'C', 'B', 'C']);
-    expect(itemOf('C4-p16').cases).toHaveLength(2);
+  it('has every kind of pilot item: Sets A, B and C, a function, tests on an answer, and one input set with three cases', () => {
+    expect(LABELS).toEqual(['F1-p01', 'F1-p03', 'F1-p13', 'F1-p20', 'C1-p10', 'C4-p16']);
+    expect(LABELS.map((l) => itemOf(l).set)).toEqual(['A', 'B', 'C', 'C', 'B', 'C']);
+    expect(itemOf('C4-p16').cases).toHaveLength(3);
     expect(itemOf('C4-p16').single_set).toBe(true);
     warmPipeline([book]);
   });
@@ -105,7 +105,7 @@ describe('the client projection', () => {
   it('ships a written answer for Set A alone', () => {
     expect(LABELS.filter((l) => shipsAnswer(itemOf(l)))).toEqual(['F1-p01']);
     for (const l of LABELS) expect(answerProjection(itemOf(l)) !== null, l).toBe(l === 'F1-p01');
-    expect(LABELS.map((l) => view(l).answerHref !== null)).toEqual([true, false, false, false, false]);
+    expect(LABELS.map((l) => view(l).answerHref !== null)).toEqual([true, false, false, false, false, false]);
   });
 });
 
@@ -131,6 +131,22 @@ describe('the answers', () => {
     expect(valueText('"hi"')).toBe('"hi"');
     expect(valueText(`number[900] [${'1, '.repeat(900)}`).length).toBeLessThanOrEqual(200);
     expect(observed(outcome('value', '!int 3', 'x'))).toBe('int 3');
+  });
+
+  it('never call the result of a test on an answer the student\'s own', () => {
+    const part = (label: string, what: string) => checkOf(label).parts.find((p) => p.what === what)!;
+    const no = outcome('value', 'False');
+    // `mean_before` is right when a test on it holds: the student's 3.2 is not "False".
+    const test = part('F1-p20', 'mean_before');
+    expect(test.observe).toBe('abs((before - mean_before).sum()) < 1e-6');
+    expect(whyNot(no, test)).toBe('not right yet');
+    expect([observed(no, test), observed(outcome('value', 'True'), test)]).toEqual(['does not hold', 'holds']);
+    for (const observe of ['isinstance(ok, bool) and ok', 'np.allclose(a, b)', 'all(x) == (y)', 'isinstance(x, int)', '(lambda v: v > 0)(x)', 'not f(x)']) expect(whyNot(no, { observe }), observe).toBe('not right yet');
+    // An answer that is itself a truth value, or what the student's function returns, is theirs.
+    for (const observe of ['symmetry_ok', 'is_fair(rolls, 6)', ' is_fair(f(x), (1, 2)) ']) expect(whyNot(no, { observe }), observe).toBe('not the expected value. Yours: False');
+    expect(whyNot(outcome('value', '3.2'), test)).toBe('not the expected value. Yours: 3.2');
+    expect(whyNot(outcome('not-set', '', '`x` is not set yet.'), test)).toBe('`x` is not set yet.');
+    expect(whyNot(no, part('C4-p16', 'col_stds'))).toBe('not right yet');
   });
 
   it('are named by their case, and by their set when there are others', () => {
@@ -184,6 +200,16 @@ describe('the results by answer', () => {
     expect(some.answers[1]!.rows.map((r) => r.words)).toEqual(['not reached. …', ...Array(2).fill('not reached, for the same reason'), '✓', '✓']);
   });
 
+  it('keep different causes apart: an error on some sets and the time limit on others are both told', () => {
+    const error: CaseResult = { state: 'fail', words: 'not reached. IndexError', cause: 'IndexError' };
+    const limit: CaseResult = { state: 'stopped', words: 'not run: time limit', cause: 'Not run: time limit' };
+    const { answers, causes } = arrange(check, check.cases, all((c) => (c.part === 0 ? error : c.set < 4 ? error : limit)));
+    // `gaps` failed for one cause everywhere; `costs` for two, so it keeps its line and its sets.
+    expect(causes).toEqual([{ text: 'IndexError', answers: ['gaps'] }]);
+    expect(answers.map((a) => `${a.what}: ${a.summary}`)).toEqual(['costs: not reached on 2 of 5 sets, 3 not run']);
+    expect(answers[0]!.rows.map((r) => r.words)).toEqual([...Array(2).fill('not reached, for the same reason'), ...Array(3).fill('not run: time limit')]);
+  });
+
   it('say what is not set, and what was not run', () => {
     const unset: CaseResult = { state: 'fail', words: '`gaps` is not set yet.', unset: true };
     expect(brief(all(() => unset))[0]).toBe('gaps: `gaps` is not set yet.');
@@ -229,11 +255,11 @@ describe("a set's values (design 019 D9)", () => {
   });
 
   it('are offered when there are two sets or more, and are named as sets', () => {
-    expect(LABELS.map((l) => [view(l).variants, view(l).variantTotal])).toEqual([[true, 3], [true, 6], [true, 11], [true, 6], [false, 1]]);
+    expect(LABELS.map((l) => [view(l).variants, view(l).variantTotal])).toEqual([[true, 3], [true, 6], [true, 11], [false, 1], [true, 6], [false, 1]]);
     expect(hasOtherSets([{ set: 1 }])).toBe(false);
     expect(setCount([{ set: 2 }, { set: 3 }])).toBe(3);
     // Every step of the control finds its set.
-    for (const l of LABELS.slice(0, 4)) {
+    for (const l of LABELS.filter((l) => view(l).variants)) {
       const { sets } = checkOf(l);
       for (let n = 2; n <= setCount(sets); n++) expect(sets.some((s) => s.set === n), `${l} set ${n}`).toBe(true);
     }
@@ -253,7 +279,7 @@ describe('the practice view', () => {
     expect(item.alsoCheck!.length).toBeGreaterThan(0);
     expect(item.checkLine).toBe('Checked by running your program on 5 sets of values, and comparing 10 answers with the expected ones. What it prints is not checked.');
     expect(view('F1-p01').bans).toEqual([]);
-    expect(view('C4-p16').checkLine).toBe('Checked by running your program and comparing 2 answers with the expected ones. What it prints is not checked.');
+    expect(view('C4-p16').checkLine).toBe('Checked by running your program and comparing 3 answers with the expected ones. What it prints is not checked.');
   });
 });
 
@@ -307,8 +333,24 @@ describe('when an item with a checklist is passed (design 019 D5)', () => {
 
   it('needs the required answers that are not scored: all cases right without them is not passed', () => {
     const progress = itemProgress([checked(10, 10, 'partial'), ticks([true, true])], ITEM);
-    expect([progress.best, itemPassed(progress), progress.open]).toEqual([1, false, { checklist: false, answers: true }]);
+    expect([progress.best, itemPassed(progress), progress.open]).toEqual([1, false, { checklist: false, answers: true, complete: 0 }]);
     expect(completionText(progress, 2)).toBe('To pass: set the answers that are needed but not scored.');
+  });
+
+  it("does not meet the unit's 80% while a required answer is blank", () => {
+    const blank = [checked(10, 10, 'partial'), ticks([true, true])];
+    expect(done(...blank)).toBe(false);
+    expect(done(...blank, checked(10))).toBe(true);
+    // A Check records its required answers beside its cases: with some cases wrong its result is `partial` either way.
+    const found = (event: ScoreEvent, answers: boolean[]): ScoreEvent => ({ ...event, detail: { ...event.detail, checklist: answers } });
+    expect(done(found(checked(9), [true, false]), ticks([true, true]))).toBe(false);
+    expect(done(found(checked(8), [true, true]), ticks([true, true]))).toBe(true);
+    expect(done(found(checked(9), [true, false]), found(checked(8), [true, true]), ticks([true, true]))).toBe(true);
+    expect(done(found(checked(9), [true, false]), found(checked(7), [true, true]), ticks([true, true]))).toBe(false);
+    // The same for "passed": one Check has it all.
+    expect(passed(found(checked(10, 10, 'partial'), [false]), found(checked(9), [true]), ticks([true, true]))).toBe(false);
+    expect(completionText(itemProgress([found(checked(9), [false]), ticks([true, true])], ITEM), 2)).toBe(
+      'To pass: get every case right (your best so far is 90%) and set the answers that are needed but not scored.');
   });
 
   it("meets the unit's 80% with the checklist too", () => {
@@ -364,19 +406,21 @@ describe('when an item with a checklist is passed (design 019 D5)', () => {
 });
 
 describe('an item with fewer than ten cases (single_set)', () => {
-  it('is scored over its own two cases, up to passed', async () => {
+  it('is scored over its own three cases, up to passed', async () => {
     const page = view('C4-p16');
     const item = projectedItem(itemOf('C4-p16'));
-    expect([page.cases, page.singleSet, item.cases]).toEqual([2, true, 2]);
+    expect([page.cases, page.singleSet, item.cases]).toEqual([3, true, 3]);
     const lines = page.alsoCheck!.length;
     const store = new MemoryProgress();
     const key = page.key;
     const event = { item_key: key, kind: 'exercise' as const, duration_ms: 1, content_hash: REV, revision: item.revision };
-    await recordCheck(store, { ...event, result: 'partial', cases: [{ n: 1, pass: true }, { n: 2, pass: false }] }, new Date(1000));
-    expect(stepStatus(await store.events(key), item)).toEqual({ state: 'percent', pct: 50 });
-    await recordCheck(store, { ...event, result: 'pass', cases: [{ n: 1, pass: true }, { n: 2, pass: true }] }, new Date(2000));
+    await recordCheck(store, { ...event, result: 'partial', cases: [{ n: 1, pass: true }, { n: 2, pass: true }, { n: 3, pass: false }] }, new Date(1000));
+    expect(stepStatus(await store.events(key), item)).toEqual({ state: 'percent', pct: 67 });
+    await recordCheck(store, { ...event, result: 'pass', cases: [{ n: 1, pass: true }, { n: 2, pass: true }, { n: 3, pass: true }] }, new Date(2000));
     await recordChecklist(store, key, Array(lines).fill(true), REV, new Date(3000), item.revision);
     expect(stepStatus(await store.events(key), item).state).toBe('passed');
+    const blank = await recordCheck(new MemoryProgress(), { ...event, result: 'partial', cases: [{ n: 1, pass: true }], answers: [true, false] });
+    expect(blank.detail).toEqual({ cases: [{ n: 1, pass: true }], checklist: [true, false] });
     // An exported and imported log says the same: the rule reads events alone.
     const again = parseExport(JSON.stringify(buildExport(await store.records())));
     expect(stepStatus(again.events, item).state).toBe('passed');

@@ -17,7 +17,7 @@
  *   - an aio case item (`completion: 'cases+checklist'`, plan aio-006; design 019 D5) scores as a case
  *     item, and is **passed** only when a full Check also found its required unscored answers (such
  *     an event's result is `pass`) and every line of its checklist is ticked on the current
- *     revision; the unit rule asks for the checklist too. An item without that field, checklist
+ *     revision; the unit rule asks for both too. An item without that field, checklist
  *     beside it or not, passes on its cases alone. `itemPassed` and `meetsUnitRule` are the one place
  *     that says so: the pager, the strip, the map, the contents and the unit status read them.
  *   Events without a revision (written before revisions existed) or with another revision are
@@ -163,7 +163,13 @@ export interface ItemProgress {
   /** A pass (a done checklist, for a self-check item) on a revisionless or other revision. */
   earlier: boolean;
   /** Only on a `completion` item: what its cases do not show and it still needs. */
-  open?: { checklist: boolean; answers: boolean };
+  open?: {
+    checklist: boolean;
+    /** Its best Check did not find every required answer that is not scored. */
+    answers: boolean;
+    /** The best score of a Check that did. */
+    complete: number;
+  };
 }
 
 export const NO_PROGRESS: ItemProgress = { best: 0, attempted: false, touched: false, earlier: false };
@@ -172,11 +178,11 @@ export const NO_PROGRESS: ItemProgress = { best: 0, attempted: false, touched: f
 export const scoringOf = (checkKind: string): Scoring => (checkKind === 'cases' ? 'cases' : checkKind === 'self-check' ? 'self' : 'check');
 
 /** Is the item passed: every case, and all else that its `completion` asks for? */
-export const itemPassed = (progress: ItemProgress): boolean => progress.best >= 1 && !progress.open?.checklist && !progress.open?.answers;
+export const itemPassed = (progress: ItemProgress): boolean => (progress.open?.complete ?? progress.best) >= 1 && !progress.open?.checklist;
 
 /** Does the item count toward its unit's "done"? */
 export const meetsUnitRule = (progress: ItemProgress | undefined): boolean =>
-  progress !== undefined && progress.best >= DONE_THRESHOLD && !progress.open?.checklist;
+  progress !== undefined && (progress.open?.complete ?? progress.best) >= DONE_THRESHOLD && !progress.open?.checklist;
 
 /** Is every line ticked in the last checklist that `events` recorded at `revision`? */
 function ticked(events: readonly ScoreEvent[], revision: string | undefined, lines: number): boolean {
@@ -193,12 +199,16 @@ export function itemProgress(events: readonly ScoreEvent[], item: ScoredItem): I
   const current = attempts.filter((e) => e.revision !== undefined && e.revision === item.revision);
   const passed = (e: ScoreEvent) => e.result === (self ? 'done' : 'pass');
   let best = 0;
+  let complete = 0;
   if (item.scoring === 'cases') {
     const total = item.cases ?? MIN_CASES;
     for (const e of current) {
       const cases = e.detail?.cases ?? [];
       if (cases.length !== total) continue; // stopped (or not a full case run): never scored
-      best = Math.max(best, cases.filter((c) => c.pass).length / total);
+      const share = cases.filter((c) => c.pass).length / total;
+      best = Math.max(best, share);
+      // A Check records whether it found the required answers beside its cases (`detail.checklist`).
+      if (e.detail?.checklist?.every(Boolean) ?? (share < 1 || passed(e))) complete = Math.max(complete, share);
     }
   } else if (self) {
     best = current.length > 0 && passed(current[current.length - 1]!) ? 1 : 0;
@@ -215,7 +225,8 @@ export function itemProgress(events: readonly ScoreEvent[], item: ScoredItem): I
   const lines = item.checklist ?? 0;
   progress.open = {
     checklist: !ticked(events, item.revision, lines),
-    answers: best >= 1 && !current.some((e) => passed(e) && (e.detail?.cases ?? []).length === (item.cases ?? MIN_CASES)),
+    answers: best > complete,
+    complete,
   };
   // An earlier version was passed only with its own checklist (as long as it was then).
   progress.earlier = attempts.some((e) => {

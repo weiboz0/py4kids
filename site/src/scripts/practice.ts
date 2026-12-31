@@ -646,13 +646,13 @@ async function checkProgramSets(ctx: ItemContext, check: ProgramCheck, sets: rea
 }
 
 /** An aio item's full Check: its cases, and its result with the required answers that are not scored. */
-async function checkItemProgram(ctx: ItemContext, check: ProgramCheck, client: RunnerClient, code: string): Promise<{ cases: Case[]; outcome: Outcome; scored: boolean }> {
+async function checkItemProgram(ctx: ItemContext, check: ProgramCheck, client: RunnerClient, code: string): Promise<{ cases: Case[]; outcome: Outcome; scored: boolean; answers: boolean[] }> {
   const run = await checkProgramSets(ctx, check, check.sets, client, code);
   if (run === null) {
     status(ctx, 'Stopped.');
-    return { cases: [], outcome: 'error', scored: false };
+    return { cases: [], outcome: 'error', scored: false, answers: [] };
   }
-  if (run.end === 'not-scored') return { cases: [], outcome: 'error', scored: false };
+  if (run.end === 'not-scored') return { cases: [], outcome: 'error', scored: false, answers: [] };
   const total = check.cases.length;
   const outcome = programOutcome(run.cases, total, run.presence, (check.presence ?? []).length);
   if (run.cases.length > 0) {
@@ -662,7 +662,9 @@ async function checkItemProgram(ctx: ItemContext, check: ProgramCheck, client: R
     ctx.result.prepend(score);
     if (ctx.section.querySelector('[data-also-check]')) score.after(el('p', 'ticks-count', TICKS_COUNT));
   }
-  return { cases: run.cases, outcome, scored: true };
+  // A program that ended before they were looked at has none of them.
+  const answers = (check.presence ?? []).map((_, i) => run.presence[i]?.status === 'value');
+  return { cases: run.cases, outcome, scored: true, answers };
 }
 
 /** Under the checklist: what the item still needs to be passed (only a `data-completion` item has the line). */
@@ -699,6 +701,7 @@ async function onCheck(ctx: ItemContext): Promise<void> {
     status(ctx, 'Checking…');
     let cases: Case[];
     let programmed: Outcome | null = null;
+    let answers: boolean[] = [];
     if (check.kind === 'program-cases') {
       const ran = await checkItemProgram(ctx, check, client, code);
       if (!ran.scored) {
@@ -708,6 +711,7 @@ async function onCheck(ctx: ItemContext): Promise<void> {
       }
       cases = ran.cases;
       programmed = ran.outcome;
+      answers = ran.answers;
     } else if (check.kind === 'cases') {
       const ran = await checkCases(ctx, check, client, code);
       if (ran.redefined !== null) {
@@ -734,6 +738,7 @@ async function onCheck(ctx: ItemContext): Promise<void> {
         kind: ctx.eventKind,
         result: outcome,
         cases,
+        answers,
         duration_ms: performance.now() - started,
         content_hash: contentHash,
         revision: revisionOf(ctx, check),

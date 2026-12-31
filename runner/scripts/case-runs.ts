@@ -2,7 +2,7 @@
 /**
  * The two-runtime run of the aio items' test cases (plan aio-006 Phase E; tools/aio/case_runs.py writes
  * its jobs and says what is in them): every program under Node with the runner's own Pyodide, packages
- * and harness. An item is `ok` when each case of each program has the verdict that it has in CPython,
+ * and harness. An item is `ok` when each case of each program has the verdict that it has in CPython, in the same words,
  * and its reference passes with its sets in order, in reverse and each alone.
  *
  * `--write` writes the items' rows (`<key>#cases`) into tools/aio/browser_runs.json; `--check` compares with
@@ -26,8 +26,8 @@ interface Program {
   /** Typed below the item's own Given code, as a student's; else a whole program. */
   own: boolean;
   code: string;
-  /** Per case: its status, and whether its value is the right one. */
-  verdicts: [string, 'right' | 'wrong'][];
+  /** Per case: its status, whether its value is the right one, and what the student is told. */
+  verdicts: [status: string, value: 'right' | 'wrong', detail: string][];
 }
 interface Item {
   key: string;
@@ -52,6 +52,15 @@ interface Jobs {
   rows: string;
   items: Item[];
 }
+
+/**
+ * Differences between the runtimes in what a student is told, each reviewed: `here` is what the browser's
+ * Python says where CPython says `there`. The words must agree in all else.
+ */
+const REVIEWED: { here: RegExp; there: string; why: string }[] = [
+  { here: /\bint32(?=`)/g, there: 'int64', why: "a whole number of NumPy's has the machine's own width, which is 32 bits in the browser (2026-12-30)" },
+];
+export const sameWords = (here: string, there: string): boolean => REVIEWED.reduce((text, one) => text.replace(one.here, one.there), here) === there;
 
 type Run = (request: object) => Promise<Answer | null>;
 /** The site's own `caseHash` of a value's text. */
@@ -90,8 +99,10 @@ export async function runItem(run: Run, item: Item, session: () => string, hash:
       const outcome = found.get(`${c.set} ${c.part}`);
       const same = outcome?.status === 'value' && (await hash(item.salt, c.n, outcome.text)) === c.hash;
       const here = `${outcome?.status ?? 'none'} ${same ? 'right' : 'wrong'}`;
-      const there = program.verdicts[at]!.join(' ');
+      const [status, value, detail] = program.verdicts[at]!;
+      const there = `${status} ${value}`;
       if (here !== there) say(`case ${c.n} (set ${c.set}): ${here} here, ${there} in CPython`);
+      else if (!sameWords(outcome?.detail ?? '', detail)) say(`case ${c.n} (set ${c.set}): says "${outcome?.detail}" here, "${detail}" in CPython`);
     }
     return answer.ms;
   };

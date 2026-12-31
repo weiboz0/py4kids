@@ -5,7 +5,7 @@
  * "passed", other input sets, Stop, the time limit, and the page itself (axe, keyboard, phone width).
  *
  * The items are the pilot's, found by label in the exported bundles; a build without test cases for
- * them skips. A build of the trial items alone: copy test/fixtures/aio-cases/aio-ml to content/.
+ * them skips. A build of the pilot items alone: copy test/fixtures/aio-cases/aio-ml to content/.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -236,14 +236,14 @@ test('a function item: its arguments in a panel of their own, every set in one C
   await expect(item.locator('.answers > .case-fail').first()).toContainText('must be a plain Python int');
 });
 
-test('an item with one input set and two cases reaches "passed", and offers no other values', async ({ page }) => {
+test('an item with one input set and three cases reaches "passed", and offers no other values', async ({ page }) => {
   const item = await open(page, found('C4-p16'));
   await expect(item.locator('[data-variant-next]')).toHaveCount(0);
   await setCode(page, item, 'q = Xs[0]\nX_rest = Xs[1:]\n');
-  expect(await check(item)).toBe('1/2 cases passed (50%).');
-  await expect(completion(item)).toContainText('your best so far is 50%');
+  expect(await check(item)).toBe('2/3 cases passed (67%).');
+  await expect(completion(item)).toContainText('your best so far is 67%');
   await setCode(page, item, RIGHT['C4-p16']);
-  expect(await check(item)).toBe('2/2 cases passed (100%).');
+  expect(await check(item)).toBe('3/3 cases passed (100%).');
   for (const box of await boxes(item).all()) await box.check();
   await expect(completion(item)).toHaveText('Passed.');
 });

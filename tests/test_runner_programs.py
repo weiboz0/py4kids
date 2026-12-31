@@ -8,6 +8,7 @@ runs in Pyodide: runner/test/harness-programs.test.ts.
 
 from __future__ import annotations
 
+import contextlib
 import inspect
 import json
 import subprocess
@@ -260,3 +261,24 @@ print(hasattr(ms, "marker"), hasattr(ms, "HalvingGridSearchCV"))
     found = subprocess.run([sys.executable, "-W", "ignore", "-c", code, str(ROOT / "runner" / "py")],
                            check=True, capture_output=True, text=True, cwd=tmp_path).stdout
     assert found == "False False True\nFalse False True\nFalse True\n"
+
+
+@pytest.mark.parametrize("change", [
+    "case_program.n1 = lambda *_: '6'", "case_program._scalar = None", "program_runs.run = lambda *_: {}",
+    "program_runs._outcome = None", "case_program.Session.grade = lambda *_: []", "case_norm.stdin_stream = None",
+    "case_program.Outcome.__getattribute__ = lambda *_: 'x'"])
+def test_a_patched_grader_does_not_outlive_its_check(tmp_path, monkeypatch, change):
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    harness._library("program_runs", "case_program")
+    worker = harness.Harness(str(tmp_path), [])  # as `prepare` makes it in a worker with packages
+    module = change.partition(".")[0]
+    try:
+        # Whatever it makes of its own check. (A page's worker is replaced when the check breaks down.)
+        with contextlib.suppress(TypeError, AttributeError):
+            check(worker, f"import {module}\n{change}\ndouble = 1\nhalf = 2\n", CASES[:1], given="n = 3\n")
+        reply, seen = check(worker, "double = 2 * n\nhalf = 1\n", CASES, given="n = 3\n")
+    finally:
+        worker.restore()  # the tests share this process
+    assert reply["status"] == "ok" and texts(seen) == [
+        (0, 0, "value", "6"), (0, 1, "value", "1"), (1, 0, "value", "20"), (1, 1, "value", "1")]
+
