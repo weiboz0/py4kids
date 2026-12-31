@@ -241,7 +241,7 @@ test('a check file of a later release, of a kind this page does not know: Run st
 
 test('Check on such a file asks for a reload and records nothing, for a program and for a typed answer', async ({ page }) => {
   test.setTimeout(240_000);
-  const newer = 'Reload this page to check this problem.';
+  const newer = "This problem has been updated. To check it, accept the site's update, or close every tab of this site and open it again.";
   const recorded = ({ events, attempts }: Awaited<ReturnType<typeof stores>>) => ({ events: events ?? [], attempts: attempts ?? [] });
   const program = allItems().find((f) => f.item.check.kind === 'asserts' && f.item.cases === undefined)!;
   await patchCheck(page, program, (check) => ({ ...check, kind: 'program-cases', cases: [] }) as unknown as typeof check);
