@@ -1,7 +1,7 @@
 /** Which worker serves a request (plan aio-005 Phase B, "Choosing a worker"): superset, union, retire, limits. */
 import { describe, expect, it } from 'vitest';
 import type { PackageName } from '../src/envelope';
-import { Pool, type PoolWorker } from '../src/pool';
+import { Pool, type PoolWorker, type Queue } from '../src/pool';
 
 class Fake implements PoolWorker {
   dead = false;
@@ -112,5 +112,75 @@ describe('package sets', () => {
     pool.failed(pool.spare!);
     expect(pool.keptFor(['numpy']).packages).toEqual(['numpy']);
     expect(pool.limit).toBe(3);
+  });
+});
+
+/** Checks one after another, as main.ts runs them. */
+function checkQueue(): Queue {
+  let tail: Promise<unknown> = Promise.resolve();
+  return (task) => {
+    const next = tail.then(task, task);
+    tail = next.catch(() => {});
+    return next;
+  };
+}
+
+describe('a busy kept worker', () => {
+  const tick = () => new Promise((resolve) => setTimeout(resolve));
+  it('is not retired for a ping, which waits for the check instead', async () => {
+    const { pool } = pooled(['numpy', 'pandas']);
+    const checks = checkQueue();
+    let finish = () => {};
+    const check = checks(async () => {
+      const kept = pool.keptFor(['numpy']);
+      await new Promise<void>((resolve) => (finish = resolve));
+      return kept.dead;
+    });
+    await tick();
+    pool.lessonFor(['numpy']);
+    const ping = pool.peekWhenFree(['matplotlib'], checks);
+    await tick();
+    finish();
+    expect(await check).toBe(false);
+    expect((await ping).packages).toContain('matplotlib');
+  });
+  it('is never retired, and there are never too many workers, whatever is asked and when', async () => {
+    const SETS: PackageName[][] = [[], ['numpy'], ['matplotlib', 'numpy'], ['numpy', 'pandas'], ['scikit-learn'], ['scipy']];
+    let seed = 7;
+    const pick = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    for (let round = 0; round < 300; round++) {
+      const { pool } = pooled(SETS[pick(SETS.length)]);
+      const checks = checkQueue();
+      const finish: (() => void)[] = [];
+      const work: Promise<unknown>[] = [];
+      for (let step = 0; step < 12; step++) {
+        const need = SETS[pick(SETS.length)]!;
+        const kind = pick(5);
+        if (kind === 0) pool.lessonFor(need);
+        else if (kind === 1) work.push(pool.peekWhenFree(need, checks));
+        else if (kind === 2) finish.shift()?.();
+        else {
+          work.push(
+            checks(async () => {
+              const w = kind === 3 ? pool.keptFor(need) : pool.take(need);
+              await new Promise<void>((resolve) => finish.push(resolve));
+              expect(w.dead).toBe(false);
+              if (kind === 4) pool.retire(w);
+              pool.ensureSpare();
+            }),
+          );
+        }
+        if (pick(2)) await Promise.resolve();
+        else for (let i = 0; i < 6; i++) await Promise.resolve();
+        // (A set that lowers the limit takes effect with the next worker handed out.)
+        expect(pool.alive).toBeLessThanOrEqual(3);
+      }
+      let done = false;
+      const all = Promise.all(work).then(() => (done = true));
+      while (!done) {
+        finish.shift()?.();
+        await Promise.race([all, tick()]);
+      }
+    }
   });
 });

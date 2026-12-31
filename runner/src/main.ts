@@ -48,7 +48,7 @@ import {
   type RunRequest,
   type Unversioned,
 } from './envelope';
-import { Pool, type PoolWorker } from './pool';
+import { Pool, type PoolWorker, type Queue } from './pool';
 import { activate, persist, precache, requestCleanup, runnerState, startPwa } from './pwa-page';
 import type { FromWorker, HarnessOut, Job, ToWorker } from './worker';
 
@@ -182,11 +182,11 @@ function bootProgress(w: PyWorker, loaded: number, total: number): void {
  * A booted worker from `get`; throws a `BootError` when it cannot start. A worker with more
  * packages than `need` that could not load them all is replaced once by one with just `need`.
  */
-async function booted(id: string, need: readonly PackageName[], get: () => PyWorker, abandoned: () => boolean = () => false): Promise<PyWorker> {
+async function booted(id: string, need: readonly PackageName[], get: () => PyWorker | Promise<PyWorker>, abandoned: () => boolean = () => false): Promise<PyWorker> {
   const entry = waiting.get(id);
   let retried = false;
   for (;;) {
-    const w = get();
+    const w = await get();
     if (entry) entry.worker = w;
     try {
       await w.booted;
@@ -204,7 +204,7 @@ async function booted(id: string, need: readonly PackageName[], get: () => PyWor
 }
 
 /** One queue per worker kind: checks run one at a time, lesson runs one at a time. */
-function queue() {
+function queue(): Queue {
   let tail: Promise<unknown> = Promise.resolve();
   return <T>(task: () => Promise<T>): Promise<T> => {
     const next = tail.then(task, task);
@@ -464,9 +464,8 @@ async function handlePython(req: Request, reply: Send): Promise<void> {
   switch (req.type) {
     case 'ping': {
       const need = needOf(req);
-      // Every slot taken by a worker without `need`: wait for the running check, then make room.
-      if (!pool.peek(need)) await checkQueue(async () => void pool.spareFor(need));
-      const w = await booted(req.id, need, () => pool.peek(need) ?? pool.spareFor(need));
+      // Every slot taken by a worker without `need`: it waits for the running check, then makes room.
+      const w = await booted(req.id, need, () => pool.peekWhenFree(need, checkQueue));
       const info = await w.booted;
       reply({ type: 'ready', id: req.id, python: info.python, pyodide: info.pyodide, isolated: self.crossOriginIsolated && info.isolated, boot_ms: info.boot_ms });
       return;
