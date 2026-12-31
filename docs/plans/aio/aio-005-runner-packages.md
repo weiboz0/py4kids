@@ -173,6 +173,29 @@ The Python books download nothing new and behave as before.
 
 ## Post-Execution Report
 
+**Shipped** (2026-12-31, before the full CI):
+- **A, B.** The runner serves numpy, pandas, scipy, scikit-learn and matplotlib from its own origin, speaks envelope 4 (and 3), draws plots, mounts data files and runs a Check's cases in one worker.
+- **C.** A downloaded book holds its packages, and stays whole across releases, the first upgrade and an update cut off halfway included.
+- **D, E.** 514 lesson blocks and 245 practice items of the two aio books run on their pages, each proven in the browser's own Python; the rest say what is missing.
+- **F.** Verified as listed under "Results on the final code".
+
+**Not done:** the full CI, the deployment and the check of one block live.
+Cases and scoring for these items are aio-006, Try-its aio-007.
+
+**Results on the final code** (`e1c2021f`: py4aio `488a919f` mirrored, runner-001 merged; one worker, nothing had to run twice):
+
+| Suite | Result |
+|---|---|
+| Runner vitest; site vitest | 100 passed; 835 passed, after one pinned slide count followed the errata |
+| `tests/test_site_*`, `test_ci_*`, `test_runner_*`, `test_aio_mirror.py` (without the slow ones) | 875 passed |
+| `test_site_export.py`, `test_site_outputs.py`, `test_site_runnable.py` | 133 passed |
+| Offline suites; the same on the test-hooks build | 38 passed; 10 passed |
+| `aio-runs`, `packages`, `runner`, `runner-unisolated`, `isolation`, `envelope-version`, `headers`, `aio` | 77 passed |
+| `scripts/browser-runs.sh --write` | 759 of 767 run; 31 solutions show no contamination |
+| `tools.aio_mirror` against `488a919f` | 1,618 files equal |
+
+The Python books' suites, the reference solvers and Lighthouse last ran on `3f953c2d` (below); the full CI runs them on the final code.
+
 **Phases A and B: deviations** (confirmed by the coordinator, 2026-12-30):
 1. The worker checks each package file's SHA-256 itself, over the bytes it streams, instead of leaving it to `fetch`: a browser hands over a response with an `integrity` value only once it is complete, which rules out byte progress.
    `checkIntegrity: true` stays set, and a browser test proves that one changed byte is refused.
@@ -243,15 +266,15 @@ Item p11 of F1 ran before the errata of aio-009 and does not since, for the same
     A new runner shell that is only begun does not take the place of the old whole one offline.
     A download then has the waiting runner take over when this is the only tab; otherwise the page asks to close every tab.
 
-**Latency** (design 019 D11; `site/e2e/packages.spec.ts` in Chromium, warm, 2026-12-30, before the review's fixes):
+**Latency** (design 019 D11; `site/e2e/packages.spec.ts` in Chromium, warm, 2026-12-31, on the final code):
 
 | | Target | numpy | All five packages |
 |---|---|---|---|
-| Boot | none | 4.2 s | 17.0 s |
-| Ten cases | under 5 s; under 10 s for all five | 0.13 s | 0.54 s |
-| Second practice Run | under 2 s | 0.01 s | 0.26 s |
+| Boot | none | 2.3 s | 10.4 s |
+| Ten cases | under 5 s; under 10 s for all five | 0.08 s | 0.37 s |
+| Second practice Run | under 2 s | 0.01 s | 0.16 s |
 
-The machine was under load from other work.
+On 2026-12-30, with the machine under load, the boots took 4.2 s and 17.0 s; the targets held then too.
 
 **The Python books' browser suites** (2026-12-30, before the review's fixes): 262 tests in the `site` and `site-sw` projects passed, as did Lighthouse (4) and the offline suites (34 passed, then 10 of 10 on the test-hooks build).
 After the merge of main (`3f953c2d`), with one worker: 356 tests of the Python books, the reference solvers (`e2e:solvers`, 314 solvers and 1,682 cases), Lighthouse (4) and every offline suite (36, and 10 on the test-hooks build) passed.
