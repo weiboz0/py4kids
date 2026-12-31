@@ -15,7 +15,12 @@ change touches `site/`, `runner/`, `tools/`, `scripts/`, `books.yaml`, `.nvmrc`,
 or the root of any book whose `books.yaml` entry has `site: true` (the site keys on that flag, never
 on a book id).
 
-Usage: python -m tools.ci_scope (--book <id> | --site) [--all-books]
+`--browser-runs` (plan aio-005) scopes the two-runtime run of the aio books' code
+(`scripts/browser-runs.sh --check`): it runs when the change touches `tools/aio/`, `runner/` (its
+packages and harness included), `deploy/` (which package files a set needs), the run's own script, `books.yaml` or the root of an `aio` book with
+`site: true`.
+
+Usage: python -m tools.ci_scope (--book <id> | --site | --browser-runs) [--all-books]
 Prints one line, `render: <reason>` or `skip: <reason>`, and exits 0 either way.
 """
 
@@ -31,6 +36,8 @@ BASE = 'origin/main'
 SHARED_DIRS = ('tools/', 'scripts/')
 SHARED_FILES = ('books.yaml', 'pyproject.toml', 'uv.lock')
 SITE_DIRS = ('site/', 'runner/', *SHARED_DIRS)
+BROWSER_DIRS = ('tools/aio/', 'runner/', 'deploy/')
+BROWSER_FILES = ('books.yaml', 'scripts/browser-runs.sh')
 SITE_FILES = ('books.yaml', '.nvmrc', 'pyproject.toml', 'uv.lock')
 
 
@@ -94,6 +101,18 @@ def decide_site(roots: list[str], changed: list[str], all_books: bool = False) -
                    f'uv.lock or a site book ({books}) since {BASE}')
 
 
+def decide_browser_runs(roots: list[str], changed: list[str],
+                        all_books: bool = False) -> tuple[bool, str]:
+    """(run?, reason) for the two-runtime run, given the roots of the aio books on the site."""
+    if all_books:
+        return True, '--all-books'
+    prefixes = (*BROWSER_DIRS, *(root.rstrip('/') + '/' for root in roots))
+    found = [path for path in changed if path.startswith(prefixes) or path in BROWSER_FILES]
+    if found:
+        return True, f'aio code or its runtime changed: {_examples(found)}'
+    return False, f'no change under {", ".join(prefixes)}, or to {", ".join(BROWSER_FILES)} since {BASE}'
+
+
 def _catalog(repo: Path) -> list[dict]:
     return yaml.safe_load((repo / 'books.yaml').read_text(encoding='utf-8'))['books']
 
@@ -112,6 +131,18 @@ def site_scope(repo: Path, all_books: bool = False) -> tuple[bool, str]:
     except ScopeError as error:
         return True, f'cannot compute the change set ({error}); rendering to be safe'
     return decide_site(roots, changed)
+
+
+def browser_runs_scope(repo: Path, all_books: bool = False) -> tuple[bool, str]:
+    roots = [entry.get('root', entry['id']) for entry in _catalog(repo)
+             if entry.get('site') is True and entry.get('content_model') == 'aio']
+    if all_books:
+        return decide_browser_runs(roots, [], all_books=True)
+    try:
+        changed = changed_files(repo)
+    except ScopeError as error:
+        return True, f'cannot compute the change set ({error}); running to be safe'
+    return decide_browser_runs(roots, changed)
 
 
 def book_root(repo: Path, book: str) -> str:
@@ -138,11 +169,15 @@ def main(argv: list[str] | None = None) -> int:
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument('--book', help="a publication book's editions")
     target.add_argument('--site', action='store_true', help='the learning-website build')
+    target.add_argument('--browser-runs', action='store_true',
+                        help="the two-runtime run of the aio books' code")
     parser.add_argument('--all-books', action='store_true')
     parser.add_argument('--repo', type=Path, default=Path('.'))
     args = parser.parse_args(argv)
     if args.site:
         render, reason = site_scope(args.repo, args.all_books)
+    elif args.browser_runs:
+        render, reason = browser_runs_scope(args.repo, args.all_books)
     else:
         render, reason = scope(args.repo, args.book, args.all_books)
     print(f'{"render" if render else "skip"}: {reason}')

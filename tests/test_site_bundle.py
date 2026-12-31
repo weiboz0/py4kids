@@ -367,13 +367,31 @@ def test_site_check_cache(site_root, monkeypatch):
         site_check_findings(site_root, "demo")
 
 
+def test_a_former_runs_findings_are_no_part_of_the_bundle(site_root, monkeypatch):
+    """The cache file stands in the bundle's folder: after a commit, the next run must not see the old one."""
+    seen = []
+
+    def compute(_root, _book, out_dir):
+        seen.append((out_dir / "findings.json").exists())
+        return []
+
+    keys = iter(["one", "one", "two", "two"])  # read before and after each run
+    monkeypatch.setattr("tools.export.check.cache_key", lambda _root, _book: next(keys))
+    monkeypatch.setattr("tools.export.check._compute", compute)
+    cache = site_root / "build" / "site-check" / "demo" / "findings.json"
+    for key in ("one", "two"):
+        site_check_findings(site_root, "demo")
+        assert json.loads(cache.read_text())["key"] == key
+    assert seen == [False, False]
+
+
 def test_site_check_cache_key_covers_the_case_module(site_root):
     """Plan cases-001 B.4: the findings cache is keyed by `runner/py/` too (the case module and
     the fake turtle run every case observation), so a committed change to `case_norm.py` (or
     `fake_turtle.py`) gives a new key and the export runs again."""
     from tools.export.check import CACHE_VERSION, cache_key
 
-    assert CACHE_VERSION == 9  # 8: uv.lock joins the key; 9: 3.3.0 (sav-001)
+    assert CACHE_VERSION == 10  # 9: 3.3.0 (sav-001); 10: 3.4.0 (aio-005)
     (site_root / ".gitignore").write_text("build/\n")
     runner = site_root / "runner" / "py"
     runner.mkdir(parents=True, exist_ok=True)
@@ -383,7 +401,7 @@ def test_site_check_cache_key_covers_the_case_module(site_root):
     git(site_root, "add", "-A")
     git(site_root, "commit", "-q", "-m", "fixture")
     first = cache_key(site_root, "demo")
-    assert first is not None and first.startswith("v9;") and ";runner/py=" in first
+    assert first is not None and first.startswith("v10;") and ";runner/py=" in first
     (runner / "case_norm.py").write_text("# v2\n")
     assert cache_key(site_root, "demo") is None  # dirty: never read or write the cache
     git(site_root, "commit", "-qam", "case module change")

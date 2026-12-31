@@ -16,6 +16,15 @@ export interface BookSummary {
   bytes: number;
   count: number;
   manifest: string;
+  /** The scientific packages the book uses, and their files' size (absent: none). */
+  packages?: string[];
+  package_bytes?: number;
+}
+/** The runner's scientific packages (plan aio-005): one file set per name, dependencies included. */
+export interface PackageSets {
+  dir: string;
+  cache: string;
+  sets: Record<string, UrlSet>;
 }
 export interface SiteRelease {
   release_id: string;
@@ -30,6 +39,7 @@ export interface RunnerRelease {
   app: 'runner';
   shell: UrlSet;
   pyodide: UrlSet & { dir: string; cache: string };
+  packages?: PackageSets;
 }
 export const RELEASE_FILE: string;
 export const MAX_FILE_BYTES: number;
@@ -39,6 +49,8 @@ export function releaseIdOf(digests: Digest[]): string;
 export function computeReleaseId(dirs: { site: string; runner: string }): string;
 export function oversized(dists: Dist[], limit?: number): { path: string; bytes: number }[];
 export function urlOf(path: string): string;
+export function packageClosure(lock: { packages: Record<string, { depends: string[] }> }, names: string[]): string[];
+export function packageFiles(packages: PackageSets | undefined, names: string[]): UrlSet;
 export function describeSite(dir: string): Omit<SiteRelease, 'release_id' | 'runner'>;
 export function describeRunner(dir: string): Omit<RunnerRelease, 'release_id'>;
 export function writeRelease(dirs: { site: string; runner: string }): string;

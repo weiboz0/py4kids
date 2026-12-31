@@ -2,7 +2,7 @@
  * The build-time "download this book" manifests (plan 105 "Size and count"; Phase A). One per
  * book, written to `dist/_offline/<book>.<content hash>.json`:
  *
- *   { book, content_hash, bytes, count, files: [{ url, bytes }] }
+ *   { book, content_hash, bytes, count, files: [{ url, bytes }], packages? }
  *
  * - **files:** every file of the book's folder (its pages as their `/<book>/x/` URLs, and its data:
  *   check and answer projections, run.json, deck.json, mastery.json, fixture and asset files);
@@ -15,6 +15,9 @@
  *   hash and a new `book-<book>-<content_hash>` cache; an unchanged hash means byte-identical files.
  *   (Pagefind's index is shared by every book, so a content change in one book changes every
  *   book's hash: correct, at the cost of a re-download.)
+ * - **packages:** the scientific packages the book's code uses (plan aio-005): the union of its
+ *   exported entries' `packages`, absent when there are none. The runner downloads them with the
+ *   book, and `deploy/release.mjs` adds their size.
  * - Caching copies only files already in dist/ (hidden answers stay hidden): every URL maps to a
  *   dist file, which the builder checks.
  */
@@ -33,6 +36,7 @@ export interface BookManifest {
   bytes: number;
   count: number;
   files: ManifestFile[];
+  packages?: string[];
 }
 
 export const MANIFEST_DIR = '_offline';
@@ -112,8 +116,18 @@ export function pagefindFiles(dist: string, dir: string, book: string): string[]
     });
 }
 
-/** The download manifest of one book. */
-export function buildBookManifest(dist: string, book: string): BookManifest {
+/** The scientific packages of `book`, from its exported bundle's entries (none: an empty list). */
+export function bookPackages(content: string, book: string): string[] {
+  const dir = join(content, book, 'entries');
+  if (!existsSync(dir)) return [];
+  const names = readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .flatMap((f) => (JSON.parse(readFileSync(join(dir, f), 'utf-8')) as { packages?: string[] }).packages ?? []);
+  return [...new Set(names)].sort();
+}
+
+/** The download manifest of one book; `content`: the exported bundles (site/content). */
+export function buildBookManifest(dist: string, book: string, content?: string): BookManifest {
   const files = new Set<string>(walk(join(dist, book)).map((p) => `${book}/${p}`));
   // Every asset the book's pages load, and what those assets import, transitively.
   const queue: string[] = [];
@@ -150,20 +164,22 @@ export function buildBookManifest(dist: string, book: string): BookManifest {
   });
   entries.sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0));
   const content_hash = sha(entries.map((e) => `${e.url}\0${e.sha256}\n`).join(''));
+  const packages = content ? bookPackages(content, book) : [];
   return {
     book,
     content_hash,
     bytes: entries.reduce((n, e) => n + e.bytes, 0),
     count: entries.length,
     files: entries.map(({ url, bytes }) => ({ url, bytes })),
+    ...(packages.length > 0 ? { packages } : {}),
   };
 }
 
 /** Write every book's manifest to `dist/_offline/` (replacing earlier ones); returns them. */
-export function writeBookManifests(dist: string): BookManifest[] {
+export function writeBookManifests(dist: string, content?: string): BookManifest[] {
   rmSync(join(dist, MANIFEST_DIR), { recursive: true, force: true });
   mkdirSync(join(dist, MANIFEST_DIR), { recursive: true });
-  const out = bookDirs(dist).map((book) => buildBookManifest(dist, book));
+  const out = bookDirs(dist).map((book) => buildBookManifest(dist, book, content));
   for (const m of out) writeFileSync(join(dist, MANIFEST_DIR, `${m.book}.${m.content_hash.slice(0, 16)}.json`), `${JSON.stringify(m)}\n`);
   return out;
 }

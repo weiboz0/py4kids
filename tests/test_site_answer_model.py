@@ -947,3 +947,10 @@ def test_unregistered_teaches_fails_the_registry_tie(taught, taught_bundle):
     _edit_lesson_block(taught_bundle, TEACHES_KEY, lambda b: b.__setitem__("teaches", ["nope"]))
     found = fails(taught.model, taught_bundle)
     assert any("teaches/0: not a registered concept id (nope)" in f for f in found), found
+
+
+def test_the_settings_of_aio_code_fail_in_a_python_book(demo, bundle):
+    where = next(s.where for s in load_bundle(bundle).strings if s.where.endswith("/starter"))
+    set_pointer(bundle, where.removesuffix("starter") + "cwd", "units/unit-01-demo")
+    assert any("only an aio book's code has 'cwd'" in line
+               for line in AnswerModel(demo.root, "demo")._tie_findings(load_bundle(bundle)))

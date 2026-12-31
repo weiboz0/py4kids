@@ -6,8 +6,8 @@
  *     the site origin
  *   - index.html: the page, pointing at main-<hash>.js
  *   - pyodide/<version>/: the self-hosted Pyodide runtime from the pinned npm package (versioned
- *     path, so its URLs are release-specific; nothing loads from a CDN, and no package is
- *     installed at runtime)
+ *     path, so its URLs are release-specific; nothing loads from a CDN)
+ *   - pyodide-packages/<version>/: the scientific packages and their lockfile (scripts/packages.ts)
  *   - sw.js: src/sw.ts, the runner origin's service worker (plan 105 Phase B). Its name is stable
  *     (pages register `/sw.js?r=<release_id>`) and its bytes change only when its code does.
  *   - _headers: public/_headers with the site origins filled in (its `/*` rule covers /sw.js too)
@@ -15,10 +15,12 @@
  * PY4KIDS_SITE_ORIGIN / PY4KIDS_RUNNER_ORIGIN overrides; plan 105 Phase D).
  */
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'esbuild';
 import { resolveOrigins, type ResolvedOrigins } from '../../deploy/origins.mjs';
+import { packageClosure } from '../../deploy/release.mjs';
+import { cacheDir, closeOver, fillCache, readLock, readPackageList, rewriteLock } from './packages.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 /** The output folder: dist/, or PY4KIDS_RUNNER_OUT (the release-id reproducibility test). */
@@ -26,7 +28,7 @@ const DIST = process.env.PY4KIDS_RUNNER_OUT ?? join(ROOT, 'dist');
 /**
  * Test-only hooks (plan 105 Phase E): built in only with PY4KIDS_TEST_HOOKS=1, never in a release
  * (scripts/build-release.sh refuses it). They let the update-path test move Pyodide to another
- * versioned folder (PY4KIDS_TEST_PYODIDE_DIR) so release B's Pyodide URLs differ from A's, and
+ * versioned folder (PY4KIDS_TEST_PYODIDE_DIR; the packages: PY4KIDS_TEST_PACKAGES_DIR) so release B's Pyodide URLs differ from A's, and
  * the runner page ignore `prepare-activate` on request (`window.__py4kidsRunnerTest`).
  */
 const TEST_HOOKS = process.env.PY4KIDS_TEST_HOOKS === '1';
@@ -65,13 +67,32 @@ async function main(): Promise<void> {
   if (!pin || pin !== installed) throw new Error(`pyodide ${installed} installed, ${pin} pinned (run pnpm install --frozen-lockfile)`);
   // Pyodide lives under a versioned path (plan 105: every asset URL is release-specific).
   const pyodideDir = (TEST_HOOKS && process.env.PY4KIDS_TEST_PYODIDE_DIR) || pin;
-  if (!/^[0-9A-Za-z._-]+$/.test(pyodideDir) || !pyodideDir.startsWith(pin)) throw new Error(`not a versioned Pyodide folder: ${pyodideDir}`);
+  const packagesDir = (TEST_HOOKS && process.env.PY4KIDS_TEST_PACKAGES_DIR) || pin;
+  for (const dir of [pyodideDir, packagesDir]) {
+    if (!/^[0-9A-Za-z._-]+$/.test(dir) || !dir.startsWith(pin)) throw new Error(`not a versioned Pyodide folder: ${dir}`);
+  }
   const pyodideIndex = `/pyodide/${pyodideDir}/`;
+
+  // The scientific packages (plan aio-005): verified in the cache before anything is written.
+  const lock = readLock();
+  if (lock.info.version !== pin) throw new Error(`pyodide-lock.json is for ${lock.info.version}, ${pin} pinned`);
+  const list = readPackageList();
+  const packages = closeOver(lock, Object.keys(list));
+  const cache = cacheDir(pin);
+  await fillCache(packages, { pin, dir: cache });
+  const packagesBase = `/pyodide-packages/${packagesDir}/`;
+  const packagesLock = rewriteLock(lock, packages, packagesBase);
+  const table = {
+    lock: `${packagesBase}${packagesLock.name}`,
+    modules: Object.fromEntries(Object.entries(list).map(([name, { modules }]) => [name, modules])),
+    closure: Object.fromEntries(Object.keys(list).map((name) => [name, packageClosure(lock, [name])])),
+    files: Object.fromEntries(Object.entries(packages).map(([key, p]) => [key, { name: p.name, url: `${packagesBase}${p.file_name}`, bytes: statSync(join(cache, p.file_name)).size }])),
+  };
 
   rmSync(DIST, { recursive: true, force: true });
   mkdirSync(join(DIST, 'assets'), { recursive: true });
 
-  const worker = await bundle('src/worker.ts', 'iife', { PYODIDE_INDEX: pyodideIndex, PYODIDE_VERSION: pin });
+  const worker = await bundle('src/worker.ts', 'iife', { PYODIDE_INDEX: pyodideIndex, PYODIDE_VERSION: pin, PACKAGES: table });
   const workerName = `assets/worker-${hash(worker)}.js`;
   writeFileSync(join(DIST, workerName), worker);
 
@@ -80,7 +101,7 @@ async function main(): Promise<void> {
   writeFileSync(join(DIST, pageName), page);
 
   // The service worker: a classic script (every browser runs a classic service worker).
-  writeFileSync(join(DIST, 'sw.js'), await bundle('src/sw.ts', 'iife', {}));
+  writeFileSync(join(DIST, 'sw.js'), await bundle('src/sw.ts', 'iife', { __PY4KIDS_TEST_HOOKS__: TEST_HOOKS }));
 
   const html = readFileSync(join(ROOT, 'index.html'), 'utf-8')
     .replace('./src/main.ts', `/${pageName}`)
@@ -90,6 +111,10 @@ async function main(): Promise<void> {
 
   mkdirSync(join(DIST, 'pyodide', pyodideDir), { recursive: true });
   for (const file of PYODIDE_FILES) copyFileSync(join(PYODIDE_PKG, file), join(DIST, 'pyodide', pyodideDir, file));
+
+  mkdirSync(join(DIST, 'pyodide-packages', packagesDir), { recursive: true });
+  for (const { file_name } of Object.values(packages)) copyFileSync(join(cache, file_name), join(DIST, 'pyodide-packages', packagesDir, file_name));
+  writeFileSync(join(DIST, 'pyodide-packages', packagesDir, packagesLock.name), packagesLock.text);
 
   const headers = readFileSync(join(ROOT, 'public', '_headers'), 'utf-8').replaceAll('{{SITE_ORIGINS}}', pairList.map((p) => p.site).join(' '));
   if (/\{\{/.test(headers)) throw new Error('_headers: an unfilled placeholder');

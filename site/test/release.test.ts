@@ -15,6 +15,8 @@ import {
   fileDigests,
   MAX_FILE_BYTES,
   oversized,
+  packageClosure,
+  packageFiles,
   RELEASE_FILE,
   writeRelease,
 } from '../../deploy/release.mjs';
@@ -116,7 +118,75 @@ describe('the release descriptions', () => {
     const a = fakeDists('j');
     const runner = describeRunner(a.runner);
     expect(runner.shell.files.map((f) => f.url).sort()).toEqual(['/', '/assets/worker-0123456789ab.js']);
-    expect(runner.pyodide).toMatchObject({ dir: '0.27.8', cache: 'pyodide-0.27.8', files: [{ url: '/pyodide/0.27.8/pyodide.asm.wasm', bytes: 4 }], bytes: 4 });
+    expect(runner.pyodide).toMatchObject({ dir: '0.27.8', cache: 'pyodide2-0.27.8', files: [{ url: '/pyodide/0.27.8/pyodide.asm.wasm', bytes: 4 }], bytes: 4 });
+  });
+});
+
+describe('the scientific packages (plan aio-005 Phase A)', () => {
+  /** The five names, with sizes that make every sum its own. */
+  const DEPENDS: Record<string, string[]> = { numpy: [], pandas: ['numpy'], openblas: [], scipy: ['numpy', 'openblas'], 'scikit-learn': ['scipy'], matplotlib: ['numpy'] };
+  const BYTES: Record<string, number> = { numpy: 1, pandas: 10, openblas: 100, scipy: 1000, 'scikit-learn': 10_000, matplotlib: 100_000 };
+  function withPackages(name: string) {
+    const dists = fakeDists(name);
+    const dir = join(dists.runner, 'pyodide-packages', '0.27.8');
+    mkdirSync(dir, { recursive: true });
+    for (const [key, bytes] of Object.entries(BYTES)) writeFileSync(join(dir, `${key}.whl`), 'x'.repeat(bytes));
+    const packages = Object.fromEntries(Object.entries(DEPENDS).map(([key, depends]) => [key, { depends, file_name: `/pyodide-packages/0.27.8/${key}.whl` }]));
+    const lock = JSON.stringify({ packages });
+    writeFileSync(join(dir, 'lock-0123456789ab.json'), lock);
+    return { ...dists, dir, lock: lock.length };
+  }
+
+  it('are a section of their own, one set per name with its dependencies and the lockfile', () => {
+    const a = withPackages('k');
+    const runner = describeRunner(a.runner);
+    expect(runner.packages).toMatchObject({ dir: '0.27.8', cache: 'packages2-0.27.8' });
+    expect(Object.keys(runner.packages!.sets).sort()).toEqual(['matplotlib', 'numpy', 'pandas', 'scikit-learn', 'scipy']);
+    expect(runner.packages!.sets.numpy).toEqual({
+      files: [
+        { url: '/pyodide-packages/0.27.8/lock-0123456789ab.json', bytes: a.lock },
+        { url: '/pyodide-packages/0.27.8/numpy.whl', bytes: 1 },
+      ],
+      bytes: a.lock + 1,
+    });
+    expect(runner.packages!.sets['scikit-learn']!.bytes).toBe(a.lock + 11_101);
+    for (const set of [runner.shell, runner.pyodide]) expect(set.files.some((f) => f.url.includes('packages'))).toBe(false);
+    // Shared files count once.
+    expect(packageFiles(runner.packages, ['pandas', 'scipy']).bytes).toBe(a.lock + 1111);
+    expect(() => packageFiles(runner.packages, ['torch'])).toThrow(/no package torch/);
+    expect(packageClosure({ packages: Object.fromEntries(Object.entries(DEPENDS).map(([k, depends]) => [k, { depends }])) }, ['scikit-learn'])).toEqual(['numpy', 'openblas', 'scikit-learn', 'scipy']);
+  });
+  it('give their size to a book that names some, and to no other', () => {
+    const a = withPackages('l');
+    const manifest = { content_hash: 'cd', bytes: 3, count: 1, files: [] };
+    writeFileSync(join(a.site, '_offline', 'aio.0123456789abcdef.json'), JSON.stringify({ ...manifest, book: 'aio', packages: ['numpy', 'pandas'] }));
+    writeRelease(a);
+    const release = JSON.parse(readFileSync(join(a.site, RELEASE_FILE), 'utf-8'));
+    expect(release.books.aio).toMatchObject({ bytes: 3, packages: ['numpy', 'pandas'], package_bytes: a.lock + 11 });
+    expect(release.books.demo).toEqual({ content_hash: 'ab', bytes: 3, count: 1, manifest: '/_offline/demo.0123456789abcdef.json' });
+    // The runner's own total is what every book's download needs: no packages in it.
+    expect(release.runner.bytes).toBe(describeRunner(a.runner).shell.bytes + 4);
+  });
+  it('are refused when a file belongs to no set, or there are two folders or lockfiles', () => {
+    const a = withPackages('m');
+    writeFileSync(join(a.dir, 'stray.whl'), '');
+    expect(() => describeRunner(a.runner)).toThrow(/in no package set: .*stray\.whl/);
+    const b = withPackages('n');
+    writeFileSync(join(b.dir, 'lock-ffffffffffff.json'), '{}');
+    expect(() => describeRunner(b.runner)).toThrow(/exactly one lockfile/);
+    const c = withPackages('o');
+    mkdirSync(join(c.runner, 'pyodide-packages', 'other'));
+    writeFileSync(join(c.runner, 'pyodide-packages', 'other', 'x'), '');
+    expect(() => describeRunner(c.runner)).toThrow(/exactly one versioned directory/);
+  });
+  const built = join(RUNNER, 'dist');
+  it.skipIf(!existsSync(join(built, 'index.html')))('are in the built runner: 19 files under the limit, and a lockfile', () => {
+    const { packages, shell } = describeRunner(built);
+    const all = packageFiles(packages, Object.keys(packages!.sets));
+    expect(all.files).toHaveLength(20);
+    expect(all.bytes).toBeGreaterThan(40_000_000);
+    expect(oversized([{ name: 'runner', dir: built }])).toEqual([]);
+    expect(shell.files.some((f) => /\.whl$/.test(f.url))).toBe(false);
   });
 });
 

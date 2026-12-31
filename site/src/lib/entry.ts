@@ -20,14 +20,16 @@ import { bookPage, glossaryView, notationView, referenceView } from './book-page
 import { slideDecks } from './slide-view';
 import { buildLessonSlides } from './slides';
 import { renderStatement, variantsFile, variantsUrl } from './answer-variants';
-import { answerProjection, answerUrl, checkUrl, fileUrl, hasCases, isRunnable, itemAnchors, itemRoutes, runUrl, shipsAnswer } from './checks';
+import { answerProjection, answerUrl, checkUrl, fileUrl, hasCases, isRunnable, itemAnchors, itemRoutes, lessonPackages, runUrl, shipsAnswer } from './checks';
 import { eventKindOf, type CheckKind, type EventKind } from './check-model';
+import { wordList } from './words';
 import { groupLabels, saysChallenge } from './pager';
 import { lessonBlocks, lessonParts } from './lesson-blocks';
 import { itemRevision } from './revision';
 import { chips as conceptChips, contentModel, lessonTree, stepBadges, tocOf, type LessonTree, type SectionBand, type SectionCard, type TocTryit, type TocView } from './sections';
 import { isTryit, TRYIT_LABEL, tryitAnchorsOf } from './tryits';
 import { scoringOf, type Scoring } from './mastery-score';
+import { packageSet, type PackageName } from '../../../runner/src/envelope';
 import type { Block, Case, Check, ConceptRef, EntryKind, Item } from './types';
 
 export { ISSUES_URL, REPORT_LABEL, reportHref };
@@ -37,8 +39,17 @@ export const practiceHref = (book: string, entry: string) => `${entryHref(book, 
 export const slidesHref = (book: string, entry: string) => `${entryHref(book, entry)}slides/`;
 export const reviewHref = (book: string, entry: string) => `${entryHref(book, entry)}review/`;
 
-/** Design 012 D4's plain line on read-only code (aio-003: the runner loads no packages yet). */
-export const READ_ONLY_LINE = "This course's code runs in your own Python (Jupyter); this site can't run or check it yet.";
+/** Read-only code whose reason is not a missing package (plan aio-005 Phase D). */
+export const READ_ONLY_LINE = "This code doesn't run on this site. Run it in Jupyter.";
+/** The packages by the names their users know them. */
+const PACKAGE_TITLES: Record<string, string> = { torch: 'PyTorch' };
+
+/** Why code is read-only: the packages it `needs` that no browser Python has, or the plain line. */
+export function readOnlyLine(needs: readonly string[] = []): string {
+  if (needs.length === 0) return READ_ONLY_LINE;
+  return `This code needs ${wordList(needs.map((name) => PACKAGE_TITLES[name] ?? name))}, which a browser can't run. Run it in Jupyter.`;
+}
+
 /** The mock-test view's line: nothing hidden ships (aio-003 Global constraints). */
 export const MOCKTEST_LINE = 'Data files and solutions are not provided online.';
 /** The alt text of an export-time output image. */
@@ -83,6 +94,8 @@ export interface RenderOptions {
   runnable?: boolean;
   /** The book id, for the URLs of a block's output images (aio). */
   book?: string;
+  /** Say under each read-only code block why it does not run (a page that mixes them with runnable ones). */
+  readOnlyLines?: boolean;
   /** Make display math keyboard-reachable (`focusableMath`; aio books). */
   focusMath?: boolean;
   /**
@@ -152,6 +165,9 @@ export function renderBlock(block: Block, heading: string, options: RenderOption
     const book = options.book;
     const imgs = images.map((path) => `<img class="output-image" src="${escapeHtml(fileUrl(book, path))}" alt="${OUTPUT_IMAGE_ALT}" loading="lazy">`);
     parts.push(`<div class="io io-images">${imgs.join('')}</div>`);
+  }
+  if (options.readOnlyLines && block.runnable === false && block.code !== undefined) {
+    parts.push(`<p class="read-only-note" data-read-only>${escapeHtml(readOnlyLine(block.needs))}</p>`);
   }
   const classes = ['block', `block-${type}`];
   if (PANEL_TYPES.has(type)) classes.push('panel', `panel-${type}`);
@@ -240,8 +256,13 @@ export interface ReadingView {
   /** The on-page contents (bands, their cards and Try-its); null for a flat lesson or no lesson. */
   toc: TocView | null;
   hasLesson: boolean;
-  /** Any lesson code is read-only (aio): the page says so once (design 012 D4). */
-  readOnlyCode: boolean;
+  /**
+   * All the lesson's code is read-only (aio): why, said once for the page. Null when some of it runs
+   * (each read-only block then says why itself), or there is none.
+   */
+  readOnlyNote: string | null;
+  /** The runner's packages the lesson uses (aio; `[]`: none); null for a py4kids lesson. */
+  packages: PackageName[] | null;
   /** `/<book>/<entry>/review/` when the unit has a review (aio). */
   reviewHref: string | null;
   /** The lesson's run data (`run.json`) when it has a runnable block; null otherwise. */
@@ -330,7 +351,8 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
   const itemCount = data.items.filter((item) => !isTryit(item)).length;
   const tryits = lesson === null ? [] : tryitPanels(book, entryId);
   const byPanel = new Map(tryits.map((t) => [t.blockKey, t]));
-  const options: RenderOptions = { runnable: lesson !== null, book: book.id, focusMath: isAioBook(book), tryits: byPanel };
+  const runs = all.some(isRunnable);
+  const options: RenderOptions = { runnable: lesson !== null, book: book.id, focusMath: isAioBook(book), tryits: byPanel, readOnlyLines: runs };
   const tree = lesson === null ? null : lessonTree(lesson, contentModel(book));
   const blocks =
     lesson === null || tree === null
@@ -353,9 +375,10 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
     tryits,
     toc: tree === null ? null : tocOf(tree, tocTryits(tryits)),
     hasLesson: lesson !== null,
-    readOnlyCode: all.some((b) => b.runnable === false && b.code !== undefined),
+    readOnlyNote: runs ? null : readOnlyNote(all),
+    packages: lessonPackages(entry) ?? null,
     reviewHref: data.review !== undefined ? reviewHref(book.id, entryId) : null,
-    runHref: lesson !== null && all.some(isRunnable) ? runUrl(book.id, entryId) : null,
+    runHref: lesson !== null && runs ? runUrl(book.id, entryId) : null,
     // Exactly the entries `slideDecks` builds a deck for (the slide route set).
     slidesHref: lesson !== null && buildLessonSlides(parts).length > 0 ? slidesHref(book.id, entryId) : null,
     practiceHref: itemCount > 0 ? practiceHref(book.id, entryId) : null,
@@ -363,6 +386,12 @@ export function readingView(book: LoadedBook, entryId: string): ReadingView {
     ...neighbours(book, entryId),
     reportHref: reportHref(`${book.id}/${entryId}`, book.book.release.content_hash),
   };
+}
+
+/** The one line for a page whose code is all read-only: what it needs between it; null without code. */
+function readOnlyNote(blocks: readonly Block[]): string | null {
+  const code = blocks.filter((b) => b.runnable === false && b.code !== undefined);
+  return code.length === 0 ? null : readOnlyLine([...new Set(code.flatMap((b) => b.needs ?? []))].sort());
 }
 
 /** The contents' Try-it entries by panel block key (design 015 D8). */
@@ -438,7 +467,8 @@ export interface ReviewView {
   /** The review's own title ("Unit Review"). */
   title: string;
   blocks: string[];
-  readOnlyCode: boolean;
+  /** Why the review's code is read-only (it always is); null without code. */
+  readOnlyNote: string | null;
   reportHref: string;
 }
 
@@ -462,7 +492,7 @@ export function reviewView(book: LoadedBook, entryId: string): ReviewView {
     readingHref: entryHref(book.id, entryId),
     title: review.title,
     blocks: renderBlocks(review.blocks, review.title, { runnable: false, book: book.id, focusMath: true }),
-    readOnlyCode: review.blocks.some((b) => b.runnable === false && b.code !== undefined),
+    readOnlyNote: readOnlyNote(review.blocks),
     reportHref: reportHref(`${book.id}/${entryId}/review`, book.book.release.content_hash),
   };
 }
@@ -558,8 +588,12 @@ export interface PracticeItem {
   points: string | null;
   /** A mock-test problem's day; null otherwise. */
   day: number | null;
-  /** `runnable: false` (aio): no Run or Check of code; the page says so (design 012 D4). */
+  /** `runnable: false` (aio): no Run or Check of code. */
   readOnly: boolean;
+  /** Why a read-only item's code does not run; null when it has none to run (multiple choice, a proof). */
+  readOnlyNote: string | null;
+  /** A runnable aio item's packages (the island sends them with each run); null for a py4kids item. */
+  packages: PackageName[] | null;
   /** A read-only item's scratch editor (its starter; kept on this device, never run). */
   scratch: boolean;
   /** A self-check whose answer unlocks on the checklist alone (`unlock: checklist`). */
@@ -578,6 +612,8 @@ export interface PracticeView {
   intro: string[];
   items: PracticeItem[];
   outro: string[];
+  /** The runner's packages the page's items use (aio; `[]`: none); null when no item says. */
+  packages: PackageName[] | null;
   /** The pager's jump list (plan 106), in item order: ungrouped items and groups of items. */
   jump: JumpEntry[];
 }
@@ -713,6 +749,8 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
     points: item.kind === 'mocktest' && item.points !== undefined ? plural(item.points, 'point') : null,
     day: item.kind === 'mocktest' ? (item.day ?? null) : null,
     readOnly,
+    readOnlyNote: readOnly && item.needs !== undefined ? readOnlyLine(item.needs) : null,
+    packages: item.packages ?? null,
     scratch,
     unlock: check.kind === 'self-check' && check.unlock === 'checklist' ? 'checklist' : null,
   };
@@ -764,6 +802,7 @@ export function practiceView(book: LoadedBook, entryId: string): PracticeView {
     intro: renderBlocks(data.intro, entry.record.title, { focusMath: aio }),
     items,
     outro: renderBlocks(data.outro, entry.record.title, { focusMath: aio }),
+    packages: items.some((item) => item.packages !== null) ? packageSet(items.flatMap((item) => item.packages ?? [])) : null,
     jump: jumpEntries(items),
   };
 }

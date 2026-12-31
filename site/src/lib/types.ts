@@ -1,11 +1,13 @@
 /**
  * Types for the plan-101 site bundle, hand-written to
- * `tools/export/schema/bundle.schema.json` (schema_version 3.3.0; design 012 D3, D11).
+ * `tools/export/schema/bundle.schema.json` (schema_version 3.4.0; design 012 D3, D11).
  *
  * The schema is the authority: the loader validates every file against it with Ajv, and
  * `site/test/schema-keys.test.ts` proves every key the site's code reads is declared there.
  * When the schema changes, change these types in the same commit.
  */
+
+import type { PackageName } from '../../../runner/src/envelope';
 
 export type Sha256 = `sha256:${string}`;
 /** `book/entry/notebook/cell_id`, plus `#<part>` for a part split out of one cell. */
@@ -74,8 +76,12 @@ export interface Block {
   code?: string;
   /** The stored text output (stream and text/plain). */
   output?: string;
-  /** False: read-only code, no Run (every aio block until aio-003b). */
+  /** An aio block: can the site run it? False: read-only code, no Run. */
   runnable?: boolean;
+  /** Runnable aio code (schema 3.4.0): the runner's packages it uses, possibly none. */
+  packages?: PackageName[];
+  /** Read-only aio code (schema 3.4.0): what it imports that no browser Python has. */
+  needs?: string[];
   /** Export-time PNG outputs (`files/<entry>/_outputs/<sha256>.png`). */
   images?: BundlePath[];
   /** An answer-reveal block's collapsed label. */
@@ -275,6 +281,11 @@ export interface Item {
   day?: number;
   /** False: the site shows no Run. */
   runnable?: boolean;
+  /** A runnable aio item (schema 3.4.0): its packages, and the folder it runs in, from the book's root. */
+  packages?: PackageName[];
+  cwd?: string;
+  /** A read-only aio item with code (schema 3.4.0): what its statement imports that no browser Python has. */
+  needs?: string[];
   /** The declared givens (schema 2.2.0; only on a given-values item with cases). */
   given?: Given;
   /** The item's test cases, at least 10 (schema 2.2.0; 3.2.0); when present they are the item's check. */
@@ -333,7 +344,7 @@ export interface GlossaryTerm {
 export type PdfEdition = 'student-print' | 'student' | 'answer-key' | 'teacher';
 
 export interface BookFile {
-  schema_version: '3.3.0';
+  schema_version: '3.4.0';
   book: {
     id: string;
     title: string;
@@ -359,6 +370,9 @@ export interface BookFile {
 export interface LessonPartData {
   title: string;
   blocks: Block[];
+  /** A part with runnable code (schema 3.4.0): the folder it runs in, and its own runner session. */
+  cwd?: string;
+  session?: string;
 }
 
 /** A py4kids lesson is one list of blocks; an aio lesson is titled parts. Read it with `lessonParts`. */
@@ -387,7 +401,7 @@ export interface EntryConcepts {
 }
 
 export interface EntryFile {
-  schema_version: '3.3.0';
+  schema_version: '3.4.0';
   entry: { id: EntryId; kind: EntryKind; title: string; concepts?: EntryConcepts };
   lesson: Lesson | null;
   intro: SideBlock[];
@@ -395,6 +409,8 @@ export interface EntryFile {
   outro: SideBlock[];
   cards: Card[];
   files: BundlePath[];
+  /** Every package the entry's runnable code uses (aio; schema 3.4.0); absent: none. */
+  packages?: PackageName[];
   /** A unit's review notebook (aio books). */
   review?: { title: string; blocks: Block[] };
   /** A mock test's front matter (aio books; required on a `mocktest` entry). */

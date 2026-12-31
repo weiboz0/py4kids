@@ -637,10 +637,11 @@ def _entries(out: Path) -> list[dict]:
 
 
 def test_real_requirement_routes(real):
-    assert real["aio-ml"][0].report["routes"] == {"1": 175, "2": 4, "3": 218}
+    assert real["aio-ml"][0].report["routes"] == {"1": 175, "2": 4, "3": 218, "4": 0}
     # aio-dl's 118/0/0 in plan D.4 counted the `**Program layer:**` metadata as a prompt; metadata
-    # never yields a requirement (coordinator decision, a recorded plan deviation).
-    assert real["aio-dl"][0].report["routes"] == {"1": 2, "2": 0, "3": 116}
+    # never yields a requirement (coordinator decision, a recorded plan deviation). Its prompts are
+    # under `## Task` (route 4, plan aio-005 Phase D); a multiple-choice one stays generic.
+    assert real["aio-dl"][0].report["routes"] == {"1": 2, "2": 0, "3": 11, "4": 105}
 
 
 def test_real_mc_answer_checks(real):
@@ -690,12 +691,16 @@ def test_real_answer_visibility(real):
                     assert item["answer_visibility"] == "after-attempt" and item["answer_md"]
 
 
-def test_real_files_come_only_from_outputs(real):
+def test_real_files_come_only_from_outputs_and_the_shipping_inventory(real):
+    from tools.aio.site_runnable import shipping_inventory
+
     for book in ("aio-ml", "aio-dl"):
         files = sorted(p.relative_to(real[book][1]).as_posix()
                        for p in (real[book][1] / "files").rglob("*") if p.is_file()) \
             if (real[book][1] / "files").is_dir() else []
-        assert all(re.fullmatch(r"files/[^/]+/_outputs/[0-9a-f]{64}\.png", f) for f in files), files
+        ships = {f"files/{name.removeprefix('units/')}" for name in shipping_inventory(ROOT / book)}
+        data = {f for f in files if not re.fullmatch(r"files/[^/]+/_outputs/[0-9a-f]{64}\.png", f)}
+        assert data and data <= ships
 
 
 def test_real_bundles_ship_no_notebook_links_or_provenance_lines(real):
@@ -708,7 +713,11 @@ def test_real_bundles_ship_no_notebook_links_or_provenance_lines(real):
         for entry in _entries(real[book][1]):
             text = json.dumps(entry, ensure_ascii=False)
             assert not re.search(r"\]\([^()\s]*\.ipynb\)", text), entry["entry"]["id"]
-            targets |= set(re.findall(r"\]\(/(aio-ml|aio-dl)/([^/()]+)/\)", text))
+            targets |= set(re.findall(r"\]\(/(aio-ml|aio-dl)/([^/()]+)/(?:review/|practice/|#part-\d+)?\)", text))
+            assert not re.search(r"\]\(\.", text), entry["entry"]["id"]
+            for part in (entry["lesson"] or {}).get("parts", []):
+                for block in part["blocks"]:
+                    assert "**Program layer:**" not in block.get("md", ""), block["key"]
             for item in entry["items"]:
                 assert not re.search(r"^\*\*(?:Concepts|Program layer|Set|Type):\*\*",
                                      item["statement_md"], re.MULTILINE) or item["kind"] == "mocktest", \

@@ -42,15 +42,16 @@
 import { answerHash } from '../lib/normalise';
 import {
   answerUnlocked,
+  canCheck,
   casePasses,
   caseRequest,
   caseRowText,
   casesOutcome,
   casesVerdictText,
-  DEFAULT_BUDGET_MS,
   NO_ATTEMPT,
   outcomeOf,
   redefinesMessage,
+  runSettings,
   verdictText,
   type AttemptHistory,
   type CasesCheck,
@@ -65,6 +66,7 @@ import {
 } from '../lib/check-model';
 import { CHECK_EVENT, CHECK_START_EVENT, checklistOf, notify, type CheckEventDetail, type CheckStartDetail } from '../lib/dom-events';
 import { recordCheck, sharedProgress, type Attempt, type ProgressStore } from '../lib/progress';
+import { earlierScratch } from '../lib/replay';
 import type { ResultReply, RunCase, RunFile, RunnerClient } from '../lib/runner-client';
 import {
   answerVariantsRevision,
@@ -96,8 +98,10 @@ import {
   runner,
   runnerBooted,
   runOutput,
+  startingPanel,
   textBlock,
   unavailable,
+  workingPanel,
 } from './run-support';
 
 type Case = { n: number; pass: boolean };
@@ -123,6 +127,8 @@ interface ItemContext {
   /** The run the Stop button interrupts. */
   current: { client: RunnerClient; id: string } | null;
   stopped: boolean;
+  /** While the page's first Python loads its packages: ends the wait (Stop need not sit it out). */
+  stopWaiting: (() => void) | null;
   /** Design 017: the case whose values are in use (1, the worked example, unless a variant is shown). */
   selected: number;
   /** The variant controls (a case exercise or Try-it), else null. */
@@ -594,6 +600,9 @@ async function checkProgram(ctx: ItemContext, check: ClientCheck, client: Runner
   return cases;
 }
 
+/** The item's check file is of a later release than this page, and of a kind it does not know. */
+const NEWER_CHECK = "This problem has been updated. To check it, accept the site's update, or close every tab of this site and open it again.";
+
 async function onCheck(ctx: ItemContext): Promise<void> {
   if (ctx.busy || !ctx.editor) return;
   // Design 017 D2: a full Check from a variant first returns to the example, then runs as before.
@@ -607,6 +616,7 @@ async function onCheck(ctx: ItemContext): Promise<void> {
   try {
     const [check, client] = await Promise.all([fetchJson<ClientCheck>(ctx.checkHref), runner()]);
     if (check.key !== ctx.key) throw new Error(`check for ${check.key}, not ${ctx.key}`);
+    if (!canCheck(check)) return void status(ctx, NEWER_CHECK);
     status(ctx, 'Checking…');
     let cases: Case[];
     if (check.kind === 'cases') {
@@ -671,21 +681,32 @@ async function onRun(ctx: ItemContext): Promise<void> {
   if (ctx.selected !== 1) return onVariantRun(ctx, ctx.selected);
   setBusy(ctx, true);
   const code = ctx.editor.getValue();
-  status(ctx, runnerBooted() ? 'Running…' : 'Starting Python (the first run takes a few seconds)…');
+  const loaded = startingPanel(ctx.result);
+  let working = () => {};
+  if (!loaded) status(ctx, runnerBooted() ? 'Running…' : 'Starting Python (the first run takes a few seconds)…');
   try {
-    const [check, client] = await Promise.all([fetchJson<ClientCheck>(ctx.checkHref), runner()]);
-    status(ctx, 'Running…');
-    const files = 'files' in check ? await fetchRunFiles(check.files) : [];
+    const starting = Promise.all([fetchJson<ClientCheck>(ctx.checkHref), runner()]);
+    const started = loaded ? await Promise.race([starting, new Promise<null>((resolve) => (ctx.stopWaiting = () => resolve(null)))]) : await starting;
+    if (started === null) {
+      starting.catch(warn);
+      return void status(ctx, 'Stopped. Python is still loading in the background, so the next Run starts sooner.');
+    }
+    const [check, client] = started;
+    working = workingPanel(ctx.result, 'Running…');
+    const settings = runSettings(check);
+    const files = await fetchRunFiles(settings.files);
     // A judged program reads the sample input.
     const sample = check.kind === 'fixtures' ? check.cases.find((c) => c.sample) : undefined;
     const stdin = sample ? await fetchText(sample.input) : '';
+    // Stop, pressed while the files were on their way.
+    if (ctx.stopped) return void status(ctx, 'Stopped.');
     const result = await startRun(ctx, client, {
       session: freshSession(),
       code,
       stdin,
-      files,
       check: { kind: 'output', turtle: false },
-      budget_ms: 'budget_ms' in check ? check.budget_ms : DEFAULT_BUDGET_MS,
+      ...settings,
+      files,
       ...runPrelude(ctx, check),
     });
     const parts = runOutput(result, { drawingLabel: `Your drawing for ${ctx.label}` });
@@ -701,6 +722,9 @@ async function onRun(ctx: ItemContext): Promise<void> {
       status(ctx, 'Something went wrong while running. Try again, or reload the page.');
     }
   } finally {
+    loaded?.();
+    working();
+    ctx.stopWaiting = null;
     setBusy(ctx, false);
   }
 }
@@ -1088,7 +1112,8 @@ async function onAnswer(ctx: ItemContext, field: HTMLTextAreaElement): Promise<v
   let end: Omit<CheckEventDetail, 'key'> = { result: 'error', saved: true };
   try {
     const check = await fetchJson<ClientCheck>(ctx.checkHref);
-    if ((check.kind !== 'answer' && check.kind !== 'predict') || check.key !== ctx.key) throw new Error(`not a typed check: ${ctx.key}`);
+    if (check.key !== ctx.key) throw new Error(`check for ${check.key}, not ${ctx.key}`);
+    if (check.kind !== 'answer' && check.kind !== 'predict') return void status(ctx, NEWER_CHECK);
     const pass = (await answerHash(check.key, typed, check.format as ClientFormat)) === check.hash;
     ctx.result.replaceChildren(
       el('p', `verdict verdict-${pass ? 'pass' : 'fail'}`, pass ? 'Correct.' : 'Not yet: that is not the expected answer.'),
@@ -1121,6 +1146,7 @@ function onStop(ctx: ItemContext): void {
   ctx.stopped = true;
   const stop = ctx.section.querySelector<HTMLButtonElement>('[data-stop]');
   if (stop) stop.disabled = true;
+  ctx.stopWaiting?.();
   if (ctx.current) ctx.current.client.interrupt(ctx.current.id);
 }
 
@@ -1179,6 +1205,7 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
     busy: false,
     current: null,
     stopped: false,
+    stopWaiting: null,
     selected: 1,
     variants: null,
     answerVariants: null,
@@ -1223,6 +1250,8 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
     }
   }
 
+  if (code) showEarlierScratch(code, key, attempts.flatMap((a) => a.code ?? []));
+
   const scratch = section.querySelector<HTMLTextAreaElement>('textarea[data-scratch]');
   if (scratch) keepScratch(scratch, key);
 
@@ -1262,6 +1291,32 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
 // The scratch editor (read-only items)
 
 const SCRATCH_PREFIX = 'py4kids-scratch:';
+
+/** An exercise that could not run here before, and now can: what was written in its scratch space, below the editor. */
+function showEarlierScratch(code: HTMLTextAreaElement, key: string, attempts: string[]): void {
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(SCRATCH_PREFIX + key);
+  } catch (error) {
+    warn(error);
+  }
+  const text = earlierScratch(saved, code.defaultValue, attempts);
+  if (text === null) return;
+  const block = textBlock('Your earlier scratch work', text);
+  block.dataset.earlierScratch = '';
+  const remove = el('button', 'button', 'Delete this scratch work');
+  remove.type = 'button';
+  remove.addEventListener('click', () => {
+    try {
+      localStorage.removeItem(SCRATCH_PREFIX + key);
+    } catch (error) {
+      warn(error);
+    }
+    block.remove();
+  });
+  block.append(remove);
+  code.closest('[data-work]')?.append(block);
+}
 
 /** Restore a scratch editor's last text and keep every change, on this device only. */
 function keepScratch(field: HTMLTextAreaElement, key: string): void {

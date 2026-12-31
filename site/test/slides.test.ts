@@ -314,7 +314,7 @@ const EXPECTED: Record<string, { band: number; unitWords: number; tables: number
   acsl: { band: 12, unitWords: 0, tables: 1, code: 7 },
   // Plan aio-003: lessons in titled parts (title slides carry no findings); every finding is
   // allow-listed in the book's site.yaml (Phase G).
-  'aio-ml': { band: 82, unitWords: 2, tables: 0, code: 2 },
+  'aio-ml': { band: 84, unitWords: 2, tables: 0, code: 2 },
   'aio-dl': { band: 66, unitWords: 1, tables: 0, code: 14 },
 };
 

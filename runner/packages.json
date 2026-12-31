@@ -1,0 +1,36 @@
+{
+  "matplotlib": {
+    "provides": ["matplotlib", "mpl_toolkits", "pylab"],
+    "modules": ["matplotlib", "matplotlib.pyplot", "matplotlib.colors"]
+  },
+  "numpy": {
+    "provides": ["numpy"],
+    "modules": ["numpy"]
+  },
+  "pandas": {
+    "provides": ["pandas"],
+    "modules": ["pandas"]
+  },
+  "scikit-learn": {
+    "provides": ["sklearn"],
+    "modules": [
+      "sklearn",
+      "sklearn.cluster",
+      "sklearn.datasets",
+      "sklearn.ensemble",
+      "sklearn.feature_selection",
+      "sklearn.linear_model",
+      "sklearn.metrics",
+      "sklearn.model_selection",
+      "sklearn.neighbors",
+      "sklearn.pipeline",
+      "sklearn.preprocessing",
+      "sklearn.svm",
+      "sklearn.tree"
+    ]
+  },
+  "scipy": {
+    "provides": ["scipy"],
+    "modules": ["scipy"]
+  }
+}

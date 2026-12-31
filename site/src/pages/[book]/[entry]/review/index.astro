@@ -8,7 +8,7 @@
 import type { GetStaticPaths } from 'astro';
 import Base from '../../../../layouts/Base.astro';
 import { getBook, getBooks } from '../../../../lib/bundle';
-import { READ_ONLY_LINE, REPORT_LABEL, reviewPaths, reviewView } from '../../../../lib/entry';
+import { REPORT_LABEL, reviewPaths, reviewView } from '../../../../lib/entry';
 
 export const getStaticPaths = (() =>
   reviewPaths(getBooks()).map((p) => ({ params: { book: p.book, entry: p.entry } }))) satisfies GetStaticPaths;
@@ -20,7 +20,7 @@ const view = reviewView(book, entryId);
 <Base title={`${view.title}: ${view.unitTitle}`} book={book}>
   <p class="crumbs"><a href={view.bookHref} data-pagefind-meta="book" data-pagefind-filter="book">{view.bookTitle}</a> › <a href={view.readingHref}>{view.unitTitle}</a></p>
   <h1 class="entry-title" data-pagefind-meta="title">{view.title}: {view.unitTitle}</h1>
-  {view.readOnlyCode && <p class="read-only-note" data-read-only>{READ_ONLY_LINE}</p>}
+  {view.readOnlyNote && <p class="read-only-note" data-read-only>{view.readOnlyNote}</p>}
   <article class="lesson review" data-pagefind-body data-review>
     {view.blocks.map((html) => <Fragment set:html={html} />)}
   </article>

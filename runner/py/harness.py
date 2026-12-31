@@ -28,29 +28,62 @@ every ``run``; it returns the result fields as JSON. It runs under plain CPython
   (``case_norm.stdin_binding``), so ``input()``, ``sys.stdin.readline()``, ``sys.stdin.read()``
   and ``open(0).read()`` mix freely. ``input()`` writes no prompt (D3).
 
-Process-state isolation is the runner page's job (a fresh worker per check and per fixture case),
-not this module's.
+A run that carries ``packages`` (envelope 4, plan aio-005) may use more:
+
+- ``cwd``: the files are mounted at book-root-relative paths and the code runs in that folder;
+  ``AIO_BOOK_ROOT`` names the root, which gets the ``syllabus.md`` and ``curriculum/`` markers the
+  books' own root search looks for;
+- ``echo``: a trailing expression is shown as its ``repr``, as in a notebook;
+- matplotlib figures left open are returned as PNG (``images``) and closed; ``figures: false``
+  closes them unrendered. ``plt.show()`` does nothing;
+- a missing scientific package gets one line saying that this exercise does not provide it;
+- ``run_cases`` runs a ``cases`` check: each case as a ``case`` check would, one after another in
+  this process, with ``process_state.ProcessState`` restored between them, each outcome handed to the
+  worker's callback as it finishes.
+
+Process-state isolation is otherwise the runner page's job (a fresh worker per check and per
+fixture case), not this module's.
 """
 
 from __future__ import annotations
 
+import ast
 import base64
 import builtins
+import contextlib
+import importlib
 import io
 import json
 import linecache
 import math
 import os
+import re
+import shutil
 import sys
 import traceback
 import types
 
 import case_norm
 import fake_turtle
+import process_state
 
 OUTPUT_CAP = 1_000_000
 DETAIL_CAP = 300
 SEGMENT_CAP = 10000
+FIGURE_CAP = 6
+FIGURE_SIDE = 1600
+FIGURE_BYTES = 4_000_000
+# The import names of the scientific packages (runner/packages.json `provides`), and the package
+# each belongs to.
+PROVIDED_BY = {
+    "matplotlib": "matplotlib",
+    "mpl_toolkits": "matplotlib",
+    "numpy": "numpy",
+    "pandas": "pandas",
+    "pylab": "matplotlib",
+    "scipy": "scipy",
+    "sklearn": "scikit-learn",
+}
 
 
 # --- ported verbatim from tools/judge.py (the parity test compares the source) ---------------
@@ -122,11 +155,41 @@ def _student_traceback(exc: BaseException, filenames: set[str]) -> str:
     return "".join(traceback.format_exception(type(exc), exc, tb))
 
 
+def _not_provided(exc: BaseException) -> str:
+    """The line a missing scientific package adds to its traceback, or nothing."""
+    if not isinstance(exc, ModuleNotFoundError):
+        return ""
+    found = re.search(r"No module named '([\w.]+)'", str(exc))
+    top = (exc.name or (found[1] if found else "")).partition(".")[0]
+    if top not in PROVIDED_BY or top in sys.modules:
+        return ""
+    return f"This exercise does not provide {PROVIDED_BY[top]}.\n"
+
+
+def _split_echo(code: str, filename: str):
+    """``code`` compiled as ``(its statements, its trailing expression)``; the expression is None
+    when the last statement is not one, or ends with ``;`` (a notebook shows nothing then)."""
+    tree = ast.parse(code, filename)
+    last = tree.body[-1] if tree.body else None
+    if not isinstance(last, ast.Expr):
+        return compile(code, filename, "exec"), None
+    lines = code.encode("utf-8").splitlines(keepends=True)
+    rest = lines[last.end_lineno - 1][last.end_col_offset :].strip()
+    if rest.startswith(b";"):
+        return compile(code, filename, "exec"), None
+    tree.body.pop()
+    return compile(tree, filename, "exec"), compile(ast.Expression(last.value), filename, "eval")
+
+
 class Harness:
-    def __init__(self, root: str):
+    def __init__(self, root: str, modules: list[str] | None = None):
         self.root = root
         self.sessions: dict[str, types.ModuleType] = {}
         self.cells = 0
+        # The process as the worker booted it with its packages (None: without any).
+        self.state = None if modules is None else process_state.ProcessState(modules)
+        # The current run's `packages` (None: a run that knows nothing of them).
+        self.packages: list[str] | None = None
 
     def _session(self, session: str, fresh: bool) -> tuple[types.ModuleType, str, bool]:
         cwd = os.path.join(self.root, session)
@@ -150,16 +213,58 @@ class Harness:
                 with open(path, "w", encoding="utf-8") as handle:
                     handle.write(file["data"])
 
-    def run(self, request: dict) -> dict:
+    def restore(self) -> None:
+        """Undo what earlier runs left in this process, their folders and namespaces included."""
+        if self.state is None:
+            self.state = process_state.ProcessState([])
+        self.state.restore(self.root)
+        self.sessions.clear()
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    @staticmethod
+    @contextlib.contextmanager
+    def _folder(root: str, request: dict):
+        """The folder a run works in: its session's, or the ``cwd`` in it, with the book's layout."""
+        cwd = request.get("cwd")
+        if cwd is None:
+            yield root
+            return
+        folder = _safe_join(root, cwd)
+        os.makedirs(folder, exist_ok=True)
+        os.makedirs(os.path.join(root, "curriculum"), exist_ok=True)
+        with open(os.path.join(root, "syllabus.md"), "a", encoding="utf-8"):
+            pass
+        saved = os.environ.get("AIO_BOOK_ROOT")
+        os.environ["AIO_BOOK_ROOT"] = root
+        try:
+            yield folder
+        finally:
+            if saved is None:
+                os.environ.pop("AIO_BOOK_ROOT", None)
+            else:
+                os.environ["AIO_BOOK_ROOT"] = saved
+
+    def run(self, request: dict, case_done=None) -> dict:
+        check = request["check"]
+        self.packages = request.get("packages")
+        if check is not None and check["kind"] == "cases":
+            return self.run_cases(request, case_done)
+        if request.get("isolate"):
+            self.restore()
+        if check is not None and check["kind"] == "case":
+            return self._run_case(request, request.get("case") or {})
+        module, root, session_new = self._session(request["session"], fresh=check is not None)
+        self._write_files(root, request["files"])
+        if request.get("case"):
+            self._write_files(root, request["case"].get("files", []))
+        with self._folder(root, request) as cwd:
+            return self._run_code(request, module, cwd, session_new)
+
+    def _run_code(self, request: dict, module, cwd: str, session_new: bool) -> dict:
+        """A run that is not a test case: a lesson block, a practice Run, a graded check."""
         code: str = request["code"]
         check = request["check"]
         case = request.get("case")
-        if check is not None and check["kind"] == "case":
-            return self._run_case(request, case or {})
-        module, cwd, session_new = self._session(request["session"], fresh=check is not None)
-        self._write_files(cwd, request["files"])
-        if case:
-            self._write_files(cwd, case.get("files", []))
 
         # The turtle port: installed for every run whose source imports turtle; a fresh drawing
         # for every run while it is installed.
@@ -180,7 +285,7 @@ class Harness:
             stdin = request["stdin"]
             if case and "stdin_lines" in case:
                 stdin = case_norm.stdin_text(case["stdin_lines"])
-            status = self._execute(module, code, filename, stdin, cwd, out, err)
+            status = self._execute(module, code, filename, stdin, cwd, out, err, echo=bool(request.get("echo")))
 
         results: list[dict] = []
         if check is not None:
@@ -199,7 +304,8 @@ class Harness:
                     )
                 results.extend(fake_turtle.turtle_rule(fake_turtle.state(), code))
 
-        return {
+        status, images = self._figures(module, status, request.get("figures") is not False, cwd, err)
+        reply = {
             "stdout": out.getvalue(),
             "stderr": err.getvalue(),
             "status": status,
@@ -208,6 +314,37 @@ class Harness:
             "truncated": out.truncated or err.truncated,
             "segments": self._segments(turtle_active),
         }
+        if images:
+            reply["images"] = images
+        return reply
+
+    # --- figures (plan aio-005) -----------------------------------------------------------------
+
+    def _figures(self, module, status: str, render: bool, cwd: str, err) -> tuple[str, list[dict]]:
+        """Close every open matplotlib figure, first rendering them (unless ``render`` is false or
+        the run was interrupted); ``(status, images)``. An error or interrupt while rendering is
+        the run's."""
+        pyplot = sys.modules.get("matplotlib.pyplot")
+        if pyplot is None or not pyplot.get_fignums():
+            return status, []
+        images: list[dict] = []
+        try:
+            if render and status != "interrupted":
+                numbers = pyplot.get_fignums()
+                done, _ = self._guarded(
+                    module, lambda: _render(pyplot, numbers, images), set(), "", cwd, _Capture(), err
+                )
+                if done == "interrupted":
+                    return "interrupted", []
+                if done == "error":
+                    status = "error"
+                elif len(numbers) > len(images):
+                    rest = len(numbers) - len(images)
+                    plots = "1 plot is" if rest == 1 else f"{rest} plots are"
+                    err.write(f"{plots} not shown (a run shows at most {FIGURE_CAP} plots, {FIGURE_BYTES // 1_000_000} MB in all).\n")
+        finally:
+            pyplot.close("all")
+        return status, images
 
     @staticmethod
     def _segments(turtle_active: bool) -> list[dict]:
@@ -237,17 +374,49 @@ class Harness:
                 err.write(f"{error}\n")
                 return "error"
             module.__dict__.update(case_norm.stdin_binding())
+        if "n" in case and "numpy" in sys.modules:
+            sys.modules["numpy"].random.seed(case_norm.case_seed(case["n"]))
         module.__dict__.update(case_norm.turtle_binding(fake_turtle))
         if not source:
             return "ok"
         return self._execute(module, source, "<given>", "", cwd, out, err)
 
+    def run_cases(self, request: dict, case_done) -> dict:
+        """A ``cases`` check (design 019 D11): each case in a fresh namespace and folder, the
+        process restored between them. Each finished case goes to ``case_done`` at once, as JSON; an
+        interrupted one ends the batch and is not reported (its output is the reply's)."""
+        reply = {
+            "stdout": "",
+            "stderr": "",
+            "status": "ok",
+            "results": [],
+            "session_new": True,
+            "truncated": False,
+            "segments": [],
+        }
+        for index, case in enumerate(request["cases"]):
+            self.restore()
+            out = self._run_case({**request, "session": f"{request['session']}-{index}"}, case)
+            if out["status"] == "interrupted":
+                return {**reply, **{key: out[key] for key in ("stdout", "stderr", "status", "truncated")}}
+            case_done(json.dumps({"index": index, "out": out}))
+        return reply
+
     def _run_case(self, request: dict, case: dict) -> dict:
         """One test case in a fresh session (design 015 D3): returns the raw observation."""
+        module, root, session_new = self._session(request["session"], fresh=True)
+        self._write_files(root, request["files"])
+        self._write_files(root, case.get("files", []))
+        with self._folder(root, request) as cwd:
+            try:
+                return self._observe_case(request, case, module, cwd, session_new)
+            finally:
+                # A case observes text and values; its figures are never shown.
+                if "matplotlib.pyplot" in sys.modules:
+                    sys.modules["matplotlib.pyplot"].close("all")
+
+    def _observe_case(self, request: dict, case: dict, module, cwd: str, session_new: bool) -> dict:
         code: str = request["code"]
-        module, cwd, session_new = self._session(request["session"], fresh=True)
-        self._write_files(cwd, request["files"])
-        self._write_files(cwd, case.get("files", []))
         reply = {
             "stdout": "",
             "stderr": "",
@@ -336,14 +505,18 @@ class Harness:
 
         return self._guarded(module, action, names, "", cwd, out, err, exit_ok=False)
 
-    def _execute(self, module, code, filename, stdin, cwd, out, err) -> str:
+    def _execute(self, module, code, filename, stdin, cwd, out, err, echo=False) -> str:
         """Run ``code`` as ``__main__``; the status is ``ok``, ``error`` or ``interrupted``."""
         _register(filename, code)
         module.__dict__["__file__"] = os.path.join(cwd, "main.py")
 
         def action():
-            compiled = compile(code, filename, "exec")
+            compiled, shown = _split_echo(code, filename) if echo else (compile(code, filename, "exec"), None)
             exec(compiled, module.__dict__)  # noqa: S102 - running student code is the point
+            if shown is not None:
+                value = eval(shown, module.__dict__)
+                if value is not None:
+                    out.write(f"{value!r}\n")
 
         # The student's frames: their own file, and a case's Given block before it.
         return self._guarded(module, action, {filename, "main.py", "<given>"}, stdin, cwd, out, err)[0]
@@ -379,6 +552,8 @@ class Harness:
             except BaseException as exc:  # noqa: BLE001 - every student error is reported
                 status = "error"
                 err.write(_student_traceback(exc, filenames))
+                if self.packages is not None:
+                    err.write(_not_provided(exc))
         except KeyboardInterrupt:
             status = "interrupted"
         finally:
@@ -438,6 +613,34 @@ class Harness:
         return verdicts
 
 
+def _png_size(png: bytes) -> tuple[int, int]:
+    return int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+
+
+def _render(pyplot, numbers: list[int], images: list[dict]) -> None:
+    """Append figures ``numbers`` to ``images``, in order, until a cap is met. Each is cropped to
+    its content, as a notebook shows it."""
+    size = 0
+    for number in numbers[:FIGURE_CAP]:
+        figure = pyplot.figure(number)
+        dpi = figure.dpi
+        side = max(figure.get_size_inches()) * dpi
+        while True:
+            if side > FIGURE_SIDE:
+                dpi *= 0.99 * FIGURE_SIDE / side
+            buffer = io.BytesIO()
+            figure.savefig(buffer, format="png", dpi=dpi, bbox_inches="tight")
+            png = buffer.getvalue()
+            width, height = _png_size(png)
+            side = max(width, height)
+            if side <= FIGURE_SIDE:
+                break
+        size += len(png)
+        if size > FIGURE_BYTES:
+            return
+        images.append({"png": base64.b64encode(png).decode("ascii"), "width": width, "height": height})
+
+
 def _register(filename: str, source: str) -> None:
     """Make ``source`` the text tracebacks show for ``filename``."""
     linecache.cache[filename] = (len(source), None, source.splitlines(keepends=True), filename)
@@ -448,11 +651,38 @@ def _finite(*values) -> bool:
 
 
 _HARNESS: Harness | None = None
+_ROOT = "/home/pyodide/sessions"
 
 
-def handle(request_json: str, root: str = "/home/pyodide/sessions") -> str:
+def prepare(modules_json: str, imported=None, root: str = _ROOT) -> None:
+    """In a worker booted with packages, before it is sealed: import their modules and record the
+    process, so a run's own ``import`` costs nothing and ``restore`` can come back to it.
+    ``imported`` is called after each module."""
+    global _HARNESS
+    modules = json.loads(modules_json)
+    os.environ["MPLBACKEND"] = "Agg"
+    for name in modules:
+        importlib.import_module(name)
+        if imported is not None:
+            imported()
+    if "matplotlib.pyplot" in sys.modules:
+        from matplotlib import figure, pyplot
+
+        pyplot.switch_backend("agg")
+        # The harness shows the open figures itself, after the run.
+        pyplot.show = lambda *args, **kwargs: None
+        figure.Figure.show = lambda self, *args, **kwargs: None
+    _HARNESS = Harness(root, modules)
+
+
+def handle(request_json: str, root: str = _ROOT, case_done=None) -> str:
     """The worker's entry point: one ``run`` request (the envelope fields) in, result fields out."""
     global _HARNESS
     if _HARNESS is None or _HARNESS.root != root:
         _HARNESS = Harness(root)
-    return json.dumps(_HARNESS.run(json.loads(request_json)))
+    return json.dumps(_HARNESS.run(json.loads(request_json), case_done))
+
+
+def handle_cases(request_json: str, case_done) -> str:
+    """``handle`` for a ``cases`` check: each finished case goes to ``case_done`` as JSON."""
+    return handle(request_json, case_done=case_done)

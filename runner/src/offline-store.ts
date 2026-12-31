@@ -73,6 +73,25 @@ export async function putRecord(record: OfflineRecord): Promise<void> {
   await run('readwrite', (s) => s.put(record));
 }
 
+/**
+ * Change a book's record in one transaction: `change` gets the record as it is then, and gives the
+ * new one, or null to leave it. Resolves whether it was written.
+ */
+export async function updateRecord(book: string, change: (record: OfflineRecord) => OfflineRecord | null): Promise<boolean> {
+  let written = false;
+  await run('readwrite', (store) => {
+    const request = store.get(book);
+    request.onsuccess = () => {
+      const next = isRecord(request.result) ? change(request.result) : null;
+      if (!isRecord(next)) return;
+      store.put(next);
+      written = true;
+    };
+    return request;
+  });
+  return written;
+}
+
 export async function deleteRecord(book: string): Promise<void> {
   await run('readwrite', (s) => s.delete(book));
 }

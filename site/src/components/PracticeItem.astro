@@ -7,7 +7,7 @@
  * (src/scripts/practice.ts) reads the section's data attributes.
  *
  * aio items (plan aio-003 F.5) add the set/type/difficulty label or the points, and a read-only
- * item (`readOnly`) has no Run or Check of code: it says so (design 012 D4) and, when it has a
+ * item (`readOnly`) has no Run or Check of code: it says why when its code is what does not run, and, when it has a
  * starter, shows it in a scratch editor kept on this device. A self-check item whose answer
  * unlocks on its checklist alone carries `data-unlock="checklist"`.
  * An item with declared givens (plan cases-001, design 015 D2) shows them in a locked, labelled
@@ -22,7 +22,7 @@
  * All bundle data comes through the PracticeItem view model (site/src/lib/entry.ts).
  */
 import type { PracticeItem } from '../lib/entry';
-import { READ_ONLY_LINE, REPORT_LABEL } from '../lib/entry';
+import { REPORT_LABEL } from '../lib/entry';
 import { valuesLabel } from '../lib/variants';
 
 interface Props {
@@ -71,7 +71,7 @@ const Heading = level === 4 ? 'h4' : level === 3 ? 'h3' : 'h2';
       <Fragment set:html={item.starter} />
     </div>
   )}
-  {item.readOnly && <p class="read-only-note" data-read-only>{READ_ONLY_LINE}</p>}
+  {item.readOnlyNote && <p class="read-only-note" data-read-only>{item.readOnlyNote}</p>}
   <p class="how-checked"><strong>How this is checked:</strong> <Fragment set:html={item.checkLine} /></p>
   {item.formatHint && <p class="format-hint" id={`${item.anchor}-hint`}>Answer format: {item.formatHint}</p>}
   {item.editor && (

@@ -346,3 +346,213 @@ def test_an_interrupt_during_the_asserts_is_reported(h):
     code = "def f():\n    raise KeyboardInterrupt\n"
     result = run(h, code, check={"kind": "asserts", "asserts": ["assert f()"], "turtle": False})
     assert result["status"] == "interrupted"
+
+
+# --- packages, folders, echo and a check's cases in one process (plan aio-005) ------------------
+# What needs the real packages (figures, numpy's and pandas' state) runs in Pyodide:
+# runner/test/harness-packages.test.ts.
+
+
+def request(code, *, session="s1", check=None, files=(), **fields):
+    return {
+        "code": code,
+        "stdin": "",
+        "session": session,
+        "check": check,
+        "files": list(files),
+        **fields,
+    }
+
+
+def run_batch(h, code, cases, **fields):
+    """A ``cases`` check: its result, and the cases handed over as they finished."""
+    seen = []
+    result = h.run(
+        request(code, check={"kind": "cases"}, cases=cases, **fields),
+        lambda text: seen.append(json.loads(text)),
+    )
+    return result, seen
+
+
+def text_file(path, data):
+    return {"path": path, "data": data, "encoding": "utf-8"}
+
+
+def test_a_run_without_the_new_fields_answers_as_before(h):
+    assert set(run(h, "1 + 1")) == {
+        "stdout",
+        "stderr",
+        "status",
+        "results",
+        "session_new",
+        "truncated",
+        "segments",
+    }
+    missing = run(h, "import sklearn_missing, pandas")
+    assert "does not provide" not in missing["stderr"]
+
+
+def test_cwd_is_the_notebooks_folder_in_the_books_layout(h, tmp_path, monkeypatch):
+    monkeypatch.setenv("AIO_BOOK_ROOT", "/before")
+    files = [text_file("units/u1/practice/data/beans.csv", "a\n1\n")]
+    find = (
+        "import os\nfrom pathlib import Path\n"
+        "here = Path.cwd()\n"
+        "root = next(p for p in [here, *here.parents]"
+        " if (p / 'syllabus.md').is_file() and (p / 'curriculum').is_dir())\n"
+        "data = root / 'units' / 'u1' / 'practice' / 'data' / 'beans.csv'\n"
+        "print(here.relative_to(root).as_posix(), str(root) == os.environ['AIO_BOOK_ROOT'])\n"
+        "print(data.read_text(), open('../practice/data/beans.csv').read(), sep='')\n"
+    )
+    result = h.run(request(find, files=files, cwd="units/u1/lessons", packages=[]))
+    assert result["stderr"] == ""
+    assert result["stdout"] == "units/u1/lessons True\na\n1\na\n1\n\n"
+    import os
+
+    assert os.environ["AIO_BOOK_ROOT"] == "/before"
+    with pytest.raises(ValueError, match="unsafe file path"):
+        h.run(request("", cwd="../x"))
+
+
+def test_a_mounted_syllabus_is_kept(h):
+    files = [text_file("syllabus.md", "# Real\n")]
+    result = h.run(request("print(open('../syllabus.md').read())", files=files, cwd="units"))
+    assert result["stdout"] == "# Real\n\n"
+
+
+def test_a_runs_own_module_is_found_in_its_folder(h, monkeypatch):
+    monkeypatch.delitem(sys.modules, "aio_helper", raising=False)
+    files = [text_file("units/u1/aio_helper.py", "x = 5\n")]
+    try:
+        assert h.run(request("import aio_helper\nprint(aio_helper.x)", files=files, cwd="units/u1"))["stdout"] == "5\n"
+    finally:
+        sys.modules.pop("aio_helper", None)
+
+
+@pytest.mark.parametrize(
+    ("code", "shown"),
+    [
+        ("x = 2\nx + 1", "3\n"),
+        ("'a'", "'a'\n"),
+        ("print('p')\n[1,\n 2]", "p\n[1, 2]\n"),
+        ("print('only')", "only\n"),
+        ("None", ""),
+        ("x = 1", ""),
+        ("1 + 1;", ""),
+        ("'é'; 2 ;  # hush", ""),
+        ("'é'; 2  # shown", "2\n"),
+        ("", ""),
+        ("for i in range(2):\n    i", ""),
+    ],
+)
+def test_echo_shows_a_trailing_expression_as_a_notebook_does(h, code, shown):
+    assert h.run(request(code, echo=True))["stdout"] == shown
+    assert run(h, code, session="plain")["stdout"] == "".join(
+        line for line in shown.splitlines(keepends=True) if line in ("p\n", "only\n")
+    )
+
+
+def test_an_error_in_the_echoed_expression_is_the_students(h):
+    result = h.run(request("x = 1\nx / 0", echo=True))
+    assert result["status"] == "error"
+    assert "line 2" in result["stderr"] and "x / 0" in result["stderr"]
+    assert "harness" not in result["stderr"]
+
+
+@pytest.mark.parametrize(
+    ("code", "name"),
+    [
+        ("import pandas_x", None),
+        ("import sklearn.linear_model", "scikit-learn"),
+        ("from mpl_toolkits import mplot3d", "matplotlib"),
+        ("import numpy as np", "numpy"),
+    ],
+)
+def test_a_package_the_exercise_does_not_provide_is_named(h, monkeypatch, code, name):
+    class Nowhere:
+        def find_spec(self, module, path=None, target=None):
+            if module.partition(".")[0] in harness.PROVIDED_BY:
+                raise ModuleNotFoundError(f"No module named {module!r}")
+
+    monkeypatch.setattr(sys, "meta_path", [Nowhere(), *sys.meta_path])
+    for module in [m for m in sys.modules if m.partition(".")[0] in harness.PROVIDED_BY]:
+        monkeypatch.delitem(sys.modules, module)
+    line = f"This exercise does not provide {name}.\n"
+    declared = h.run(request(code, packages=[]))["stderr"]
+    assert "ModuleNotFoundError" in declared
+    assert declared.endswith(line) if name else "does not provide" not in declared
+    # A Python book's run (no `packages`) reads as before.
+    assert "does not provide" not in run(h, code)["stderr"]
+
+
+def test_run_cases_hands_over_each_case_and_observes_as_a_case_check_does(h):
+    code = "print('n is', n)\ndef double(x):\n    return 2 * x\n"
+    cases = [
+        {"n": 1, "given_block": "n = 1\n"},
+        {"n": 2, "given_block": "n = 2\n", "observe": "double(n)"},
+        {"n": 3, "given_block": "n = 3\n", "expr": "nope()"},
+        {"n": 4, "given_names": ["double"]},
+    ]
+    result, emitted = run_batch(h, code, cases, packages=["numpy"])
+    assert (result["status"], result["stdout"]) == ("ok", "")
+    assert [case["index"] for case in emitted] == [0, 1, 2, 3]
+    outs = [case["out"] for case in emitted]
+    assert outs[0]["observation"] == {"stdout": "n is 1\n", "observed": False}
+    assert outs[1]["observation"] == {"stdout": "n is 2\n", "observed": True, "canonical": "4"}
+    assert (outs[2]["status"], "observation" in outs[2]) == ("error", False)
+    assert outs[3]["redefines"] == ["double"]
+    for case, out in zip(cases, outs, strict=True):
+        alone = h.run(request(code, session="alone", check={"kind": "case"}, case=case))
+        assert alone == out
+
+
+def test_an_interrupted_case_ends_the_batch_and_is_not_handed_over(h):
+    code = "print('case', n)\nif n == 2:\n    raise KeyboardInterrupt"
+    cases = [{"n": n, "given_block": f"n = {n}\n"} for n in (1, 2, 3)]
+    result, emitted = run_batch(h, code, cases)
+    assert result["status"] == "interrupted"
+    assert result["stdout"] == "case 2\n"
+    assert [case["index"] for case in emitted] == [0]
+
+
+def test_cases_share_no_namespace_folder_module_or_process_state(h, monkeypatch):
+    import math
+    import os
+
+    monkeypatch.delenv("AIO_LEAK", raising=False)
+    code = (
+        "import builtins, math, os, random, sys, warnings\n"
+        "import aio_case_module\n"
+        "print('kept' in globals(), os.path.exists('out.txt'), 'AIO_LEAK' in os.environ,"
+        " '/leak' in sys.path, math.pi == 3, hasattr(builtins, 'secret'), aio_case_module.x)\n"
+        "print(any(f[0] == 'error' for f in warnings.filters), random.random())\n"
+        "kept = 1\nwith open('out.txt', 'w') as f:\n    f.write('x')\n"
+        "os.environ['AIO_LEAK'] = '1'\nsys.path.append('/leak')\nmath.pi = 3\nbuiltins.secret = 1\n"
+        "aio_case_module.x = 'changed'\nwarnings.simplefilter('error')\n"
+    )
+    pi = math.pi
+    cases = [{"n": 5, "files": [text_file("aio_case_module.py", f"x = {i}\n")]} for i in (0, 1)]
+    with warnings_kept():
+        _, emitted = run_batch(h, code, cases)
+        first, second = (case["out"] for case in emitted)
+        assert first["stderr"] == second["stderr"] == ""
+        assert first["stdout"].splitlines()[0] == "False False False False False False 0"
+        assert second["stdout"].splitlines()[0] == "False False False False False False 1"
+        # The same case number, so the same seed.
+        assert first["stdout"].splitlines()[1] == second["stdout"].splitlines()[1]
+        h.restore()
+    assert (math.pi, "AIO_LEAK" in os.environ, "aio_case_module" in sys.modules) == (pi, False, False)
+
+
+def warnings_kept():
+    import warnings
+
+    return warnings.catch_warnings()
+
+
+def test_an_isolated_run_starts_clean_and_a_replaced_module_comes_back(h):
+    h.run(request("import sys, json\nsys.modules['json'] = None", check={"kind": "output", "turtle": False}, isolate=True))
+    result = h.run(
+        request("import json\nprint(json.dumps(1))", session="s2", check={"kind": "output", "turtle": False}, isolate=True)
+    )
+    assert (result["stdout"], result["stderr"]) == ("1\n", "")
