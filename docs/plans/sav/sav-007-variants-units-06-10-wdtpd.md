@@ -125,6 +125,7 @@ As in sav-004 to sav-006: A mechanism and B generator at the same time; C conten
 - Phase B, the generator: a fresh Opus 5.6 subagent, given only that folder.
 - Phase C, the second method: the active session, before the generator arrived. It gives the authored answer for all 33 items.
 - Phase C, the comparison (2026-12-30): on the first build every answer of the interpreter equalled the authored one, for all 33 items, with no finding. The second method agrees on all 338 rows and boundary fixtures.
+- Phase E: the reviewers as recorded under Content Review; the active session made the changes.
 - Phases C and D, the remaining tests: an Opus 5.6 subagent, 2026-12-30.
 
 ## Plan Review
@@ -164,7 +165,7 @@ Folded, by subject:
 - [codex] gpt-6.1-terra, three packets: generator **REJECT** (2 Must Fix, 2 Should Fix), tooling **APPROVE WITH NITS**, content **REJECT** (4 Should Fix). [opus] Opus 5.6: **APPROVE WITH NITS** (7 Nits); its own evaluator agrees on 9,596 draws and 9,150 random programs, and 136 of 137 bad bindings were refused, the last one harmless.
 
 By subject:
-1. `[FIXED]` "Range Stops Early" and "Counting Down" never hit their end; few versions of other items touch a tie or an equal comparison (both reviewers' notes) → "often" rules, for nine items. The rule that kept the end from being hit is gone.
+1. `[FIXED]` "Range Stops Early" and "Counting Down" never hit their end; few versions of other items touch a tie or an equal comparison (both reviewers' notes) → "often" rules, for eight items. The rule that kept the end from being hit is gone.
 2. `[FIXED]` "Tally of Values" could print one count twice; "The Snake Grid" could print a box of the diagonal → a rule each.
 3. `[WONTFIX]` [codex] `key` of c50d8794 uses the first value alone → intended: the answer depends on nothing else, so two such versions would be one question.
 4. `[WONTFIX]` [codex] An append through a second name for a list → no wrong answer can ship: the generator raises when a loop goes through that list, and `range(len(A))` is worked out once, as in Python. Now said in the code.
@@ -185,5 +186,8 @@ By subject:
 ### Round 3 — CONSENSUS
 
 - [codex] gpt-6.1-terra: **APPROVE**; the open finding is closed as `[WONTFIX]`.
+- [opus] Opus 5.6, on 548a98fa with 62dcc5ad: **APPROVE WITH NITS**. Its evaluator agrees on 7,912 more draws of the changed items and on all 338 rows; every rule and "often" rule agrees with its own definition; it accepts every `[WONTFIX]`. It had found the alike answers of "Odd Digit Sums" too. `[FIXED]` Nits: this record.
+
+**Content gate closed.** No `[OPEN]` items.
 
 ## Post-Execution Report
