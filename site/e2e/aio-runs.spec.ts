@@ -150,7 +150,7 @@ test('every run says its packages, even none; an undeclared one is named; code f
   const mixed = partsOf('aio-dl', torch.entry).some((p) => p.blocks.some((b) => b.runnable));
   await expect(mixed ? holderOf(page, torch).locator('[data-read-only]') : page.locator('[data-read-only]')).toHaveText(line);
   await expect(holderOf(page, torch).locator('[data-lesson-run]')).toHaveCount(0);
-  const run = await page.request.get(`/${none.book}/01-F1-scientific-python/run.json`);
+  const run = await page.request.get('/aio-ml/01-F1-scientific-python/run.json');
   const lesson = (await run.json()) as LessonRun;
   for (const block of Object.values(lesson.blocks)) expect(block.packages).toBeDefined();
 });

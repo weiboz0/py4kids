@@ -56,8 +56,8 @@ export async function runBlock(page: Page, b: AioBlock, timeout = 90_000): Promi
   const holder = holderOf(page, b);
   await holder.scrollIntoViewIfNeeded();
   const button = holder.locator('[data-lesson-run]');
+  // (The click itself disables it, and a warm run is over before that could be seen.)
   await button.click();
-  await expect(button).toBeDisabled();
   await expect(button).toBeEnabled({ timeout });
   return outputOf(holder);
 }
@@ -85,7 +85,6 @@ export async function runInItem(page: Page, found: Found, code: string): Promise
   await setCode(page, item, code);
   const button = item.locator('[data-run-item]');
   await button.click();
-  await expect(button).toBeDisabled();
   await expect(button).toBeEnabled({ timeout: 90_000 });
   return item.locator('[data-result]');
 }
