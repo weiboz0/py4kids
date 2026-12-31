@@ -7,7 +7,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { gzipSync, inflateSync } from 'node:zlib';
 import { afterAll, describe, expect, it } from 'vitest';
 import { hashedName, releaseSpecificViolations } from '../scripts/fingerprint';
-import { assetImports, buildBookManifest, fileOf, htmlLoads, urlOf } from '../scripts/offline-manifest';
+import { assetImports, bookPackages, buildBookManifest, fileOf, htmlLoads, urlOf } from '../scripts/offline-manifest';
 import { pwaBuild } from '../scripts/pwa-build';
 import { encodePng, parseIconSvg, pathSegments, renderIcon } from '../scripts/pwa-icons';
 
@@ -181,6 +181,27 @@ describe('the manifest builder', () => {
     const dist = fakeDist('missing');
     writeFileSync(join(dist, 'demo', 'u1', 'index.html'), page('<img src="/nowhere.png">'));
     expect(() => buildBookManifest(dist, 'demo')).toThrow(/nowhere\.png/);
+  });
+});
+
+describe('the scientific packages of a book (plan aio-005 Phase C)', () => {
+  it("are the union of its bundle's entries, and named only by a book that has some", async () => {
+    const dist = fakeDist('packages');
+    const content = join(work, 'packages-content');
+    const entry = (book: string, id: string, data: object) => {
+      mkdirSync(join(content, book, 'entries'), { recursive: true });
+      writeFileSync(join(content, book, 'entries', `${id}.json`), JSON.stringify(data));
+    };
+    entry('demo', 'u1', { id: 'u1', packages: ['pandas', 'numpy'] });
+    entry('demo', 'u2', { id: 'u2', packages: ['matplotlib', 'numpy'] });
+    entry('demo', 'u3', { id: 'u3' });
+    entry('other', 'u1', { id: 'u1' });
+    expect(bookPackages(content, 'demo')).toEqual(['matplotlib', 'numpy', 'pandas']);
+    expect(bookPackages(content, 'nobody')).toEqual([]);
+    await pwaBuild(dist, content);
+    const manifests = Object.fromEntries(readdirSync(join(dist, '_offline')).map((f) => [f.split('.')[0]!, JSON.parse(readFileSync(join(dist, '_offline', f), 'utf-8'))]));
+    expect(manifests.demo.packages).toEqual(['matplotlib', 'numpy', 'pandas']);
+    expect(manifests.other).not.toHaveProperty('packages');
   });
 });
 

@@ -196,11 +196,11 @@ test('download a book: size first, a progress bar, then "available offline" with
     });
   const siteRecords = (await page.evaluate(readRecords)) as { book: string; content_hash: string; release_id: string; runner_release_id: string }[];
   expect(siteRecords).toEqual([expect.objectContaining({ book: BOOK, content_hash: hash, release_id: id, runner_release_id: id })]);
-  expect(await page.evaluate(() => caches.keys())).toEqual(expect.arrayContaining([`shell-${id}`, `book-${BOOK}-${hash}`]));
+  expect(await page.evaluate(() => caches.keys())).toEqual(expect.arrayContaining([`shell2-${id}`, `book-${BOOK}-${hash}`]));
   const runner = runnerFrame(page);
   const runnerRecords = (await runner.evaluate(readRecords)) as { book: string; release_id: string }[];
   expect(runnerRecords).toEqual([expect.objectContaining({ book: BOOK, content_hash: hash, release_id: id })]);
-  expect(await runner.evaluate(() => caches.keys())).toEqual(expect.arrayContaining([`shell-${id}`, 'pyodide-0.27.8']));
+  expect(await runner.evaluate(() => caches.keys())).toEqual(expect.arrayContaining([`shell2-${id}`, 'pyodide2-0.27.8']));
 
   // A reload keeps the status.
   await page.reload();
@@ -289,7 +289,7 @@ test('the release description each service worker keeps in its shell cache is ne
   // The runner iframe (loaded to confirm the book) is controlled by the runner's worker.
   expect(await probe(runnerFrame(page))).toEqual({ controlled: true, status: 404, release: false });
   // The worker still has it (it is only never served).
-  const kept = await page.evaluate(async (id) => Boolean(await (await caches.open(`shell-${id}`)).match('/__py4kids-sw/release.json')), SITE_RELEASE.release_id);
+  const kept = await page.evaluate(async (id) => Boolean(await (await caches.open(`shell2-${id}`)).match('/__py4kids-sw/release.json')), SITE_RELEASE.release_id);
   expect(kept).toBe(true);
 });
 

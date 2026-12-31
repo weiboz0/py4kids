@@ -96,8 +96,10 @@ import {
   runner,
   runnerBooted,
   runOutput,
+  startingPanel,
   textBlock,
   unavailable,
+  workingPanel,
 } from './run-support';
 
 type Case = { n: number; pass: boolean };
@@ -123,6 +125,8 @@ interface ItemContext {
   /** The run the Stop button interrupts. */
   current: { client: RunnerClient; id: string } | null;
   stopped: boolean;
+  /** While the page's first Python loads its packages: ends the wait (Stop need not sit it out). */
+  stopWaiting: (() => void) | null;
   /** Design 017: the case whose values are in use (1, the worked example, unless a variant is shown). */
   selected: number;
   /** The variant controls (a case exercise or Try-it), else null. */
@@ -671,10 +675,18 @@ async function onRun(ctx: ItemContext): Promise<void> {
   if (ctx.selected !== 1) return onVariantRun(ctx, ctx.selected);
   setBusy(ctx, true);
   const code = ctx.editor.getValue();
-  status(ctx, runnerBooted() ? 'Running…' : 'Starting Python (the first run takes a few seconds)…');
+  const loaded = startingPanel(ctx.result);
+  let working = () => {};
+  if (!loaded) status(ctx, runnerBooted() ? 'Running…' : 'Starting Python (the first run takes a few seconds)…');
   try {
-    const [check, client] = await Promise.all([fetchJson<ClientCheck>(ctx.checkHref), runner()]);
-    status(ctx, 'Running…');
+    const starting = Promise.all([fetchJson<ClientCheck>(ctx.checkHref), runner()]);
+    const started = loaded ? await Promise.race([starting, new Promise<null>((resolve) => (ctx.stopWaiting = () => resolve(null)))]) : await starting;
+    if (started === null) {
+      starting.catch(warn);
+      return void status(ctx, 'Stopped. Python is still loading in the background, so the next Run starts sooner.');
+    }
+    const [check, client] = started;
+    working = workingPanel(ctx.result, 'Running…');
     const files = 'files' in check ? await fetchRunFiles(check.files) : [];
     // A judged program reads the sample input.
     const sample = check.kind === 'fixtures' ? check.cases.find((c) => c.sample) : undefined;
@@ -686,6 +698,8 @@ async function onRun(ctx: ItemContext): Promise<void> {
       files,
       check: { kind: 'output', turtle: false },
       budget_ms: 'budget_ms' in check ? check.budget_ms : DEFAULT_BUDGET_MS,
+      // An aio item (plan aio-005): its packages, even when none, and its notebook's folder.
+      ...(check.kind === 'self-check' && check.packages !== undefined ? { packages: check.packages, cwd: check.cwd } : {}),
       ...runPrelude(ctx, check),
     });
     const parts = runOutput(result, { drawingLabel: `Your drawing for ${ctx.label}` });
@@ -701,6 +715,9 @@ async function onRun(ctx: ItemContext): Promise<void> {
       status(ctx, 'Something went wrong while running. Try again, or reload the page.');
     }
   } finally {
+    loaded?.();
+    working();
+    ctx.stopWaiting = null;
     setBusy(ctx, false);
   }
 }
@@ -1121,6 +1138,7 @@ function onStop(ctx: ItemContext): void {
   ctx.stopped = true;
   const stop = ctx.section.querySelector<HTMLButtonElement>('[data-stop]');
   if (stop) stop.disabled = true;
+  ctx.stopWaiting?.();
   if (ctx.current) ctx.current.client.interrupt(ctx.current.id);
 }
 
@@ -1179,6 +1197,7 @@ async function setup(section: HTMLElement, store: ProgressStore): Promise<void> 
     busy: false,
     current: null,
     stopped: false,
+    stopWaiting: null,
     selected: 1,
     variants: null,
     answerVariants: null,

@@ -3,7 +3,8 @@
  *
  * Every runnable block (`[data-run]`, set by `renderBlock`) gets Run and Reset, and a block that
  * calls `input()` (`data-stdin`) gets an input box. Runs share one session per lesson (the entry
- * id), like the notebook's kernel: the first run of a block that needs earlier cells first replays
+ * id), like the notebook's kernel (in an aio lesson one per part, each its own notebook, on the
+ * same worker; plan aio-005): the first run of a block that needs earlier cells first replays
  * its prelude silently; Reset clears the session. If the runner restarts Python (a hang that
  * swallowed the interrupt), the session is gone, the page says so, and the next run replays the
  * prelude again. Each Run writes a `lesson-run` event (results only, never code).
@@ -13,7 +14,7 @@
 import type { LessonRun, RunBlock } from '../lib/check-model';
 import { recordLessonRun, sharedProgress } from '../lib/progress';
 import type { ResultReply, RunnerClient } from '../lib/runner-client';
-import { el, fetchJson, fetchRunFiles, isUnavailable, runner, runnerBooted, runOutput, unavailable } from './run-support';
+import { el, fetchJson, fetchRunFiles, isUnavailable, runner, runnerBooted, runOutput, startingPanel, unavailable, workingPanel } from './run-support';
 
 const contentHash = document.body.dataset.contentHash ?? '';
 const article = document.querySelector<HTMLElement>('[data-run-href]');
@@ -22,17 +23,26 @@ function warn(error: unknown): void {
   console.warn('py4kids run:', error);
 }
 
-/** The blocks run in the lesson session since it was last new (cleared by Reset or a restart). */
-const ran = new Set<string>();
+/** The blocks run in each session since it was last new (cleared by Reset or a restart). */
+const sessions = new Map<string, Set<string>>();
+const ranIn = (session: string): Set<string> => {
+  let ran = sessions.get(session);
+  if (!ran) sessions.set(session, (ran = new Set()));
+  return ran;
+};
 let busy = false;
 
 async function lesson(): Promise<LessonRun> {
   return fetchJson<LessonRun>(article!.dataset.runHref!);
 }
 
-async function runCode(client: RunnerClient, data: LessonRun, block: RunBlock, stdin: string): Promise<ResultReply> {
+/** Run a block in its session; `shown`: its own Run, not a silent replay before one. */
+async function runCode(client: RunnerClient, data: LessonRun, block: RunBlock, stdin: string, shown: boolean): Promise<ResultReply> {
   const files = await fetchRunFiles(block.files);
-  return client.run({ session: data.session, code: block.code, stdin, files, check: null, budget_ms: data.budget_ms }).result;
+  // An aio block: the whole lesson's packages (one worker serves it), its folder, and a trailing
+  // expression shown as its notebook shows it. A replay's plots are dropped.
+  const aio = data.packages !== undefined && block.cwd !== undefined ? { packages: data.packages, cwd: block.cwd, ...(shown ? { echo: true } : { figures: false }) } : {};
+  return client.run({ session: block.session ?? data.session, code: block.code, stdin, files, check: null, budget_ms: data.budget_ms, ...aio }).result;
 }
 
 
@@ -46,21 +56,25 @@ async function onRun(holder: HTMLElement, out: HTMLElement, stdinBox: HTMLTextAr
   setButtons(true);
   const key = holder.dataset.key!;
   const started = performance.now();
-  out.replaceChildren(el('p', 'check-status', runnerBooted() ? 'Running…' : 'Starting Python (the first run takes a few seconds)…'));
+  const loaded = startingPanel(out);
+  let working = () => {};
+  if (!loaded) out.replaceChildren(el('p', 'check-status', runnerBooted() ? 'Running…' : 'Starting Python (the first run takes a few seconds)…'));
   try {
-    const [data, client] = await Promise.all([lesson(), runner()]);
+    const [data, client] = await Promise.all([lesson(), runner()]).finally(() => loaded?.());
     const block = data.blocks[key];
     if (!block) throw new Error(`no run data for ${key}`);
-    out.replaceChildren(el('p', 'check-status', 'Running…'));
+    working = workingPanel(out, 'Running…');
     const stdin = stdinBox ? stdinBox.value : '';
     const notes: string[] = [];
+    const ran = ranIn(block.session ?? data.session);
     const hadState = ran.size > 0;
     let first: ResultReply | null = null;
     const exec = async (runKey: string, runBlock: RunBlock, input: string) => {
-      const r = await runCode(client, data, runBlock, input);
+      const r = await runCode(client, data, runBlock, input, runKey === key);
       first ??= r;
       ran.add(runKey);
-      if (r.interrupts === 'restart') ran.clear();
+      // The worker is gone, and every session with it.
+      if (r.interrupts === 'restart') for (const each of sessions.values()) each.clear();
       return r;
     };
     /** Replay, silently, the prelude blocks this session has not run. */
@@ -93,6 +107,7 @@ async function onRun(holder: HTMLElement, out: HTMLElement, stdinBox: HTMLTextAr
       out.replaceChildren(el('p', 'check-status', 'Something went wrong while running. Try again, or reload the page.'));
     }
   } finally {
+    working();
     busy = false;
     setButtons(false);
   }
@@ -102,17 +117,18 @@ async function onReset(out: HTMLElement): Promise<void> {
   if (busy) return;
   busy = true;
   setButtons(true);
-  out.replaceChildren(el('p', 'check-status', 'Resetting…'));
+  const working = workingPanel(out, 'Resetting…');
   try {
     const [data, client] = await Promise.all([lesson(), runner()]);
-    await client.reset(data.session);
-    ran.clear();
+    await client.reset(data.session, data.packages !== undefined ? { packages: data.packages } : {});
+    sessions.clear();
     for (const region of document.querySelectorAll<HTMLElement>('[data-run-output]')) region.replaceChildren();
     out.replaceChildren(el('p', 'run-note', 'Reset: Python starts fresh for this lesson.'));
   } catch (error) {
     if (isUnavailable(error)) unavailable(out, error);
     else warn(error);
   } finally {
+    working();
     busy = false;
     setButtons(false);
   }

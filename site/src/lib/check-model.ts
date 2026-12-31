@@ -20,6 +20,7 @@
  */
 
 import { caseHash, frameObservation, normalise } from './normalise';
+import type { PackageName } from '../../../runner/src/envelope';
 import type { Segment } from './types';
 
 export type CheckKind = 'fixtures' | 'stdin-cases' | 'answer' | 'asserts' | 'expected-output' | 'predict' | 'self-check' | 'cases';
@@ -36,6 +37,13 @@ export interface ClientFormat {
   /** `lines`: a `stdin-cases` item's format (schema 3.1.0), the contest judge's line rule. */
   whitespace?: 'collapse' | 'exact' | 'lines';
   aliases?: Record<string, string>;
+}
+
+/** How an aio book's code runs (plan aio-005): sent with every run of it, `packages` even when empty. */
+export interface PackageRun {
+  packages?: PackageName[];
+  /** The folder it runs in, from the book's root; its files are then mounted from there too. */
+  cwd?: string;
 }
 
 /** A file mounted in the run's working directory: its mount path and its same-origin URL. */
@@ -94,7 +102,7 @@ export interface TypedCheck extends Base {
   format: ClientFormat;
 }
 
-export interface SelfCheck extends Base {
+export interface SelfCheck extends Base, PackageRun {
   kind: 'self-check';
   budget_ms: number;
   files: ClientFile[];
@@ -156,19 +164,23 @@ export interface ClientAnswer {
 }
 
 /** One lesson block's run data (`/<book>/<entry>/run.json`). */
-export interface RunBlock {
+export interface RunBlock extends PackageRun {
   code: string;
   /** Block keys to replay first, silently, when the session is new. */
   prelude: string[];
   stdin: boolean;
   sample_input: string;
   files: ClientFile[];
+  /** An aio part's own session (its notebook's kernel); absent: the lesson's. */
+  session?: string;
 }
 
 export interface LessonRun {
   /** The runner session: the entry id. */
   session: string;
   budget_ms: number;
+  /** An aio lesson: every package its blocks use, so that one worker serves them all. */
+  packages?: PackageName[];
   blocks: Record<string, RunBlock>;
 }
 
@@ -179,6 +191,8 @@ export type { Segment };
 
 /** A run that is not a fixture case. */
 export const DEFAULT_BUDGET_MS = 5000;
+/** A run with scientific packages (plan aio-005 Phase E): fits and plots take longer. */
+export const PACKAGES_BUDGET_MS = 20_000;
 export const CASE_MIN_MS = 1000;
 export const CASE_MAX_MS = 10_000;
 

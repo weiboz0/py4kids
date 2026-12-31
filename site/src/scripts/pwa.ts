@@ -96,6 +96,6 @@ async function refreshBook(connect: () => Promise<import('../lib/runner-client')
   const book = document.body.dataset.book;
   if (!book || document.querySelector('[data-offline-book]')) return; // the book page does it itself
   const state = await bookState(book);
-  if (state.status !== 'updating' || !navigator.onLine) return;
+  if ((state.status !== 'updating' && state.status !== 'packages-missing') || !navigator.onLine) return;
   await downloadBook(book, connect, () => {});
 }

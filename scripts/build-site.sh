@@ -13,7 +13,8 @@
 #   4. run the slide audit (`pnpm -C site slide-audit`; <book>/site.yaml slides: limits)
 #   5. the offline site (plan 105): icons, content-hashed asset names, per-book download manifests
 #      (`pnpm -C site pwa-build`)
-#   6. build the Python runner (plan 104) to runner/dist/: its own origin, served beside the site
+#   6. build the Python runner (plan 104) to runner/dist/: its own origin, served beside the site.
+#      Its scientific packages (plan aio-005) are downloaded once to build/pyodide-packages/
 #   7. the release identity (plan 105 Phase D): fail on any file over Cloudflare Pages' 25 MiB
 #      limit, then compute release_id over both dists and write release.json into each
 # Origins come from deploy/origins.json (PY4KIDS_TARGET=local|production, or the

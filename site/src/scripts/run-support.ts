@@ -5,13 +5,23 @@
  * and this site's own origin (the projections and files).
  */
 
-import { connectRunner, RunnerUnavailableError, RunnerVersionError, type ResultReply, type RunFile, type RunnerClient } from '../lib/runner-client';
+import { connectRunner, RunnerBootError, RunnerUnavailableError, RunnerVersionError, type PackageName, type ResultReply, type RunFile, type RunImage, type RunnerClient } from '../lib/runner-client';
 import type { ClientFile, Segment } from '../lib/check-model';
 import { turtleSvg } from '../lib/turtle';
+import { wordList } from '../lib/words';
 
 let connected: RunnerClient | null = null;
 let connecting: Promise<RunnerClient> | null = null;
 let booted = false;
+
+/**
+ * The scientific packages this page's code uses (plan aio-005 Phase E), from its markup: `[]` on an
+ * aio page that uses none, null on a page that has nothing to say of them (a py4kids page).
+ */
+export const pagePackages = ((): PackageName[] | null => {
+  const named = document.querySelector<HTMLElement>('[data-runner-packages]')?.dataset.runnerPackages;
+  return named === undefined ? null : (named.split(',').filter(Boolean) as PackageName[]);
+})();
 
 /** Is Python already booted on this page? (The UI then says "Running…" and not "Starting…".) */
 export const runnerBooted = () => booted;
@@ -26,16 +36,88 @@ export function runnerConnection(): RunnerClient {
     holder.className = 'runner-holder';
     holder.hidden = true;
     document.body.append(holder);
-    connected = connectRunner(holder).client;
+    // The page's packages in the runner's URL: it boots the right Python first.
+    connected = connectRunner(holder, undefined, undefined, pagePackages ?? []).client;
   }
   return connected;
+}
+
+const loadingListeners = new Set<(loaded: number, total: number) => void>();
+/** Package bytes loaded: told to every region that waits (`startingPanel`). */
+function onLoading(loaded: number, total: number): void {
+  for (const listener of loadingListeners) listener(loaded, total);
+}
+
+/**
+ * Words over a bar that keeps moving, and the seconds so far (for the eye: no screen reader reads them).
+ * `late`: the bar and the seconds show only after a moment, so a quick run does not flash them.
+ */
+function movingPanel(region: HTMLElement, words: string, late = false) {
+  const text = el('p', 'check-status', words);
+  text.dataset.loadingText = '';
+  const bar = el('progress', 'loading-bar');
+  bar.setAttribute('aria-label', 'Python is working');
+  const clock = el('span', 'loading-clock');
+  clock.setAttribute('aria-hidden', 'true');
+  const box = el('div', `runner-starting${late ? ' is-late' : ''}`);
+  box.append(text, bar, clock);
+  region.replaceChildren(box);
+  const started = Date.now();
+  let before = '';
+  const tick = (lead = before) => {
+    before = lead;
+    clock.textContent = `${lead}${Math.round((Date.now() - started) / 1000)} s`;
+  };
+  tick();
+  const timer = setInterval(() => tick(), 1000);
+  return { text, bar, tick, end: () => clearInterval(timer) };
+}
+
+/**
+ * What a page with packages shows in `region` until its first Python is up, which takes ten seconds
+ * and more: what is loading, in words, with a bar that fills and then keeps moving. Returns its end;
+ * null when Python is up, or the page has no packages (its own "Starting Python" line does then).
+ */
+export function startingPanel(region: HTMLElement): (() => void) | null {
+  if (booted || !pagePackages?.length) return null;
+  const names = wordList(pagePackages);
+  const { text, bar, tick, end } = movingPanel(region, `Loading ${names} (first time only)…`);
+  const mb = (bytes: number) => (bytes / 1_000_000).toFixed(0);
+  const listener = (loaded: number, total: number) => {
+    if (loaded < total) {
+      bar.max = total;
+      bar.value = loaded;
+      tick(`${mb(loaded)} of ${mb(total)} MB, `);
+    } else {
+      // Every byte is here; Python now opens the packages, which is most of the wait on a fast line.
+      bar.removeAttribute('value');
+      text.textContent = `Starting Python with ${names}. This can take 10 to 20 seconds…`;
+      tick('');
+    }
+  };
+  loadingListeners.add(listener);
+  return () => {
+    end();
+    loadingListeners.delete(listener);
+  };
+}
+
+/**
+ * `words` in `region` while Python works: a plain line, or on a page with packages, where a run may
+ * wait ten seconds for a fresh Python (after a Reset or a program that had to be stopped), the
+ * moving panel. Returns its end.
+ */
+export function workingPanel(region: HTMLElement, words: string): () => void {
+  if (pagePackages?.length) return movingPanel(region, words, true).end;
+  region.replaceChildren(el('p', 'check-status', words));
+  return () => {};
 }
 
 /** The page's runner client, connected and booted; rejects with `RunnerUnavailableError`. */
 export function runner(): Promise<RunnerClient> {
   connecting ??= (async () => {
     const client = runnerConnection();
-    await client.ping();
+    await client.ping(pagePackages?.length ? { packages: pagePackages, onLoading } : {});
     booted = true;
     return client;
   })().catch((error: unknown) => {
@@ -143,18 +225,51 @@ export function restartNote(result: ResultReply): string | null {
   return `Python had to restart to stop your program (about ${seconds} s).`;
 }
 
+/** The harness's own line about plots beyond its limits (runner/py/harness.py `_figures`). */
+const PLOTS_NOTE = /(?:^|\n)(\d+ plots? (?:is|are) not shown \([^\n]*\)\.)\n?$/;
+
+/** A run's plots, each drawn on a canvas (the CSP allows no image made on the page) with its label. */
+export function plots(images: RunImage[]): HTMLElement {
+  const box = el('div', 'run-plots');
+  images.forEach((image, i) => {
+    const canvas = el('canvas', 'run-plot');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', `Plot ${i + 1} of ${images.length} from your code`);
+    box.append(canvas);
+    const bytes = Uint8Array.from(atob(image.png), (c) => c.charCodeAt(0));
+    createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+      .then((bitmap) => canvas.getContext('2d')!.drawImage(bitmap, 0, 0))
+      .catch((error: unknown) => {
+        console.warn('py4kids plot:', error);
+        canvas.replaceWith(el('p', 'run-note', `Plot ${i + 1} could not be drawn.`));
+      });
+  });
+  return box;
+}
+
 /** What a run's stdout, stderr and status say, as output blocks. */
 export function runOutput(result: ResultReply, options: { drawingLabel: string }): HTMLElement[] {
   const out: HTMLElement[] = [];
   if (result.stdout !== '') out.push(textBlock('Output', result.stdout, 'io-output'));
-  if (result.stderr !== '') out.push(textBlock(result.status === 'timeout' ? 'Stopped' : 'Error', result.stderr, 'io-error'));
-  if (result.stdout === '' && result.stderr === '' && result.status === 'ok' && result.segments.length === 0) {
+  const images = result.images ?? [];
+  const note = PLOTS_NOTE.exec(result.stderr)?.[1];
+  const stderr = note === undefined ? result.stderr : result.stderr.replace(PLOTS_NOTE, '\n').replace(/^\n$/, '');
+  if (stderr !== '') {
+    // A program with packages that finished may still have been warned: that is no error.
+    const warned = pagePackages !== null && result.status === 'ok';
+    out.push(textBlock(result.status === 'timeout' ? 'Stopped' : warned ? 'Warnings' : 'Error', stderr, warned ? 'io-warning' : 'io-error'));
+  }
+  if (images.length > 0) out.push(plots(images));
+  if (note !== undefined) out.push(el('p', 'run-note', note));
+  if (result.stdout === '' && stderr === '' && images.length === 0 && result.status === 'ok' && result.segments.length === 0) {
     out.push(el('p', 'run-note', 'Your program ran and printed nothing.'));
   }
   if (result.status === 'interrupted') out.push(el('p', 'run-note', 'Stopped.'));
   if (result.truncated) out.push(el('p', 'run-note', 'The output was long, so only the start is shown.'));
-  const note = restartNote(result);
-  if (note) out.push(el('p', 'run-note', note));
+  const restarted = restartNote(result);
+  if (restarted) out.push(el('p', 'run-note', restarted));
   const svg = drawing(result.segments, options.drawingLabel);
   if (svg) out.push(svg);
   return out;
@@ -169,7 +284,9 @@ export function unavailable(region: HTMLElement, error?: unknown): void {
   const text =
     error instanceof RunnerVersionError
       ? 'Python was updated to a new version of the site. Reload the page to use it.'
-      : 'Python is not available right now, so this cannot run. Reloading the page usually fixes it.';
+      : error instanceof RunnerBootError && error.reason === 'packages'
+        ? error.message
+        : 'Python is not available right now, so this cannot run. Reloading the page usually fixes it.';
   box.append(el('p', undefined, text));
   const reload = el('button', 'button', 'Reload the page');
   reload.type = 'button';

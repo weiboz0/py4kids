@@ -48,8 +48,8 @@ import { assertAllowlisted, assertOfflineContract, axe, cacheNames, downloadBook
 import { expect, test, type Servers } from './servers';
 
 const RUNNER = join(SITE, '..', 'runner');
-const PYODIDE_A = 'pyodide-0.27.8';
-const PYODIDE_B = 'pyodide-0.27.8-b';
+const PYODIDE_A = 'pyodide2-0.27.8';
+const PYODIDE_B = 'pyodide2-0.27.8-b';
 
 interface Pair {
   site: string;
@@ -180,17 +180,17 @@ async function bothOnA(page: Page, r: Releases): Promise<void> {
 }
 
 async function aCachesKept(page: Page, r: Releases): Promise<void> {
-  expect(await cacheNames(page), "the site keeps A's shell and book caches").toEqual(expect.arrayContaining([`shell-${r.idA}`, `book-${r.book}-${r.hashA}`]));
-  expect(await cacheNames(runnerFrame(page)), "the runner keeps A's shell and Pyodide caches").toEqual(expect.arrayContaining([`shell-${r.idA}`, PYODIDE_A]));
+  expect(await cacheNames(page), "the site keeps A's shell and book caches").toEqual(expect.arrayContaining([`shell2-${r.idA}`, `book-${r.book}-${r.hashA}`]));
+  expect(await cacheNames(runnerFrame(page)), "the runner keeps A's shell and Pyodide caches").toEqual(expect.arrayContaining([`shell2-${r.idA}`, PYODIDE_A]));
 }
 
 /** Under B: A's shell and Pyodide caches are cleaned up on both origins; B's and the book's stay. */
 async function cleanedUp(page: Page, r: Releases): Promise<void> {
   const runner = runnerFrame(page);
-  await expect.poll(() => cacheNames(page), { timeout: 30_000 }).toEqual(expect.arrayContaining([`shell-${r.idB}`, `book-${r.book}-${r.hashB}`]));
-  await expect.poll(async () => (await cacheNames(page)).includes(`shell-${r.idA}`), { timeout: 30_000 }).toBe(false);
-  await expect.poll(() => cacheNames(runner), { timeout: 30_000 }).toEqual(expect.arrayContaining([`shell-${r.idB}`, PYODIDE_B]));
-  await expect.poll(async () => (await cacheNames(runner)).filter((n) => n === `shell-${r.idA}` || n === PYODIDE_A), { timeout: 30_000 }).toEqual([]);
+  await expect.poll(() => cacheNames(page), { timeout: 30_000 }).toEqual(expect.arrayContaining([`shell2-${r.idB}`, `book-${r.book}-${r.hashB}`]));
+  await expect.poll(async () => (await cacheNames(page)).includes(`shell2-${r.idA}`), { timeout: 30_000 }).toBe(false);
+  await expect.poll(() => cacheNames(runner), { timeout: 30_000 }).toEqual(expect.arrayContaining([`shell2-${r.idB}`, PYODIDE_B]));
+  await expect.poll(async () => (await cacheNames(runner)).filter((n) => n === `shell2-${r.idA}` || n === PYODIDE_A), { timeout: 30_000 }).toEqual([]);
 }
 
 /** Stop every service worker of the context (Chromium DevTools): the next event starts them afresh. */
@@ -412,8 +412,8 @@ test("a visitor who never downloads a book: after the update, cleanup deletes A'
         return w.runner.ping();
       });
     }
-    await expect.poll(() => cacheNames(runnerFrame(page)), { timeout: 30_000 }).toEqual(expect.arrayContaining([`shell-${r.idA}`, PYODIDE_A]));
-    expect(await cacheNames(page)).toContain(`shell-${r.idA}`);
+    await expect.poll(() => cacheNames(runnerFrame(page)), { timeout: 30_000 }).toEqual(expect.arrayContaining([`shell2-${r.idA}`, PYODIDE_A]));
+    expect(await cacheNames(page)).toContain(`shell2-${r.idA}`);
     expect(await offlineRecords(page)).toEqual([]);
 
     // B: accept the update, from a page that never downloaded anything.
@@ -421,7 +421,7 @@ test("a visitor who never downloads a book: after the update, cleanup deletes A'
     await Promise.all([page.waitForEvent('load', { timeout: 120_000 }), accept(update).click()]);
     await expect.poll(() => siteController(page), { timeout: 30_000 }).toContain(`r=${r.idB}`);
     // B's shell was never completed (nothing was downloaded), yet A's goes.
-    await expect.poll(async () => (await cacheNames(page)).filter((n) => n.startsWith('shell-')), { timeout: 60_000 }).toEqual([`shell-${r.idB}`]);
+    await expect.poll(async () => (await cacheNames(page)).filter((n) => n.startsWith('shell2-')), { timeout: 60_000 }).toEqual([`shell2-${r.idB}`]);
     // The runner too, from a runner page of release B.
     await loadClient(page);
     await page.evaluate(() => {
@@ -431,7 +431,7 @@ test("a visitor who never downloads a book: after the update, cleanup deletes A'
     });
     const runner = runnerFrame(page);
     expect(await runner.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? '')).toContain(`r=${r.idB}`);
-    await expect.poll(async () => (await cacheNames(runner)).filter((n) => n === `shell-${r.idA}` || n === PYODIDE_A), { timeout: 60_000 }).toEqual([]);
+    await expect.poll(async () => (await cacheNames(runner)).filter((n) => n === `shell2-${r.idA}` || n === PYODIDE_A), { timeout: 60_000 }).toEqual([]);
   } finally {
     rmSync(r.work, { recursive: true, force: true });
   }
