@@ -8,7 +8,7 @@ code is right on a student's own computer, so ``install`` makes ``np.bincount``,
 
 - NumPy's own function is called first, with the arguments as they are. Only that one error leads
   further, or a number that does not fit ("Python int too large to convert to C long"), so every other call,
-  result and error is NumPy's. One case is looked at before: of a single ``np.int64`` beyond 32 bits NumPy
+  result and error is NumPy's. One case is looked at before: of a single ``np.int64`` or ``np.uint64`` beyond 32 bits NumPy
   2.0 silently takes the lower half here, and ``np.take(x, np.int64(2**40))`` would be ``x[0]``.
 - Then the counts or positions are cast, when each fits. For one that does not, the error is the one of a
   64-bit machine: an index out of bounds, or more memory than there is.
@@ -78,6 +78,8 @@ def _indexed(call, values, size, mode):
     narrow = np.asarray(_positions(values, size, _mode(mode)))
     try:
         return call(narrow)
+    except np.exceptions.AxisError:  # an IndexError too, but not about a position
+        raise
     except IndexError as exc:
         outside = np.asarray((values < -size) | (values >= size))
         if not outside.any():
@@ -151,6 +153,11 @@ def _wide(function, at: int, name: str, narrowed):
         values = np.asarray(given)
         if values.dtype.kind not in "iu":  # another argument was refused, or a number beyond 64 bits
             raise error
+
+        if values.dtype == np.uint64:
+            if name in ("a", "x"):  # np.choose and np.bincount refuse it everywhere
+                return function(*args, **kwargs)
+            values = values.astype(np.int64)  # as NumPy reads a single one on a 64-bit machine
 
         def call(narrow):
             if len(args) > at:

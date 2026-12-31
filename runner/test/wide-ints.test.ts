@@ -101,6 +101,33 @@ describe('the five functions with int64 counts or positions', () => {
     expect(put.stdout).toBe('[0. 7. 2.]\n'); // up to the bad position, as elsewhere
   });
 
+  it('say of an axis that is not there what NumPy says', () => {
+    const none = (call: string) => [`${call}, axis=1)`, `${call}, axis=1, mode="clip")`, `${call}, axis=-2, mode="wrap")`];
+    const list = [...none('np.take(np.arange(5.0), 35184372088839'), ...none('np.take(np.arange(5.0), np.int64(35184372088839)'), ...none('np.take(np.arange(5.0), np.uint64(BIG)'), ...none('np.take(np.arange(5.0), w * BIG')];
+    expect(values(aio, list)).toEqual(list.map((e) => `AxisError: axis ${e.includes('-2') ? -2 : 1} is out of bounds for array of dimension 1`));
+  });
+
+  // As on a 64-bit machine (NumPy 2.5.3), which reads a single one as int64 or refuses it.
+  // An array of them is refused by NumPy itself, there (`np.put`, `np.repeat`) and here.
+  it('take a single unsigned 64-bit number as a 64-bit machine does', () => {
+    const far = 'IndexError: index 1099511627776 is out of bounds for axis 0 with size 3';
+    const said: Record<string, string> = {
+      'np.take(x[:3], np.uint64(1))': 'float64 float64 1.0',
+      'np.take(x[:3], np.uint64(BIG), mode="clip")': 'float64 float64 2.0',
+      'np.take(x[:3], np.uint64(BIG), mode="wrap")': 'float64 float64 1.0',
+      'np.take(x[:3], np.uint64(BIG))': far,
+      'np.take(x[:3], np.uint64(2**63 + 5), mode="clip")': 'float64 float64 0.0',
+      'np.take(x[:3], np.uint64(2**63 + 5))': 'IndexError: index -9223372036854775803 is out of bounds for axis 0 with size 3',
+      '(lambda y: np.put(y, np.uint64(BIG), 7))(x[:3].copy())': far,
+      '(lambda y: (np.put(y, np.uint64(BIG), 7, mode="clip"), y)[1])(x[:3].copy())': 'ndarray float64 [0.0, 1.0, 7.0]',
+      'np.repeat(x[:3], np.uint64(BIG))': 'MemoryError: Unable to allocate 24.0 TiB for an array with shape (3298534883328,) and data type float64',
+      'np.repeat(x[:3], np.uint64(2**63 + 5))': 'ValueError: negative dimensions are not allowed',
+      'np.bincount(np.uint64(BIG))': 'ValueError: object of too small depth for desired array',
+    };
+    expect(values(aio, Object.keys(said))).toEqual(Object.values(said));
+    expect(values(aio, ['np.choose(np.uint64(BIG), [1, 2])'])[0]).toMatch(/^TypeError: Cannot cast scalar from dtype\('uint64'\)/);
+  });
+
   it('leave every other error, the name, the words and the signature as NumPy\'s', () => {
     const errors = ['np.bincount([1.5])', 'np.bincount()', 'np.take(x, 99)', 'np.take(x, "a")', 'np.repeat(x, 1, 2, 3, 4)', 'np.put([1], 0, 1)', 'np.choose(5, [1, 2])', 'np.repeat(x, 1.5)', 'np.bincount(np.array([1], dtype=np.uint64))'];
     expect(values(aio, errors)).toEqual(values(plain, errors));
