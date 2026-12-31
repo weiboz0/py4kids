@@ -382,12 +382,14 @@ test('an install that starts while the record is being written writes nothing be
   // up to 15 s after they load, queue for the lock too.
   await expect.poll(() => siteRecord(second, BOOK), { timeout: 120_000 }).toMatchObject({ release_id: idOf(A) });
   await second.waitForTimeout(16_000);
-  const queued = await pending(holder, LOCK);
   await serve(servers, B_OVER_A);
+  const queued = await pending(holder, LOCK);
   await register(holder, idB);
   await expect.poll(() => pending(holder, LOCK), { timeout: 30_000 }).toBe(queued + 1);
   expect(await workerUrl(holder, 'installing')).toContain(idB);
   expect(await cacheNames(holder)).not.toContain(`shell2-${idB}`);
+  // (The one more that waits is still the install.)
+  expect(await pending(holder, LOCK)).toBe(queued + 1);
   expect(await offlineRecords(holder)).toEqual([]);
   await letGo(holder, 'py4kids-test:record-write');
   await available(second);
@@ -568,7 +570,7 @@ test('the deployed release confirms books after this one has scanned: this one, 
   await pythonBookRuns(last);
 });
 
-for (const visited of [PLAIN, BOOK]) test(`an update cut off between the origins: the new pages beside the old runner still run a Python book offline, and say of package code that the update must be finished; a visit online to ${visited} finishes it`, async ({ page, context, servers }) => {
+for (const [visited, tabs] of [[PLAIN, 1], [BOOK, 1], [PLAIN, 2]] as const) test(`an update cut off between the origins: the new pages beside the old runner still run a Python book offline, and say of package code that the update must be finished; ${tabs === 1 ? `a visit online to ${visited} finishes it` : 'with a second tab open the page asks to close every tab, and that finishes it'}`, async ({ page, context, servers }) => {
   test.setTimeout(900_000);
   const deployed = deployedRelease();
   const [idD, idA] = [idOf(deployed), idOf(A)];
@@ -604,6 +606,27 @@ for (const visited of [PLAIN, BOOK]) test(`an update cut off between the origins
   const numpy = NUMPY();
   await tab.goto(`/${BOOK}/${numpy.entry}/`);
   await expect((await runBlock(tab, numpy)).locator('.runner-unavailable')).toContainText('The update of this site is not finished on this device');
+
+  // Online with a second tab open: the waiting runner is left waiting under both, and the page says what
+  // to do. Closing both does it.
+  if (tabs === 2) {
+    await context.setOffline(false);
+    await servers.start(A);
+    const other = await context.newPage();
+    await other.goto('/about/');
+    await tab.goto(`/${visited}/`);
+    await expect(tab.locator(STATUS)).toHaveText(/^The update of this site is not finished on this device\. Close every tab/, { timeout: 300_000 });
+    expect(await workerUrl(runnerFrame(tab), 'waiting')).toContain(idA);
+    expect(await workerUrl(runnerFrame(tab), 'active')).toContain(idD);
+    await tab.close();
+    await other.close();
+    await new Promise((r) => setTimeout(r, 1500));
+    const again = await context.newPage();
+    await again.goto(`/${visited}/`);
+    await available(again);
+    expect(await siteRecord(again, visited)).toMatchObject({ release_id: idA, runner_release_id: idA });
+    return;
+  }
 
   // Online, with this the only tab, the page has the waiting runner take over and downloads the
   // book; a book with packages needs one reload, as the page is still connected to the old runner.
