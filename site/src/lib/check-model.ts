@@ -148,6 +148,25 @@ export const CASE_KEYS = ['n', 'given', 'setup', 'expr', 'stdin', 'files', 'obse
 
 export type ClientCheck = FixturesCheck | AssertsCheck | OutputCheck | TypedCheck | SelfCheck | CasesCheck;
 
+/**
+ * What a Run of an item's program needs, from its check file whatever its kind. The file has a fixed
+ * address and the page may be a saved one, so the file can be of a later release, of a kind that this
+ * page has never heard of: its program still runs.
+ */
+export function runSettings(check: ClientCheck): { files: ClientFile[]; budget_ms: number } & PackageRun {
+  const { files, budget_ms, packages, cwd } = check as Partial<SelfCheck>;
+  return {
+    files: files ?? [],
+    budget_ms: budget_ms ?? DEFAULT_BUDGET_MS,
+    // An aio item (plan aio-005): its packages, even when none, and its notebook's folder.
+    ...(packages !== undefined ? { packages, ...(cwd !== undefined ? { cwd } : {}) } : {}),
+  };
+}
+
+const CHECKED: readonly string[] = ['fixtures', 'asserts', 'expected-output', 'cases'];
+/** Can this page's Check work with the file? Not with one of a later release's kind. */
+export const canCheck = (check: ClientCheck): check is FixturesCheck | AssertsCheck | OutputCheck | CasesCheck => CHECKED.includes(check.kind);
+
 /** One drawing of an odd answer: its caption (plain text) and the drawing as inline SVG. */
 export interface ClientFigure {
   caption: string;
