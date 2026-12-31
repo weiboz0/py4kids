@@ -9,7 +9,7 @@ from fractions import Fraction
 from functools import lru_cache
 
 from expressions import decimal_text, places
-from wdtpd_reading import LETTER, NUMBER, ProgramError, parse_program
+from wdtpd_reading import LETTER, LINES, NUMBER, ProgramError, parse_program
 
 BIGGEST = 99_999
 LONGEST = 30
@@ -160,6 +160,10 @@ class Runner:
             items, at = self.place(target, self.names)
             of_kind(list, items)[at] = value
 
+    def do_double(self, names, trees):
+        values = [self.value(tree, self.names) for tree in trees]
+        self.names.update((name, value) for (_, name), value in zip(names, values))
+
     def do_append(self, name, tree):
         of_kind(list, self.value(name, self.names)).append(self.value(tree, self.names))
 
@@ -242,15 +246,15 @@ class Runner:
         return tree[1], *(self.whole(part, names) for part in tree[2])
 
     def place(self, tree, names):
-        """The list or text and the position in it that a tree names."""
-        items = of_kind((list, str), self.value(tree[1], names))
+        """The list, pair or text and the position in it that a tree names."""
+        items = of_kind((list, tuple, str), self.value(tree[1], names))
         at = self.whole(tree[2], names)
         if not 0 <= at < len(items):
             raise Fault("a position outside the list or the text")
         return items, at
 
     def value(self, tree, names):
-        """The value of a tree: a number, a text or a list."""
+        """The value of a tree: a number, a text, a list or a pair."""
         kind = tree[0]
         if kind in ("number", "text"):
             return checked(tree[1])
@@ -271,6 +275,8 @@ class Runner:
             return self.piece(tree, names)
         if kind == "list":
             return [self.value(part, names) for part in tree[1]]
+        if kind == "pair":
+            return tuple(self.value(part, names) for part in tree[1:])
         if kind == "len":
             return len(of_kind((list, str), self.value(tree[1], names)))
         if kind == "call":
@@ -306,12 +312,10 @@ class Runner:
     def read(self, tree, names):
         """What the program takes from the input."""
         kind = tree[0]
-        if kind == "line":
+        if kind in ("line", "word"):
             return self.next_input()
         if kind == "split":
-            return self.next_input().split()
-        if kind == "word":
-            return self.word(self.next_input(), r"[A-Z]{1,15}|[A-Z][a-z]{1,14}")
+            return of_kind(str, self.value(tree[1], names)).split()
         if kind == "given":
             name, _, text = self.next_input().partition(" = ")
             if name != tree[1]:
@@ -394,8 +398,10 @@ class Runner:
 @lru_cache(maxsize=256)
 def run_text(text, language, given, reading=""):
     """The run of a program, or None when it is not clean. It is kept, for each rule to read."""
-    program = parse_program(text, language)
+    program, form = parse_program(text, language)
     inputs = given.split("\n" if language == "python" else ", ") if given else []
+    if form and not all(map(LINES[form].fullmatch, inputs)):
+        raise ProgramError(f"the input {given!r} has another form than the program reads")
     try:
         return Runner(program, inputs, reading).run()
     except Fault:

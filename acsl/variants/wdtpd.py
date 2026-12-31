@@ -29,7 +29,8 @@ What `sample` aims for, besides the rules:
 
 With `params["key"]`, a list of slots, only these make two draws different questions, and with
 `params["key_counts"]` also what the first loop counts. With `params["tie_fixture"]` one fixture has
-a tie for the most frequent number.
+a tie for the most frequent number, and with `params["negative_fixture"]` the last printed number of
+one is below 0.
 """
 
 import itertools
@@ -80,14 +81,20 @@ def program_text(values, params):
     return fill("\n".join([*lines, params["program"].rstrip("\n")]), values)
 
 
-def run_of(values, params, reading=""):
-    """The run of the filled program, or None when it is not clean."""
+def run_with_rest(values, params, reading=""):
+    """The run of the filled program, or None when it is not clean; input may be left over."""
     places = slot_places(params)
     if not all(isinstance(value, str) and PLACES[places.get(name, "plain")].fullmatch(value)
                for name, value in values.items()):
         return None
     return run_text(program_text(values, params), params["language"],
                     fill(params.get("input", ""), values), reading)
+
+
+def run_of(values, params, reading=""):
+    """The run of the filled program, or None when it is not clean."""
+    run = run_with_rest(values, params, reading)
+    return None if run is None or run["unread"] else run
 
 
 def pools(params):
@@ -121,7 +128,7 @@ def branch_of(statement, truths):
 
 def outer_if(values, params):
     """The `if` that stands outside every block, or None when there is not exactly one."""
-    statements, _, _ = parse_program(program_text(values, params), params["language"])
+    (statements, _, _), _ = parse_program(program_text(values, params), params["language"])
     found = [statement for statement in statements if statement[0] == "if"]
     others = [statement for statement in statements if statement[0] in ("while", "count", "each")]
     return found[0] if len(found) == 1 and not others else None
@@ -264,6 +271,10 @@ RULES = {
     "last_above_zero": rule(lambda run, values, params: run["printed"][-1] > 0),
     "last_two_differ": rule(lambda run, values, params:
                             run["printed"][-1] != run["printed"][-2]),
+    "remainder_not_zero": rule(lambda run, values, params: run["printed"][1] != 0),
+    "printed_differ": rule(lambda run, values, params:
+                           len(dict.fromkeys(run["printed"])) == len(run["printed"])),
+    "counts_two": on_names(lambda names: names["count"] >= 2),
     # lists
     "equals_position": rule(lambda run, values, params:
                             any(value == at for at, value in enumerate(run["names"]["A"]))),
@@ -296,7 +307,7 @@ RULE_NAMES = {"counts_some_passes": ["count"], "best_not_last": ["where"], "equa
               "big_on_odd_square": ["grid"], "bonus_lifts": ["score", "bonus"],
               "swap_shows": ["middle", "code"], "both_letters": ["S"],
               "stops_before_middle": ["i", "j"], "pair_turned": ["S", "T"],
-              "pair_kept": ["S", "T"]}
+              "pair_kept": ["S", "T"], "counts_two": ["count"]}
 
 
 # ---- drawing
@@ -634,13 +645,13 @@ class output:
         problems = check_shape(output, example, params, slots, ("program", "language"),
                                ("input", "given", "ranges", "choices", "authored", "strings",
                                 "intro", "note", "short_question", "try_it", "key", "key_counts",
-                                "tie_fixture", "often", "weights", "branches", "both_parities",
-                                "solve", *RULE_PARAMS.values()))
+                                "tie_fixture", "negative_fixture", "often", "weights", "branches",
+                                "both_parities", "solve", *RULE_PARAMS.values()))
         problems = problems or check_domains(example, params, slots) + check_words(params)
         if problems:
             return problems
         try:
-            run = run_of(example, params)
+            run = run_with_rest(example, params)
         except ProgramError as error:
             return [f"the program cannot be read: {error}"]
         if run is None:
@@ -655,13 +666,17 @@ class output:
         return problems or check_targets(example, params)
 
     def boundaries(params):
-        """The first valid values from the low end and from the high end, and a tie if asked."""
+        """The first valid values from the low end and from the high end, and a tie or a last
+        number below 0 if asked."""
         def valid(values):
             return holds(output, values, params)
 
         found = first_valid(scan(params), valid) + first_valid(scan(params, -1), valid)
         if params.get("tie_fixture"):
             found += first_valid(scan(params), lambda values: has_tie(values) and valid(values))
+        if params.get("negative_fixture"):
+            found += first_valid(scan(params), lambda values: valid(values)
+                                 and run_of(values, params)["printed"][-1] < 0)
         return unique(found)
 
     def key(values, params):

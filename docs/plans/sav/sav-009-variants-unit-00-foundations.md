@@ -54,7 +54,7 @@ No schema, runner or production site change.
    |---|---|---|---|
    | a19d52eb "Quotient and Remainder" | 10–60 and 3–9 | the remainder is not 0; the three printed numbers differ | 238 |
    | 19293a7c "Glue or Add?" | 10–99 and 1–20 | — | 1,800 |
-   | cb202366 "Trace the Sentinel Loop" | four numbers 1–12; the closing 0 stays | 1 to 3 of the four are added; often: reading `>` as `>=` changes the answer | 8,856 |
+   | cb202366 "Trace the Sentinel Loop" | four numbers 1–12; the closing 0 stays | 1 to 3 of the four are added; often: reading `>` as `>=` changes the answer; `weights`: the totals 10 to 30 equally, without the authored 14 | 8,856 |
    | 7919fee6 "Tuple Trouble" | three different numbers 1–12 | the three differ, so that two single assignments, one after the other, always give another answer (tested, not a rule of its own) | 1,320 |
    | 97e2a653 "Count the Tens" | six numbers 1–9 | one pair at least makes 10; often: two pairs or more, so that keeping the first pair would show | 429,181 |
 
@@ -86,8 +86,10 @@ A mechanism and B generator at the same time; C content and tests; D site tests;
 
 - Phase A (Parts 0 and 1 and their tests): an Opus 5.6 subagent, 2026-12-30, in this branch's worktree.
 - Phase B, the packet: written by the active session, 2026-12-30, outside the repository; it holds no authored answer.
-- Phase B, the generator: the Opus 5.6 subagent that wrote sav-008's, given only that folder. It has seen no answer of Unit 00.
+- Phase B, the generator: the Opus 5.6 subagent that wrote sav-008's, given only that folder. It has seen no answer of Unit 00. Its first command compared the folder with its own workspace of sav-008, which it reported itself; that folder holds nothing of Unit 00.
 - Phase C, the second method: that of sav-007 and sav-008, which runs these five programs as they are and gives every authored answer.
+- Phase C, the comparison (2026-12-30): on the first build every answer of the interpreter equalled the authored one, for all five items, with no finding. The second method agrees on all 56 rows and boundary fixtures. The 76 items of Units 02, 03, 06, 10 and 14 are the same as before. One change after it, as Part 2 foresaw: `weights` for "Trace the Sentinel Loop", whose authored line came up too often.
+- Phases C and D, the remaining tests: an Opus 5.6 subagent, 2026-12-30.
 
 ## Plan Review
 

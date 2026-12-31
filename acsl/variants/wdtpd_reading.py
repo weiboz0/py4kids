@@ -4,6 +4,7 @@ Both readers give the same trees. The statements are
 
 - ("set", target, tree), ("append", name, tree), ("output", trees) and, in a function,
   ("return", tree);
+- ("double", two names, two trees), for `a, b = x, y`;
 - ("if", test, body, other body), where an `ELSE IF` is an "if" alone in the other body;
 - ("while", number, test, body);
 - ("count", number, name, (start, end, step), end included, body);
@@ -35,6 +36,8 @@ LETTER = re.compile(r"[A-Z]")
 PYTHON_SIGNS = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Mod: "%", ast.FloorDiv: "//",
                 ast.LtE: "<=", ast.GtE: ">=", ast.Eq: "==", ast.Lt: "<", ast.Gt: ">",
                 ast.NotEq: "!=", ast.In: "in", ast.And: "and", ast.Or: "or"}
+LINES = {"numbers": NUMBER, "split": re.compile(rf"(?:{NUMBER.pattern})(?: (?:{NUMBER.pattern}))*"),
+         "word": re.compile(r"[A-Z]{1,15}|[A-Z][a-z]{1,14}")}  # the forms of a Python input
 PYTHON_WORDS = ("abs", "input", "int", "len", "math", "print", "range")
 
 
@@ -185,7 +188,7 @@ class PseudocodeReader:
     def __init__(self, text):
         self.lines = text.split("\n")
         self.at = self.loops = 0
-        self.sizes = {}
+        self.sizes, self.form = {}, None
 
     def program(self):
         """The statements, and no functions."""
@@ -309,6 +312,7 @@ class PythonReader:
             raise ProgramError(f"not Python: {error}") from error
         self.text, self.loops, self.math = text, 0, False
         self.functions, self.own, self.each = {}, None, []
+        self.form, self.blocks, self.split_names = None, [], []
 
     def refuse(self, node):
         line = getattr(node, "lineno", "?")
@@ -347,6 +351,30 @@ class PythonReader:
     def body(self, nodes):
         return tuple(map(self.statement if self.own is None else self.function_line, nodes))
 
+    def block(self, kind, nodes):
+        """The statements in the body of an "if", a "for" or a "while"."""
+        self.blocks.append(kind)
+        statements = self.body(nodes)
+        self.blocks.pop()
+        return statements
+
+    def take(self, form, node):
+        """Note that the program reads its input here, in a form of LINES. It has one form, and
+        only `int(input())` may stand in it more than once, or in a `while`."""
+        again = ("while",) if form == "numbers" else ()
+        if (self.own is not None or any(kind not in again for kind in self.blocks)
+                or self.form not in ((None, form) if again else (None,))):
+            self.refuse(node)
+        self.form = form
+
+    def uses(self, name):
+        """How often a name stands in the program, and how often as `name.split()`."""
+        nodes = [node for top in self.nodes for node in ast.walk(top)]
+        splits = [node for node in nodes if isinstance(node, ast.Attribute)
+                  and node.attr == "split" and isinstance(node.value, ast.Name)]
+        return (sum(isinstance(node, ast.Name) and node.id == name for node in nodes),
+                sum(node.value.id == name for node in splits))
+
     def function_line(self, node):
         """A line of the function: `return` or `if`."""
         match node:
@@ -358,11 +386,33 @@ class PythonReader:
 
     def choice(self, node):
         """An `if`; Python's tree has an `elif` as an `if` alone in the other body."""
-        return "if", self.test(node.test), self.body(node.body), self.body(node.orelse)
+        return ("if", self.test(node.test), self.block("if", node.body),
+                self.block("if", node.orelse))
+
+    def assigned(self, name, node):
+        """The right side of an assignment to one name: also a pair, or what `input()` gives."""
+        match node:
+            case ast.Tuple([_, _] as sides):
+                if not re.fullmatch(r"\((?s:.*)\)", ast.get_source_segment(self.text, node)):
+                    self.refuse(node)
+                return "pair", *self.expressions(sides)
+            case ast.Call(ast.Name("int"), [ast.Call(ast.Name("input"), [], [])], []):
+                self.take("numbers", node)
+                return "read", ("line",)
+            case ast.Call(ast.Name("input"), [], []) if self.uses(name)[1]:
+                self.take("split", node)
+                self.split_names.append(name)
+                return ("line",)
+        return self.signed(node)
 
     def statement(self, node):
         match node:
-            case ast.Assign([ast.Name() | ast.Subscript() as target], value):
+            case ast.Assign([ast.Name(name) as target], value):
+                return "set", self.expression(target), self.assigned(name, value)
+            case ast.Assign([ast.Tuple([ast.Name(one), ast.Name(other)] as names)],
+                            ast.Tuple([_, _] as sides)) if one != other and not self.blocks:
+                return "double", self.expressions(names), self.expressions(sides)
+            case ast.Assign([ast.Subscript() as target], value):
                 target = self.expression(target)
                 if target[0] == "piece":
                     self.refuse(node)
@@ -373,17 +423,21 @@ class PythonReader:
                 return self.choice(node)
             case ast.While(test, body, []):
                 number = self.next_loop()
-                return "while", number, self.test(test), self.body(body)
-            case ast.For(ast.Name() as name, ast.Name() as items, body, []):
+                self.blocks.append("while")  # the test is worked out again and again too
+                loop = ("while", number, self.test(test), self.body(body))
+                self.blocks.pop()
+                return loop
+            case ast.For(ast.Name() as name, ast.Name() | ast.Call(ast.Attribute(_, "split"))
+                         as items, body, []):
                 number, name = self.next_loop(), self.expression(name)[1]
                 self.each.append(name)
-                loop = ("each", number, name, self.expression(items), self.body(body))
+                loop = ("each", number, name, self.expression(items), self.block("for", body))
                 self.each.pop()
                 return loop
             case ast.For(ast.Name() as name, ast.Call(ast.Name("range"), [_, *_] as bounds, []),
                          body, []) if len(bounds) <= 3:
                 number, name = self.next_loop(), self.expression(name)[1]
-                return "count", number, name, self.bounds(bounds), False, self.body(body)
+                return "count", number, name, self.bounds(bounds), False, self.block("for", body)
         self.refuse(node)
 
     def next_loop(self):
@@ -448,7 +502,11 @@ class PythonReader:
                 sign, sides = PYTHON_SIGNS[type(sign)], self.expressions([left, right])
                 return ("int", ("/", *sides)) if sign == "//" else (sign, *sides)
             case ast.Call(ast.Attribute(ast.Call(ast.Name("input"), [], []), "split"), [], []):
-                return ("split",)
+                self.take("split", node)
+                return "split", ("line",)
+            case ast.Call(ast.Attribute(ast.Name(name) as line, "split"), [], []):
+                if name in self.split_names and self.uses(name) == (2, 1):
+                    return "split", self.expression(line)
             case ast.Call(ast.Attribute(ast.Name("math"), name), [value], []) if self.math:
                 if name == "sqrt" or name == "floor" and isinstance(value, ast.Name):
                     return name, self.expression(value)
@@ -467,9 +525,10 @@ class PythonReader:
             case "abs", [value]:
                 return "abs", self.expression(value)
             case "input", []:
+                self.take("word", node)
                 return ("word",)
-            case "int", [ast.Call(ast.Name("input"), [], [])]:
-                return "read", ("line",)
+            case "int", [ast.Subscript(ast.Name(), ast.Constant()) as item] if self.own is None:
+                return "read", self.expression(item)
             case "int", [ast.Name(piece) as text] if piece in self.each:
                 return "read", self.expression(text)
         if name not in self.functions or len(self.functions[name][0]) != len(arguments):
@@ -482,8 +541,9 @@ class PythonReader:
 class KindChecker:
     """Finds numbers and texts that are mixed up, in every branch, before the program runs.
 
-    The kinds are "number", "text", "list", "words" (the split input) and "word" (one of these), or
-    None where only the run can tell: an item of a list, or a parameter of a function.
+    The kinds are "number", "text", "list", "pair", "words" (the split input) and "word" (one of
+    these, or the line before it is split), or None where only the run can tell: an item of a list,
+    or a parameter of a function.
     """
 
     def __init__(self, language):
@@ -523,12 +583,27 @@ class KindChecker:
 
     def see_set(self, target, tree):
         if target[0] == "name":
-            self.give(target[1], self.need(tree, "number", "text", "list", "words"))
+            if tree == ("line",) or tree[0] == "pair" or self.joins_items(tree):
+                kind = {"line": "word", "+": "text"}.get(tree[0]) or self.kind(tree)
+            else:
+                kind = self.need(tree, "number", "text", "list", "words")
+            self.give(target[1], kind)
             return
         if target[0] == "item":
             self.need(target[1], "list")
         self.kind(target)
         self.need(tree, "number", *(["list"] if target[0] == "item" else []))
+
+    def joins_items(self, tree):
+        """True for `parts[k] + parts[m]`, two items of the split line."""
+        return tree[0] == "+" and all(side[0] == "item" and self.kind(side) == "word"
+                                      for side in tree[1:])
+
+    def see_double(self, names, trees):
+        for tree in trees:
+            self.need(tree, "number")
+        for name in names:
+            self.give(name[1], "number")
 
     def see_append(self, name, tree):
         self.need(name, "list")
@@ -586,9 +661,18 @@ class KindChecker:
             return self.known(parts[0])
         if kind == "given":
             return "text" if LETTER.fullmatch(parts[0]) else "number"
-        if kind in ("split", "line", "word"):
-            return {"split": "words", "line": "word", "word": "text"}[kind]
+        if kind in ("line", "word"):
+            return {"line": "word", "word": "text"}[kind]
+        if kind == "split":
+            self.need(parts[0], "word")
+            return "words"
+        if kind == "pair":
+            for part in parts:
+                self.need(part, "number")
+            return "pair"
         if kind == "read":
+            if parts[0][0] == "item":
+                self.need(parts[0][1], "words")
             self.need(parts[0], "word")
         elif kind == "len":
             self.need(parts[0], "text", "list", "words")
@@ -601,7 +685,11 @@ class KindChecker:
                 self.need(part, "number")
         elif kind == "item":
             self.need(parts[1], "number")
-            return "text" if self.need(parts[0], "text", "list") == "text" else None
+            items = self.need(parts[0], "text", "list", "words", "pair")
+            if (items == "words" and parts[1][0] != "number"
+                    or items == "pair" and parts[1] not in (("number", 0), ("number", 1))):
+                raise ProgramError(f"this position has to be a fitting numeral: {tree!r}")
+            return {"text": "text", "words": "word", "pair": "number"}.get(items)
         elif kind == "piece":
             self.need(parts[1], "text")
             for end in filter(None, parts[2:]):
@@ -613,7 +701,7 @@ class KindChecker:
             return "text"
         elif kind == "call":
             for part in parts[1]:
-                self.kind(part)
+                self.need(part, "number", "text", "list")
             return None
         elif kind == "+":
             kinds = [self.need(part, "number", "text") for part in parts]
@@ -667,6 +755,10 @@ def check_loops(statements, ended=(), kept=(), sized=()):
                 ended = give(target[1])
             else:
                 read(target)
+        elif kind == "double":
+            read(parts[1])
+            for _, name in parts[0]:
+                ended = give(name)
         elif kind == "output":
             read(*parts)
         elif kind == "append":
@@ -698,9 +790,10 @@ def check_loops(statements, ended=(), kept=(), sized=()):
 
 @lru_cache(maxsize=256)
 def parse_program(text, language):
-    """The program as (statements, functions, number of loops)."""
+    """The program as (statements, functions, number of loops), and the form of its input: a key of
+    LINES, or None for pseudocode and for a program that reads nothing."""
     reader = {"wdtpd": PseudocodeReader, "python": PythonReader}[language](text)
     statements, functions = reader.program()
     KindChecker(language).check(statements, functions)
     check_loops(statements)
-    return statements, functions, reader.loops
+    return (statements, functions, reader.loops), reader.form
