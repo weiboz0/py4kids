@@ -63,7 +63,8 @@ export async function runItem(run: Run, item: Item, session: () => string, hash:
   const all = item.program.sets.map((one) => ({ ...one, parts: item.cases.filter((c) => c.set === one.set).map((c) => parts.get(c.part)!) }));
   const wrong: string[] = [];
   let ms = 0;
-  const check = async (program: Program, sets: ProgramCase[], how = ''): Promise<void> => {
+  /** One Check; its time in Python, without starting one. */
+  const check = async (program: Program, sets: ProgramCase[], how = ''): Promise<number> => {
     const found = new Map<string, Outcome>();
     let stopped = '';
     const { given, placeholders, forbid, presence } = item.program;
@@ -72,16 +73,16 @@ export async function runItem(run: Run, item: Item, session: () => string, hash:
       program: program.own ? { given, placeholders, ...(forbid ? { forbid } : {}), ...(presence ? { presence } : {}) } : { given: '' },
     });
     const say = (what: string) => wrong.push(`${program.name}${how}: ${what}`);
-    if (answer === null) return void say('did not end in time');
+    if (answer === null) return say('did not end in time'), Infinity;
     const { out, cases } = answer;
     for (const { index, outcome, out: done } of cases) {
       if (outcome) found.set(`${sets[index]!.set} ${outcome.index}`, outcome);
       // A change at the program's end that did not happen would look like the reference.
       else if (done.status !== 'ok' && !program.name.startsWith('mistake')) stopped ||= done.stderr.trim().split('\n').at(-1) ?? 'an error';
     }
-    if (out.status !== 'ok') return void say(`ended with ${out.status}`);
-    if (out.problems?.length) return void say(`was not run: ${out.problems.map((p) => `${p.kind} ${p.name}`).join(', ')}`);
-    if (stopped !== '') return void say(`did not finish: ${stopped}`);
+    if (out.status !== 'ok') return say(`ended with ${out.status}`), answer.ms;
+    if (out.problems?.length) return say(`was not run: ${out.problems.map((p) => `${p.kind} ${p.name}`).join(', ')}`), answer.ms;
+    if (stopped !== '') return say(`did not finish: ${stopped}`), answer.ms;
     const missing = (out.presence ?? []).filter((p) => p.status !== 'value').length;
     if (missing > 0) say(`${missing} required answers are not there`);
     for (const [at, c] of item.cases.entries()) {
@@ -92,12 +93,12 @@ export async function runItem(run: Run, item: Item, session: () => string, hash:
       const there = program.verdicts[at]!.join(' ');
       if (here !== there) say(`case ${c.n} (set ${c.set}): ${here} here, ${there} in CPython`);
     }
+    return answer.ms;
   };
   for (const [at, program] of item.programs.entries()) {
-    const started = performance.now();
-    await check(program, all);
+    const took = await check(program, all);
     if (at > 0) continue;
-    ms = performance.now() - started;
+    ms = took;
     if (all.length > 1) {
       await check(program, [...all].reverse(), ', in reverse');
       for (const one of all) await check(program, [one], `, set ${one.set} alone`);
@@ -112,6 +113,7 @@ async function main(write: boolean, wantsReport: boolean, path: string): Promise
   const jobs = JSON.parse(readFileSync(path, 'utf-8')) as Jobs;
   const rows: Record<string, Row> = {};
   const report: string[] = [];
+  const times: string[] = [];
   let slowest = { key: '', ms: 0 };
   let sessions = 0;
   const lock = readLock();
@@ -126,6 +128,7 @@ async function main(write: boolean, wantsReport: boolean, path: string): Promise
       if (ms > slowest.ms) slowest = { key: item.key, ms };
       rows[item.key] = { digest: item.digest, result: wrong.length === 0 ? 'ok' : 'failed' };
       if (wrong.length > 0) report.push(`FAILED  ${item.key}`, ...wrong.map((line) => `  ${line}`));
+      times.push(`${(ms / 1000).toFixed(2)} s  ${item.key}`);
       if (ms > SLOW_MS) report.push(`SLOW    ${item.key}: a Check takes ${(ms / 1000).toFixed(1)} s`);
     }
     await python.end();
@@ -145,7 +148,7 @@ async function main(write: boolean, wantsReport: boolean, path: string): Promise
   const summary = `${jobs.book}: ${Object.keys(rows).length - failed.length} of ${Object.keys(rows).length} items with cases ok; the slowest Check ${(slowest.ms / 1000).toFixed(1)} s ${slowest.key}`;
   const out = path.replace(/\.json$/, '.report.txt');
   console.log(summary);
-  if (wantsReport) writeFileSync(out, `${summary}\n\n${report.join('\n')}\n`);
+  if (wantsReport) writeFileSync(out, `${summary}\n\n${report.join('\n')}\n\nTIMES of a whole Check\n\n${times.sort().reverse().join('\n')}\n`);
   if (wantsReport) console.log(`report: ${out}`);
   for (const key of failed) console.error(`FAIL: ${key}: a program's verdicts differ from CPython's`);
   const stale = write ? [] : [...new Set([...Object.keys(mine), ...Object.keys(rows)])].filter((key) => mine[key]?.digest !== rows[key]?.digest || mine[key]?.result !== rows[key]?.result);
