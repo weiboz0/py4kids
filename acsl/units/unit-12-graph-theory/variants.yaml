@@ -1,0 +1,492 @@
+# Short-answer variants (design 018 D2; plan sav-002). Each item's generator is in acsl/variants/;
+# `example` is the authored question, and the build checks its answer against solutions.ipynb.
+# `rules` tells the sampler what to aim for and equals `invariants`, which the build checks.
+complete: true
+items:
+  e-002:  # Three Steps from A
+    generator: graphs.paths
+    params:
+      directed: false
+      vertices: ["A", "B", "C", "D", "E"]
+      edges: ["{e1}", "{e2}", "{e3}", "{e4}", "{e5}", "{e6}"]
+      start: "A"
+      length: 3
+      report: list
+      rules: [well_formed, distinct_edges, list_of_1_to_8]
+    bind:
+      - {text: "AB", as: e1, at: [1], pattern: '[A-E]{2}'}
+      - {text: "AC", as: e2, at: [1], pattern: '[A-E]{2}'}
+      - {text: "AD", as: e3, at: [1], pattern: '[A-E]{2}'}
+      - {text: "BC", as: e4, at: [1], pattern: '[A-E]{2}'}
+      - {text: "CD", as: e5, at: [1], pattern: '[A-E]{2}'}
+      - {text: "DE", as: e6, at: [1], pattern: '[A-E]{2}'}
+    example: {e1: "AB", e2: "AC", e3: "AD", e4: "BC", e5: "CD", e6: "DE"}
+    invariants: [well_formed, distinct_edges, list_of_1_to_8]
+    answer_pattern: 'A[B-E]{3}(, A[B-E]{3}){0,7}'
+  e-004:  # Round and Round
+    generator: graphs.cycles
+    params:
+      directed: false
+      vertices: ["A", "B", "C", "D", "E"]
+      edges: ["AB", "AC", "BC", "{e4}", "{e5}", "{e6}", "{e7}"]
+      report: count
+      each_direction: true
+      weights: {"12": 1, "14": 1}
+      rules: [well_formed, distinct_edges]
+    bind:
+      - {text: "BD", as: e4, at: [1], pattern: '[A-E]{2}'}
+      - {text: "CD", as: e5, at: [1], pattern: '[A-E]{2}'}
+      - {text: "CE", as: e6, at: [1], pattern: '[A-E]{2}'}
+      - {text: "DE", as: e7, at: [1], pattern: '[A-E]{2}'}
+    example: {e4: "BD", e5: "CD", e6: "CE", e7: "DE"}
+    invariants: [well_formed, distinct_edges]
+    answer_pattern: '[0-9]{1,2}'
+  e-006:  # The Busiest Corner
+    generator: graphs.degree
+    params:
+      directed: false
+      vertices: ["A", "B", "C", "D", "E", "F"]
+      edges: ["{e1}", "{e2}", "{e3}", "{e4}", "{e5}", "{e6}", "{e7}", "{e8}"]
+      count: degree
+      of: "C"
+      weights: {"4": 3, "5": 2}
+      rules: [well_formed, distinct_edges, sole_highest]
+    bind:
+      - {text: "AB", as: e1, at: [1], pattern: '[A-F]{2}'}
+      - {text: "AC", as: e2, at: [1], pattern: '[A-F]{2}'}
+      - {text: "AF", as: e3, at: [1], pattern: '[A-F]{2}'}
+      - {text: "BC", as: e4, at: [1], pattern: '[A-F]{2}'}
+      - {text: "CD", as: e5, at: [1], pattern: '[A-F]{2}'}
+      - {text: "CE", as: e6, at: [1], pattern: '[A-F]{2}'}
+      - {text: "CF", as: e7, at: [1], pattern: '[A-F]{2}'}
+      - {text: "DE", as: e8, at: [1], pattern: '[A-F]{2}'}
+    example: {e1: "AB", e2: "AC", e3: "AF", e4: "BC", e5: "CD", e6: "CE", e7: "CF", e8: "DE"}
+    invariants: [well_formed, distinct_edges, sole_highest]
+    answer_pattern: '[1-5]'
+  e-008:  # One Stroke
+    generator: graphs.traversable
+    params:
+      directed: false
+      vertices: ["A", "B", "C", "D", "E"]
+      edges: ["{e1}", "{e2}", "{e3}", "{e4}", "{e5}", "{e6}"]
+      weights: {"NO": 2, "YES": 1}
+      rules: [well_formed, distinct_edges]
+    bind:
+      - {text: "AB", as: e1, at: [1], pattern: '[A-E]{2}'}
+      - {text: "AE", as: e2, at: [1], pattern: '[A-E]{2}'}
+      - {text: "BC", as: e3, at: [1], pattern: '[A-E]{2}'}
+      - {text: "BD", as: e4, at: [1], pattern: '[A-E]{2}'}
+      - {text: "CD", as: e5, at: [1], pattern: '[A-E]{2}'}
+      - {text: "DE", as: e6, at: [1], pattern: '[A-E]{2}'}
+    example: {e1: "AB", e2: "AE", e3: "BC", e4: "BD", e5: "CD", e6: "DE"}
+    invariants: [well_formed, distinct_edges]
+    answer_pattern: 'YES|NO'
+    answer_in_prompt:
+      choices: "the statement names the two possible answers"
+      choice_spans:
+        statement: [{text: "`YES` or `NO`", at: [1]}]
+        hint: [{text: "`YES` or `NO`", at: [1]}]
+  e-010:  # Everybody Shakes Hands
+    generator: graphs.formula
+    params:
+      ask: complete_edges
+      ranges: {vertices: [4, 30]}
+      taught: [3, 4, 5, 6, 7, 8, 10]  # the counts printed in the lesson
+      rules: [in_range, not_taught]
+    bind:
+      - {text: "9", as: vertices, at: [1], pattern: '[1-9][0-9]?'}
+    example: {vertices: "9"}
+    invariants: [in_range, not_taught]
+    answer_pattern: '[1-9][0-9]{0,2}'
+  e-012:  # All Roads to E
+    generator: graphs.paths
+    params:
+      directed: false
+      vertices: ["A", "B", "C", "D", "E"]
+      edges: ["{e1}", "{e2}", "{e3}", "{e4}", "{e5}", "{e6}"]
+      start: "B"
+      end: "E"
+      report: list
+      rules: [well_formed, distinct_edges, list_of_1_to_8]
+    bind:
+      - {text: "AB", as: e1, at: [1], pattern: '[A-E]{2}'}
+      - {text: "AD", as: e2, at: [1], pattern: '[A-E]{2}'}
+      - {text: "BC", as: e3, at: [1], pattern: '[A-E]{2}'}
+      - {text: "BD", as: e4, at: [1], pattern: '[A-E]{2}'}
+      - {text: "CE", as: e5, at: [1], pattern: '[A-E]{2}'}
+      - {text: "DE", as: e6, at: [1], pattern: '[A-E]{2}'}
+    example: {e1: "AB", e2: "AD", e3: "BC", e4: "BD", e5: "CE", e6: "DE"}
+    invariants: [well_formed, distinct_edges, list_of_1_to_8]
+    answer_pattern: 'B[ACD]{0,3}E(, B[ACD]{0,3}E){0,7}'
+  e-014:  # Two Steps Anywhere
+    generator: graphs.paths
+    params:
+      directed: false
+      vertices: ["A", "B", "C", "D", "E"]
+      edges: ["AB", "BC", "{e3}", "{e4}", "{e5}"]
+      length: 2
+      report: count
+      weights: {"12": 2, "14": 1, "16": 2}
+      rules: [well_formed, distinct_edges]
+    bind:
+      - {text: "BD", as: e3, at: [1], pattern: '[A-E]{2}'}
+      - {text: "CD", as: e4, at: [1], pattern: '[A-E]{2}'}
+      - {text: "DE", as: e5, at: [1], pattern: '[A-E]{2}'}
+    example: {e3: "BD", e4: "CD", e5: "DE"}
+    invariants: [well_formed, distinct_edges]
+    answer_pattern: '[0-9]{1,2}'
+  e-016:  # Loops Through C
+    generator: graphs.cycles
+    params:
+      directed: false
+      vertices: ["A", "B", "C", "D"]
+      edges: ["{e1}", "{e2}", "{e3}", "{e4}", "{e5}"]
+      report: list
+      each_direction: true
+      through: "C"
+      cited: ["{c1}", "{c2}"]
+      rules: [well_formed, distinct_edges, cited_pair]
+    bind:
+      - {text: "AB", as: e1, at: [1], pattern: '[A-D]{2}'}
+      - {text: "AC", as: e2, at: [1], pattern: '[A-D]{2}'}
+      - {text: "BC", as: e3, at: [1], pattern: '[A-D]{2}'}
+      - {text: "BD", as: e4, at: [1], pattern: '[A-D]{2}'}
+      - {text: "CD", as: e5, at: [1], pattern: '[A-D]{2}'}
+      - {text: "CABC", as: c1, at: [1], pattern: 'C[ABD]{2}C'}
+      - {text: "CBAC", as: c2, at: [1], pattern: 'C[ABD]{2}C'}
+    example: {e1: "AB", e2: "AC", e3: "BC", e4: "BD", e5: "CD", c1: "CABC", c2: "CBAC"}
+    invariants: [well_formed, distinct_edges, cited_pair]
+    answer_pattern: 'C[ABD]{2,3}C(, C[ABD]{2,3}C){1,7}'
+    count: 6
+  e-018:  # Two Triangles
+    generator: graphs.traversable
+    params:
+      directed: false
+      vertices: ["A", "B", "C", "D", "E", "F"]
+      edges: ["{e1}", "{e2}", "{e3}", "{e4}", "{e5}", "{e6}"]
+      weights: {"NO": 1, "YES": 3}
+      rules: [well_formed, distinct_edges, two_triangles]
+    bind:
+      - {text: "AB", as: e1, at: [1], pattern: '[A-F]{2}'}
+      - {text: "AC", as: e2, at: [1], pattern: '[A-F]{2}'}
+      - {text: "BC", as: e3, at: [1], pattern: '[A-F]{2}'}
+      - {text: "DE", as: e4, at: [1], pattern: '[A-F]{2}'}
+      - {text: "DF", as: e5, at: [1], pattern: '[A-F]{2}'}
+      - {text: "EF", as: e6, at: [1], pattern: '[A-F]{2}'}
+    example: {e1: "AB", e2: "AC", e3: "BC", e4: "DE", e5: "DF", e6: "EF"}
+    invariants: [well_formed, distinct_edges, two_triangles]
+    answer_pattern: 'YES|NO'
+    answer_in_prompt:
+      choices: "the statement names the two possible answers"
+      choice_spans:
+        statement: [{text: "`YES` or `NO`", at: [1]}]
+        hint: [{text: "`YES` or `NO`", at: [1]}]
+  e-020:  # One-Way Loops
+    generator: graphs.cycles
+    params:
+      directed: true
+      vertices: ["A", "B", "C", "D", "E"]
+      edges: ["{e1}", "{e2}", "{e3}", "{e4}", "{e5}", "{e6}", "{e7}", "{e8}"]
+      report: count
+      each_direction: false
+      weights: {"2": 1, "3": 1, "4": 1, "5": 1}
+      rules: [well_formed, distinct_edges]
+    bind:
+      - {text: "AB", as: e1, at: [1], pattern: '[A-E]{2}'}
+      - {text: "BC", as: e2, at: [1], pattern: '[A-E]{2}'}
+      - {text: "CA", as: e3, at: [1], pattern: '[A-E]{2}'}
+      - {text: "CD", as: e4, at: [1], pattern: '[A-E]{2}'}
+      - {text: "DC", as: e5, at: [1], pattern: '[A-E]{2}'}
+      - {text: "DE", as: e6, at: [1], pattern: '[A-E]{2}'}
+      - {text: "EB", as: e7, at: [1], pattern: '[A-E]{2}'}
+      - {text: "EA", as: e8, at: [1], pattern: '[A-E]{2}'}
+    example: {e1: "AB", e2: "BC", e3: "CA", e4: "CD", e5: "DC", e6: "DE", e7: "EB", e8: "EA"}
+    invariants: [well_formed, distinct_edges]
+    answer_pattern: '[0-9]{1,2}'
+  e-022:  # Counted Once
+    generator: graphs.cycles
+    params:
+      directed: false
+      vertices: ["A", "B", "C", "D", "E"]
+      edges: ["AB", "AE", "{e3}", "BE", "{e5}", "{e6}", "{e7}"]
+      report: count
+      each_direction: false
+      weights: {"6": 2, "7": 3}
+      rules: [well_formed, distinct_edges]
+    bind:
+      - {text: "BC", as: e3, at: [1], pattern: '[A-E]{2}'}
+      - {text: "CD", as: e5, at: [1], pattern: '[A-E]{2}'}
+      - {text: "CE", as: e6, at: [1], pattern: '[A-E]{2}'}
+      - {text: "DE", as: e7, at: [1], pattern: '[A-E]{2}'}
+    example: {e3: "BC", e5: "CD", e6: "CE", e7: "DE"}
+    invariants: [well_formed, distinct_edges]
+    answer_pattern: '[0-9]{1,2}'
+  e-024:  # Two Hops
+    generator: graphs.walks
+    params:
+      directed: true
+      vertices: ["A", "B", "C", "D"]
+      edges: ["{e1}", "{e2}", "{e3}", "{e4}", "{e5}", "{e6}", "{e7}"]
+      start: "A"
+      end: "D"
+      lengths: [2]
+      weights: {"0": 1, "1": 3, "2": 2}
+      rules: [well_formed, distinct_edges]
+    bind:
+      - {text: "AB", as: e1, at: [1], pattern: '[A-D]{2}'}
+      - {text: "AC", as: e2, at: [1], pattern: '[A-D]{2}'}
+      - {text: "BC", as: e3, at: [1], pattern: '[A-D]{2}'}
+      - {text: "BD", as: e4, at: [1], pattern: '[A-D]{2}'}
+      - {text: "CA", as: e5, at: [1], pattern: '[A-D]{2}'}
+      - {text: "CD", as: e6, at: [1], pattern: '[A-D]{2}'}
+      - {text: "DA", as: e7, at: [1], pattern: '[A-D]{2}'}
+    example: {e1: "AB", e2: "AC", e3: "BC", e4: "BD", e5: "CA", e6: "CD", e7: "DA"}
+    invariants: [well_formed, distinct_edges]
+    answer_pattern: '[0-2]'
+    answer_in_prompt:
+      fixed: "the path length 2 is fixed"
+  e-026:  # Read the Matrix
+    generator: graphs.walks
+    params:
+      directed: true
+      vertices: ["A", "B", "C", "D"]
+      cells:
+        - ["0", "{ab}", "{ac}", "{ad}"]
+        - ["{ba}", "0", "{bc}", "{bd}"]
+        - ["{ca}", "{cb}", "0", "{cd}"]
+        - ["{da}", "{db}", "{dc}", "0"]
+      edge_count: [6, 9]
+      start: "C"
+      end: "C"
+      lengths: [3]
+      weights: {"0": 2, "1": 3, "2": 2, "3": 2}
+      rules: [cells_are_bits, no_loops, edge_count]
+    bind:
+      - {text: "1", as: ab, at: [2], keep: [1], pattern: '[01]'}
+      - {text: "0", as: ac, at: [2], keep: [1, 4, 7, 10], pattern: '[01]'}
+      - {text: "1", as: ad, at: [3], keep: [1], pattern: '[01]'}
+      - {text: "0", as: ba, at: [3], keep: [1, 4, 7, 10], pattern: '[01]'}
+      - {text: "1", as: bc, at: [4], keep: [1], pattern: '[01]'}
+      - {text: "0", as: bd, at: [5], keep: [1, 4, 7, 10], pattern: '[01]'}
+      - {text: "1", as: ca, at: [5], keep: [1], pattern: '[01]'}
+      - {text: "0", as: cb, at: [6], keep: [1, 4, 7, 10], pattern: '[01]'}
+      - {text: "1", as: cd, at: [6], keep: [1], pattern: '[01]'}
+      - {text: "0", as: da, at: [8], keep: [1, 4, 7, 10], pattern: '[01]'}
+      - {text: "1", as: db, at: [7], keep: [1], pattern: '[01]'}
+      - {text: "0", as: dc, at: [9], keep: [1, 4, 7, 10], pattern: '[01]'}
+    example: {ab: "1", ac: "0", ad: "1", ba: "0", bc: "1", bd: "0", ca: "1", cb: "0", cd: "1", da: "0", db: "1", dc: "0"}
+    invariants: [cells_are_bits, no_loops, edge_count]
+    answer_pattern: '[0-9]'
+    answer_in_prompt:
+      slots: "a cell of the matrix holds 0 or 1, and either can be the answer"
+      fixed: "the path length 3, the 0s of the diagonal and the 1 of the explanation are fixed"
+  e-028:  # Out and Back Again
+    generator: graphs.walks
+    params:
+      directed: false
+      vertices: ["A", "B", "C", "D", "E"]
+      edges: ["AB", "{e2}", "{e3}", "{e4}", "{e5}"]
+      start: "B"
+      lengths: [2]
+      rules: [well_formed, distinct_edges]
+    bind:
+      - {text: "AC", as: e2, at: [1], pattern: '[A-E]{2}'}
+      - {text: "BC", as: e3, at: [1], pattern: '[A-E]{2}'}
+      - {text: "BD", as: e4, at: [1], pattern: '[A-E]{2}'}
+      - {text: "DE", as: e5, at: [1], pattern: '[A-E]{2}'}
+    example: {e2: "AC", e3: "BC", e4: "BD", e5: "DE"}
+    invariants: [well_formed, distinct_edges]
+    answer_pattern: '[0-9]{1,2}'
+    answer_in_prompt:
+      fixed: "the path length 2 is fixed"
+  e-030:  # Islands
+    generator: graphs.components
+    params:
+      directed: false
+      vertices: ["A", "B", "C", "D", "E", "F", "G", "H", "I"]
+      edges: ["{e1}", "{e2}", "{e3}", "{e4}", "{e5}"]
+      weights: {"4": 1, "5": 2, "6": 1}
+      rules: [well_formed, distinct_edges]
+    bind:
+      - {text: "AE", as: e1, at: [1], pattern: '[A-I]{2}'}
+      - {text: "BG", as: e2, at: [1], pattern: '[A-I]{2}'}
+      - {text: "CE", as: e3, at: [1], pattern: '[A-I]{2}'}
+      - {text: "DF", as: e4, at: [1], pattern: '[A-I]{2}'}
+      - {text: "GH", as: e5, at: [1], pattern: '[A-I]{2}'}
+    example: {e1: "AE", e2: "BG", e3: "CE", e4: "DF", e5: "GH"}
+    invariants: [well_formed, distinct_edges]
+    answer_pattern: '[1-9]'
+  e-032:  # A Forest of Trees
+    generator: graphs.formula
+    params:
+      ask: forest_trees
+      ranges: {vertices: [8, 40], edges: [5, 38]}
+      rules: [in_range, fewer_edges, two_trees, half_as_many_edges]
+    bind:
+      - {text: "15", as: vertices, at: [1], pattern: '[1-9][0-9]?'}
+      - {text: "11", as: edges, at: [1], pattern: '[1-9][0-9]?'}
+    example: {vertices: "15", edges: "11"}
+    invariants: [in_range, fewer_edges, two_trees, half_as_many_edges]
+    answer_pattern: '[1-9][0-9]?'
+  e-038:  # The Cheapest Ride
+    generator: graphs.cheapest
+    params:
+      directed: false
+      vertices: ["A", "B", "C", "D", "E", "F"]
+      edges: ["AB4", "{e2}", "{e3}", "{e4}", "{e5}", "{e6}", "{e7}", "{e8}", "{e9}"]
+      start: "A"
+      end: "F"
+      edge_weights: [1, 10]
+      rules: [well_formed, weights_in_range, end_reached, cheapest_is_longer]
+    bind:
+      - {text: "AC2", as: e2, at: [1], pattern: '[A-F]{2}([1-9]|10)'}
+      - {text: "BC1", as: e3, at: [1], pattern: '[A-F]{2}([1-9]|10)'}
+      - {text: "BD5", as: e4, at: [1], pattern: '[A-F]{2}([1-9]|10)'}
+      - {text: "CD8", as: e5, at: [1], pattern: '[A-F]{2}([1-9]|10)'}
+      - {text: "CE10", as: e6, at: [1], pattern: '[A-F]{2}([1-9]|10)'}
+      - {text: "DE2", as: e7, at: [1], pattern: '[A-F]{2}([1-9]|10)'}
+      - {text: "DF6", as: e8, at: [1], pattern: '[A-F]{2}([1-9]|10)'}
+      - {text: "EF3", as: e9, at: [1], pattern: '[A-F]{2}([1-9]|10)'}
+    example: {e2: "AC2", e3: "BC1", e4: "BD5", e5: "CD8", e6: "CE10", e7: "DE2", e8: "DF6", e9: "EF3"}
+    invariants: [well_formed, weights_in_range, end_reached, cheapest_is_longer]
+    answer_pattern: '[1-9][0-9]?'
+    answer_in_prompt:
+      fixed: "the edge AB4, with its weight 4, is fixed"
+  e-040:  # No Way Back
+    generator: graphs.acyclic
+    params:
+      directed: true
+      vertices: ["A", "B", "C", "D"]
+      options:
+        "A": ["{a1}", "{a2}", "{a3}"]
+        "B": ["{b1}", "{b2}", "{b3}", "{b4}"]
+        "C": ["{c1}", "{c2}", "{c3}", "{c4}"]
+        "D": ["{d1}", "{d2}", "{d3}", "{d4}"]
+        "E": ["{e1}", "{e2}"]
+      rules: [options_formed, options_differ, two_correct]
+    bind:
+      - {text: "AB", as: a1, at: [1], pattern: '[A-D]{2}'}
+      - {text: "BC", as: a2, at: [1], pattern: '[A-D]{2}'}
+      - {text: "CA", as: a3, at: [1], pattern: '[A-D]{2}'}
+      - {text: "AB", as: b1, at: [2], pattern: '[A-D]{2}'}
+      - {text: "AC", as: b2, at: [1], pattern: '[A-D]{2}'}
+      - {text: "BD", as: b3, at: [1], pattern: '[A-D]{2}'}
+      - {text: "CD", as: b4, at: [1], pattern: '[A-D]{2}'}
+      - {text: "AB", as: c1, at: [3], pattern: '[A-D]{2}'}
+      - {text: "BC", as: c2, at: [2], pattern: '[A-D]{2}'}
+      - {text: "CD", as: c3, at: [2], pattern: '[A-D]{2}'}
+      - {text: "DB", as: c4, at: [1], pattern: '[A-D]{2}'}
+      - {text: "AD", as: d1, at: [1], pattern: '[A-D]{2}'}
+      - {text: "BA", as: d2, at: [1], pattern: '[A-D]{2}'}
+      - {text: "BC", as: d3, at: [3], pattern: '[A-D]{2}'}
+      - {text: "CD", as: d4, at: [3], pattern: '[A-D]{2}'}
+      - {text: "AB", as: e1, at: [4], pattern: '[A-D]{2}'}
+      - {text: "BA", as: e2, at: [2], pattern: '[A-D]{2}'}
+    example: {a1: "AB", a2: "BC", a3: "CA", b1: "AB", b2: "AC", b3: "BD", b4: "CD", c1: "AB", c2: "BC", c3: "CD", c4: "DB", d1: "AD", d2: "BA", d3: "BC", d4: "CD", e1: "AB", e2: "BA"}
+    invariants: [options_formed, options_differ, two_correct]
+    answer_pattern: '[A-E](, [A-E]){1,4}'
+  e-042:  # Just Enough Edges
+    generator: graphs.spanning
+    params:
+      directed: false
+      vertices: ["A", "B", "C", "D", "E"]
+      edges: ["{e1}", "{e2}", "{e3}", "{e4}", "{e5}", "{e6}"]
+      weights: {"8": 2, "9": 1, "11": 2, "12": 1}
+      rules: [well_formed, distinct_edges, connected]
+    bind:
+      - {text: "AB", as: e1, at: [1], pattern: '[A-E]{2}'}
+      - {text: "AC", as: e2, at: [1], pattern: '[A-E]{2}'}
+      - {text: "BC", as: e3, at: [1], pattern: '[A-E]{2}'}
+      - {text: "CD", as: e4, at: [1], pattern: '[A-E]{2}'}
+      - {text: "CE", as: e5, at: [1], pattern: '[A-E]{2}'}
+      - {text: "DE", as: e6, at: [1], pattern: '[A-E]{2}'}
+    example: {e1: "AB", e2: "AC", e3: "BC", e4: "CD", e5: "CE", e6: "DE"}
+    invariants: [well_formed, distinct_edges, connected]
+    answer_pattern: '[0-9]{1,2}'
+  e-044:  # Around the Loop
+    generator: graphs.walks
+    params:
+      directed: true
+      vertices: ["A", "B", "C", "D"]
+      edges: ["AA", "{e2}", "{e3}", "{e4}", "{e5}", "{e6}", "{e7}"]
+      start: "A"
+      end: "D"
+      lengths: [2, 3, 4]
+      weights: {"4": 1, "5": 1, "7": 1, "8": 1, "10": 1}
+      rules: [well_formed, distinct_edges]
+    bind:
+      - {text: "AB", as: e2, at: [1], pattern: '[A-D]{2}'}
+      - {text: "AC", as: e3, at: [1], pattern: '[A-D]{2}'}
+      - {text: "BC", as: e4, at: [1], pattern: '[A-D]{2}'}
+      - {text: "CA", as: e5, at: [1], pattern: '[A-D]{2}'}
+      - {text: "CD", as: e6, at: [1], pattern: '[A-D]{2}'}
+      - {text: "DB", as: e7, at: [1], pattern: '[A-D]{2}'}
+    example: {e2: "AB", e3: "AC", e4: "BC", e5: "CA", e6: "CD", e7: "DB"}
+    invariants: [well_formed, distinct_edges]
+    answer_pattern: '[0-9]{1,2}'
+    answer_in_prompt:
+      fixed: "the path lengths 2, 3 and 4 are fixed"
+  e-048:  # Back to A
+    generator: graphs.cycles
+    params:
+      directed: true
+      vertices: ["A", "B", "C", "D"]
+      edges: ["{e1}", "{e2}", "{e3}", "{e4}", "{e5}", "{e6}", "{e7}"]
+      report: list
+      each_direction: false
+      through: "A"
+      rules: [well_formed, distinct_edges, list_of_1_to_8]
+    bind:
+      - {text: "AB", as: e1, at: [1], pattern: '[A-D]{2}'}
+      - {text: "AD", as: e2, at: [1], pattern: '[A-D]{2}'}
+      - {text: "BC", as: e3, at: [1], pattern: '[A-D]{2}'}
+      - {text: "CA", as: e4, at: [1], pattern: '[A-D]{2}'}
+      - {text: "CD", as: e5, at: [1], pattern: '[A-D]{2}'}
+      - {text: "DA", as: e6, at: [1], pattern: '[A-D]{2}'}
+      - {text: "DB", as: e7, at: [1], pattern: '[A-D]{2}'}
+    example: {e1: "AB", e2: "AD", e3: "BC", e4: "CA", e5: "CD", e6: "DA", e7: "DB"}
+    invariants: [well_formed, distinct_edges, list_of_1_to_8]
+    answer_pattern: 'A[B-D]{1,3}A(, A[B-D]{1,3}A){0,7}'
+  e-050:  # Two New Roads
+    generator: graphs.walks
+    params:
+      directed: true
+      vertices: ["A", "B", "C", "D"]
+      edges: ["{e1}", "{e2}", "{e3}", "{e4}", "{e5}"]
+      start: "A"
+      lengths: [3]
+      added: ["AD", "DA"]
+      rules: [well_formed, distinct_edges, added_not_drawn]
+    bind:
+      - {text: "AB", as: e1, at: [1], pattern: '[A-D]{2}'}
+      - {text: "BC", as: e2, at: [1], pattern: '[A-D]{2}'}
+      - {text: "CA", as: e3, at: [1], pattern: '[A-D]{2}'}
+      - {text: "CD", as: e4, at: [1], pattern: '[A-D]{2}'}
+      - {text: "DB", as: e5, at: [1], pattern: '[A-D]{2}'}
+    example: {e1: "AB", e2: "BC", e3: "CA", e4: "CD", e5: "DB"}
+    invariants: [well_formed, distinct_edges, added_not_drawn]
+    answer_pattern: '[0-9]{1,2}'
+    answer_in_prompt:
+      fixed: "the path length 3 is fixed"
+  u12t01:  # Odd Ones Out
+    generator: graphs.degree
+    params:
+      directed: false
+      vertices: ["A", "B", "C", "D", "E", "F"]
+      edges: ["{e1}", "{e2}", "{e3}", "{e4}", "{e5}", "{e6}", "{e7}", "{e8}", "{e9}"]
+      count: odd_vertices
+      weights: {"0": 1, "2": 2, "4": 2, "6": 2}
+      rules: [well_formed, distinct_edges]
+    bind:
+      - {text: "AB", as: e1, at: [1], pattern: '[A-F]{2}'}
+      - {text: "AC", as: e2, at: [1], pattern: '[A-F]{2}'}
+      - {text: "AF", as: e3, at: [1], pattern: '[A-F]{2}'}
+      - {text: "BC", as: e4, at: [1], pattern: '[A-F]{2}'}
+      - {text: "BD", as: e5, at: [1], pattern: '[A-F]{2}'}
+      - {text: "CD", as: e6, at: [1], pattern: '[A-F]{2}'}
+      - {text: "CE", as: e7, at: [1], pattern: '[A-F]{2}'}
+      - {text: "DE", as: e8, at: [1], pattern: '[A-F]{2}'}
+      - {text: "EF", as: e9, at: [1], pattern: '[A-F]{2}'}
+    example: {e1: "AB", e2: "AC", e3: "AF", e4: "BC", e5: "BD", e6: "CD", e7: "CE", e8: "DE", e9: "EF"}
+    invariants: [well_formed, distinct_edges]
+    answer_pattern: '[0246]'
