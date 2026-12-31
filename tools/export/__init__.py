@@ -4,6 +4,7 @@
 The bundle schema lives in `schema/bundle.schema.json`; its `$id` ends in SCHEMA_VERSION.
 """
 
+# 3.6.0: an aio book's in-class Try-its: `program-cases` on a `try-it` item (plan aio-007 D);
 # 3.5.0: an aio item's program cases: `program`, `completion` and `single_set`, the `program-cases` check,
 # and a case's `set` and `part` (plan aio-006 C);
 # 3.4.0: aio code that runs: `packages`, `needs`, `cwd` and `session` (plan aio-005 D);
@@ -16,4 +17,4 @@ The bundle schema lives in `schema/bundle.schema.json`; its `$id` ends in SCHEMA
 # 2.2.0: an item's given and cases (plan cases-001 B);
 # 2.1.0: entry.concepts, a lesson block's teaches (plan site-ux-001 C);
 # 2.0.0: aio books (plan aio-003 C); 1.1.0: check.cpu_ms, answer_figures (plan 104 C).
-SCHEMA_VERSION = "3.5.0"
+SCHEMA_VERSION = "3.6.0"

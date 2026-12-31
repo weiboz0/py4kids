@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "py4kids/bundle/3.5.0",
+ "$id": "py4kids/bundle/3.6.0",
  "title": "py4kids site content bundle",
  "description": "A file of a site bundle (design 012 D3; plan 101): book.json or an entry file. Validate one kind with $defs/book_file or $defs/entry_file.",
  "oneOf": [
@@ -1798,7 +1798,7 @@
    "description": "book.json: the book manifest.",
    "properties": {
     "schema_version": {
-     "const": "3.5.0"
+     "const": "3.6.0"
     },
     "book": {
      "type": "object",
@@ -2055,7 +2055,7 @@
    "description": "entries/<entry-id>.json: one unit, checkpoint or project.",
    "properties": {
     "schema_version": {
-     "const": "3.5.0"
+     "const": "3.6.0"
     },
     "entry": {
      "type": "object",
@@ -2406,7 +2406,7 @@
   },
   "check_program": {
    "type": "object",
-   "description": "An aio item scored by its program cases (schema 3.5.0; plan aio-006; design 019 D3). The cases and what they run are the item's `cases` and `program`.",
+   "description": "An aio item, or since schema 3.6.0 an aio in-class Try-it (plan aio-007), scored by its program cases (schema 3.5.0; plan aio-006; design 019 D3). The cases and what they run are the item's `cases` and `program`.",
    "properties": {
     "kind": {
      "const": "program-cases"

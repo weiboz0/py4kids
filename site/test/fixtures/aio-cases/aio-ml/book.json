@@ -2129,7 +2129,7 @@
   "content_hash": "sha256:4c9f0f27dfdb63034f5f16405607f06c8da2ba43b9d37460e99e404bcabbdb5b",
   "tag": "unreleased"
  },
- "schema_version": "3.5.0",
+ "schema_version": "3.6.0",
  "settings": {
   "lesson_heading": ""
  }

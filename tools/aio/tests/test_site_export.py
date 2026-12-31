@@ -657,8 +657,8 @@ def test_real_mc_answer_checks(real):
                     total += 1
                     expected = "self-check" if item["label"] in fallbacks else "answer"
                     assert item["check"]["kind"] == expected, item["label"]
-                elif item["check"]["kind"] == "answer":
-                    raise AssertionError(f"{item['label']}: only Set A MC items are auto-checked")
+                elif item["check"]["kind"] == "answer":  # and a Try-it that is a short answer
+                    assert item["kind"] == "try-it", f"{item['label']}: only Set A MC items are auto-checked"
     assert total == 70
 
 
@@ -685,9 +685,11 @@ def test_real_answer_visibility(real):
     for book in ("aio-ml", "aio-dl"):
         for entry in _entries(real[book][1]):
             for item in entry["items"]:
-                if item["kind"] == "mocktest" or item["set"] in ("B", "C"):
-                    assert item["answer_visibility"] == "none", item["key"]
-                    assert "answer_md" not in item and item["check"]["kind"] == "self-check"
+                if item["kind"] in ("mocktest", "try-it") or item["set"] in ("B", "C"):
+                    assert item["answer_visibility"] == "none" and "answer_md" not in item, item["key"]
+                    if item["kind"] != "try-it":
+                        assert item["check"]["kind"] in (
+                            ("self-check",) if item["kind"] == "mocktest" else ("self-check", "program-cases"))
                 else:
                     assert item["answer_visibility"] == "after-attempt" and item["answer_md"]
 
