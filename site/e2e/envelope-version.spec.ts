@@ -1,16 +1,16 @@
 /**
  * Envelope versions across the real boundary (plans 105, cases-001, aio-005 and aio-006
- * "Compatibility"): the runner speaks version 5 and still serves 4 and 3, answering each request in its own
- * version, which keeps older site pages working: those of a saved book stay until it is opened again
- * online. An older reply never carries a newer version's fields. A request of any other version, older
- * (1, plan 104's, has no `v`) or newer, gets `version-mismatch`; a page then speaks the highest version
- * that both know.
+ * "Compatibility"): the runner speaks version 5 and still serves 4, 3 and 2, which the pages of a saved
+ * book may speak until it is opened again online (runner/src/envelope.ts), each in its own version. An
+ * older reply never carries a newer version's fields. A request of any other version, older (1, plan
+ * 104's, has no `v`) or newer, gets `version-mismatch`; a page then speaks the highest version that both
+ * know.
  */
 import { expect, test } from '@playwright/test';
 import { RUNNER_URL } from './helpers/env';
 import { openRunner } from './helpers/runner';
 
-test('the runner answers versions 3, 4 and 5 each in its own version (runs, cases, offline messages), and any other with version-mismatch', async ({ page }) => {
+test('the runner answers versions 2 to 5 each in its own (runs, Checks, cases, Reset, Stop, offline messages), and any other with version-mismatch', async ({ page }) => {
   await openRunner(page, '/');
   const replies = await page.evaluate(async (runner) => {
     const iframe = document.querySelector<HTMLIFrameElement>('iframe')!;
@@ -21,7 +21,14 @@ test('the runner answers versions 3, 4 and 5 each in its own version (runs, case
     const send = (m: object) => iframe.contentWindow!.postMessage(m, runner);
     const run = { type: 'run', stdin: '', files: [], budget_ms: 5000 };
     send({ type: 'ping', id: 'v1-ping' });
-    send({ v: 2, ...run, id: 'v2-run', session: 'v2-session', code: 'print(1)', check: null });
+    send({ v: 2, type: 'ping', id: 'v2-ping' });
+    send({ v: 2, ...run, id: 'v2-run', session: 'v2-session', code: 'print(6 * 7)\n5', check: null });
+    send({ v: 2, type: 'reset', id: 'v2-reset', session: 'v2-session' });
+    send({ v: 2, ...run, id: 'v2-check', session: 'check-v2', code: 'print(int(input()) * 2)', stdin: '21\n', check: { kind: 'fixture', expected: '42\n', match: 'token', turtle: false } });
+    send({ v: 2, ...run, id: 'v2-stop', session: 'check-v2stop', code: 'while True: pass', check: { kind: 'output', turtle: false }, budget_ms: 60_000 });
+    send({ v: 2, type: 'get-state', id: 'v2-state', book: null });
+    // Version 2 has no test cases.
+    send({ v: 2, ...run, id: 'v2-case', session: 'check-v2case', code: '', check: { kind: 'case' }, case: { n: 1 } });
     send({ v: 3, type: 'ping', id: 'v3-ping' });
     send({ v: 3, ...run, id: 'v3-run', session: 'v3-session', code: 'print(1)', check: null });
     send({ v: 3, ...run, id: 'v3-case', session: 'check-v3case', code: 'print(int(input()) + 1)', check: { kind: 'case' }, case: { n: 2, stdin_lines: ['4'] } });
@@ -46,14 +53,28 @@ test('the runner answers versions 3, 4 and 5 each in its own version (runs, case
     send({ v: 5, ...program, id: 'v5-program', session: 'v5-program' });
     send({ v: 6, type: 'ping', id: 'v6-ping' });
     const deadline = Date.now() + 60_000;
-    while (got.length < 14 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
+    const answered = (id: string) => got.some((m) => m.id === id);
+    // Stop, once the endless program has its turn: pressed until it is answered (it may still be booting).
+    while (!answered('v2-check') && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
+    while (!answered('v2-stop') && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 500));
+      send({ v: 2, type: 'interrupt', id: 'v2-stop' });
+    }
+    while (got.length < 19 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
     // Give a (wrong) answer to the dropped requests a moment to arrive.
     await new Promise((r) => setTimeout(r, 500));
     return got;
   }, RUNNER_URL);
   const byId = new Map(replies.map((r) => [r.id as string, r])); // the last answer of each
-  for (const id of ['v3-packages', 'v4-program']) expect(byId.has(id), id).toBe(false);
-  for (const id of ['v1-ping', 'v2-run', 'v6-ping']) expect(byId.get(id)).toEqual({ type: 'version-mismatch', id, supported: [3, 4, 5] });
+  for (const id of ['v2-case', 'v3-packages', 'v4-program']) expect(byId.has(id), id).toBe(false);
+  for (const id of ['v1-ping', 'v6-ping']) expect(byId.get(id)).toEqual({ type: 'version-mismatch', id, supported: [2, 3, 4, 5] });
+  expect(byId.get('v2-ping')).toMatchObject({ v: 2, type: 'ready', isolated: true });
+  expect(byId.get('v2-run')).toMatchObject({ v: 2, type: 'result', stdout: '42\n', status: 'ok' });
+  expect(byId.get('v2-reset')).toMatchObject({ v: 2, type: 'restarted' });
+  expect(byId.get('v2-check')).toMatchObject({ v: 2, type: 'result', status: 'ok', results: [{ name: 'case', pass: true }] });
+  expect(byId.get('v2-stop')).toMatchObject({ v: 2, type: 'result', status: 'interrupted' });
+  expect(byId.get('v2-state')).toMatchObject({ v: 2, type: 'state', record: null });
+  for (const id of ['v2-run', 'v2-check', 'v2-stop']) for (const key of ['observation', 'student_stdout', 'redefines', 'images', 'ran', 'problems', 'presence']) expect(byId.get(id)).not.toHaveProperty(key);
   expect(byId.get('v3-ping')).toMatchObject({ v: 3, type: 'ready', isolated: true });
   expect(byId.get('v3-run')).toMatchObject({ v: 3, type: 'result', stdout: '1\n', status: 'ok' });
   expect(byId.get('v3-case')).toMatchObject({ v: 3, type: 'result', status: 'ok', observation: { stdout: '5\n', observed: false } });

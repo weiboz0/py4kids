@@ -139,7 +139,7 @@ const VALID_REQUESTS: unknown[] = [
     ],
   },
   { v: 5, type: 'run', id: 'pr-2', session: 's', code: '', stdin: '', files: [], check: { kind: 'cases' }, budget_ms: 1000, program: { given: '' }, cases: [{ set: 1, parts: [{ index: 0, observe: 'x' }] }] },
-  // Version 4 (N-1): the same requests with v: 4, and the offline messages.
+  // Version 4: the same requests with v: 4, and the offline messages.
   { v: 4, type: 'run', id: 'c-v3', session: 'check-9', code: '', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000, case: { n: 3, observe: 'x' } },
   { v: 4, type: 'run', id: 'r-2', session: 'u03', code: 'print(1)', stdin: '', files: [], check: null, budget_ms: 5000 },
   { v: 4, type: 'run', id: 'r-5', session: 's', code: '', stdin: '', files: [], check: { kind: 'output', turtle: true }, budget_ms: 1000 },
@@ -151,15 +151,28 @@ const VALID_REQUESTS: unknown[] = [
   { v: 4, type: 'prepare-activate', id: 'pa-1', release_id: RID },
   { v: 4, type: 'get-state', id: 'gs-1', book: 'python-projects' },
   { v: 4, type: 'get-state', id: 'gs-2', book: null },
-  // Version 3: what a page from before aio-005 sends, from its cache.
+  // Version 3: the same requests with v: 3, and the offline messages.
   { v: 3, type: 'run', id: 'o-1', session: 'check-9', code: '', stdin: '', files: [], check: { kind: 'case' }, budget_ms: 5000, case: { n: 3, observe: 'x' } },
   { v: 3, type: 'run', id: 'o-2', session: 'u03', code: 'print(1)', stdin: '', files: [], check: null, budget_ms: 5000 },
-  { v: 3, type: 'reset', id: 'o-3', session: 'u01' },
-  { v: 3, type: 'ping', id: 'o-4' },
+  { v: 3, type: 'run', id: 'r-5', session: 's', code: '', stdin: '', files: [], check: { kind: 'output', turtle: true }, budget_ms: 1000 },
+  { v: 3, type: 'reset', id: 'r3', session: 'u01' },
+  { v: 3, type: 'ping', id: 'p2' },
   { v: 3, type: 'interrupt', id: 'o-2' },
   { v: 3, type: 'precache', id: 'o-5', book: 'python-projects', content_hash: HASH, files: [], release_id: RID },
-  { v: 3, type: 'prepare-activate', id: 'o-6', release_id: RID },
-  { v: 3, type: 'get-state', id: 'o-7', book: null },
+  { v: 3, type: 'precache', id: 'pc-2', book: 'acsl', content_hash: HASH, files: ['/books/acsl/a.txt', '/x'], release_id: RID },
+  { v: 3, type: 'prepare-activate', id: 'pa-1', release_id: RID },
+  { v: 3, type: 'get-state', id: 'gs-1', book: 'python-projects' },
+  { v: 3, type: 'get-state', id: 'gs-2', book: null },
+  // Version 2 (plan 105, a saved page's): no test cases.
+  { v: 2, type: 'run', id: 'r-v2', session: 'u03', code: 'print(1)', stdin: '', files: [], check: null, budget_ms: 5000 },
+  { v: 2, type: 'run', id: 'f-v2', session: 's', code: '', stdin: '21\n', files: [], check: { kind: 'fixture', expected: '42\n', match: 'token', turtle: false }, budget_ms: 1000 },
+  { v: 2, type: 'run', id: 'a-v2', session: 's', code: '', stdin: '', files: [], check: { kind: 'asserts', asserts: ['assert True'], turtle: false }, budget_ms: 1000 },
+  { v: 2, type: 'reset', id: 'r-v2', session: 'u01' },
+  { v: 2, type: 'ping', id: 'p-v2' },
+  { v: 2, type: 'interrupt', id: 'r-v2' },
+  { v: 2, type: 'precache', id: 'pc-v2', book: 'python-projects', content_hash: HASH, files: [], release_id: RID },
+  { v: 2, type: 'prepare-activate', id: 'pa-v2', release_id: RID },
+  { v: 2, type: 'get-state', id: 'gs-v2', book: 'python-projects' },
 ];
 
 const RESULT = {
@@ -212,6 +225,17 @@ const VALID_REPLIES: unknown[] = [
   { v: 5, type: 'boot-progress', id: 'p-pk', loaded: 1024, total: 3_061_133 },
   { v: 5, type: 'boot-failed', id: 'p-pk', reason: 'packages' },
   { v: 5, type: 'boot-failed', id: 'p', reason: 'python' },
+  { v: 4, ...RESULT, images: [{ png: 'iVBORw0KGgo=', width: 640, height: 480 }] },
+  { v: 4, ...RESULT, results: [], status: 'timeout', ran: 2 },
+  { v: 4, type: 'case-result', id: 'b-1', index: 0, stdout: '1\n', stderr: '', status: 'ok', run_ms: 12.5, truncated: false, segments: [], observation: { stdout: '1\n', observed: false } },
+  { v: 4, type: 'case-result', id: 'b-1', index: 99, stdout: '', stderr: 'x', status: 'error', run_ms: 0, truncated: true, segments: [], student_stdout: '', redefines: ['n'] },
+  { v: 4, type: 'boot-progress', id: 'p-pk', loaded: 1024, total: 3_061_133 },
+  { v: 4, type: 'boot-failed', id: 'p-pk', reason: 'packages' },
+  { v: 4, type: 'boot-failed', id: 'p', reason: 'python' },
+  // Version 3.
+  { v: 3, ...RESULT, results: [], observation: { stdout: 'Silver\n', observed: false }, student_stdout: '' },
+  { v: 3, type: 'ready', id: 'p', python: '3.12.7', pyodide: '0.27.8', isolated: true, boot_ms: 1500 },
+  { v: 3, type: 'restarted', id: 'r', boot_ms: 1100 },
   // Version 5 (plan aio-006): a program check's parts, sets, problems and presence.
   { v: 5, type: 'part-result', id: 'pr-1', index: 0, outcome: { index: 3, status: 'value', text: 'number[2] [1, 2]', detail: '' } },
   {
@@ -233,7 +257,7 @@ const VALID_REPLIES: unknown[] = [
   },
   { v: 5, ...RESULT, results: [], problems: [{ kind: 'forbidden', name: 'for', line: 3, message: 'Line 3' }, { kind: 'changed-input', name: 'X, y', line: null, message: 'm' }, { kind: 'unreadable', name: 'code', line: 2, message: 'm' }] },
   { v: 5, ...RESULT, results: [], ran: 2, presence: [{ index: 0, status: 'value', text: 'set', detail: '' }] },
-  // Version 4 (N-1).
+  // Version 4.
   { v: 4, ...RESULT, results: [], observation: { stdout: 'Silver\n', observed: false }, student_stdout: '' },
   { v: 4, type: 'ready', id: 'p', python: '3.12.7', pyodide: '0.27.8', isolated: true, boot_ms: 1500 },
   { v: 4, type: 'restarted', id: 'r', boot_ms: 1100 },
@@ -263,7 +287,16 @@ const VALID_REPLIES: unknown[] = [
   { v: 3, type: 'restarted', id: 'r', boot_ms: 1100 },
   { v: 3, type: 'precached', id: 'pc-1', ok: true, bytes: 15_000_000, persisted: false },
   { v: 3, type: 'state', id: 'gs-1', active: RID, waiting: null, installing: false, record: { content_hash: HASH, release_id: RID } },
-  { type: 'version-mismatch', id: 'x', supported: [3, 4, 5] },
+  { v: 3, type: 'state', id: 'gs-2', active: null, waiting: RID, installing: true, record: null },
+  // Version 2.
+  { v: 2, ...RESULT },
+  { v: 2, type: 'ready', id: 'p', python: '3.12.7', pyodide: '0.27.8', isolated: true, boot_ms: 1500 },
+  { v: 2, type: 'restarted', id: 'r', boot_ms: 1100 },
+  { v: 2, type: 'precache-progress', id: 'pc-v2', bytes: 1024, total: 15_000_000 },
+  { v: 2, type: 'precached', id: 'pc-v2', ok: true, bytes: 15_000_000, persisted: false },
+  { v: 2, type: 'runner-activated', id: 'pa-v2', release_id: RID },
+  { v: 2, type: 'state', id: 'gs-v2', active: RID, waiting: null, installing: false, record: { content_hash: HASH, release_id: RID } },
+  { type: 'version-mismatch', id: 'x', supported: [2, 3, 4, 5] },
 ];
 
 // Replacement values that probe types, ranges, patterns and lengths.
@@ -406,24 +439,24 @@ describe('reply envelopes', () => {
 });
 
 describe('envelope versions (plans 105, cases-001, aio-005, aio-006)', () => {
-  it('speaks version 5 and accepts 4 and 3, for a page from before aio-005; versions 1 (no v) and 2 are dropped', () => {
+  it('speaks version 5 and accepts 4, 3 and 2, which saved pages may speak; version 1 (no v) never was in one', () => {
     expect(ENVELOPE_VERSION).toBe(5);
-    expect([...ACCEPTED_VERSIONS]).toEqual([3, 4, 5]);
+    expect([...ACCEPTED_VERSIONS]).toEqual([2, 3, 4, 5]);
     for (const r of [...VALID_REQUESTS, ...VALID_REPLIES]) {
       if ((r as { type: string }).type === 'version-mismatch') continue;
       const { v: _, ...v1 } = r as Record<string, unknown>;
       expect(versionOf(v1)).toBe(1);
-      for (const old of [v1, { ...v1, v: 2 }]) {
+      for (const old of [v1, { ...v1, v: 1 }]) {
         expect(parseRequest(old) ?? parseReply(old), JSON.stringify(old)).toBeNull();
         expect(requestSchema(old) || replySchema(old)).toBe(false);
       }
     }
-    expect(VALID_REQUESTS.filter((r) => versionOf(r) === 4).length).toBeGreaterThanOrEqual(8);
+    for (const v of [2, 3, 4]) expect(VALID_REQUESTS.filter((r) => versionOf(r) === v).length).toBeGreaterThanOrEqual(8);
   });
-  it('has the offline messages in versions 3 to 5, and refuses any other v', () => {
+  it('has the offline messages in every version it accepts, and refuses any other v', () => {
     const precache = VALID_REQUESTS.find((r) => (r as { type: string }).type === 'precache') as Record<string, unknown>;
-    for (const v of [3, 4, 5]) expect(parseRequest({ ...precache, v })).not.toBeNull();
-    for (const v of [0, 1, 2, 6, '3', '4', '5', null]) {
+    for (const v of [2, 3, 4, 5]) expect(parseRequest({ ...precache, v })).not.toBeNull();
+    for (const v of [0, 1, 6, '2', '3', '4', '5', null]) {
       expect(parseRequest({ ...precache, v })).toBeNull();
       expect(parseRequest({ type: 'ping', id: 'p', v })).toBeNull();
       expect(requestSchema({ type: 'ping', id: 'p', v })).toBe(false);
@@ -488,6 +521,28 @@ describe('envelope versions (plans 105, cases-001, aio-005, aio-006)', () => {
     for (const r of bad) {
       expect(parseRequest(r), JSON.stringify(r).slice(0, 400)).toBeNull();
       expect(requestSchema(r), JSON.stringify(r).slice(0, 400)).toBe(false);
+    }
+  });
+  it('has test cases, and what a case adds to a result, only since version 3', () => {
+    const { packages: _, ...bare } = VALID_REQUESTS.find((r) => (r as { id: string }).id === 'c-v3') as Record<string, unknown>;
+    expect(parseRequest(bare)).not.toBeNull();
+    for (const run of [{ ...bare, v: 2 }, { ...bare, v: 2, check: null }, { ...bare, v: 2, case: undefined }]) {
+      expect(parseRequest(run)).toBeNull();
+      expect(requestSchema(run)).toBe(false);
+    }
+    for (const field of [{ observation: { stdout: '', observed: false } }, { student_stdout: '' }, { redefines: [] }, { images: [] }, { ran: 1 }]) {
+      const reply = { v: 2, ...RESULT, ...field };
+      expect(parseReply(reply), JSON.stringify(field)).toBeNull();
+      expect(replySchema(reply)).toBe(false);
+    }
+  });
+  it('has the version-4 replies and result fields only since version 4', () => {
+    for (const r of VALID_REPLIES as Record<string, unknown>[]) {
+      if (!['case-result', 'boot-progress', 'boot-failed'].includes(r.type as string) && !('images' in r) && !('ran' in r)) continue;
+      for (const v of [2, 3]) {
+        expect(parseReply({ ...r, v }), JSON.stringify(r)).toBeNull();
+        expect(replySchema({ ...r, v })).toBe(false);
+      }
     }
   });
   it('takes only the closed package names, sorted and once each', () => {
@@ -581,9 +636,16 @@ describe('request to reply, end to end (cases-001: main.ts answers through versi
     for (const key of ['observation', 'student_stdout', 'redefines']) expect(reply).toHaveProperty(key);
     for (const key of ['images', 'ran', 'problems', 'presence']) expect(reply).not.toHaveProperty(key);
   });
+  it('answers a version-2 request in version 2, never with a field of version 3 or 4', () => {
+    const req = parseRequest(VALID_REQUESTS.find((r) => (r as { id: string }).id === 'r-v2'));
+    expect(req?.v).toBe(2);
+    const reply = versioned(unversioned as Unversioned, req!.v);
+    expect(parseReply(reply)).toEqual({ v: 2, ...RESULT, results: [] });
+    expect(replySchema(reply)).toBe(true);
+  });
   it('passes version-mismatch through without a version', () => {
     const reply = versioned({ type: 'version-mismatch', id: 'x', supported: [...ACCEPTED_VERSIONS] } as Unversioned, 4);
-    expect(reply).toEqual({ type: 'version-mismatch', id: 'x', supported: [3, 4, 5] });
+    expect(reply).toEqual({ type: 'version-mismatch', id: 'x', supported: [2, 3, 4, 5] });
     expect(parseReply(reply)).not.toBeNull();
   });
 });

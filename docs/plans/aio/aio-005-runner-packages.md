@@ -26,7 +26,11 @@ The Python books download nothing new and behave as before.
 
 ## Phase B — envelope 4 and workers
 
-- **Envelope 4** (N−1: version 3 is still served, version 2 no longer). The JSON schemas, the hand-written validators and their agreement test change together. The site client sends 4. New, all optional:
+- **Envelope 4** (versions 3 and 2 are still served).
+  **Ruling (2026-12-31):** a version may be dropped only when no saved book can still hold its pages. A saved book is served from the site's cache first, so its pages and their scripts are those of the release that saved it until the book is opened again online, however many releases ago that was.
+  Version 2 came with the first release that could save a book (`8d669409`, 2026-10-12), so version 1 never was in one. A request of any other version is answered with `version-mismatch`, never with silence.
+  The same holds for the files at fixed addresses that an older page may fetch from a newer release: check files, `run.json`, `deck.json` and `mastery.json`. They may gain fields and kinds, but an older page must go on doing with them what it did; one that meets a check of a kind it does not know still runs the program, and asks for a reload to check it.
+  The JSON schemas, the hand-written validators and their agreement test change together. The site client sends 4. New, all optional:
   - on `run`, `reset`, `ping`: `packages` (closed names, sorted, unique);
   - on `run`: `cwd` (a relative path, no dot segments), `echo`, `figures: false`, and `cases` (exclusive with `case`);
   - on `result`: `images: {png: base64, width, height}[]` and `ran`;
@@ -100,7 +104,7 @@ The Python books download nothing new and behave as before.
 
 ## Phase F — verification (named)
 
-- **Compatibility:** a version-3 client against this runner (runs, cases, observations, offline messages); this site against a version-3 runner gets `version-mismatch` and asks for a reload; `envelope-version.spec.ts` updated for the retired version 2.
+- **Compatibility:** the real clients of versions 2 and 3 against this runner (runs, Checks, Reset, Stop, offline messages); this site against an older runner gets `version-mismatch` and goes on in the highest version that both know; `envelope-version.spec.ts` covers versions 2, 3 and 4 and the answer to any other.
 - **Unit:** package closure and a wrong hash (in a browser); worker choice (superset, union, retire, limits); offline plans; the classification rule, with a negative fixture for each clause; the harness's images, `cwd` and `run_cases` resets.
 - **Contamination:** every runnable `aio-ml` solution of units 01 and 09 through `run_cases` in order, in reverse and alone gives the same observations.
 - **Both runtimes:** a CI script runs every runnable lesson block and item solution under Node with the same Pyodide and wheels. It writes `browser_runs.json`.
@@ -182,6 +186,9 @@ a busy kept worker could be retired for a lesson's Run; lists such as `numpy.__a
 
 **Round 3, on `2c536031`** (2026-12-30): `[codex]` APPROVE: both points of round 2 closed on the evidence of the tests. `[opus]` APPROVE WITH NITS stands from round 2, its nits fixed. CONSENSUS.
 Afterwards only the merge of runner-001 (reviewed in its own plan), the refreshed rows of the browser run, one pinned slide count and this plan changed.
+
+**Last delta, on `87014b97`** (2026-12-31): the runner serves version 2 again, for books saved between 2026-10-12 and 2026-12-08; Run works with a check file of a later kind; a Stop during the switch is remembered.
+`[codex]` REJECT, both `[FIXED]`: Run took the folder from a check file only together with packages; the browser test did not show that an unknown kind records nothing (now for a program and a typed answer).
 
 ## Post-Execution Report
 
@@ -274,7 +281,7 @@ Item p11 of F1 ran before the errata of aio-009 and does not since, for the same
 14. Downloads and cleanup refuse to run in a browser without Web Locks.
 15. With pandas or scikit-learn the spare worker starts after the first result, not beside it.
 16. The two origins' workers are activated and completed separately, so a device cut off during an update can hold the new pages beside the old runner. Found by the browser test of the first upgrade: the earlier tests looked at each origin alone.
-    The page then speaks version 3 to that runner, which is all that a Python book asks; package code is refused, and the page says how to finish the update.
+    The page then speaks the highest version that both know, for the release before this one version 3, which is all that a Python book asks; package code is refused, and the page says how to finish the update.
     A new runner shell that is only begun does not take the place of the old whole one offline.
     A download then has the waiting runner take over when this is the only tab; otherwise the page asks to close every tab.
 

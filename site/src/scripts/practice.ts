@@ -47,15 +47,16 @@
 import { answerHash } from '../lib/normalise';
 import {
   answerUnlocked,
+  canCheck,
   casePasses,
   caseRequest,
   caseRowText,
   casesOutcome,
   casesVerdictText,
-  DEFAULT_BUDGET_MS,
   NO_ATTEMPT,
   outcomeOf,
   redefinesMessage,
+  runSettings,
   verdictText,
   type AttemptHistory,
   type CasesCheck,
@@ -618,6 +619,9 @@ async function checkProgram(ctx: ItemContext, check: ClientCheck, client: Runner
   return cases;
 }
 
+/** The item's check file is of a later release than this page, and of a kind it does not know. */
+const NEWER_CHECK = 'Reload this page to check this problem.';
+
 /**
  * The item's check and a booted Python. On a page with packages the first one takes ten seconds and
  * more: what is loading is shown, and Stop ends the wait (null) while Python goes on loading.
@@ -704,6 +708,7 @@ async function onCheck(ctx: ItemContext): Promise<void> {
     }
     const [check, client] = got;
     if (check.key !== ctx.key) throw new Error(`check for ${check.key}, not ${ctx.key}`);
+    if (!canCheck(check)) return void status(ctx, NEWER_CHECK);
     status(ctx, 'Checking…');
     let cases: Case[];
     let programmed: Outcome | null = null;
@@ -791,7 +796,8 @@ async function onRun(ctx: ItemContext): Promise<void> {
     if (started === null) return;
     const [check, client] = started;
     working = workingPanel(ctx.result, 'Running…');
-    const files = 'files' in check ? await fetchRunFiles(check.files) : [];
+    const settings = runSettings(check);
+    const files = await fetchRunFiles(settings.files);
     // A judged program reads the sample input.
     const sample = check.kind === 'fixtures' ? check.cases.find((c) => c.sample) : undefined;
     const stdin = sample ? await fetchText(sample.input) : '';
@@ -801,11 +807,9 @@ async function onRun(ctx: ItemContext): Promise<void> {
       session: freshSession(),
       code,
       stdin,
-      files,
       check: { kind: 'output', turtle: false },
-      budget_ms: 'budget_ms' in check ? check.budget_ms : DEFAULT_BUDGET_MS,
-      // An aio item (plan aio-005): its packages, even when none, and its notebook's folder.
-      ...((check.kind === 'self-check' || check.kind === 'program-cases') && check.packages !== undefined ? { packages: check.packages, cwd: check.cwd } : {}),
+      ...settings,
+      files,
       ...runPrelude(ctx, check),
     });
     const parts = runOutput(result, { drawingLabel: `Your drawing for ${ctx.label}` });
@@ -1305,7 +1309,8 @@ async function onAnswer(ctx: ItemContext, field: HTMLTextAreaElement): Promise<v
   let end: Omit<CheckEventDetail, 'key'> = { result: 'error', saved: true };
   try {
     const check = await fetchJson<ClientCheck>(ctx.checkHref);
-    if ((check.kind !== 'answer' && check.kind !== 'predict') || check.key !== ctx.key) throw new Error(`not a typed check: ${ctx.key}`);
+    if (check.key !== ctx.key) throw new Error(`check for ${check.key}, not ${ctx.key}`);
+    if (check.kind !== 'answer' && check.kind !== 'predict') return void status(ctx, NEWER_CHECK);
     const pass = (await answerHash(check.key, typed, check.format as ClientFormat)) === check.hash;
     ctx.result.replaceChildren(
       el('p', `verdict verdict-${pass ? 'pass' : 'fail'}`, pass ? 'Correct.' : 'Not yet: that is not the expected answer.'),

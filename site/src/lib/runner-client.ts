@@ -21,8 +21,8 @@
  * (plan aio-005). The client then goes on in the highest version that both speak, with whatever that
  * can say: version 4 lacks only the test cases of a program (`program`); version 3 (a runner from
  * before aio-005) also packages, folders, echo and batches, and still runs every Python and ACSL
- * book. The rest is refused with `RunnerVersionError`, and the page says that the update has to be
- * finished online. Version
+ * book; version 2 (a runner from before cases-001) also lacks test cases. The rest is refused with
+ * `RunnerVersionError`, and the page says that the update has to be finished online. Version
  * 2 added `precache` (with progress), the update handshake's `prepareActivate`, and `state` (the
  * runner's own offline record); version 3 a run's test `case` and the result's raw `observation`;
  * version 4 (plan aio-005) the scientific packages:

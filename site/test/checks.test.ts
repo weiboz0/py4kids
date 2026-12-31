@@ -9,11 +9,14 @@ import { describe, expect, it } from 'vitest';
 import { loadBook, loadBooks, repoRoot } from '../src/lib/bundle';
 import {
   answerUnlocked,
+  canCheck,
   caseBudget,
+  DEFAULT_BUDGET_MS,
   eventKindOf,
   NO_ATTEMPT,
   orderCases,
   outcomeOf,
+  runSettings,
   verdictText,
   type ClientCheck,
 } from '../src/lib/check-model';
@@ -373,5 +376,22 @@ describe('the practice view', () => {
         });
       }
     }
+  });
+});
+
+describe('a check file newer than the page (it has a fixed address; the page may be a saved one)', () => {
+  const files = [{ path: 'units/u/data/a.csv', url: '/a.csv' }];
+  const newer = { kind: 'a-later-kind', key: 'k', turtle: false, revision: 'r', files, budget_ms: 20_000, packages: ['numpy'], cwd: 'units/u/practice', cases: [{}] } as unknown as ClientCheck;
+  it('Run takes what the file says a run needs, whatever its kind', () => {
+    expect(runSettings(newer)).toEqual({ files, budget_ms: 20_000, packages: ['numpy'], cwd: 'units/u/practice' });
+    expect(runSettings({ ...newer, kind: 'self-check', packages: [] } as unknown as ClientCheck)).toEqual({ files, budget_ms: 20_000, packages: [], cwd: 'units/u/practice' });
+    expect(runSettings({ kind: 'later', key: 'k', files, cwd: 'units/u/practice' } as unknown as ClientCheck)).toEqual({ files, budget_ms: DEFAULT_BUDGET_MS, cwd: 'units/u/practice' });
+    // A Python book's names no packages, and a file may say nothing at all.
+    expect(runSettings({ kind: 'asserts', key: 'k', turtle: false, revision: 'r', asserts: [], files: [], budget_ms: 5000 })).toEqual({ files: [], budget_ms: 5000 });
+    expect(runSettings({ kind: 'later', key: 'k' } as unknown as ClientCheck)).toEqual({ files: [], budget_ms: DEFAULT_BUDGET_MS });
+  });
+  it('Check is only for the kinds this page knows', () => {
+    for (const kind of ['fixtures', 'asserts', 'expected-output', 'cases', 'program-cases']) expect(canCheck({ kind } as ClientCheck), kind).toBe(true);
+    for (const kind of ['later', 'self-check']) expect(canCheck({ kind } as unknown as ClientCheck), kind).toBe(false);
   });
 });

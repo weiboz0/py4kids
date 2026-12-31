@@ -20,10 +20,10 @@
  *   if the worker has not answered 1 s later (the student caught KeyboardInterrupt), or the page
  *   is not cross-origin isolated, it terminates the worker and restarts. Every result reports
  *   `interrupts: "sab"` (the worker survived) or `"restart"`.
- * - **Envelope versions (plans 105, cases-001, aio-005, aio-006).** Requests of versions 3, 4 and 5 are
- *   served, and each is answered in its own version (an older reply never carries a newer version's
- *   fields); a request of any other version gets `version-mismatch`, never silence. Why 3 is
- *   still served: envelope.ts.
+ * - **Envelope versions (plans 105, cases-001, aio-005, aio-006).** Requests of versions 2 to 5 are served,
+ *   and each is answered in its own version (an older reply never carries a newer version's fields); a
+ *   request of any other version gets `version-mismatch`, never silence. Why the old ones are still
+ *   served: envelope.ts.
  * - **Program checks (plan aio-006).** A `cases` check with `program`: each input set is a case with
  *   the whole budget, its parts are passed on as they come, and the presence checks at the end have
  *   a budget of their own. A timeout or a Stop ends the check; the parts already sent stand.
@@ -36,7 +36,6 @@
  */
 import {
   ACCEPTED_VERSIONS,
-  ENVELOPE_VERSION,
   PACKAGE_NAMES,
   packageSet,
   parseReply,
@@ -434,7 +433,7 @@ function post(message: Reply): void {
   window.parent.postMessage(message, SITE_ORIGIN);
 }
 
-/** The answer to a request whose worker could not start. Version 3 has none for `ping` and `reset`. */
+/** The answer to a request whose worker could not start. Before version 4 there is none for `ping` and `reset`. */
 function bootFailure(req: Request, error: unknown): Unversioned | null {
   console.error('runner: Python failed to boot', error);
   const reason = error instanceof BootError ? error.reason : 'python';
@@ -448,7 +447,7 @@ function bootFailure(req: Request, error: unknown): Unversioned | null {
 }
 
 async function handle(req: Request): Promise<void> {
-  // Answer in the request's own envelope version (3, 4 or 5; parseRequest accepts nothing else).
+  // Answer in the request's own envelope version (2, 3, 4 or 5; parseRequest accepts nothing else).
   const reply: Send = (message) => post(versioned(message, req.v));
   if (req.type !== 'run' && req.type !== 'reset' && req.type !== 'ping') return handleOther(req, reply);
   const queue = req.type === 'ping' ? null : req.type === 'reset' || req.check === null ? lessonQueue : checkQueue;
