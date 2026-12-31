@@ -6,7 +6,7 @@
  * knows nothing of the item's state but whether it was stopped.
  *
  * The list is not a live region of its own (up to a hundred short changes);
- * the line above it and the verdict are announced, as the result area around it is.
+ * the start, the end and the verdict are announced, as the result area around them is, and the running count is not.
  */
 
 import type { ResultReply, RunFile, RunnerClient } from '../lib/runner-client';
@@ -193,6 +193,9 @@ export async function checkSets(
 ): Promise<ProgramRun> {
   const cases = casesOf(check, sets);
   const progress = el('p', 'check-status', 'Checking…');
+  // To see, not to hear: the region is told of the start and the end, and not of every case.
+  const running = el('p', 'check-status');
+  running.setAttribute('aria-live', 'off');
   // While it runs, a line per answer; when it ends, the answers with their cases (`answerList`).
   const list = el('ul', 'case-list program-cases');
   list.setAttribute('aria-live', 'off');
@@ -204,7 +207,7 @@ export async function checkSets(
     list.append(li);
     return { ...group, count };
   });
-  region.replaceChildren(progress, list);
+  region.replaceChildren(progress, running, list);
 
   const partOf = (index: number) => check.parts.find((p) => p.index === index);
   const outputs: Output[] = [];
@@ -224,7 +227,7 @@ export async function checkSets(
           });
           const line = lines.find((l) => l.cases.includes(c))!;
           line.count.textContent = soFar(line.cases, results);
-          progress.textContent = `Checking… ${results.size} of ${cases.length} cases done.`;
+          running.textContent = `${results.size} of ${cases.length} cases done.`;
         }),
       );
     },
@@ -250,6 +253,7 @@ export async function checkSets(
   for (const c of waiting) shown.set(c.n, { state: 'stopped', words: why, cause: `${why[0]!.toUpperCase()}${why.slice(1)}` });
   list.replaceWith(answerList(check, cases, shown));
   const seconds = Math.round(check.budget_ms / 1000);
+  running.remove();
   progress.textContent =
     end === 'stopped'
       ? `${waiting.length === 0 ? 'Stopped at the end' : `${waiting.length} not run (stopped)`}. A stopped Check does not count toward your score.`
