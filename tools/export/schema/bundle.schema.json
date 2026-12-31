@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "py4kids/bundle/3.4.0",
+ "$id": "py4kids/bundle/3.5.0",
  "title": "py4kids site content bundle",
  "description": "A file of a site bundle (design 012 D3; plan 101): book.json or an entry file. Validate one kind with $defs/book_file or $defs/entry_file.",
  "oneOf": [
@@ -742,6 +742,9 @@
     },
     {
      "$ref": "#/$defs/check_self"
+    },
+    {
+     "$ref": "#/$defs/check_program"
     }
    ]
   },
@@ -775,7 +778,7 @@
   },
   "case": {
    "type": "object",
-   "description": "One of an item's test cases, at least 10 (design 015 D3; schema 2.2.0; schema 3.2.0 lifts the exact count, plan acsl-cases-002): the inputs of its form and the hash of the reference observation, never an expected text. Exactly one form: `given` (given-values), `expr` with an optional `setup` (expression), or `stdin`.",
+   "description": "One of an item's test cases, at least 10 (design 015 D3; schema 2.2.0; schema 3.2.0 lifts the exact count, plan acsl-cases-002): the inputs of its form and the hash of the reference observation, never an expected text. Exactly one form: `given` (given-values), `expr` with an optional `setup` (expression), `stdin`, or `set` with `part` (an aio item's program case, schema 3.5.0).",
    "properties": {
     "n": {
      "type": "integer",
@@ -825,6 +828,18 @@
     },
     "hash": {
      "$ref": "#/$defs/sha256"
+    },
+    "set": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000,
+     "description": "A program case (schema 3.5.0): its input set, one of `program.sets`."
+    },
+    "part": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 999,
+     "description": "A program case: its part, the `index` of one of `program.parts`."
     }
    },
    "required": [
@@ -853,6 +868,16 @@
         "required": [
          "stdin"
         ]
+       },
+       {
+        "required": [
+         "set"
+        ]
+       },
+       {
+        "required": [
+         "part"
+        ]
        }
       ]
      }
@@ -877,6 +902,16 @@
         "required": [
          "observe"
         ]
+       },
+       {
+        "required": [
+         "set"
+        ]
+       },
+       {
+        "required": [
+         "part"
+        ]
        }
       ]
      }
@@ -900,6 +935,56 @@
        {
         "required": [
          "expr"
+        ]
+       },
+       {
+        "required": [
+         "set"
+        ]
+       },
+       {
+        "required": [
+         "part"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "required": [
+      "set",
+      "part"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "given"
+        ]
+       },
+       {
+        "required": [
+         "setup"
+        ]
+       },
+       {
+        "required": [
+         "expr"
+        ]
+       },
+       {
+        "required": [
+         "stdin"
+        ]
+       },
+       {
+        "required": [
+         "observe"
+        ]
+       },
+       {
+        "required": [
+         "files"
         ]
        }
       ]
@@ -1075,9 +1160,9 @@
      "items": {
       "$ref": "#/$defs/case"
      },
-     "minItems": 10,
+     "minItems": 1,
      "maxItems": 1000,
-     "description": "The item's test cases, at least 10 (schema 3.2.0; plan acsl-cases-002) (design 015 D1-D3; schema 2.2.0). When present they are the item's check; `check` stays as the export-time guard."
+     "description": "The item's test cases, at least 10 (schema 3.2.0; plan acsl-cases-002) unless the item is `single_set` (design 015 D1-D3; schema 2.2.0). When present they are the item's check; `check` stays as the export-time guard."
     },
     "block": {
      "$ref": "#/$defs/key",
@@ -1100,6 +1185,17 @@
     },
     "cwd": {
      "$ref": "#/$defs/run_folder"
+    },
+    "program": {
+     "$ref": "#/$defs/program"
+    },
+    "single_set": {
+     "const": true,
+     "description": "A program item whose data cannot vary (schema 3.5.0): it has one input set and as many cases as parts, however few."
+    },
+    "completion": {
+     "const": "cases+checklist",
+     "description": "The item is passed only with its cases, its presence checks and every `also_check` line (schema 3.5.0). Absent: on its cases alone."
     }
    },
    "required": [
@@ -1457,6 +1553,109 @@
        ]
       }
      }
+    },
+    {
+     "if": {
+      "required": [
+       "cases"
+      ],
+      "properties": {
+       "cases": {}
+      },
+      "not": {
+       "required": [
+        "single_set"
+       ]
+      }
+     },
+     "then": {
+      "properties": {
+       "cases": {
+        "minItems": 10
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "check": {
+        "properties": {
+         "kind": {
+          "const": "program-cases"
+         }
+        },
+        "required": [
+         "kind"
+        ]
+       }
+      },
+      "required": [
+       "check"
+      ]
+     },
+     "then": {
+      "required": [
+       "cases",
+       "program",
+       "completion",
+       "cwd",
+       "packages"
+      ],
+      "properties": {
+       "kind": {
+        "const": "practice"
+       },
+       "runnable": {
+        "const": true
+       },
+       "cases": {
+        "items": {
+         "required": [
+          "set"
+         ]
+        }
+       }
+      },
+      "not": {
+       "required": [
+        "given"
+       ]
+      }
+     },
+     "else": {
+      "not": {
+       "anyOf": [
+        {
+         "required": [
+          "program"
+         ]
+        },
+        {
+         "required": [
+          "completion"
+         ]
+        },
+        {
+         "required": [
+          "single_set"
+         ]
+        }
+       ]
+      },
+      "properties": {
+       "cases": {
+        "items": {
+         "not": {
+          "required": [
+           "set"
+          ]
+         }
+        }
+       }
+      }
+     },
+     "description": "A program item (schema 3.5.0) carries its program, its cases in the set form, and the completion rule; nothing else carries any of them."
     }
    ],
    "dependentRequired": {
@@ -1596,7 +1795,7 @@
    "description": "book.json: the book manifest.",
    "properties": {
     "schema_version": {
-     "const": "3.4.0"
+     "const": "3.5.0"
     },
     "book": {
      "type": "object",
@@ -1853,7 +2052,7 @@
    "description": "entries/<entry-id>.json: one unit, checkpoint or project.",
    "properties": {
     "schema_version": {
-     "const": "3.4.0"
+     "const": "3.5.0"
     },
     "entry": {
      "type": "object",
@@ -2199,6 +2398,330 @@
     "answer_format",
     "turtle",
     "confirmed"
+   ],
+   "additionalProperties": false
+  },
+  "check_program": {
+   "type": "object",
+   "description": "An aio item scored by its program cases (schema 3.5.0; plan aio-006; design 019 D3). The cases and what they run are the item's `cases` and `program`.",
+   "properties": {
+    "kind": {
+     "const": "program-cases"
+    },
+    "turtle": {
+     "const": false
+    },
+    "confirmed": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "kind",
+    "turtle",
+    "confirmed"
+   ],
+   "additionalProperties": false
+  },
+  "program_part": {
+   "type": "object",
+   "description": "One scored answer of a program item: what is observed after the program, and how. No expected value, and no flag that says why it was chosen.",
+   "properties": {
+    "index": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 999
+    },
+    "what": {
+     "type": "string",
+     "minLength": 1,
+     "description": "The answer, in the statement's own words."
+    },
+    "observe": {
+     "type": "string",
+     "minLength": 1
+    },
+    "rounding": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "decimals": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 12
+        }
+       },
+       "required": [
+        "decimals"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "digits": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 12
+        }
+       },
+       "required": [
+        "digits"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "strict": {
+     "type": "string",
+     "pattern": "^[a-z]{1,16}[0-9]{0,3}$"
+    },
+    "container": {
+     "const": "array"
+    },
+    "raises": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "index",
+    "what",
+    "observe"
+   ],
+   "additionalProperties": false
+  },
+  "program_set": {
+   "type": "object",
+   "description": "One input set.",
+   "properties": {
+    "set": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000,
+     "description": "1 is the printed data."
+    },
+    "replace": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "target": {
+        "type": "string",
+        "minLength": 1
+       },
+       "expected": {
+        "type": "string",
+        "minLength": 1
+       },
+       "source": {
+        "type": "string",
+        "minLength": 1
+       }
+      },
+      "required": [
+       "target",
+       "expected",
+       "source"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 50,
+     "description": "Inputs given other values: `expected` is the printed right-hand side."
+    },
+    "arguments": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "target": {
+        "type": "string",
+        "minLength": 1
+       },
+       "source": {
+        "type": "string",
+        "minLength": 1
+       }
+      },
+      "required": [
+       "target",
+       "source"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 50,
+     "description": "Names bound for the parts alone."
+    },
+    "setup": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "set"
+   ],
+   "additionalProperties": false
+  },
+  "program": {
+   "type": "object",
+   "description": "What an aio item's cases run (schema 3.5.0; plan aio-006). An allow-listed projection of the audit table and the unit's cases.yaml.",
+   "properties": {
+    "given": {
+     "type": "string",
+     "description": "The locked Given code: every statement before the first slot."
+    },
+    "editor": {
+     "type": "string",
+     "description": "The starter's editor."
+    },
+    "placeholders": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "target": {
+        "type": "string",
+        "minLength": 1
+       },
+       "source": {
+        "type": "string",
+        "minLength": 1
+       }
+      },
+      "required": [
+       "target",
+       "source"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 200,
+     "description": "What the starter holds where the answers go."
+    },
+    "sets": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/program_set"
+     },
+     "minItems": 1,
+     "maxItems": 100
+    },
+    "parts": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/program_part"
+     },
+     "minItems": 1,
+     "maxItems": 100
+    },
+    "forbid": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "banned": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "minLength": 1
+        },
+        "minItems": 1,
+        "maxItems": 100
+       },
+       "scope": {
+        "oneOf": [
+         {
+          "const": "editor"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "functions": {
+            "type": "array",
+            "items": {
+             "type": "string",
+             "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 50
+           }
+          },
+          "required": [
+           "functions"
+          ],
+          "additionalProperties": false
+         }
+        ]
+       },
+       "allow": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "minLength": 1
+        },
+        "minItems": 1,
+        "maxItems": 100
+       }
+      },
+      "required": [
+       "banned",
+       "scope"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 50
+    },
+    "bans": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1,
+     "maxItems": 50,
+     "description": "`forbid` in words, to show beside the editor."
+    },
+    "presence": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "minLength": 1
+       },
+       "kind": {
+        "enum": [
+         "array",
+         "number",
+         "bool",
+         "text",
+         "list",
+         "tuple",
+         "dict"
+        ]
+       }
+      },
+      "required": [
+       "name",
+       "kind"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 50,
+     "description": "Required answers that are ticked, not scored: each must be set, and of its kind."
+    }
+   },
+   "required": [
+    "given",
+    "editor",
+    "placeholders",
+    "sets",
+    "parts"
    ],
    "additionalProperties": false
   }

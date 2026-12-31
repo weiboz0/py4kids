@@ -1,6 +1,6 @@
 /**
  * Types for the plan-101 site bundle, hand-written to
- * `tools/export/schema/bundle.schema.json` (schema_version 3.4.0; design 012 D3, D11).
+ * `tools/export/schema/bundle.schema.json` (schema_version 3.5.0; design 012 D3, D11).
  *
  * The schema is the authority: the loader validates every file against it with Ajv, and
  * `site/test/schema-keys.test.ts` proves every key the site's code reads is declared there.
@@ -182,6 +182,13 @@ export interface CheckSelf extends CheckBase {
   unlock?: 'checklist';
 }
 
+/** An aio item scored by its program cases (schema 3.5.0; plan aio-006): `Item.cases` and `Item.program`. */
+export interface CheckProgramCases {
+  kind: 'program-cases';
+  turtle: false;
+  confirmed: boolean;
+}
+
 export type Check =
   | CheckFixtures
   | CheckStdinCases
@@ -189,7 +196,8 @@ export type Check =
   | CheckAsserts
   | CheckExpectedOutput
   | CheckPredict
-  | CheckSelf;
+  | CheckSelf
+  | CheckProgramCases;
 
 /** `try-it`: an in-class Try-it of a unit's lesson (schema 3.0.0), after the unit's exercises. */
 export type ItemKind = 'unit' | 'challenge' | 'checkpoint' | 'project' | 'practice' | 'mocktest' | 'try-it';
@@ -236,8 +244,45 @@ export interface Case {
   files?: Record<string, string>;
   /** given-values or stdin: an expression evaluated after the program, observed with stdout. */
   observe?: string;
+  /** An aio item's program case (schema 3.5.0): its input set, and its part's `index`. */
+  set?: number;
+  part?: number;
   /** `case_hash(key, n, framed observation)`: `sha256:` + 64 hex digits. */
   hash: string;
+}
+
+/** One scored answer of a program item (schema 3.5.0; design 019 D3): what is observed, and how. */
+export interface ProgramPart {
+  index: number;
+  /** The answer in the statement's own words (Markdown). */
+  what: string;
+  observe: string;
+  rounding?: { decimals: number } | { digits: number };
+  strict?: string;
+  container?: 'array';
+  raises?: string;
+}
+/** One input set; 1 is the printed data. */
+export interface ProgramSet {
+  set: number;
+  replace?: { target: string; expected: string; source: string }[];
+  arguments?: { target: string; source: string }[];
+  setup?: string;
+}
+/** What an aio item's cases run (schema 3.5.0; plan aio-006). */
+export interface ItemProgram {
+  /** The locked Given code, and the starter's editor below it. */
+  given: string;
+  editor: string;
+  /** What the starter holds where the answers go. */
+  placeholders: { target: string; source: string }[];
+  sets: ProgramSet[];
+  parts: ProgramPart[];
+  forbid?: { banned: string[]; scope: 'editor' | { functions: string[] }; allow?: string[] }[];
+  /** `forbid` in words, shown beside the editor (Markdown). */
+  bans?: string[];
+  /** Required answers that are ticked, not scored. */
+  presence?: { name: string; kind: 'array' | 'number' | 'bool' | 'text' | 'list' | 'tuple' | 'dict' }[];
 }
 
 /**
@@ -290,6 +335,12 @@ export interface Item {
   given?: Given;
   /** The item's test cases, at least 10 (schema 2.2.0; 3.2.0); when present they are the item's check. */
   cases?: Case[];
+  /** An aio item's program cases (schema 3.5.0; plan aio-006): what `cases` run. */
+  program?: ItemProgram;
+  /** Its data cannot vary: one input set, and as many cases as parts, however few. */
+  single_set?: true;
+  /** Passed only with its cases, its presence checks and every `also_check` line. */
+  completion?: 'cases+checklist';
   /** A Try-it's lesson panel block (schema 3.0.0): its key plus `#panel`; only on `try-it`. */
   block?: Key;
   /** A short answer's variants, 3 to 9 (schema 3.3.0); only on an `answer` `unit` or `try-it` item. */
@@ -344,7 +395,7 @@ export interface GlossaryTerm {
 export type PdfEdition = 'student-print' | 'student' | 'answer-key' | 'teacher';
 
 export interface BookFile {
-  schema_version: '3.4.0';
+  schema_version: '3.5.0';
   book: {
     id: string;
     title: string;
@@ -401,7 +452,7 @@ export interface EntryConcepts {
 }
 
 export interface EntryFile {
-  schema_version: '3.4.0';
+  schema_version: '3.5.0';
   entry: { id: EntryId; kind: EntryKind; title: string; concepts?: EntryConcepts };
   lesson: Lesson | null;
   intro: SideBlock[];

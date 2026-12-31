@@ -373,7 +373,7 @@ def test_site_check_cache_key_covers_the_case_module(site_root):
     `fake_turtle.py`) gives a new key and the export runs again."""
     from tools.export.check import CACHE_VERSION, cache_key
 
-    assert CACHE_VERSION == 10  # 9: 3.3.0 (sav-001); 10: 3.4.0 (aio-005)
+    assert CACHE_VERSION == 11  # 9: 3.3.0 (sav-001); 10: 3.4.0 (aio-005); 11: 3.5.0 (aio-006)
     (site_root / ".gitignore").write_text("build/\n")
     runner = site_root / "runner" / "py"
     runner.mkdir(parents=True, exist_ok=True)

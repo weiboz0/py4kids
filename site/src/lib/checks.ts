@@ -251,6 +251,7 @@ export function checkProjection(book: string, item: Item): ClientCheck {
         ...(item.packages !== undefined && item.cwd !== undefined ? { packages: item.packages, cwd: item.cwd } : {}),
       };
     case 'stdin-cases':
+    case 'program-cases':
       // The schema requires its cases, so `hasCases` has already taken it.
       return casesProjection(book, item);
   }

@@ -39,7 +39,7 @@ from tools.books import content_model, site_config, site_config_errors
 from .bundle import ExportError, dumps, export_book
 from .ids import continuity_findings
 
-CACHE_VERSION = 10  # 2: the answer-model checks (plan 101 F); 3: the statement tie (plan 102);
+CACHE_VERSION = 11  # 2: the answer-model checks (plan 101 F); 3: the statement tie (plan 102);
 # 4: runner/py joins the key (the case module and the fake turtle; plan cases-001 B.4);
 # 5: schema 3.0.0, Try-it items and panels (plan tryit-001 B);
 # 6: schema 3.1.0, the stdin-cases kind and answer-model check 8 (plan acsl-cases-001);
@@ -47,6 +47,7 @@ CACHE_VERSION = 10  # 2: the answer-model checks (plan 101 F); 3: the statement 
 # 8: uv.lock joins the key: markdown-it-py decides the variants (plan sav-001);
 # 9: schema 3.3.0, an item's variants and answer-model check 9 (plan sav-001);
 # 10: schema 3.4.0, what runs in an aio book, and its browser runs (plan aio-005 D)
+# 11: schema 3.5.0, an aio item's program cases (plan aio-006 C)
 
 
 def answer_model_findings(root: Path, book: str, bundle_dir: Path) -> list[str]:

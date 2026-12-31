@@ -665,6 +665,8 @@ export function checkLine(check: Check, caseCount = 0): string {
     }
     case 'stdin-cases':
       return `Checked by running your program on ${plural(caseCount, 'test input')}, each with its own input, and comparing its output with the expected output line by line.${turtle}`;
+    case 'program-cases':
+      return `Checked by running your program on ${plural(caseCount, 'test case')}.`;
     case 'answer':
       return `Checked by comparing your answer with the expected answer${check.answer_format.case === 'insensitive' ? ', ignoring capital letters' : ''}.${turtle}`;
     case 'expected-output':
@@ -695,7 +697,7 @@ function practiceItem(book: string, entry: string, item: Item, anchor: string, c
   const readOnly = item.runnable === false;
   // Test cases (plan cases-001) take precedence over the item's single check.
   const cased = hasCases(item);
-  const checkKind: CheckKind = cased ? 'cases' : check.kind;
+  const checkKind: CheckKind = cased || check.kind === 'program-cases' ? 'cases' : check.kind;
   const given = cased && item.given !== undefined && item.given.names.length > 0 ? item.given : null;
   // A read-only item has no Run: its starter opens in a scratch editor instead (when it has one).
   const editor = !readOnly && EDITOR_KINDS.has(checkKind);

@@ -18,13 +18,17 @@ The bundle boundary is the aio Student Edition (`tools/aio/publish.py`, edition 
   mounted, whatever a solution reads. A block's `prelude` is every earlier runnable block of its
   part. A read-only one `needs` the missing packages that its own shipped text imports. Review pages
   and mock tests stay read-only.
+- **Scored practice** (plan aio-006 Phase C): a runnable item that its unit's `cases.yaml` lists, in a book
+  with `test_cases: true`, ships its program cases (`tools/aio/site_cases.py`): `check` is `program-cases`,
+  with `cases`, `program`, the checklist in `also_check` and `completion`. Any other item is exported as if
+  there were no cases.
 - **Maths** in `\\( \\)` and `\\[ \\]` becomes `$` and `$$` outside code (`dollar_math`): the site
   renders only dollar maths. The sources, and so the PDFs, keep theirs.
 - **Practice answers** ship only when `Publisher.selected(row)` is true (the Student Edition's
   selector, Set A): `answer_md` is the publisher's own `_solution_emitter` text, and a Set A MC item
   with a letter key gets an `answer` check. Every other item is a self-check with no answer; its
   solution notebook is read only by `solution_facts`, which says whether the item runs and with
-  which packages, and nothing else.
+  which packages, gives the hashes of its cases, and nothing else.
 - **Mock tests** (publication `mocktests` order): one `mocktest` item per problem `pNN`, from the
   `test.md` front matter and body, `theory/*.md` and `problems/*.ipynb`. The manifest is read only
   through `mock_rows` (allow-listed fields); `solutions/**`, `rubric.md` and `data/**` are never
@@ -32,7 +36,7 @@ The bundle boundary is the aio Student Edition (`tools/aio/publish.py`, edition 
 
 Hidden sources (`*_solution.ipynb` of an unselected row, `mocktests/*/solutions/**`, `rubric.md`)
 are opened in exactly three places: `_selected_solution` (behind `selected(row)`), `solution_facts`
-(which returns two facts and hides every error) and `LeakGuard` (D.10), which scans every text-bearing bundle string for hidden-only signatures before the write.
+(which returns two facts and the case hashes, and hides every error) and `LeakGuard` (D.10), which scans every text-bearing bundle string for hidden-only signatures before the write.
 """
 
 from __future__ import annotations
@@ -45,7 +49,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
@@ -72,6 +76,9 @@ from tools.aio.publish import (
 from tools.export.cards import concept_cards
 from tools.export.ids import item_key, missing_id_findings
 from tools.export.normalise import answer_hash
+
+if TYPE_CHECKING:
+    from tools.aio import site_cases
 
 MC_TYPES = frozenset({"mc", "mc-normal-form", "mc-multipart"})
 MC_FORMAT = {"case": "insensitive", "hint": "One letter, A–E"}
@@ -549,11 +556,14 @@ TEXT_FIELDS = frozenset({
     "md", "code", "output", "sample_input", "statement_md", "starter", "answer_md", "requirements",
     "hint", "source", "name", "definition_md", "term", "reference_md", "also_check", "aliases",
     "summary", "instructions", "notation_md",
+    # A program item's cases (plan aio-006 Phase C); `source` and `name` are above.
+    "what", "observe", "setup", "expected", "target", "given", "editor", "raises", "banned", "allow",
+    "functions", "bans",
 })
 # The Markdown among them (and the cards'), where `dollar_math` applies.
 MARKDOWN_FIELDS = frozenset({
     "md", "statement_md", "answer_md", "requirements", "also_check", "definition_md", "notation_md",
-    "reference_md", "instructions", "summary", "term", "distractors",
+    "reference_md", "instructions", "summary", "term", "distractors", "what", "bans",
 })
 ASSIGNMENT = re.compile(r"^\s*(?:answer_p\d+\w*|ANSWER)\s*=\s*(?P<value>.+?)\s*$")
 WORD = re.compile(r"(?<![\\A-Za-z])[A-Za-z]+")
@@ -756,7 +766,7 @@ def _text_strings(value, where: str) -> list[tuple[str, str]]:
 
 
 class AioSiteExporter:
-    def __init__(self, repo_root: Path, book_id: str, runs: Path | None = None):
+    def __init__(self, repo_root: Path, book_id: str, runs: Path | None = None, jobs: int | None = None):
         self.repo_root = Path(repo_root).resolve()
         self.book_id = book_id
         self.spec: BookSpec = load_book_catalog(self.repo_root).by_id(book_id)
@@ -767,6 +777,10 @@ class AioSiteExporter:
         self.files: dict[str, bytes] = {}
         from tools.aio import site_runnable  # it reads the parity audit, which imports this module
 
+        self.jobs = jobs  # how many solutions run at once to make the case hashes (None: the default)
+        self._cased: dict[str, site_cases.Cased] | None = None
+        self._digests: dict[str, list[str] | None] = {}
+        self._scored: list[str] = []  # the items that ship their cases
         self.runnable = site_runnable.Runnable(self.repo_root, self.root, runs)
         self._sources: dict[str, int] = {}  # code block key -> its cell's index in its notebook
         self._parts: list[site_runnable.Part] = []
@@ -778,7 +792,7 @@ class AioSiteExporter:
             "classification": {"total": 0, "confirmed": 0, "by_kind": {}, "unconfirmed": []},
             "routes": {"1": 0, "2": 0, "3": 0, "4": 0}, "mc_answer": [], "mc_self_check": [],
             "outputs": {"stored": [], "export_time": []}, "concept_units": {},
-            "browser_runs": [], "runnable": {"blocks": 0, "items": 0},
+            "browser_runs": [], "runnable": {"blocks": 0, "items": 0}, "cases": {"items": 0, "cases": 0},
         }
         syllabus = canonical_syllabus(self.root)
         self.concepts = [c for c in syllabus.get("concepts") or [] if isinstance(c, dict)]
@@ -928,7 +942,8 @@ class AioSiteExporter:
         return {"cwd": cwd, "session": session} if ran else {}
 
     def solution_facts(self, row: dict, unit: str) -> dict:
-        """`{"runnable": bool, "packages": [...]}` of an item, from its statement and its solution.
+        """`{"runnable": bool, "packages": [...]}` of an item, from its statement and its solution, and
+        `cases`, the hash of each of its cases, when it has some and runs.
 
         The one place that reads an unselected solution, besides the leak guard. Nothing else about a
         solution leaves it: a path, an unsupported package, a parse error or a traceback becomes the
@@ -951,7 +966,47 @@ class AioSiteExporter:
             found = None
         if found is None:  # raised here, so that no context carries the original error
             raise AioExportError([f"FAIL: {row.get('id')}: solution not classifiable"])
+        name = str(row["id"])
+        if found["runnable"] and name in self.cased:
+            if not self._digests:  # every item at once, so that they can run side by side
+                self._digests = self._site_cases.digests(
+                    [(item, self._item_key(raw, unit_)) for item, raw, unit_ in self._cased_rows()], self.jobs)
+            hashes = self._digests[name]
+            if hashes is None:
+                command = f"py4kids-tools aio --book {self.book_id} cases-check --item {name}"
+                raise AioExportError([f"FAIL: {name}: its cases do not pass on its solution: run `{command}`"])
+            found["cases"] = hashes
         return found
+
+    # scored practice (plan aio-006 Phase C) -----------------------------------------------------
+
+    @property
+    def _site_cases(self):
+        from tools.aio import site_cases  # it reads the parity audit, which imports this module
+
+        return site_cases
+
+    @property
+    def cased(self) -> dict[str, site_cases.Cased]:
+        """The book's items with cases, by id; none while the book's `test_cases` flag is off."""
+        if self._cased is None:
+            from tools.aio.parity_audit import AuditError, load_table
+            from tools.books import book_flag
+
+            self._cased = {}
+            if self.runnable.enabled and book_flag(self.repo_root, self.book_id, "test_cases"):
+                try:
+                    table = load_table(self.root)
+                    for unit in self.config.units:
+                        self._cased |= self._site_cases.cased_items(self.root, unit_dir(self.root, unit), table)
+                except (self._site_cases.CasesNotUsable, AuditError) as exc:
+                    raise AioExportError([f"FAIL: {self.book_id}: {exc}"]) from None
+        return self._cased
+
+    def _cased_rows(self) -> list[tuple]:
+        """(item, its manifest row, its unit) of every item with cases."""
+        return [(self.cased[str(row["id"])], row, unit) for unit in self.config.units
+                for row in self.publisher.practices(unit) if str(row["id"]) in self.cased]
 
     def _item_key(self, row: dict, unit: str) -> str:
         statement = unit_dir(self.root, unit) / str(row["path"])
@@ -1164,7 +1219,8 @@ class AioSiteExporter:
             return {"runnable": False, "needs": needs}
         self.report["runnable"]["items"] += 1
         return {"runnable": True, "packages": facts["packages"], "cwd": str(Path(relative).parent),
-                "files": self._mounts(self.rel(unit_dir(self.root, unit)))[1]}
+                "files": self._mounts(self.rel(unit_dir(self.root, unit)))[1],
+                **({"cases": facts["cases"]} if "cases" in facts else {})}
 
     def practice_item(self, entry_id: str, unit: str, row: dict, number: int) -> dict:
         statement = unit_dir(self.root, unit) / str(row["path"])
@@ -1174,6 +1230,7 @@ class AioSiteExporter:
         statement_md, starter, prompts = render_statement(cells, drop_metadata=True,
                                                           link=self._linker(statement))
         run = self._item_run(row, unit, cells)
+        hashes = run.pop("cases", None)
         if run["runnable"]:
             starter = whole_program(cells)
         # The exemption corpus is the rendered text, so a dropped metadata paragraph or a rewritten
@@ -1210,6 +1267,13 @@ class AioSiteExporter:
             check = {"kind": "self-check", "requirements": found, "turtle": False,
                      "confirmed": False, "unlock": "checklist"}
         item["check"] = check
+        if hashes is not None:
+            item.update(self.cased[str(row["id"])].fields(hashes))
+            self._scored.append(str(row["id"]))
+            self.report["cases"]["items"] += 1
+            self.report["cases"]["cases"] += len(hashes)
+        elif str(row["id"]) in self.cased:
+            self.runnable.findings.append(f"FAIL: {row['id']}: it has cases, but it does not run in the browser")
         if selected:
             item["answer_visibility"] = "after-attempt"
             item["answer_md"] = self.answer_md(row, unit)
@@ -1375,6 +1439,13 @@ class AioSiteExporter:
                     self.guard.hide(f"{self.rel(root / 'manifest.yaml')} answer_key {raw.get('id')}",
                                     str(value))
 
+    def _case_leaks(self) -> list[str]:
+        """The leak guard's reading of what a Set B or C item's cases ship. No message quotes a text."""
+        return [f"FAIL: {name}: leak: `{where}` holds something that is only in the solution; cases-check "
+                "and parity-audit say what"
+                for name in self._scored if self.cased[name].set_ in ("B", "C")
+                for where in self.cased[name].leaks()]
+
     # the book --------------------------------------------------------------------------------
 
     def export(self) -> AioExport:
@@ -1452,6 +1523,8 @@ class AioSiteExporter:
         if self.report["concept_findings"]:
             raise AioExportError(self.report["concept_findings"])
         self._hide_sources()
+        if leaks := self._case_leaks():
+            raise AioExportError(leaks)
         self.report["browser_runs"] = [*self.runnable.findings, *self.runnable.leftover(self.book_id)]
 
         book_doc = _dollars({
