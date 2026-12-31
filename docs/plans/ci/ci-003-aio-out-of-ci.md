@@ -140,4 +140,36 @@ Folded, by subject:
   2. `[FIXED]` This repository could stand in for py4aio → refused, its worktrees and folders too.
   3. `[FIXED]` Nits: the comments in `pyproject.toml`, `books.yaml` and step 5; the open AGENTS.md sentences are a follow-up in the report.
 
+### Round 2 (1ca76ddd) — CONSENSUS
+
+- [opus] Opus 5.6: **APPROVE WITH NITS**; its two attacks fail now, and others it tried do too. `[WONTFIX]` a second clone of this repository named as py4aio, and git's replace refs: both take a deliberate wrong setting, and the recorded SHA with its run is checked by the content gate.
+- [codex] gpt-6.1-terra: its round-1 **APPROVE WITH NITS** stands; its points are folded with tests.
+
+**Content gate closed.** No `[OPEN]` items.
+
 ## Post-Execution Report
+
+Branch `feature/ci-003-aio-out-of-ci`, merged into `feature/sav-006-variants-unit-07`, so that one full CI run and one PR carry both (see below).
+
+### What shipped
+
+- `scripts/ci-local.sh`: 604 lines become 310. The aio suite, notebooks, checks, mutation verifiers, PDFs and editions are gone; the site's side of those books stays.
+- `tools/aio_mirror.py`: a change of the aio copy here must be a whole py4aio commit. On 2026-12-30 all 1,601 mirrored files equal py4aio `b36fe324`.
+- `output/README.md`: how a release gets the aio PDFs.
+
+### Verification
+
+- A first full run of `1ca76ddd` reached the browser tests in 1 h 25 min; the old script needed over three hours to get to the PDFs' end. Steps 1 to 5 passed: 3,453 unit tests in 32 min, the 82 aio site-export tests, every notebook, the curriculum checks, the PDFs; then 750 and 33 vitest tests.
+- It ended red: 359 browser tests passed and 1 failed, `acsl-cases.spec.ts` "a passing Check and a correct short answer …". The page shows "Correct." just before it saves the result, and the test left the page in between. The test now waits until the form is free again. It passed 12 of 12 repeats before the change too, so only the order in the code shows the cause.
+- The run that counts, on the merged branch: _pending_.
+
+### Deviations from the plan
+
+1. One line of an unrelated browser test, above.
+2. The full run and the PR are shared with sav-002 to sav-006, to save a second run of two hours.
+
+### Follow-ups
+
+- **AGENTS.md** still says that `tools/aio/` enforces the aio laws here and that `ci-local.sh --all-books` runs the overlap scan. The author has been asked. Until then those two sentences are out of date.
+- The next mirror PR amends design 014 in both repositories.
+- `practice.ts` could save a typed answer before it shows the verdict, as Check does.
