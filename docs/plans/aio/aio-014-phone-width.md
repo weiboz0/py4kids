@@ -94,6 +94,12 @@ So there is no script, no scroll box and no tab stop. Selecting and copying take
   F3 no break after the comma inside a number (`10,000`); MathML does not keep the space of `1, 500`, so the TeX decides.
   F4 a sign after `/` is a prefix sign. F5 `\bigl(…\bigr)` has a size of its own and breaks like a plain parenthesis; `\left(` grows with its row and does not.
 
+### Round 2 (4d3276df)
+
+- **[codex] gpt-6.1-terra: REJECT.** Points 1 and 2 closed. 3 `[FIXED]`: "nothing moved" did not compare the formula's own box, so a space at the end of a formula that ends its paragraph would have passed.
+  It now compares the sides, top, bottom and baseline of the whole formula, by the visible span around it and an empty inline block on each side.
+  Proof that it bites: with a temporary space of 3 px at the end of each of the 162 split formulas that end their paragraph on one line, the new check reports all 162, at 3.00 px. Without it, 0.00 px everywhere.
+
 ## Post-Execution Report
 
 **2026-12-31, branch `feature/aio-014-phone-width`.** Phases A, B and C are done as planned. No page of the six books is wider than the screen at 360 or 390 px.
@@ -104,7 +110,7 @@ So there is no script, no scroll box and no tab stop. Selecting and copying take
 | Check | Result | How |
 |---|---|---|
 | Width | 0 pages too wide, 0 formulas sticking out | `phone-width.spec.ts`: 329 pages, 68 answers, 62 cards front and back, at 360 and 390 px. It fails on the build before this plan. |
-| Nothing moved | at most 0.00 px | `math-split.spec.ts` at 1280 px: all 112 aio pages with their answers, and 124 sides of cards; 886 split formulas, 688 of them on one line; every glyph, the paragraph's box and 5,146 lines of text beside them |
+| Nothing moved | at most 0.00 px | `math-split.spec.ts` at 1280 px: all 112 aio pages with their answers, and 124 sides of cards; 886 split formulas, 688 of them on one line; each formula's box and baseline, every glyph, the paragraph's box and 5,146 lines of text beside them |
 | Tables | 0 of 107 changed height | by hand, 139 practice, review and mock-test pages at 360 px, the three new rules on and off. No committed test covers this. |
 | Accessibility | the same tree and the same copied text | `math-split.spec.ts`: F6 lesson and practice, B2-023 practice with a split formula in a checkbox label; axe (WCAG 2.2 AA) clean on F6 |
 | Search | the same results and text | by hand, "Cov", "Frobenius", "eigenvalue", old build against new |
