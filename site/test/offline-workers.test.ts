@@ -341,6 +341,28 @@ describe('a release that waited while an older one confirmed a book', () => {
     expect(whole(A, '1')).toBe(true);
     expect((await cleanup(a)).sort()).toEqual(['pyodide-0', `shell-${C}`]);
   });
+  it('its runner page is the old release\'s, offline, as long as its own shell is only begun', async () => {
+    const old = runnerRelease(C, '0');
+    delete old.release.packages;
+    Object.assign(old.release.pyodide as object, { cache: 'pyodide-0' });
+    origin.server = old;
+    const deployed = await origin.register(true);
+    await deployed.installed;
+    await origin.activate(deployed);
+    origin.server = { ...runnerRelease(A, '1'), files: new Set([...old.files, ...runnerRelease(A, '1').files]) };
+    const a = await origin.register();
+    await a.installed;
+    await precache(deployed);
+    await origin.activate(a);
+    // A visit online began this release's shell (cached on first use), and was cut off.
+    const mine = origin.stores.get(`shell2-${A}`)!;
+    mine.files.set('/', new Response('the new page'));
+    expect(await origin.get('/', 'navigate')).toBe('/');
+    origin.offline = true;
+    expect(await origin.get('/', 'navigate')).toBe('/');
+    mine.files.set('/assets/main-a.js', new Response('new'));
+    expect(await origin.get('/', 'navigate')).toBe('the new page');
+  });
   it('keeps an older release\'s packages while a record names one this release dropped', async () => {
     const a = await active(runnerRelease(A, '1'));
     await precache(a, ['numpy', 'pandas']);

@@ -195,13 +195,55 @@ describe('RunnerClient: envelope versions (plans 105, cases-001, aio-005)', () =
     await expect(ping).resolves.toMatchObject({ type: 'ready' });
   });
 
-  it('rejects with RunnerVersionError on version-mismatch (an older runner): reload', async () => {
+  it('rejects with RunnerVersionError when the runner speaks neither this version nor the one before', async () => {
     const { client, frame } = harness();
     const ping = client.ping();
     await flush();
-    expect(client.receive({ origin: ORIGIN, source: frame, data: { type: 'version-mismatch', id: 'id-1', supported: [2, 3] } })).toBe('accepted');
+    expect(client.receive({ origin: ORIGIN, source: frame, data: { type: 'version-mismatch', id: 'id-1', supported: [1, 2] } })).toBe('accepted');
     await expect(ping).rejects.toBeInstanceOf(RunnerVersionError);
     await expect(ping).rejects.toBeInstanceOf(RunnerUnavailableError);
+  });
+
+  describe('with the runner of the release before (a device whose update is not finished)', () => {
+    const mismatch = (id: string) => ({ type: 'version-mismatch', id, supported: [2, 3] });
+    it('asks again in version 3 whatever version 3 can say, and goes on in it', async () => {
+      const { client, frame, posted } = harness();
+      const first = client.run({ session: 's', code: 'print(1)', check: { kind: 'case' }, case: { n: 1, stdin_lines: ['1'] } });
+      await flush();
+      expect(client.receive({ origin: ORIGIN, source: frame, data: mismatch('id-1') })).toBe('accepted');
+      await flush();
+      expect(posted[1]).toEqual({ ...posted[0]!, message: { ...posted[0]!.message, v: 3 } });
+      // Stop reaches it too.
+      client.interrupt(first.id);
+      await flush();
+      expect(posted[2]!.message).toEqual({ v: 3, type: 'interrupt', id: 'id-1' });
+      expect(client.receive({ origin: ORIGIN, source: frame, data: resultFor('id-1', 's') })).toBe('invalid');
+      expect(client.receive({ origin: ORIGIN, source: frame, data: { ...resultFor('id-1', 's'), v: 3 } })).toBe('accepted');
+      await expect(first.result).resolves.toMatchObject({ v: 3, stdout: 'hi\n' });
+      void client.reset('s').catch(() => {});
+      await flush();
+      expect(posted[3]!.message).toMatchObject({ v: 3, type: 'reset' });
+      client.dispose();
+    });
+    it('refuses what only version 4 can say, at once: packages (even none), a folder', async () => {
+      const { client, frame, posted } = harness();
+      const run = client.run({ session: 's', code: 'import numpy', packages: ['numpy'], cwd: 'units/x' }).result;
+      await flush();
+      client.receive({ origin: ORIGIN, source: frame, data: mismatch('id-1') });
+      await expect(run).rejects.toBeInstanceOf(RunnerVersionError);
+      await expect(client.run({ session: 's', code: '1', packages: [], cwd: 'units/x' }).result).rejects.toBeInstanceOf(RunnerVersionError);
+      expect(posted).toHaveLength(1);
+    });
+    it('sends again each request that was on its way', async () => {
+      const { client, frame, posted } = harness();
+      const both = [client.ping(), client.state(null, 1000)];
+      await flush();
+      for (const id of ['id-1', 'id-2']) client.receive({ origin: ORIGIN, source: frame, data: mismatch(id) });
+      await flush();
+      expect(posted.map((p) => [p.message.id, p.message.v])).toEqual([['id-1', 4], ['id-2', 4], ['id-1', 3], ['id-2', 3]]);
+      for (const p of both) p.catch(() => {});
+      client.dispose();
+    });
   });
 
   it('precaches with progress, and resolves on precached', async () => {

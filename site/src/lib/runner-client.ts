@@ -15,8 +15,12 @@
  * Phase B's check UIs build on `connectRunner` (or `RunnerClient` directly in tests).
  *
  * Envelope version (plans 105, cases-001, aio-005): every request carries `v: 4`
- * (`ENVELOPE_VERSION`), and only version-4 replies are accepted. A `version-mismatch` reply (an
- * older runner) rejects the request with `RunnerVersionError`: the page asks for a reload. Version
+ * (`ENVELOPE_VERSION`), and only version-4 replies are accepted. A `version-mismatch` reply comes from
+ * an older runner: each origin's service worker is activated and completed by itself, so a device
+ * that was cut off during an update can hold the new page beside the runner of the release before
+ * (plan aio-005). The client then goes on in that release's version (N−1) with whatever it can say,
+ * which is all that a Python book asks; the rest (packages) is refused with `RunnerVersionError`,
+ * and the page says that the update has to be finished online. Version
  * 2 added `precache` (with progress), the update handshake's `prepareActivate`, and `state` (the
  * runner's own offline record); version 3 a run's test `case` and the result's raw `observation`;
  * version 4 (plan aio-005) the scientific packages:
@@ -27,6 +31,7 @@
  *   result settles it.
  */
 import {
+  ACCEPTED_VERSIONS,
   ENVELOPE_VERSION,
   packageSet,
   parseReply,
@@ -46,6 +51,7 @@ import {
   type ResultReply,
   type RunCase,
   type RunFile,
+  type Version,
 } from '../../../runner/src/envelope';
 
 export type { BootFailure, CaseResultReply, Check, Observation, PackageName, PrecachedReply, ReadyReply, RestartedReply, ResultReply, RunCase, RunFile, RunImage, RunnerActivatedReply, StateReply } from '../../../runner/src/envelope';
@@ -87,7 +93,7 @@ export class RunnerUnavailableError extends Error {
 /** The runner speaks an older envelope version than this page (plan 105): reload the page. */
 export class RunnerVersionError extends RunnerUnavailableError {
   constructor(supported: number[]) {
-    super(`the Python runner is a different version (it speaks ${supported.join(', ')}); reload the page`);
+    super(`the Python runner is of an earlier release (it speaks ${supported.join(', ')})`);
     this.name = 'RunnerVersionError';
   }
 }
@@ -171,6 +177,10 @@ interface Pending {
   /** Start the time limit again. */
   restart: () => void;
   on: Listeners;
+  /** Post the request (again), in the version this client speaks now. */
+  send: () => void;
+  /** The version it was last posted in. */
+  v?: Version;
 }
 
 /** What a request takes besides its answer. */
@@ -187,6 +197,9 @@ interface Listeners {
 /** Why `receive` dropped a message (for tests and debugging); `accepted` when it did not. */
 export type Verdict = 'accepted' | 'wrong-origin' | 'wrong-source' | 'invalid' | 'unknown-id';
 
+/** The version of the release before: what an older runner is spoken to in. */
+const PREVIOUS: Version = ACCEPTED_VERSIONS[0];
+
 export class RunnerClient {
   private readonly pending = new Map<string, Pending>();
   private readonly unlisten: () => void;
@@ -194,6 +207,8 @@ export class RunnerClient {
   private readonly newId: () => string;
   private readonly options: RunnerClientOptions;
   private disposed = false;
+  /** The version this client speaks: its own, or the one before to an older runner. */
+  private version: Version = ENVELOPE_VERSION;
 
   constructor(options: RunnerClientOptions) {
     this.options = options;
@@ -214,11 +229,18 @@ export class RunnerClient {
     if (!frame || event.source !== frame) return 'wrong-source';
     const reply = parseReply(event.data);
     if (!reply) return 'invalid';
-    // Only this page's own envelope version, or the version-independent mismatch reply.
-    if (reply.type !== 'version-mismatch' && reply.v !== ENVELOPE_VERSION) return 'invalid';
+    // Only the version this client speaks, or the version-independent mismatch reply.
+    if (reply.type !== 'version-mismatch' && reply.v !== this.version) return 'invalid';
     const pending = this.pending.get(reply.id);
     if (!pending) return 'unknown-id';
     if (reply.type === 'version-mismatch') {
+      if (reply.supported.includes(PREVIOUS) && pending.v !== PREVIOUS) {
+        // Again, as the runner of the release before knows it (`post` refuses what it does not).
+        this.version = PREVIOUS;
+        pending.restart();
+        pending.send();
+        return 'accepted';
+      }
       this.pending.delete(reply.id);
       clearTimeout(pending.timer);
       pending.reject(new RunnerVersionError(reply.supported));
@@ -257,9 +279,12 @@ export class RunnerClient {
   }
 
   private async post(outgoing: Outgoing): Promise<void> {
-    const request = { v: ENVELOPE_VERSION, ...outgoing } as Request;
-    if (!parseRequest(request)) throw new TypeError(`invalid runner request (${request.type})`);
+    if (!parseRequest({ v: ENVELOPE_VERSION, ...outgoing })) throw new TypeError(`invalid runner request (${outgoing.type})`);
     await this.options.loaded;
+    const request = { v: this.version, ...outgoing } as Request;
+    if (!parseRequest(request)) throw new RunnerVersionError([this.version]);
+    const pending = this.pending.get(request.id);
+    if (pending && request.type !== 'interrupt') pending.v = this.version;
     const frame = this.options.frame();
     if (!frame) throw new RunnerUnavailableError('the runner frame is gone');
     frame.postMessage(request, this.options.runnerOrigin);
@@ -291,13 +316,15 @@ export class RunnerClient {
           pending.timer = start();
         },
         on,
+        send: () =>
+          void this.post(request).catch((error: unknown) => {
+            clearTimeout(pending.timer);
+            this.pending.delete(request.id);
+            reject(error instanceof Error ? error : new Error(String(error)));
+          }),
       };
       this.pending.set(request.id, pending);
-      this.post(request).catch((error: unknown) => {
-        clearTimeout(pending.timer);
-        this.pending.delete(request.id);
-        reject(error instanceof Error ? error : new Error(String(error)));
-      });
+      pending.send();
     });
   }
 

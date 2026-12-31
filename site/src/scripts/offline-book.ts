@@ -23,6 +23,7 @@ const MESSAGES = {
   checking: 'Checking that this book is ready to use offline…',
   available: 'Available offline.',
   updating: 'Updating…',
+  unfinished: 'The update of this book is not finished. Connect to the internet and open this page to finish it.',
   none: 'Not downloaded yet.',
   'runner-missing':
     'Python is no longer saved on this device, so code will not run offline. Download the book again.',
@@ -59,7 +60,7 @@ async function start(root: HTMLElement): Promise<void> {
       size.textContent = `Download size: ${mb(state.summary.bytes)} for this book (${state.summary.count} files), plus ${mb(state.runnerBytes)} for Python${state.packageBytes > 0 ? ` and ${mb(state.packageBytes)} for its packages` : ''}, stored once for every book.`;
       size.hidden = false;
     }
-    status.textContent = MESSAGES[state.status];
+    status.textContent = MESSAGES[state.status === 'updating' && !navigator.onLine ? 'unfinished' : state.status];
     button.hidden = true;
     if (state.status === 'none' && state.summary) offer('Download this book');
     else if ((state.status === 'runner-missing' || state.status === 'unverified' || state.status === 'packages-missing') && state.summary) offer('Download again');

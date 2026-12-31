@@ -282,10 +282,10 @@ export function unavailable(region: HTMLElement, error?: unknown): void {
   region.replaceChildren();
   const box = el('div', 'runner-unavailable');
   box.setAttribute('role', 'alert');
-  // Version skew (plan 105): this page and the Python runner are different releases.
+  // The device holds this page and an older release's Python: an update that was cut off (plan aio-005).
   const text =
     error instanceof RunnerVersionError
-      ? 'Python was updated to a new version of the site. Reload the page to use it.'
+      ? 'The update of this site is not finished on this device: its Python is still the earlier one, which cannot run this. Connect to the internet and open this page, then close every tab of this site and open it again.'
       : error instanceof RunnerBootError && error.reason === 'packages'
         ? error.message
         : 'Python is not available right now, so this cannot run. Reloading the page usually fixes it.';

@@ -214,11 +214,42 @@ async function fromNetwork(request: Request, path: string): Promise<Response> {
   return response;
 }
 
+/**
+ * Has this release's shell only been begun, on a device with a downloaded book? Only after the first
+ * upgrade (retention.ts), whose visits online cache it piece by piece: half of it must not take the
+ * place of the older release's whole one.
+ */
+let shellWhole = false;
+async function onlyBegun(): Promise<boolean> {
+  if (shellWhole || records.length === 0) return false;
+  try {
+    shellWhole = await filled([{ cache: shellCacheName(RELEASE), files: (await releaseInfo()).shell.files }]);
+  } catch {
+    return false;
+  }
+  return !shellWhole;
+}
+
+/** `path` from another release's shell. */
+async function fromOtherShell(path: string): Promise<Response | undefined> {
+  for (const name of await caches.keys()) {
+    if (name === shellCacheName(RELEASE) || parseCacheName(name)?.kind !== 'shell') continue;
+    const hit = await (await caches.open(name)).match(path);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
 async function respond(request: Request, url: URL): Promise<Response> {
   await started;
   if (request.mode === 'navigate') {
     const key = normaliseNavigation(url);
     const current = await (await caches.open(shellCacheName(RELEASE))).match(key);
+    if (current && (await onlyBegun())) {
+      // Online, the new page (its files are on their way); offline, the older release's.
+      const online = await fetch(request).then((r) => (r.ok ? r : null), () => null);
+      return online ?? withIsolation((await fromOtherShell(key)) ?? current, RUNNER_ISOLATION);
+    }
     if (current) return withIsolation(current, RUNNER_ISOLATION);
     try {
       return await fromNetwork(request, key);
