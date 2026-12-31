@@ -341,27 +341,85 @@ describe('a release that waited while an older one confirmed a book', () => {
     expect(whole(A, '1')).toBe(true);
     expect((await cleanup(a)).sort()).toEqual(['pyodide-0', `shell-${C}`]);
   });
-  it('its runner page is the old release\'s, offline, as long as its own shell is only begun', async () => {
-    const old = runnerRelease(C, '0');
+  /** The deployed release's worker, with the book downloaded, and then release A active, its shell only begun. */
+  async function begun(): Promise<{ a: FakeWorker; mine: { files: Map<string, Response> } }> {
+    const old = { ...runnerRelease(C, '0'), bodies: { '/': 'the old page' } };
     delete old.release.packages;
     Object.assign(old.release.pyodide as object, { cache: 'pyodide-0' });
     origin.server = old;
     const deployed = await origin.register(true);
     await deployed.installed;
     await origin.activate(deployed);
-    origin.server = { ...runnerRelease(A, '1'), files: new Set([...old.files, ...runnerRelease(A, '1').files]) };
+    const next = runnerRelease(A, '1');
+    origin.server = { ...next, files: new Set([...old.files, ...next.files]), bodies: { '/': 'the old page' } };
     const a = await origin.register();
     await a.installed;
     await precache(deployed);
     await origin.activate(a);
+    origin.server.bodies = { '/': 'the new page' };
     // A visit online began this release's shell (cached on first use), and was cut off.
     const mine = origin.stores.get(`shell2-${A}`)!;
     mine.files.set('/', new Response('the new page'));
-    expect(await origin.get('/', 'navigate')).toBe('/');
+    return { a, mine };
+  }
+  /** Another release's shell in the cache: its description, and only some of its files. */
+  function shellIn(name: string, id: string, bodies: Record<string, string>): void {
+    origin.seed(name, []);
+    const { files } = origin.stores.get(name)!;
+    files.set('/__py4kids-sw/release.json', new Response(JSON.stringify(runnerRelease(id, '0').release)));
+    for (const [url, body] of Object.entries(bodies)) files.set(url, new Response(body));
+  }
+  /** Make `name` the first cache. */
+  const first = (name: string) => {
+    const all = [...origin.stores];
+    origin.stores.clear();
+    for (const [n, c] of [...all.filter(([n]) => n === name), ...all.filter(([n]) => n !== name)]) origin.stores.set(n, c);
+  };
+
+  it('its runner page is the old release\'s, offline, as long as its own shell is only begun', async () => {
+    const { mine } = await begun();
+    expect(await origin.get('/', 'navigate')).toBe('the new page');
     origin.offline = true;
-    expect(await origin.get('/', 'navigate')).toBe('/');
+    expect(await origin.get('/', 'navigate')).toBe('the old page');
+    expect(await origin.get('/assets/main-c.js')).toBe('/assets/main-c.js');
     mine.files.set('/assets/main-a.js', new Response('new'));
     expect(await origin.get('/', 'navigate')).toBe('the new page');
+  });
+  it('and it is a whole one: not that of a release in between which was only begun too', async () => {
+    const { mine } = await begun();
+    shellIn(`shell2-${B}`, B, { '/': 'the page in between' });
+    first(`shell2-${B}`);
+    origin.offline = true;
+    expect(origin.stores.keys().next().value).toBe(`shell2-${B}`);
+    expect(await origin.get('/', 'navigate')).toBe('the old page');
+    expect(await origin.get('/assets/main-c.js')).toBe('/assets/main-c.js');
+    // The same when this release has not cached its page at all.
+    mine.files.delete('/');
+    expect(await origin.get('/', 'navigate')).toBe('the old page');
+    // None is whole: any page is better than none.
+    origin.stores.get(`shell-${C}`)!.files.delete('/assets/main-c.js');
+    expect(await origin.get('/', 'navigate')).toBe('the page in between');
+  });
+  it('of two whole ones, that of the release which confirmed the book', async () => {
+    await begun();
+    shellIn(`shell2-${B}`, B, { '/': 'the page in between', '/assets/main-b.js': 'b' });
+    origin.offline = true;
+    for (const name of [`shell2-${B}`, `shell-${C}`]) {
+      first(name);
+      expect(await origin.get('/', 'navigate')).toBe('the old page');
+    }
+  });
+  it('cleanup leaves the old shell while one of its pages is open, though this release\'s worker served it', async () => {
+    const { a } = await begun();
+    expect((await precache(a, ['pandas'])).answer).toMatchObject({ ok: true });
+    // It takes the release of the worker that served it for its own, and names no script.
+    origin.windows = [{ release_id: A }, { release_id: A, script: '/assets/main-a.js' }];
+    expect(await cleanup(a)).toEqual([]);
+    // One of a later release than aio-005 names its own script.
+    origin.windows = [{ release_id: A, script: '/assets/main-c.js' }];
+    expect(await cleanup(a)).toEqual([]);
+    origin.windows = [{ release_id: A, script: '/assets/main-a.js' }];
+    expect(await cleanup(a)).toContain(`shell-${C}`);
   });
   it('keeps an older release\'s packages while a record names one this release dropped', async () => {
     const a = await active(runnerRelease(A, '1'));

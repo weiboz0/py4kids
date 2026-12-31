@@ -230,14 +230,26 @@ async function onlyBegun(): Promise<boolean> {
   return !shellWhole;
 }
 
-/** `path` from another release's shell. */
+/**
+ * The page `path` from another release's shell: from a whole one, by the description each keeps of
+ * itself (releases before aio-005 too), first of a release that confirmed a book, then the newest.
+ * When none is whole, from any.
+ */
 async function fromOtherShell(path: string): Promise<Response | undefined> {
+  const confirmed = new Set(records.map((r) => r.release_id));
+  const whole: { response: Response; recorded: boolean }[] = [];
+  let any: Response | undefined;
   for (const name of await caches.keys()) {
-    if (name === shellCacheName(RELEASE) || parseCacheName(name)?.kind !== 'shell') continue;
-    const hit = await (await caches.open(name)).match(path);
-    if (hit) return hit;
+    const shell = parseCacheName(name);
+    if (name === shellCacheName(RELEASE) || shell?.kind !== 'shell') continue;
+    const cache = await caches.open(name);
+    const response = await cache.match(path);
+    if (!response) continue;
+    any ??= response;
+    const files = await cache.match(RELEASE_KEY).then((r) => r?.json() as Promise<RunnerReleaseInfo> | undefined).then((r) => r?.shell.files, () => undefined);
+    if (files && (await filled([{ cache: name, files }]))) whole.unshift({ response, recorded: confirmed.has(shell.release_id) });
   }
-  return undefined;
+  return (whole.find((w) => w.recorded) ?? whole[0])?.response ?? any;
 }
 
 async function respond(request: Request, url: URL): Promise<Response> {
@@ -257,7 +269,7 @@ async function respond(request: Request, url: URL): Promise<Response> {
       // Offline: any retained copy, with the records read afresh (another worker may have
       // confirmed a book since this one last read them).
       await loadRecords();
-      const any = await lookup(key);
+      const any = await fromOtherShell(key);
       if (any) return withIsolation(any, RUNNER_ISOLATION);
       throw error;
     }
@@ -358,15 +370,19 @@ async function precache(message: PrecacheMessage, port: MessagePort): Promise<vo
   }
 }
 
-/** Ask a window client which release it runs (`null` if it does not answer in time). */
-function askRelease(client: Client): Promise<string | null> {
+/**
+ * Ask a window client which release it runs (`null` if it does not answer in time). A page takes the
+ * release of the worker that served it for its own, so one served from an older shell is told by its
+ * script, which is not among `files` (this release's; a page from before aio-005 names none).
+ */
+function askRelease(client: Client, files: { url: string }[]): Promise<string | null> {
   return new Promise((resolve) => {
     const channel = new MessageChannel();
     const timer = setTimeout(() => resolve(null), ASK_TIMEOUT_MS);
-    channel.port1.onmessage = (event: MessageEvent<{ release_id?: unknown }>) => {
+    channel.port1.onmessage = (event: MessageEvent<{ release_id?: unknown; script?: unknown }>) => {
       clearTimeout(timer);
       const r = event.data?.release_id;
-      resolve(typeof r === 'string' ? r : null);
+      resolve(typeof r === 'string' && files.some((f) => f.url === event.data.script) ? r : null);
     };
     client.postMessage({ type: 'which-release' }, [channel.port2]);
   });
@@ -378,7 +394,7 @@ async function cleanup(port: MessagePort | undefined): Promise<void> {
   try {
     const release = await releaseInfo();
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const releases = await Promise.all(clients.map(askRelease));
+    const releases = await Promise.all(clients.map((client) => askRelease(client, release.shell.files)));
     deleted = await cleanUp({
       registration: self.registration,
       isActive,
