@@ -291,7 +291,8 @@ def test_the_visible_text_of_a_lisp_fence():
 
 @pytest.mark.parametrize(("info", "language"), [
     ("lisp", None), ("lisp", "assembly"), ("lisp", "recursion"), ("text", "lisp"), ("", "lisp"),
-    ("LISP", "lisp"), ("lisp x", "lisp"), ("python", "lisp")])
+    ("LISP", "lisp"), ("lisp x", "lisp"), ("python", "lisp"), ("python", "wdtpd"), ("text", "python"),
+    ("Python", "python"), ("python", None)])
 def test_a_fence_has_the_info_string_of_its_language(info, language):
     with pytest.raises(MarkdownError) as error:
         Statement(f"```{info}\n(ADD 1 2)\n```", language)
@@ -330,6 +331,56 @@ def test_overlapping_and_missing_occurrences_fail():
     assert problems == ["slots 'l' and 'r' overlap at 'abc'"]
     _slots, problems = bind_slots("abc", [Binding("ab", "l", (1, 2), "x")])
     assert problems == ["binding 'l': 'ab' has no occurrence 2 in the statement (1 found)"]
+
+
+def test_the_input_of_a_program_is_placed():
+    """A Python program keeps its indentation and its `<`; the input's own fence is a run too."""
+    program = "n = int(input())\nwhile n < 50:\n    n = n * 3\nprint(n)"
+    source = f"```python\n{program}\n```\n\n**Input**\n\n```text\n7 12\n```\n\nWhat is printed?\n"
+    slots, problems = bind_slots(source, [Binding("50", "end", (1,), "x"),
+                                          Binding("7", "n", (1,), "x")])
+    assert not problems
+    statement = Statement(source, "python")
+    assert [fence.content for fence in statement.fences] == [program]
+    assert [(shown.form, shown.text) for shown in statement.inputs] == [("python", "7 12")]
+    rendered = statement.place(slots).render({"end": "80", "n": "40721"})
+    assert rendered.text == ("n = int(input())\nwhile n < 80:\n    n = n * 3\nprint(n)\nInput\n"
+                             "40721 12\nWhat is printed?")
+    assert owned(rendered) == ["80", "40721"]
+
+
+def test_the_input_of_pseudocode_is_placed():
+    source = "```text\nINPUT n\nOUTPUT n\n```\n\n**Input.** `n = 7`\n\nWhat is output?\n"
+    slots, problems = bind_slots(source, [Binding("7", "n", (1,), "x")])
+    assert not problems
+    statement = Statement(source, "wdtpd")
+    assert [(shown.form, shown.text) for shown in statement.inputs] == [("wdtpd", "n = 7")]
+    rendered = statement.place(slots).render({"n": "100"})
+    assert rendered.text == "INPUT n\nOUTPUT n\nInput. n = 100\nWhat is output?"
+    assert owned(rendered) == ["100"]
+    assert Statement(source, "assembly").inputs == []
+
+
+RUN = "```python\nn = int(input())\nprint(n < 3)\n```"
+
+
+@pytest.mark.parametrize(("source", "construct"), [
+    (f"**Input**\n\n```text\n7\n```\n\n{RUN}", "an input before the program"),
+    (f"**Input.** None: the program reads no input.\n\n{RUN}", "an input before the program"),
+    (f"{RUN}\n\n**Input**\n\n```text\n<7\n```", "a `<`"),
+    (f"{RUN}\n\n{RUN}\n\n**Input**\n\n```text\n7\n```", "a `<`"),
+    (f"{RUN}\n\n```text\n7\n```", "a `<`"),  # a second fence that is no input
+    (f"{RUN}\n\n**Input**\n\nHere:\n\n```text\n7\n```", "a `<`"),
+    (f"{RUN.replace('<', '+')}\n\n**Input**\n\nHere:\n\n```text\n7\n```",
+     "a fence with the info string 'text'"),
+    (f"{RUN.replace('<', '+')}\n\n**Input**\n\n```\n7\n```", "a fence with the info string ''"),
+    (f"{RUN.replace('<', '+')}\n\n**Input**\n\n```python\n7\n```",
+     "a fence with the info string 'python'"),
+])
+def test_an_input_fence_stands_after_the_program_and_its_paragraph(source, construct):
+    with pytest.raises(MarkdownError) as error:
+        Statement(source, "python")
+    assert str(error.value) == f"unsupported Markdown in the statement: {construct}"
 
 
 def test_every_statement_of_the_units_with_variants_is_supported():

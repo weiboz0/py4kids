@@ -28,6 +28,7 @@ from .markdown import (
     MarkdownError,
     Placement,
     Rendered,
+    Run,
     Slot,
     Statement,
     bind_slots,
@@ -178,17 +179,31 @@ class ItemBuilder:
         problems = rules.grammar_problems(text, *self.language)
         if problems:
             return problems
-        first = fences[0].offsets[0]
-        inside = [slot for slot in slots
-                  if first <= slot.start and slot.end <= first + len(text)]
-        problems = rules.slot_problems(
-            text, [(slot.name, slot.start - first, slot.end - first) for slot in inside],
-            *self.language)
+        inside, spans = _slots_in(fences[0], slots)
+        problems = rules.slot_problems(text, spans, *self.language)
+        if programs.takes_input(self.entry.program_fence):
+            return problems + self._input_problems(
+                statement, [slot for slot in slots if slot not in inside])
         names = rules.assigned_names(text, *self.language)
         return problems + [
             f"{self.fence}: slot {slot.name!r} varies {rules.NAMES}"
             for slot in slots if slot not in inside
             and names & set(tokens(statement.source[slot.start:slot.end]))]
+
+    def _input_problems(self, statement: Statement, slots: list[Slot]) -> list[str]:
+        """Whether the statement shows the input that its program reads, and the slots outside the
+        program are numbers of it."""
+        problems = programs.input_problems(statement.fences[0].content, [
+            (shown.form, shown.text) for shown in statement.inputs], *self.language)
+        if problems:
+            return problems
+        inside: list[Slot] = []
+        for shown in statement.inputs:
+            if shown.run is not None:
+                inside, spans = _slots_in(shown.run, slots)
+                problems = programs.input_slot_problems(shown.text, spans)
+        return problems + [f"program_fence: slot {slot.name!r} is not in the program or its input"
+                           for slot in slots if slot not in inside]
 
     def _operator_problems(self, statement: Statement, slots: list[Slot]) -> list[str]:
         """Whether each operator slot lies in a code span that is a Boolean expression."""
@@ -319,6 +334,8 @@ class ItemBuilder:
             if self.fence:
                 problems += FENCE_RULES[self.fence].changed_problems(
                     authored.fences[0].content, statement.fences[0].content, *self.language)
+            if not problems and programs.takes_input(self.entry.program_fence):
+                problems += self._fence_problems(statement, list(rendered.slots))
             for old, new in zip(placement.slots, rendered.slots, strict=True):
                 if old.name in self.operators:
                     problems += operators.changed_problems(authored.code_around(old),
@@ -415,6 +432,14 @@ class ItemBuilder:
         if not kept:
             raise VariantError("no boundary fixture satisfies the item's invariants")
         return kept
+
+
+def _slots_in(run: Run, slots: list[Slot]) -> tuple[list[Slot], list[tuple[str, int, int]]]:
+    """The slots inside a run, and each one's name and place in its content."""
+    first = run.offsets[0]
+    inside = [slot for slot in slots
+              if first <= slot.start and slot.end <= first + len(run.content)]
+    return inside, [(slot.name, slot.start - first, slot.end - first) for slot in inside]
 
 
 def _within(offsets: Iterable[int | None], spans: list[tuple[int, int]]) -> bool:

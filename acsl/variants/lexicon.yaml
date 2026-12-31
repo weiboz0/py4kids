@@ -10,6 +10,10 @@ units:
   unit-04-prefix-infix-postfix:
     keywords: []
     symbols: ["*", "/", "-", "↑", "^", "(", ")"]
+  unit-06-wdtpd-looping:
+    keywords: [FOR, TO, STEP, NEXT, WHILE, END, IF, THEN, ELSE, INPUT, OUTPUT, int, abs, def, return,
+               for, in, range, while, if, else, print, len, append, input, split]
+    symbols: ["*", "/", "%", "<", ">", "="]
   unit-07-lisp:
     keywords: [ADD, SUB, MULT, DIV, SQUARE, EXP, EQ, POS, NEG, ATOM, CAR, CDR, CONS, REVERSE, EVAL,
                CADR, CDDR, CADDR, CAAR, CDAR, CDDAR, SETQ, SET, DEF, DEFUN, NIL, "true"]
@@ -20,6 +24,10 @@ units:
   unit-09-data-structures:
     keywords: [PUSH, POP, NIL]
     symbols: ["-", "*", "+", "="]
+  unit-10-wdtpd-arrays:
+    keywords: [FOR, TO, STEP, NEXT, WHILE, END, IF, THEN, ELSE, INPUT, OUTPUT, int, abs, def, return,
+               for, in, range, while, if, else, print, len, append, input, split]
+    symbols: ["*", "/", "%", "<", ">", "="]
   unit-13-digital-electronics:
     keywords: [NAND, NOR, XNOR, INPUTS, GATE]
     symbols: []

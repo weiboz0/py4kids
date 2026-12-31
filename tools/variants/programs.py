@@ -1,8 +1,8 @@
-"""The program fence of an item (design 018 D2, v16 to v18; plans sav-004 to sav-006, Part 1.1).
+"""The program fence of an item (design 018 D2, v16 to v19; plans sav-004 to sav-007, Part 1).
 
-An entry with `program_fence: <language>` may vary the literals inside its statement's one
-fence, which holds a program in that language. Each language has a line grammar here, and the info
-string of its fence (`text` for the first two, `lisp` for LISP); a language without them cannot be
+An entry with `program_fence: <language>` may vary the literals inside its statement's program
+fence. Each language has a grammar here, or in a module of its own, and the info string of its fence
+(`lisp` for LISP, `python` for Python, `text` for the others); a language without them cannot be
 declared. `assembly` is Unit 15's notation, in columns:
 
     N     DC    20
@@ -26,7 +26,16 @@ There a slot is one whole number of a row, and a `-` is always an operator. `lis
     (ADD (EVAL A) 5)
 
 There a slot is one whole number, its sign included, or one word of quoted data to which no line
-gives a meaning, such as the `X`. In every language the order of the lines and the spacing never
+gives a meaning, such as the `X`. `wdtpd` is ACSL pseudocode (`pseudocode.py`), and `python` the part
+of Python that the units use (`pythoncode.py`). There a slot is one whole number, a `-` before it
+left out, and the statement shows after the program the input that it reads:
+
+    INPUT n                            n = int(input())
+    FOR k = n TO 1 STEP -2             for k in range(n, 0, -2):
+
+    **Input.** `n = 7`                 **Input**, and a `text` fence with the line `7`
+
+The input's numbers are slots too, and nothing else of such a statement is. In every language the order of the lines and the spacing never
 vary. The parser (`markdown.py`) places the fence; the builder asks here whether an item may use it.
 """
 
@@ -35,6 +44,9 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from typing import NamedTuple
+
+from . import pseudocode, pythoncode
+from .reading import Cursor, Fault, numeral_spans
 
 NAMES = "a name that the program defines"  # what `assigned_names` holds, for a finding
 
@@ -139,42 +151,6 @@ def _assembly_literals(text: str) -> set[tuple[int, int]]:
     return spans
 
 
-# --- reading from left to right -----------------------------------------------------------------------
-
-
-class _Fault(ValueError):
-    """Why a text is outside its language."""
-
-
-class _Cursor:
-    """A place in a text, for a reader that raises a `_Fault` at the first thing outside its
-    language."""
-
-    def __init__(self, text: str):
-        self.text, self.at = text, 0
-
-    def _peek(self, pattern: str) -> str | None:
-        match = re.compile(pattern).match(self.text, self.at)
-        return match[0] if match else None
-
-    def _take(self, pattern: str) -> str | None:
-        found = self._peek(pattern)
-        self.at += len(found or "")
-        return found
-
-    def _rest(self) -> str:
-        """What is left of the line."""
-        return self.text[self.at:].partition("\n")[0]
-
-    def _expect(self, literal: str) -> None:
-        if self._take(re.escape(literal)) is None:
-            raise _Fault(f"{literal!r} is missing before {self._rest()!r}")
-
-    def _end(self) -> None:
-        if self._rest():
-            raise _Fault(f"{self._rest()!r} does not belong there")
-
-
 # --- recursion ----------------------------------------------------------------------------------------
 
 HEADER = re.compile(r"([a-z])\(([a-z])(?:, ([a-z]))?\) = (?={ )")  # of a definition's first row
@@ -190,7 +166,7 @@ class _Definition(NamedTuple):
     rows: list[tuple[str, str, str]]  # the line, its value and its condition
 
 
-class _Reader(_Cursor):
+class _Reader(Cursor):
     """Reads one value or one condition. An operator has one space on each side, so a `-` without
     them is a sign."""
 
@@ -201,7 +177,7 @@ class _Reader(_Cursor):
 
     def _expect(self, literal: str) -> None:
         if self._peek(" mod "):  # no text expected here starts so
-            raise _Fault(MOD_ALONE)
+            raise Fault(MOD_ALONE)
         super()._expect(literal)
 
     def value(self) -> None:
@@ -214,13 +190,13 @@ class _Reader(_Cursor):
         if self._take(" (?:and|or) "):
             self._comparison()
         if self._peek(" (?:and|or) "):
-            raise _Fault("a condition has more than two comparisons")
+            raise Fault("a condition has more than two comparisons")
         self._end()
 
     def _comparison(self) -> None:
         self._expression(mod=True)
         if self._take(COMPARISON) is None:
-            raise _Fault(f"a comparison is missing before {self.text[self.at:]!r}")
+            raise Fault(f"a comparison is missing before {self.text[self.at:]!r}")
         self._expression(mod=True)
 
     def _expression(self, *, mod: bool) -> None:
@@ -233,26 +209,26 @@ class _Reader(_Cursor):
             while self._take(r" [+*-] "):
                 self._operand()
         if self._peek(" mod ") or alone and self._peek(r" [+*/-] "):
-            raise _Fault(MOD_ALONE)
+            raise Fault(MOD_ALONE)
         if self._peek(" / "):
-            raise _Fault("`/` stands only in `floor(… / …)`, between two operands")
+            raise Fault("`/` stands only in `floor(… / …)`, between two operands")
 
     def _operand(self) -> None:
         if self._peek(" ?-"):
-            raise _Fault("a `-` stands without an operand before it")
+            raise Fault("a `-` stands without an operand before it")
         if number := self._take("[0-9]+"):
             if not WHOLE.fullmatch(number):
-                raise _Fault(f"{number!r} is not a whole number from 0 to 999, written plainly")
+                raise Fault(f"{number!r} is not a whole number from 0 to 999, written plainly")
         elif word := self._take("[a-z]+"):
             self._word(word)
         elif self._take(r"\("):
             self._expression(mod=True)
             self._expect(")")
         else:
-            raise _Fault(f"a number, a variable, a call or a bracket is missing before "
+            raise Fault(f"a number, a variable, a call or a bracket is missing before "
                          f"{self.text[self.at:]!r}")
         if self._peek("[A-Za-z0-9(]"):
-            raise _Fault(f"an operator is missing before {self.text[self.at:]!r}")
+            raise Fault(f"an operator is missing before {self.text[self.at:]!r}")
 
     def _word(self, word: str) -> None:
         if word == "floor":
@@ -268,13 +244,13 @@ class _Reader(_Cursor):
         elif self._peek(r"\("):
             self._call(word)
         elif word not in self.variables:
-            raise _Fault(f"{word!r} is not a variable of the function")
+            raise Fault(f"{word!r} is not a variable of the function")
 
     def _call(self, name: str) -> None:
         if name not in self.arity:
-            raise _Fault(f"the function {name!r} is not defined")
+            raise Fault(f"the function {name!r} is not defined")
         if self.no_call:
-            raise _Fault(self.no_call)
+            raise Fault(self.no_call)
         self.no_call = "a call's argument holds a call"
         self._expect("(")
         self._expression(mod=True)
@@ -285,7 +261,7 @@ class _Reader(_Cursor):
         self._expect(")")
         self.no_call = ""
         if given != self.arity[name]:
-            raise _Fault(f"the number of arguments of {name!r} is {self.arity[name]}, not {given}")
+            raise Fault(f"the number of arguments of {name!r} is {self.arity[name]}, not {given}")
 
 
 def _row_problem(row: str) -> str:
@@ -342,7 +318,7 @@ def _recursion_problems(text: str) -> list[str]:
             try:
                 _Reader(value, made.variables, arity).value()
                 _Reader(condition, made.variables, arity).condition()
-            except _Fault as fault:
+            except Fault as fault:
                 problems.append(f"{line!r}: {fault}")
     return list(dict.fromkeys(problems))
 
@@ -366,7 +342,7 @@ RESERVED = frozenset(ARGUMENTS) | WHOLE_LINE | {"NIL"}  # words with a meaning, 
 WORD = re.compile("[A-Z]+")
 
 
-class _Lisp(_Cursor):
+class _Lisp(Cursor):
     """Reads a program line by line, and keeps what each line brings into scope for the next ones.
     Single spaces stand between items alone, so any other space is a missing item or bracket."""
 
@@ -411,7 +387,7 @@ class _Lisp(_Cursor):
         self._expect(") ")
         for word in parameters:
             if word in self.globals or parameters.count(word) > 1:
-                raise _Fault(f"the name {word!r} is used twice")
+                raise Fault(f"the name {word!r} is used twice")
         self.parameters.update(parameters)
         outside, self.variables = self.variables, set(parameters)
         self._statement()
@@ -422,14 +398,14 @@ class _Lisp(_Cursor):
     def _name(self) -> str:
         word = self._atom()
         if not WORD.fullmatch(word) or word in RESERVED | {"T"}:
-            raise _Fault(f"{word!r} is not a name of a variable or a function")
+            raise Fault(f"{word!r} is not a name of a variable or a function")
         return word
 
     def _global(self) -> str:
         """The name that a line brings into scope from the next line on."""
         word = self._name()
         if word in self.globals | self.parameters:
-            raise _Fault(f"the name {word!r} is used twice")
+            raise Fault(f"the name {word!r} is used twice")
         self.globals.add(word)
         return word
 
@@ -437,7 +413,7 @@ class _Lisp(_Cursor):
         """The characters up to a space, a bracket, a quote or the line's end."""
         atom = self._take(r"[^ ()'\n]+")
         if atom is None:
-            raise _Fault(f"an item is missing before {self._rest()!r}")
+            raise Fault(f"an item is missing before {self._rest()!r}")
         return atom
 
     def _number(self, atom: str) -> bool:
@@ -454,15 +430,15 @@ class _Lisp(_Cursor):
         else:
             atom = self._atom()
             if not self._number(atom) and atom != "NIL" and atom not in self.variables:
-                raise _Fault(f"{atom!r} is not a number of up to 3 digits, NIL or a name with "
+                raise Fault(f"{atom!r} is not a number of up to 3 digits, NIL or a name with "
                              "a value here")
 
     def _call(self) -> None:
         name = self._atom()
         if name in WHOLE_LINE:
-            raise _Fault(f"{name} stands only as a whole line, `({name} …)`")
+            raise Fault(f"{name} stands only as a whole line, `({name} …)`")
         if name not in self.arguments:
-            raise _Fault(f"{name!r} is not a function of the lessons or of an earlier line")
+            raise Fault(f"{name!r} is not a function of the lessons or of an earlier line")
         given = 0
         while self._take(" "):
             self._statement()
@@ -471,11 +447,11 @@ class _Lisp(_Cursor):
         least, most = self.arguments[name]
         if not least <= given <= most:
             wanted = f"{least} or more" if most == MANY else least
-            raise _Fault(f"the number of arguments of {name} is {wanted}, not {given}")
+            raise Fault(f"the number of arguments of {name} is {wanted}, not {given}")
 
     def _data(self) -> None:
         if self._peek("'"):
-            raise _Fault("quoted data holds a quote")
+            raise Fault("quoted data holds a quote")
         if self._take(r"\("):
             self._data()
             while self._take(" "):
@@ -486,7 +462,7 @@ class _Lisp(_Cursor):
         if self._number(atom):
             return
         if not WORD.fullmatch(atom):
-            raise _Fault(f"{atom!r} is not a number of up to 3 digits or a word of capital "
+            raise Fault(f"{atom!r} is not a number of up to 3 digits or a word of capital "
                          "letters")
         self.words.append((self.at - len(atom), self.at))
 
@@ -496,7 +472,7 @@ def _lisp_problems(text: str) -> list[str]:
     reader = _Lisp(text)
     try:
         reader.program()
-    except _Fault as fault:
+    except Fault as fault:
         return [f"{reader.line!r}: {fault}"]
     return []
 
@@ -528,19 +504,59 @@ class _Grammar(NamedTuple):
     names: Callable[[str], set[str]]  # of a program: the names it defines
     literals: Callable[[str], set[tuple[int, int]]]  # of a program: the spans of its literals
     info: str  # its fence's info string
+    # Of a program: the form of the input that it reads, or None. A language without it takes none.
+    wanted_input: Callable[[str], re.Pattern | None] | None = None
 
 
 GRAMMARS = {
     "assembly": _Grammar(_assembly_problems, _assembly_names, _assembly_literals, "text"),
     "recursion": _Grammar(_recursion_problems, _recursion_names, _recursion_literals, "text"),
     "lisp": _Grammar(_lisp_problems, _lisp_names, _lisp_literals, "lisp"),
+    "wdtpd": _Grammar(pseudocode.problems, pseudocode.names, numeral_spans, "text",
+                      pseudocode.wanted_input),
+    "python": _Grammar(pythoncode.problems, pythoncode.names, numeral_spans, "python",
+                       pythoncode.wanted_input),
 }
 LANGUAGES = tuple(GRAMMARS)  # what `program_fence` may name
+INPUT_FORMS = {  # how a statement shows a program's input
+    "wdtpd": "the paragraph `**Input.**` with one code span `name = number`",
+    "python": ("the paragraph `**Input**` and at once a `text` fence with one line of whole numbers, "
+               "one space between two"),
+}
+NO_INPUT = "**Input.** None: the program reads no input."
 
 
 def info_string(language: str) -> str:
     """The info string that a fence with a program in this language has."""
     return GRAMMARS[language].info
+
+
+def takes_input(language: str | None) -> bool:
+    """Whether a program in this language may have an input, and slots only in the two."""
+    return language in INPUT_FORMS
+
+
+def input_problems(text: str, shown: list[tuple[str | None, str]], language: str) -> list[str]:
+    """Whether the statement shows the input that the program reads. `shown` has each of its input
+    paragraphs: the language whose form it has, or None, and the input, or else the paragraph."""
+    wanted = GRAMMARS[language].wanted_input(text)
+    if wanted is None:
+        return [f"program_fence: the program reads no input, and the statement shows {given!r}"
+                for _form, given in shown if given != NO_INPUT]
+    if [form for form, _given in shown] != [language]:
+        return [("program_fence: the program reads input, and the statement does not show it once, "
+                 f"as {INPUT_FORMS[language]}")]
+    given = shown[0][1]
+    return [] if wanted.fullmatch(given) else [
+        (f"program_fence: the input {given!r} is not what the program reads, in whole numbers of up "
+         "to 5 digits")]
+
+
+def input_slot_problems(text: str, slots: list[tuple[str, int, int]]) -> list[str]:
+    """The slots of an input's text that cover anything but one whole number."""
+    allowed = numeral_spans(text)
+    return [f"program_fence: slot {name!r} ({text[start:end]!r}) is not one whole number of the "
+            "input" for name, start, end in slots if (start, end) not in allowed]
 
 
 def grammar_problems(text: str, language: str) -> list[str]:

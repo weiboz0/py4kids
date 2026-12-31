@@ -15,7 +15,8 @@ items:
     count: 10                   # optional, 4 to 10, variant 1 included
     command_fence: true         # optional: slots may lie in the statement's PUSH and POP commands
     netlist_fence: true         # optional: slots may be gate inputs
-    program_fence: assembly     # optional: slots may be the literals of a program in this language
+    program_fence: assembly     # optional: slots may be the literals of a program in this language,
+                                # and of the input it reads (assembly, recursion, lisp, wdtpd, python)
     answer_in_prompt: {slots: "the reason"}   # optional: where a prompt may show its own answer
   e-020: {exempt: "the reason"}
 ```
