@@ -1,0 +1,487 @@
+# Short-answer variants (design 018 D2, v19; plan sav-007). Each item's generator is in acsl/variants/;
+# `example` is the authored question, and the build checks its answer against solutions.ipynb.
+# `rules` tells the sampler what to aim for and equals `invariants`, which the build checks.
+complete: true
+items:
+  "d58a828d":  # Squares Minus Threes
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        INPUT n
+        FOR i = 1 TO n
+           A(i) = i * i - 3 * i
+        NEXT i
+        s = 0
+        FOR i = 1 TO n
+           IF A(i) > 0 THEN
+              s = s + A(i)
+           END IF
+        NEXT i
+        OUTPUT s, A({p})
+      input: 'n = {n}'
+      ranges: {n: [5, 8], p: [1, 5]}
+      rules: [runs_cleanly, in_range]
+    bind:
+      - {text: "3", as: p, at: [2], pattern: '[1-5]', keep: [1]}
+      - {text: "6", as: n, at: [1], pattern: '[5-8]'}
+    example: {p: "3", n: "6"}
+    invariants: [runs_cleanly, in_range]
+    answer_pattern: '[0-9]{2,3} -?[0-9]{1,2}'
+  "c91c1886":  # Bigger Than Its Position
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        A = [{a1}, {a2}, {a3}, {a4}, {a5}, {a6}, {a7}]
+        count = 0
+        total = 0
+        for i in range(len(A)):
+            if A[i] > i:
+                count = count + 1
+                total = total + i
+        print(count, total)
+      ranges: {a1: [1, 9], a2: [1, 9], a3: [1, 9], a4: [1, 9], a5: [1, 9], a6: [1, 9], a7: [1, 9]}
+      rules: [runs_cleanly, in_range, equals_position]
+    bind:
+      - {text: "7", as: a1, at: [1], pattern: '[1-9]'}
+      - {text: "3", as: a2, at: [1], pattern: '[1-9]'}
+      - {text: "9", as: a3, at: [1], pattern: '[1-9]'}
+      - {text: "3", as: a4, at: [2], pattern: '[1-9]'}
+      - {text: "8", as: a5, at: [1], pattern: '[1-9]'}
+      - {text: "1", as: a6, at: [1], pattern: '[1-9]', keep: [2]}
+      - {text: "6", as: a7, at: [1], pattern: '[1-9]'}
+    example: {a1: "7", a2: "3", a3: "9", a4: "3", a5: "8", a6: "1", a7: "6"}
+    invariants: [runs_cleanly, in_range, equals_position]
+    answer_pattern: '[0-7] [0-9]{1,2}'
+  "b7d59c39":  # Mirror Differences
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        A(1) = {a1}, A(2) = {a2}, A(3) = {a3}, A(4) = {a4}, A(5) = {a5}
+        n = 5
+        FOR i = 1 TO n
+           B(i) = A(i) - A(n + 1 - i)
+        NEXT i
+        OUTPUT B(1), B(2), B(3), B(4), B(5)
+      ranges: {a1: [1, 9], a2: [1, 9], a3: [1, 9], a4: [1, 9], a5: [1, 9]}
+      all_different: [a1, a2, a3, a4, a5]
+      rules: [runs_cleanly, in_range, different]
+    bind:
+      - {text: "5", as: a1, at: [1], pattern: '[1-9]', keep: [2, 3, 4]}
+      - {text: "8", as: a2, at: [1], pattern: '[1-9]'}
+      - {text: "1", as: a3, at: [2], pattern: '[1-9]', keep: [1, 3, 4, 5]}
+      - {text: "6", as: a4, at: [1], pattern: '[1-9]'}
+      - {text: "3", as: a5, at: [2], pattern: '[1-9]', keep: [1, 3]}
+    example: {a1: "5", a2: "8", a3: "1", a4: "6", a5: "3"}
+    invariants: [runs_cleanly, in_range, different]
+    answer_pattern: '-?[0-9]( -?[0-9]){4}'
+  "7c9c0e85":  # Highest and Lowest From Zero
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        A(0) = {a1}, A(1) = {a2}, A(2) = {a3}, A(3) = {a4}, A(4) = {a5}, A(5) = {a6}
+        big = A(0)
+        bpos = 0
+        small = A(0)
+        spos = 0
+        FOR i = 1 TO 5
+           IF A(i) >= big THEN
+              big = A(i)
+              bpos = i
+           END IF
+           IF A(i) < small THEN
+              small = A(i)
+              spos = i
+           END IF
+        NEXT i
+        OUTPUT bpos, spos, big - small
+      ranges: {a1: [1, 9], a2: [1, 9], a3: [1, 9], a4: [1, 9], a5: [1, 9], a6: [1, 9]}
+      intro: from_zero
+      rules: [runs_cleanly, in_range, ties_matter]
+    bind:
+      - {text: "4", as: a1, at: [1], pattern: '[1-9]', keep: [2]}
+      - {text: "9", as: a2, at: [1], pattern: '[1-9]'}
+      - {text: "2", as: a3, at: [2], pattern: '[1-9]', keep: [1]}
+      - {text: "9", as: a4, at: [2], pattern: '[1-9]'}
+      - {text: "1", as: a5, at: [2], pattern: '[1-9]', keep: [1, 3]}
+      - {text: "2", as: a6, at: [3], pattern: '[1-9]', keep: [1]}
+    example: {a1: "4", a2: "9", a3: "2", a4: "9", a5: "1", a6: "2"}
+    invariants: [runs_cleanly, in_range, ties_matter]
+    answer_pattern: '[0-5] [0-5] [0-8]'
+  "b59b6dc0":  # One Pass of Swaps
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        A = [{a1}, {a2}, {a3}, {a4}, {a5}, {a6}]
+        swaps = 0
+        for i in range(len(A) - 1):
+            if A[i] > A[i + 1]:
+                t = A[i]
+                A[i] = A[i + 1]
+                A[i + 1] = t
+                swaps = swaps + 1
+        print(A[0], A[2], A[5], swaps)
+      ranges: {a1: [1, 9], a2: [1, 9], a3: [1, 9], a4: [1, 9], a5: [1, 9], a6: [1, 9]}
+      swaps: [2, 4]
+      rules: [runs_cleanly, in_range, swaps_within, sorting_matters]
+    bind:
+      - {text: "6", as: a1, at: [1], pattern: '[1-9]'}
+      - {text: "2", as: a2, at: [1], pattern: '[1-9]', keep: [2]}
+      - {text: "8", as: a3, at: [1], pattern: '[1-9]'}
+      - {text: "5", as: a4, at: [1], pattern: '[1-9]', keep: [2]}
+      - {text: "1", as: a5, at: [1], pattern: '[1-9]', keep: [2, 3, 4, 5, 6]}
+      - {text: "7", as: a6, at: [1], pattern: '[1-9]'}
+    example: {a1: "6", a2: "2", a3: "8", a4: "5", a5: "1", a6: "7"}
+    invariants: [runs_cleanly, in_range, swaps_within, sorting_matters]
+    answer_pattern: '[1-9] [1-9] [1-9] [2-4]'
+  "9d9b8421":  # Round the Circle
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        A(1) = {a1}, A(2) = {a2}, A(3) = {a3}, A(4) = {a4}, A(5) = {a5}
+        FOR k = 1 TO {t}
+           t = A(1)
+           FOR i = 1 TO 4
+              A(i) = A(i + 1)
+           NEXT i
+           A(5) = t
+        NEXT k
+        OUTPUT A(1), A(3), A(5)
+      ranges: {a1: [1, 9], a2: [1, 9], a3: [1, 9], a4: [1, 9], a5: [1, 9], t: [2, 4]}
+      all_different: [a1, a2, a3, a4, a5]
+      rules: [runs_cleanly, in_range, different]
+    bind:
+      - {text: "3", as: a1, at: [1], pattern: '[1-9]', keep: [2, 3]}
+      - {text: "7", as: a2, at: [1], pattern: '[1-9]'}
+      - {text: "2", as: a3, at: [2], pattern: '[1-9]', keep: [1]}
+      - {text: "9", as: a4, at: [1], pattern: '[1-9]'}
+      - {text: "4", as: a5, at: [2], pattern: '[1-9]', keep: [1, 3]}
+      - {text: "2", as: t, at: [3], pattern: '[2-4]', keep: [1]}
+    example: {a1: "3", a2: "7", a3: "2", a4: "9", a5: "4", t: "2"}
+    invariants: [runs_cleanly, in_range, different]
+    answer_pattern: '[1-9] [1-9] [1-9]'
+  "c50d8794":  # Shifting the Wrong Way
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        A(1) = {a1}, A(2) = {a2}, A(3) = {a3}, A(4) = {a4}, A(5) = {a5}
+        FOR i = 2 TO 5
+           A(i) = A(i - 1)
+        NEXT i
+        s = 0
+        FOR i = 1 TO 5
+           s = s + A(i)
+        NEXT i
+        OUTPUT s
+      ranges: {a1: [1, 9], a2: [1, 9], a3: [1, 9], a4: [1, 9], a5: [1, 9]}
+      all_different: [a1, a2, a3, a4, a5]
+      key: [a1]
+      rules: [runs_cleanly, in_range, different, old_values_matter]
+    bind:
+      - {text: "4", as: a1, at: [1], pattern: '[1-9]', keep: [2]}
+      - {text: "1", as: a2, at: [2], pattern: '[1-9]', keep: [1, 3, 4]}
+      - {text: "6", as: a3, at: [1], pattern: '[1-9]'}
+      - {text: "3", as: a4, at: [2], pattern: '[1-9]', keep: [1]}
+      - {text: "8", as: a5, at: [1], pattern: '[1-9]'}
+    example: {a1: "4", a2: "1", a3: "6", a4: "3", a5: "8"}
+    invariants: [runs_cleanly, in_range, different, old_values_matter]
+    answer_pattern: '[0-9]{1,2}'
+    count: 8
+  "8825c521":  # Tally of Values
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        parts = input().split()
+        A = []
+        for piece in parts:
+            A.append(int(piece))
+        C = [0, 0, 0, 0, 0, 0, 0]
+        for i in range(len(A)):
+            C[A[i]] = C[A[i]] + 1
+        most = 0
+        for v in range(1, 7):
+            if C[v] > C[most]:
+                most = v
+        print(most, C[most], C[4])
+      input: '{a1} {a2} {a3} {a4} {a5} {a6} {a7} {a8} {a9} {a10}'
+      ranges: {a1: [1, 6], a2: [1, 6], a3: [1, 6], a4: [1, 6], a5: [1, 6], a6: [1, 6], a7: [1, 6],
+        a8: [1, 6], a9: [1, 6], a10: [1, 6]}
+      least_values: 4
+      tie_fixture: true
+      rules: [runs_cleanly, in_range, enough_values]
+    bind:
+      - {text: "3", as: a1, at: [1], pattern: '[1-6]'}
+      - {text: "1", as: a2, at: [3], pattern: '[1-6]', keep: [1, 2]}
+      - {text: "4", as: a3, at: [2], pattern: '[1-6]', keep: [1]}
+      - {text: "1", as: a4, at: [4], pattern: '[1-6]', keep: [1, 2]}
+      - {text: "5", as: a5, at: [1], pattern: '[1-6]'}
+      - {text: "2", as: a6, at: [1], pattern: '[1-6]'}
+      - {text: "6", as: a7, at: [1], pattern: '[1-6]'}
+      - {text: "5", as: a8, at: [2], pattern: '[1-6]'}
+      - {text: "3", as: a9, at: [2], pattern: '[1-6]'}
+      - {text: "5", as: a10, at: [3], pattern: '[1-6]'}
+    example: {a1: "3", a2: "1", a3: "4", a4: "1", a5: "5", a6: "2", a7: "6", a8: "5", a9: "3",
+              a10: "5"}
+    invariants: [runs_cleanly, in_range, enough_values]
+    answer_pattern: '[1-6] [2-7] [0-7]'
+  "dd73c17e":  # Running Totals in Place
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        A(1) = {a1}, A(2) = {a2}, A(3) = {a3}, A(4) = {a4}, A(5) = {a5}
+        FOR i = 2 TO 5
+           A(i) = A(i) + A(i - 1)
+        NEXT i
+        OUTPUT A(3), A(5), A(5) - A(2)
+      ranges: {a1: [1, 9], a2: [1, 9], a3: [1, 9], a4: [1, 9], a5: [1, 9]}
+      rules: [runs_cleanly, in_range, old_values_matter]
+    bind:
+      - {text: "2", as: a1, at: [1], pattern: '[1-9]', keep: [2, 3, 4]}
+      - {text: "5", as: a2, at: [1], pattern: '[1-9]', keep: [2, 3, 4, 5]}
+      - {text: "1", as: a3, at: [2], pattern: '[1-9]', keep: [1, 3]}
+      - {text: "4", as: a4, at: [2], pattern: '[1-9]', keep: [1]}
+      - {text: "3", as: a5, at: [2], pattern: '[1-9]', keep: [1, 3]}
+    example: {a1: "2", a2: "5", a3: "1", a4: "4", a5: "3"}
+    invariants: [runs_cleanly, in_range, old_values_matter]
+    answer_pattern: '[0-9]{1,2} [0-9]{1,2} [0-9]{1,2}'
+  "8e33229f":  # Reverse, Then Weigh
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        A(1) = {a1}, A(2) = {a2}, A(3) = {a3}, A(4) = {a4}, A(5) = {a5}, A(6) = {a6}, A(7) = {a7}
+        n = 7
+        FOR i = 1 TO int(n / 2)
+           t = A(i)
+           A(i) = A(n + 1 - i)
+           A(n + 1 - i) = t
+        NEXT i
+        s = 0
+        FOR i = 1 TO n
+           s = s + i * A(i)
+        NEXT i
+        OUTPUT A(1), A(4), s
+      ranges: {a1: [1, 9], a2: [1, 9], a3: [1, 9], a4: [1, 9], a5: [1, 9], a6: [1, 9], a7: [1, 9]}
+      all_different: [a1, a2, a3, a4, a5, a6, a7]
+      rules: [runs_cleanly, in_range, different]
+    bind:
+      - {text: "9", as: a1, at: [1], pattern: '[1-9]'}
+      - {text: "4", as: a2, at: [1], pattern: '[1-9]', keep: [2, 3]}
+      - {text: "7", as: a3, at: [1], pattern: '[1-9]', keep: [2, 3]}
+      - {text: "1", as: a4, at: [2], pattern: '[1-9]', keep: [1, 3, 4, 5, 6, 7]}
+      - {text: "6", as: a5, at: [1], pattern: '[1-9]', keep: [2]}
+      - {text: "3", as: a6, at: [2], pattern: '[1-9]', keep: [1]}
+      - {text: "8", as: a7, at: [1], pattern: '[1-9]'}
+    example: {a1: "9", a2: "4", a3: "7", a4: "1", a5: "6", a6: "3", a7: "8"}
+    invariants: [runs_cleanly, in_range, different]
+    answer_pattern: '[1-9] [1-9] [0-9]{2,3}'
+  "1e554a86":  # The Heaviest Row
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        grid = []
+        for r in range(4):
+            row = []
+            for c in range(4):
+                row.append((r + {f} * c) % {m})
+            grid.append(row)
+        best = 0
+        where = 0
+        for r in range(4):
+            total = 0
+            for c in range(4):
+                total = total + grid[r][c]
+            if total > best:
+                best = total
+                where = r
+        print(where, best)
+      ranges: {f: [2, 4], m: [4, 9]}
+      rules: [runs_cleanly, in_range, one_heaviest_row]
+    bind:
+      - {text: "2", as: f, at: [1], pattern: '[2-4]'}
+      - {text: "5", as: m, at: [1], pattern: '[4-9]'}
+    example: {f: "2", m: "5"}
+    invariants: [runs_cleanly, in_range, one_heaviest_row]
+    answer_pattern: '[1-3] [0-9]{1,2}'
+  "59fd0235":  # Both Diagonals
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        FOR r = 1 TO {n}
+           FOR c = 1 TO {n}
+              A(r, c) = r * c - (r + c)
+           NEXT c
+        NEXT r
+        d1 = 0
+        d2 = 0
+        FOR i = 1 TO {n}
+           d1 = d1 + A(i, i)
+           d2 = d2 + A(i, {m} - i)
+        NEXT i
+        OUTPUT d1, d2
+      ranges: {n: [3, 6]}
+      one_more: {m: n}
+      rules: [runs_cleanly, in_range, one_more]
+    bind:
+      - {text: "4", as: n, at: [1, 2, 3], pattern: '[3-6]'}
+      - {text: "5", as: m, at: [1], pattern: '[4-7]'}
+    example: {n: "4", m: "5"}
+    invariants: [runs_cleanly, in_range, one_more]
+    answer_pattern: '-?[0-9]{1,2} -?[0-9]{1,2}'
+    count: 4
+  "ed29c57f":  # Mirror Across the Diagonal
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        A = [[{a1}, {a2}, {a3}],
+             [{a4}, {a5}, {a6}],
+             [{a7}, {a8}, {a9}]]
+        for r in range(3):
+            for c in range(r + 1, 3):
+                t = A[r][c]
+                A[r][c] = A[c][r]
+                A[c][r] = t
+        print(A[0][2], A[2][1], A[1][0])
+      ranges: {a1: [1, 9], a2: [1, 9], a3: [1, 9], a4: [1, 9], a5: [1, 9], a6: [1, 9], a7: [1, 9],
+        a8: [1, 9], a9: [1, 9]}
+      all_different: [a1, a2, a3, a4, a5, a6, a7, a8, a9]
+      rules: [runs_cleanly, in_range, different]
+    bind:
+      - {text: "1", as: a1, at: [1], pattern: '[1-9]', keep: [2, 3, 4]}
+      - {text: "2", as: a2, at: [1], pattern: '[1-9]', keep: [2, 3]}
+      - {text: "3", as: a3, at: [1], pattern: '[1-9]', keep: [2, 3]}
+      - {text: "4", as: a4, at: [1], pattern: '[1-9]'}
+      - {text: "5", as: a5, at: [1], pattern: '[1-9]'}
+      - {text: "6", as: a6, at: [1], pattern: '[1-9]'}
+      - {text: "7", as: a7, at: [1], pattern: '[1-9]'}
+      - {text: "8", as: a8, at: [1], pattern: '[1-9]'}
+      - {text: "9", as: a9, at: [1], pattern: '[1-9]'}
+    example: {a1: "1", a2: "2", a3: "3", a4: "4", a5: "5", a6: "6", a7: "7", a8: "8", a9: "9"}
+    invariants: [runs_cleanly, in_range, different]
+    answer_pattern: '[1-9] [1-9] [1-9]'
+  "1ee5e3e7":  # Equal Neighbours
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        FOR r = 1 TO 4
+           FOR c = 1 TO 4
+              A(r, c) = (r * c) % {m} + r
+           NEXT c
+        NEXT r
+        h = 0
+        v = 0
+        FOR r = 1 TO 4
+           FOR c = 1 TO 3
+              IF A(r, c) == A(r, c + 1) THEN
+                 h = h + 1
+              END IF
+              IF A(c, r) == A(c + 1, r) THEN
+                 v = v + 1
+              END IF
+           NEXT c
+        NEXT r
+        OUTPUT h, v
+      ranges: {m: [2, 5]}
+      rules: [runs_cleanly, in_range]
+    bind:
+      - {text: "3", as: m, at: [1], pattern: '[2-5]', keep: [2]}
+    example: {m: "3"}
+    invariants: [runs_cleanly, in_range]
+    answer_pattern: '[0-9]{1,2} [0-9]{1,2}'
+    count: 4
+  "c64b4187":  # Marking Multiples
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        FOR i = 1 TO {n}
+           F(i) = 0
+        NEXT i
+        FOR i = 2 TO {n}
+           IF F(i) == 0 THEN
+              FOR j = 2 * i TO {n} STEP i
+                 F(j) = F(j) + 1
+              NEXT j
+           END IF
+        NEXT i
+        count = 0
+        best = 0
+        where = 0
+        FOR i = 1 TO {n}
+           IF F(i) == 2 THEN
+              count = count + 1
+           END IF
+           IF F(i) > best THEN
+              best = F(i)
+              where = i
+           END IF
+        NEXT i
+        OUTPUT count, best, where
+      ranges: {n: [20, 36]}
+      rules: [runs_cleanly, in_range]
+    bind:
+      - {text: "30", as: n, at: [1, 2, 3, 4], pattern: '2[0-9]|3[0-6]'}
+    example: {n: "30"}
+    invariants: [runs_cleanly, in_range]
+    answer_pattern: '[0-9]{1,2} [23] [0-9]{1,2}'
+  "d8a8467a":  # The Snake Grid
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        k = {k}
+        FOR r = 1 TO 4
+           IF r % 2 == 1 THEN
+              FOR c = 1 TO 4
+                 A(r, c) = k
+                 k = k + 1
+              NEXT c
+           ELSE
+              FOR c = 4 TO 1 STEP -1
+                 A(r, c) = k
+                 k = k + 1
+              NEXT c
+           END IF
+        NEXT r
+        s = 0
+        FOR i = 1 TO 4
+           s = s + A(i, i) - A(i, 5 - i)
+        NEXT i
+        OUTPUT A({r}, {c}), s
+      ranges: {k: [1, 9], r: [2, 4], c: [1, 4]}
+      rules: [runs_cleanly, in_range]
+    bind:
+      - {text: "1", as: k, at: [1], pattern: '[1-9]', keep: [2, 3, 4, 5, 6, 7, 8, 9]}
+      - {text: "3", as: r, at: [1], pattern: '[2-4]'}
+      - {text: "2", as: c, at: [2], pattern: '[1-4]', keep: [1]}
+    example: {k: "1", r: "3", c: "2"}
+    invariants: [runs_cleanly, in_range]
+    answer_pattern: '[0-9]{1,2} -?[0-9]{1,2}'

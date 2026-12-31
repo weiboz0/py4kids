@@ -122,7 +122,9 @@ As in sav-004 to sav-006: A mechanism and B generator at the same time; C conten
 - Phase A (Part 1 and its tests): an Opus 5.6 subagent, 2026-12-30, in this branch's worktree.
 - Phase B, the packet: written by the active session, 2026-12-30, outside the repository, and scanned: no row holds its item's authored answer.
 - Phase B, the generator: a fresh Opus 5.6 subagent, given only that folder.
-- Phase C, the second method: the active session, before the generator arrives.
+- Phase C, the second method: the active session, before the generator arrived. It gives the authored answer for all 33 items.
+- Phase C, the comparison (2026-12-30): on the first build every answer of the interpreter equalled the authored one, for all 33 items, with no finding. The second method agrees on all 338 rows and boundary fixtures.
+- Phases C and D, the remaining tests: an Opus 5.6 subagent, 2026-12-30.
 
 ## Plan Review
 
