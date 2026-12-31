@@ -177,7 +177,7 @@ Branch `feature/runner-stop-signal`, from `2187c82d`.
     3. A Python signal handler that confirms each signal. It costs nothing per poll, but needs the shared array inside Python, where student code could reach it, and it changes how programs that catch the interrupt behave.
     4. Patching Pyodide's file. The files are copied unchanged from the pinned package, and should stay so.
   - **Decision:** keep the buffer. The cost is a few percent (2.7% here, 3–4% in [opus]'s paired Node runs) on a loop that does nothing else, against a lost second and a lesson's variables in about 1% of stops.
-- `scripts/ci-local.sh --all-books`: _pending_.
+- `scripts/ci-local.sh --all-books`: ALL GREEN at `cc130fc8` (main after PR #200 merged in), 2026-12-30 22:11 to 2026-12-31 00:43: 5,538 unit tests and the 82 aio site-export tests, 765 site and 43 runner tests, 420 browser, 26 and 10 offline tests, all reference solvers. The offline step that this bug used to break at times passed.
 
 ### Follow-ups
 
