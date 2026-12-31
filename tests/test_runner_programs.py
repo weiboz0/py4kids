@@ -236,3 +236,27 @@ def test_a_run_and_a_part_keep_the_same_new_names():
     import process_state
 
     assert inspect.getsource(process_state._from_library) == inspect.getsource(case_program._from_library)
+
+
+def test_a_worker_keeps_what_a_late_import_adds_and_nothing_else(tmp_path):
+    code = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import numpy as np, sklearn.model_selection as ms
+import process_state
+state = process_state.ProcessState(["numpy", "sklearn"])
+assert "sklearn.experimental" not in sys.modules
+for _run in range(2):
+    from sklearn.experimental import enable_halving_search_cv
+    np.marker, np.other = np.linalg, np.mean
+    state.restore("/nowhere")
+    print(hasattr(np, "marker"), hasattr(np, "other"), hasattr(ms, "HalvingGridSearchCV"))
+ms.marker = ms.HalvingGridSearchCV
+del ms.HalvingGridSearchCV
+state.restore("/nowhere")
+print(hasattr(ms, "marker"), hasattr(ms, "HalvingGridSearchCV"))
+"""
+    pytest.importorskip("sklearn")
+    found = subprocess.run([sys.executable, "-W", "ignore", "-c", code, str(ROOT / "runner" / "py")],
+                           check=True, capture_output=True, text=True, cwd=tmp_path).stdout
+    assert found == "False False True\nFalse False True\nFalse True\n"

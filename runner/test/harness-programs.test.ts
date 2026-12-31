@@ -87,6 +87,17 @@ describe('program checks with the real packages', () => {
     expect(texts).toEqual([['2'], ['3'], ['4']]);
   });
 
+  it('drops a library\'s own object under a name of the student\'s, and keeps what a late import added', () => {
+    const marks = ['seen = hasattr(np, "marker")', 'if SEED < 4:', '    np.marker = np.linalg if SEED == 2 else np.mean'];
+    const code = ['import scipy', 'import scipy.signal', ...marks, 'def f():\n    np.marker = np.linalg\n    return scipy.signal.find_peaks.__name__', 'def g():\n    return hasattr(np, "marker")'].join('\n');
+    const parts = [part(0, 'seen'), part(1, 'f()'), part(2, 'g()')];
+    for (let check_ = 0; check_ < 2; check_++) {
+      const { texts } = check(code, [2, 3, 4].map((set) => seed(set, String(set), parts)), GIVEN);
+      expect(texts.map((t) => t[0])).toEqual([0, 1, 2].map(() => 'False'));
+      expect(texts.map((t) => t.slice(1))).toEqual([['"find_peaks"', 'True'], ['"find_peaks"', 'True'], ['"find_peaks"', 'False']]);
+    }
+  });
+
   it('keeps one argument set apart from the next, and shares their run', () => {
     const code = 'np.set_printoptions(precision=3)\ndef f(v):\n    seen = np.get_printoptions()["precision"], np.geterr()["over"]\n    np.set_printoptions(precision=1)\n    np.seterr(over="ignore")\n    v += 1\n    return v.sum(), *seen';
     const args = (set: number): ProgramCase => ({ set, arguments: [{ target: 'v', source: `np.arange(${set})` }], parts: [part(0, 'f(v)[0]'), part(1, 'f(v)[1:]')] });

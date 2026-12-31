@@ -24,6 +24,7 @@ import random
 import sys
 import types
 import warnings
+from collections.abc import Container
 
 _MISSING = object()
 
@@ -43,7 +44,7 @@ def _is_under(module, root: str) -> bool:
 
 class ProcessState:
     def __init__(self, modules: list[str]):
-        packages = {name.partition(".")[0] for name in modules}
+        packages = self.packages = {name.partition(".")[0] for name in modules}
         self.modules = dict(sys.modules)
         watched = [builtins, math, random] + [
             module
@@ -69,8 +70,11 @@ class ProcessState:
     def restore(self, root: str) -> None:
         """Put the process back; ``root`` is the folder the runs' own folders are in."""
         for module, saved in self.attributes:
-            _restore_attributes(module, saved)
+            _restore_attributes(module, saved, self.modules)
         self._restore_modules(root)
+        # A library's modules loaded since are clean ones for the next run.
+        self.modules.update((name, module) for name, module in sys.modules.items()
+                            if name not in self.modules and name.partition(".")[0] in self.packages)
         if dict(os.environ) != self.environ:
             os.environ.clear()
             os.environ.update(self.environ)
@@ -96,18 +100,22 @@ class ProcessState:
                 sys.modules[name] = module
 
 
-def _from_library(module: types.ModuleType, value: object) -> bool:
-    """Whether a new name of `module` is the library's own, and stays: a submodule loaded since, or what
-    loading one adds to another (`sklearn.experimental` does), since a second import would not add it again."""
+def _from_library(module: types.ModuleType, value: object, loaded: Container[str]) -> bool:
+    """Whether a new name of `module` came with a module of its library that is not among the `loaded` ones of
+    a snapshot, and stays: that module itself, or what loading it adds to another (`sklearn.experimental`
+    does), since a second import would not add it again."""
     home = value.__name__ if isinstance(value, types.ModuleType) else getattr(value, "__module__", None)
     package = module.__name__.partition(".")[0]
-    return isinstance(home, str) and home.partition(".")[0] == package and home in sys.modules
+    return isinstance(home, str) and home.partition(".")[0] == package and (
+        home in sys.modules and home not in loaded)
 
 
-def _restore_attributes(module, saved: dict) -> None:
+def _restore_attributes(module, saved: dict, loaded: Container[str]) -> None:
     now = vars(module)
     for name in [name for name in now if name not in saved]:
-        if not _from_library(module, now[name]):
+        if _from_library(module, now[name], loaded):
+            saved[name] = now[name]  # from now on part of the clean process, as its module is
+        else:
             del now[name]
     for name, value in saved.items():
         if now.get(name, _MISSING) is not value:
