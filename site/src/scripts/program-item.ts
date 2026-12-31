@@ -146,11 +146,11 @@ interface Output {
 }
 
 /** What the program printed and the error it stopped with, from the first set that has one. */
-function outputBlocks(outputs: readonly Output[], label: string, named: boolean): HTMLElement[] {
+function outputBlocks(outputs: readonly Output[], label: (set: number) => string, named: boolean): HTMLElement[] {
   const out: HTMLElement[] = [];
   const of = (set: number) => (named ? ` (set ${set})` : '');
   const printed = outputs.find((o) => o.stdout !== '');
-  if (printed) out.push(textBlock(`${label}${of(printed.set)}`, printed.stdout, 'io-output'));
+  if (printed) out.push(textBlock(label(printed.set), printed.stdout, 'io-output'));
   const failed = outputs.find((o) => o.stderr !== '');
   if (failed) {
     const details = el('details', 'case-error');
@@ -262,10 +262,16 @@ export async function checkSets(
         : end === 'crashed'
           ? CRASHED
           : `All ${cases.length} cases ran.`;
+  // Not after an error: some answers were not reached, and their cause stands below.
+  if (end === 'finished' && [...results.values()].some((r) => r.cause !== undefined)) progress.remove();
   const extras: HTMLElement[] = [];
+  // After a full Check the page shows the problem's own values, set 1; "Check these values" shows its set.
+  const onPage = sets === check.sets ? 1 : sets[0]!.set;
+  const ownOutput = (set: number) =>
+    set !== onPage ? `Your own output with other values (set ${set})` : `Your own output${check.sets.length > 1 ? ` (set ${set})` : ''}`;
   const presence = reply.presence ?? [];
   if (presence.length > 0) {
-    const also = el('ul', 'case-list');
+    const also = el('ul', 'case-list marked');
     presence.forEach((p, i) => {
       const li = el('li', `case case-${p.status === 'value' ? 'pass' : 'fail'}`);
       li.dataset.presence = '';
@@ -278,7 +284,7 @@ export async function checkSets(
     });
     extras.push(el('p', 'case-group', PRESENCE_LABEL), also);
   }
-  extras.push(...outputBlocks(outputs, 'Your own output', check.sets.length > 1));
+  extras.push(...outputBlocks(outputs, ownOutput, check.sets.length > 1));
   if (reply.status === 'timeout' && reply.stderr !== '') extras.push(textBlock('Stopped', reply.stderr, 'io-error'));
   const note = restartNote(reply);
   if (note) extras.push(el('p', 'run-note', note));
@@ -304,7 +310,7 @@ export async function runSet(region: HTMLElement, check: ProgramCheck, one: Clie
   const parts: HTMLElement[] = [el('p', 'variant-case-heading', `Set ${one.set}:${stopped ? ' stopped' : ''}`)];
   // An unfinished set has no output of its own: the reply holds what it printed.
   const shown = outputs.length > 0 ? outputs : [{ set: one.set, stdout: reply.stdout, stderr: stopped ? '' : reply.stderr }];
-  parts.push(...outputBlocks(shown, 'Output', false));
+  parts.push(...outputBlocks(shown, () => 'Output', false));
   if (answers.length > 0) {
     const list = el('ul', 'case-list');
     for (const { part, outcome } of answers) {

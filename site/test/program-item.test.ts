@@ -2,6 +2,7 @@
  * The check of an aio item as its page shows it (scripts/program-item.ts; plan aio-006 Phase D), over a
  * stand-in DOM: what a screen reader is told while it runs, and what stands there at the end.
  */
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadBook } from '../src/lib/bundle';
@@ -66,6 +67,41 @@ describe('what stands there at the end', () => {
     expect(text).toContain('gaps: wrong on 5 of 5 sets');
     expect(text).toContain('not the expected value. Yours: shape (1,): [7]');
     expect(region.all().filter((n) => n.dataset.case !== undefined)).toHaveLength(run.cases.length);
+  });
+
+  it('says that all cases ran only when no answer was cut off by an error', async () => {
+    const cut = { status: 'not-reached' as const, text: '', detail: 'Your program stopped before this part. IndexError: far (line 3)' };
+    await check('F1-p03', () => ({}));
+    expect(region.textContent).toContain('All 10 cases ran.');
+    for (const outcome of [() => cut, (_set: number, index: number) => (index === 1 ? cut : {}), (set: number) => (set === 6 ? cut : {})]) {
+      const run = await check('F1-p03', outcome);
+      expect(run.end).toBe('finished');
+      expect(region.textContent).toContain('IndexError');
+      expect(region.textContent).not.toContain('cases ran');
+    }
+  });
+
+  it('says whose output it shows: other values than the page\'s after a full Check, the page\'s own otherwise', async () => {
+    const shown = async (label: string, only?: number) => {
+      const c = checkOf(label);
+      const sets = only === undefined ? c.sets : c.sets.filter((s) => s.set === only);
+      await page.checkSets(region as never, c, sets, '', [], async (options) => {
+        for (const index of sets.keys()) options.onCase!({ v: 5, type: 'case-result', id: 'r', index, stdout: 'hi\n', stderr: '' } as never);
+        return REPLY;
+      }, () => false);
+      return /Your own output( with other values)?( \(set \d+\))?/.exec(region.textContent)![0];
+    };
+    expect(await shown('F1-p03')).toBe('Your own output with other values (set 2)'); // set 1 is not scored
+    expect(await shown('F1-p03', 2)).toBe('Your own output (set 2)'); // "Check these values": the page shows set 2
+    expect(await shown('F1-p01')).toBe('Your own output (set 1)');
+    expect(await shown('F1-p20')).toBe('Your own output');
+  });
+
+  it('has marks and no bullets on the required answers', async () => {
+    await check('F1-p03', () => ({}), { presence: [{ index: 0, status: 'value', text: '', detail: '' }] as Outcome[] });
+    const list = region.all().find((n) => n.tag === 'ul' && n.children.some((c) => typeof c !== 'string' && c.dataset.presence !== undefined))!;
+    expect(list.className.split(' ')).toContain('marked');
+    expect(readFileSync(join(import.meta.dirname, '..', 'src', 'styles', 'checks.css'), 'utf-8')).toMatch(/\.answers,\n\.marked \{\n  padding-left: 0;\n  list-style: none;/);
   });
 
   it('names a missing answer once', async () => {

@@ -83,6 +83,8 @@ import {
   runReplyView,
   valuesLabel,
   variantKey,
+  recordSetsTried,
+  setsSummary,
   variantPasses,
   variantSummary,
   type AnswerVariant,
@@ -862,12 +864,15 @@ function caseOf(check: CasesCheck, n: number): ClientTestCase {
 /**
  * The feedback line, "passed 3 of 9 variants", from this device's store; hidden without a
  * revision, and while fewer than 2 cases are known (no variants to count, e.g. `data-cases` missing).
+ * An aio item has its own words, and none before "Check these values" was used.
  */
 function showFeedback(ctx: ItemContext, v: FeedbackLine | null = ctx.variants): void {
   if (!v) return;
   const passed = v.book === undefined || v.total < 2 ? null : variantPasses(v.book, ctx.key, v.revision);
-  v.feedback.hidden = passed === null;
-  v.feedback.textContent = passed === null ? '' : variantSummary(passed, v.total);
+  let text = passed === null ? null : variantSummary(passed, v.total);
+  if (v === ctx.variants && ctx.variants.form === 'program') text = v.book === undefined ? null : setsSummary(v.book, ctx.key, v.revision, v.total);
+  v.feedback.hidden = text === null;
+  v.feedback.textContent = text ?? '';
 }
 
 /**
@@ -1063,8 +1068,10 @@ async function onVariantCheck(ctx: ItemContext): Promise<void> {
   status(ctx, startingText());
   try {
     if (v.form === 'program') {
-      if ((await checkVariantSet(ctx, n, code)) && v.book !== undefined) {
-        recordVariantPass(v.book, ctx.key, v.revision, n);
+      const pass = await checkVariantSet(ctx, n, code);
+      if (v.book !== undefined) {
+        if (pass) recordVariantPass(v.book, ctx.key, v.revision, n);
+        else recordSetsTried(v.book, ctx.key, v.revision);
         showFeedback(ctx);
       }
       return;

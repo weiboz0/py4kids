@@ -33,6 +33,8 @@ import {
   valuesLabel,
   variantPasses,
   VARIANTS_PREFIX,
+  recordSetsTried,
+  setsSummary,
   variantSummary,
   type VariantReply,
   type VariantStorage,
@@ -61,6 +63,22 @@ describe('the order and the labels (D2)', () => {
   });
 
   it('counts the feedback line over N - 1 variants (cases 2..N)', () => {
+    // An aio item: nothing before "Check these values" was used once.
+    const store = new Map<string, string>();
+    const s = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    const line = (revision?: string) => setsSummary('aio-ml', 'k', revision, 6, s);
+    expect([line('r1'), line()]).toEqual([null, null]);
+    recordSetsTried('aio-ml', 'k', 'r1', s);
+    expect(line('r1')).toBe('Practised with other values: 0 of 5 sets right');
+    recordVariantPass('aio-ml', 'k', 'r1', 3, s);
+    recordSetsTried('aio-ml', 'k', 'r1', s); // keeps what passed
+    expect(line('r1')).toBe('Practised with other values: 1 of 5 sets right');
+    expect(setsSummary('aio-ml', 'k', 'r1', 2, s)).toBe('Practised with other values: 0 of 1 set right');
+    expect(line('r2')).toBeNull(); // another revision starts again
+    expect(setsSummary('aio-ml', 'k', 'r1', 1, s)).toBeNull();
+    const broken = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('no'); } };
+    expect(() => recordSetsTried('aio-ml', 'k', 'r1', broken)).not.toThrow();
+    expect(setsSummary('aio-ml', 'k', 'r1', 6, broken)).toBeNull();
     expect(variantSummary([], 10)).toBe('passed 0 of 9 variants');
     expect(variantSummary([4], 10)).toBe('passed 1 of 9 variants');
     expect(variantSummary([2, 3, 10], 10)).toBe('passed 3 of 9 variants');
