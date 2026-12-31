@@ -5,7 +5,8 @@ A package item's cases, and its Runs, share one worker. ``ProcessState(modules)`
 process as the worker booted it; ``restore()`` puts it back before each case or Run:
 
 - the top-level attributes of ``modules``' packages, their direct submodules, ``builtins``,
-  ``math`` and ``random``;
+  ``math`` and ``random``, and what is in those that are lists, dicts or sets (``numpy.__all__``),
+  put back into the same objects;
 - modules loaded from a run's own folder, and ``sys.modules`` entries a program replaced;
 - ``os.environ``, ``sys.path``, the recursion limit and the warning filters;
 - numpy's error state and print options, pandas' and scikit-learn's options, matplotlib's
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import builtins
 import math
+import operator
 import os
 import random
 import sys
@@ -30,6 +32,47 @@ _MISSING = object()
 
 def _copy(value):
     return list(value) if type(value) is list else value
+
+
+class _Contents:
+    """What the public lists, dicts and sets among modules' attributes hold, and those inside them.
+
+    A name starting with an underscore is a library's own: its caches and registries grow as
+    submodules load, and those stay loaded. ``__all__`` is what ``import *`` reads.
+    """
+
+    def __init__(self, attributes: list[tuple[object, dict]]):
+        self.saved: dict[int, tuple[object, object]] = {}
+        for _module, saved in attributes:
+            for name, value in saved.items():
+                if name == "__all__" or not name.startswith("_"):
+                    self._save(value)
+
+    def _save(self, value) -> None:
+        if type(value) not in (list, dict, set) or id(value) in self.saved:
+            return
+        held = value.copy()
+        self.saved[id(value)] = (value, held)
+        for inner in held.values() if type(value) is dict else held if type(value) is list else ():
+            self._save(inner)
+
+    def restore(self) -> None:
+        for value, held in self.saved.values():
+            if type(value) is dict:
+                same = len(value) == len(held) and all(
+                    a is c and b is d for (a, b), (c, d) in zip(value.items(), held.items())
+                )
+            elif type(value) is list:
+                same = len(value) == len(held) and all(map(operator.is_, value, held))
+            else:
+                same = value == held
+            if same:
+                continue
+            value.clear()
+            if type(value) is list:
+                value.extend(held)
+            else:
+                value.update(held)
 
 
 def _is_under(module, root: str) -> bool:
@@ -51,6 +94,7 @@ class ProcessState:
             if name.partition(".")[0] in packages and name.count(".") <= 1 and isinstance(module, types.ModuleType)
         ]
         self.attributes = [(module, dict(vars(module))) for module in watched]
+        self.contents = _Contents(self.attributes)
         self.environ = dict(os.environ)
         self.path_list, self.path = sys.path, list(sys.path)
         self.recursion_limit = sys.getrecursionlimit()
@@ -70,6 +114,7 @@ class ProcessState:
         """Put the process back; ``root`` is the folder the runs' own folders are in."""
         for module, saved in self.attributes:
             _restore_attributes(module, saved)
+        self.contents.restore()
         self._restore_modules(root)
         if dict(os.environ) != self.environ:
             os.environ.clear()
