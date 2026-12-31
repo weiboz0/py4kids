@@ -1,5 +1,5 @@
 /**
- * The short answers the variant tests use (plans sav-001 Part 5, sav-002 to sav-007 Part 3), and their
+ * The short answers the variant tests use (plans sav-001 Part 5, sav-002 to sav-008 Part 3), and their
  * answers, worked out from each statement: the bundle and the site hold only salted hashes.
  */
 import { readFileSync } from 'node:fs';
@@ -220,6 +220,19 @@ function onePass(line: string): string {
   return `${a[0]} ${a[2]} ${a[5]} ${swaps}`;
 }
 
+/** *Nested Decisions*: `z` for the inputs `x = -4` and `y = -9`. */
+function nestedDecisions(inputs: string[]): string {
+  const [x, y] = ['x', 'y'].map((name, i) => Number(new RegExp(`^${name} = (-?\\d+)$`).exec(inputs[i]!)![1])) as [number, number];
+  if (x > y) return String(x % 2 === 0 ? x * 2 - y : x + y * 2);
+  return String(y % 3 === 0 || x < 0 ? y - x : x * y);
+}
+
+/** *Front or Back*: the letters at odd positions from the last to the first, then those at even ones in order. */
+function frontOrBack(word: string): string {
+  const letters = [...word];
+  return [...letters.filter((_, at) => at % 2 === 1).reverse(), ...letters.filter((_, at) => at % 2 === 0)].join('');
+}
+
 /** A fence's line with its columns closed up (`exportedText` keeps them). */
 const closedUp = (line: string) => line.replace(/\s+/g, ' ').trim();
 
@@ -298,6 +311,10 @@ const SOLVERS: Record<string, Solver> = {
   },
   // The line that fills the array.
   'unit-10-wdtpd-arrays/b59b6dc0': { values: /^A = \[.*\]$/gm, answer: ([line]) => onePass(line!) },
+  // The two input spans.
+  'unit-03-wdtpd-branching/0c40ee09': { values: /(?<=`)[xy] = -?\d+(?=`)/g, answer: nestedDecisions },
+  // The word of the Input block.
+  'unit-14-wdtpd-strings/8724e18e': { values: /^[A-Z]+$/gm, answer: ([word]) => frontOrBack(word!) },
 };
 
 function solver(f: Found): Solver {
@@ -319,9 +336,10 @@ export const valuesIn = (f: Found, n: number): string[] => [...new Set(allValues
 /** The answer to the values a page shows. */
 export const answerFrom = (f: Found, shown: string[]): string => solver(f).answer(shown);
 
-/** A wrong answer of the right one's kind: the other choice, or the next number (after a last one of several). */
+/** A wrong answer of the right one's kind: the other choice, a word with a letter more, or the next number (after a last one of several). */
 export function wrongFor(right: string): string {
   if (right === 'YES' || right === 'NO') return right === 'YES' ? 'NO' : 'YES';
+  if (/^[A-Z]+$/.test(right)) return `${right}A`;
   if (!/^-?\d+(?: -?\d+)*$/.test(right)) throw new Error(`no wrong answer for ${right}`);
   return right.replace(/-?\d+$/, (last) => String(Number(last) + 1));
 }

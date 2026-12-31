@@ -305,6 +305,19 @@ def test_the_visible_text_of_a_python_fence_and_its_input():
     assert owned(rendered) == ["20", "7", "60"]
 
 
+def test_the_visible_text_of_a_python_fence_with_texts():
+    """The quotes stay, also around a text without letters."""
+    program = ('import math\n\nS = "HAPPY PANDA"\nout = ""\nif not (S[0] != "a") or "AN" in S and '
+               'len(S) > 3:\n    out = S[1:].lower() + "@"\nelif S[0] >= "N":\n'
+               '    out = S.replace("A", "+")\nprint(out, -7)')
+    source = f"```python\n{program}\n```\n\n**Input**\n\n```text\nZebra\n```\n\nWhat is printed?\n"
+    rendered = place(source, ("PANDA", "word", [1]), ("Zebra", "input", [1]),
+                     language="python").render({"word": "OTTER", "input": "Tiger"})
+    program = program.replace("PANDA", "OTTER")
+    assert rendered.text == f"{program}\nInput\nTiger\nWhat is printed?"
+    assert owned(rendered) == ["OTTER", "Tiger"]
+
+
 def test_the_visible_text_of_pseudocode_and_its_input_span():
     program = "INPUT n\nWHILE n < 40\n   n = n * 3\nEND WHILE\nOUTPUT n"
     source = f"```text\n{program}\n```\n\n**Input.** `n = 7`\n\nWhat **exactly** is output?\n"
