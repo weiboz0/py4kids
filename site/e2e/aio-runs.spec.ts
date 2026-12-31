@@ -234,7 +234,7 @@ test('Stop, pressed while the data files are on their way, stops the run', async
 
 test('a check file of a later release, of a kind this page does not know: Run still works, with its packages and files', async ({ page }) => {
   test.setTimeout(180_000);
-  await patchCheck(page, fileItem(), (check) => ({ ...check, kind: 'program-cases', cases: [] }) as unknown as typeof check);
+  await patchCheck(page, fileItem(), (check) => ({ ...check, kind: 'a-later-kind', cases: [] }) as unknown as typeof check);
   const result = await runInItem(page, fileItem(), 'import pandas as pd\nprint(len(pd.read_csv("data/beans.csv")))\n');
   await expect(result.locator('.io-output code')).toHaveText('90');
 });
@@ -244,7 +244,7 @@ test('Check on such a file asks for a reload and records nothing, for a program 
   const newer = "This problem has been updated. To check it, accept the site's update, or close every tab of this site and open it again.";
   const recorded = ({ events, attempts }: Awaited<ReturnType<typeof stores>>) => ({ events: events ?? [], attempts: attempts ?? [] });
   const program = allItems().find((f) => f.item.check.kind === 'asserts' && f.item.cases === undefined)!;
-  await patchCheck(page, program, (check) => ({ ...check, kind: 'program-cases', cases: [] }) as unknown as typeof check);
+  await patchCheck(page, program, (check) => ({ ...check, kind: 'a-later-kind', cases: [] }) as unknown as typeof check);
   const item = await open(page, program);
   const before = await stores(page);
   await setCode(page, item, 'pass\n');
