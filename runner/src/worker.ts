@@ -17,12 +17,14 @@
  */
 /// <reference lib="webworker" />
 import type { loadPyodide as LoadPyodide, PyodideInterface } from 'pyodide';
-import type { BootFailure, PackageName, RunImage } from './envelope';
+import type { BootFailure, Outcome, PackageName, Program, ProgramCase, ProgramProblem, RunImage } from './envelope';
 import { loadPackages, lockReachable, PackageError, type PackageTable } from './packages';
 import PROCESS_STATE from '../py/process_state.py';
 import HARNESS from '../py/harness.py';
 import FAKE_TURTLE from '../py/fake_turtle.py';
 import CASE_NORM from '../py/case_norm.py';
+import PROGRAM_RUNS from '../py/program_runs.py';
+import CASE_PROGRAM from '../../tools/aio/case_program.py';
 import type { Check, Observation, RunCase, RunFile } from './envelope';
 
 // Build-time constants (scripts/build.ts).
@@ -46,7 +48,9 @@ export interface Job {
   /** Version 3: the run's test case (its prelude and observation), or null. */
   case: RunCase | null;
   /** Version 4 (each present only when the request has it). */
-  cases?: RunCase[];
+  cases?: RunCase[] | ProgramCase[];
+  /** Version 5: `cases` are program cases. */
+  program?: Program;
   packages?: PackageName[];
   cwd?: string;
   echo?: boolean;
@@ -63,6 +67,8 @@ export type FromWorker =
   | { type: 'boot-progress'; loaded: number; total: number }
   /** One finished case of a `cases` check; `done` follows the last one. */
   | { type: 'case'; index: number; out: HarnessOut }
+  /** One part of a program case, as soon as it is known; the case's `case` follows. */
+  | { type: 'part'; index: number; outcome: Outcome }
   | { type: 'done'; out: HarnessOut }
   | { type: 'crashed'; error: string };
 
@@ -82,6 +88,11 @@ export interface HarnessOut {
   /** A case with `given_names`: the givens the student's code sets before reading them. */
   redefines?: string[];
   images?: RunImage[];
+  /** A program case: its parts. */
+  outcomes?: Outcome[];
+  /** A program check: why it did not start, or its presence checks. */
+  problems?: ProgramProblem[];
+  presence?: Outcome[];
 }
 
 const LIB = '/home/pyodide/py4kids-runner';
@@ -147,6 +158,10 @@ async function boot(interrupt: Int32Array | null, packages: PackageName[]): Prom
     // leaves sys.path.
     pyodide.FS.writeFile(`${LIB}/case_norm.py`, CASE_NORM);
     pyodide.FS.writeFile(`${LIB}/process_state.py`, PROCESS_STATE);
+    // Program checks (plan aio-006), the graded half shared with the exporter; imported when first
+    // used, so a Python book's worker pays nothing for them.
+    pyodide.FS.writeFile(`${LIB}/program_runs.py`, PROGRAM_RUNS);
+    pyodide.FS.writeFile(`${LIB}/case_program.py`, CASE_PROGRAM);
     // Import the harness, then take its directory off sys.path (a student's own module named
     // `harness` must not be shadowed by it).
     const python = pyodide.runPython(
@@ -182,9 +197,11 @@ async function boot(interrupt: Int32Array | null, packages: PackageName[]): Prom
 /** `handle` for a `cases` check: `done` gets each finished case. */
 let handleCases: ((request: string, done: (outcome: string) => void) => string) | null = null;
 
-/** Posts one finished case of a `cases` check (through `postToPage`, captured before the seal). */
+/** Posts one finished case of a `cases` check, or one part of a program case (through `postToPage`,
+ * captured before the seal). */
 function caseDone(outcome: string): void {
-  post({ type: 'case', ...(JSON.parse(outcome) as { index: number; out: HarnessOut }) });
+  const done = JSON.parse(outcome) as { index: number; out: HarnessOut } | { index: number; outcome: Outcome };
+  post('outcome' in done ? { type: 'part', ...done } : { type: 'case', ...done });
 }
 
 function run(job: Job): void {

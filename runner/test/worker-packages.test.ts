@@ -120,6 +120,14 @@ it('posts each finished case as it finishes, after the seal, then the end', asyn
   send({ type: 'run', job: { ...JOB, check: { kind: 'cases' }, cases: [{ n: 1 }, { n: 2 }] } });
   expect(seen).toEqual([1, 2]);
   expect(posted.slice(1)).toMatchObject([{ type: 'case', index: 0, out: { stdout: '0\n' } }, { type: 'case', index: 1 }, { type: 'done' }]);
+  // A program check's parts go out one by one, before their set.
+  runCases = (done) => {
+    done(JSON.stringify({ index: 0, outcome: { index: 4, status: 'value', text: '1', detail: '' } }));
+    done(JSON.stringify({ index: 0, out: OUT }));
+  };
+  const at = posted.length;
+  send({ type: 'run', job: { ...JOB, check: { kind: 'cases' }, cases: [{ set: 1, parts: [{ index: 4, observe: 'x' }] }], program: { given: '' } } });
+  expect(posted.slice(at)).toMatchObject([{ type: 'part', index: 0, outcome: { index: 4 } }, { type: 'case', index: 0 }, { type: 'done' }]);
   runCases = () => {
     throw new Error('PythonError: KeyboardInterrupt');
   };

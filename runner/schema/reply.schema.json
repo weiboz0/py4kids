@@ -2,16 +2,22 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://py4kids.local/runner/reply.schema.json",
   "title": "Runner reply (runner -> site)",
-  "description": "Design 012 D7, plans 104, 105, cases-001 and aio-005: the only messages the site accepts from the runner. Validated on both sides (runner/src/envelope.ts is the hand-written twin; runner/test/envelope.test.ts proves they agree). Every reply but version-mismatch carries \"v\" (4, or 3 for a version-3 request); the runner answers in the request's own version. Only version 4 has case-result, boot-progress and boot-failed, and a result's images and ran. version-mismatch is version-independent.",
+  "description": "Design 012 D7, plans 104, 105, cases-001, aio-005 and aio-006: the only messages the site accepts from the runner. Validated on both sides (runner/src/envelope.ts is the hand-written twin; runner/test/envelope.test.ts proves they agree). Every reply but version-mismatch carries \"v\" (5, or 4 for a version-4 request); the runner answers in the request's own version. Only version 5 has part-result, a case-result's outcomes, and a result's problems and presence. version-mismatch is version-independent.",
   "oneOf": [
-    {
-      "$ref": "#/$defs/result_v3"
-    },
     {
       "$ref": "#/$defs/result_v4"
     },
     {
-      "$ref": "#/$defs/case_result"
+      "$ref": "#/$defs/result_v5"
+    },
+    {
+      "$ref": "#/$defs/case_result_v4"
+    },
+    {
+      "$ref": "#/$defs/case_result_v5"
+    },
+    {
+      "$ref": "#/$defs/part_result"
     },
     {
       "$ref": "#/$defs/boot_progress"
@@ -173,10 +179,10 @@
     },
     "v": {
       "enum": [
-        3,
-        4
+        4,
+        5
       ],
-      "description": "The envelope version: 4 (plan aio-005) or 3 (plan cases-001, accepted as N-1)."
+      "description": "The request's own envelope version."
     },
     "hex64": {
       "type": "string",
@@ -367,121 +373,6 @@
       ],
       "additionalProperties": false
     },
-    "result_v3": {
-      "type": "object",
-      "properties": {
-        "v": {
-          "const": 3
-        },
-        "type": {
-          "const": "result"
-        },
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "session": {
-          "$ref": "#/$defs/id"
-        },
-        "stdout": {
-          "type": "string"
-        },
-        "stderr": {
-          "type": "string"
-        },
-        "results": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/case"
-          },
-          "maxItems": 300
-        },
-        "timing": {
-          "type": "object",
-          "properties": {
-            "boot_ms": {
-              "$ref": "#/$defs/ms"
-            },
-            "run_ms": {
-              "$ref": "#/$defs/ms"
-            },
-            "restart_ms": {
-              "$ref": "#/$defs/ms"
-            }
-          },
-          "required": [
-            "boot_ms",
-            "run_ms",
-            "restart_ms"
-          ],
-          "additionalProperties": false
-        },
-        "status": {
-          "enum": [
-            "ok",
-            "error",
-            "timeout",
-            "interrupted"
-          ],
-          "description": "timeout: the budget ran out; interrupted: the Stop button."
-        },
-        "interrupts": {
-          "enum": [
-            "sab",
-            "restart"
-          ],
-          "description": "sab: the worker survived (SharedArrayBuffer interrupts work); restart: the worker was terminated and restarted (a lesson session is lost)."
-        },
-        "session_new": {
-          "type": "boolean",
-          "description": "The session had no state before this run (first run, or after a restart): replay the prelude."
-        },
-        "truncated": {
-          "type": "boolean",
-          "description": "stdout or stderr hit the size cap."
-        },
-        "segments": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/segment"
-          },
-          "maxItems": 10000
-        },
-        "observation": {
-          "$ref": "#/$defs/observation"
-        },
-        "student_stdout": {
-          "type": "string",
-          "description": "An expression case: what the student's own top-level code printed (shown, never hashed)."
-        },
-        "redefines": {
-          "type": "array",
-          "maxItems": 50,
-          "items": {
-            "type": "string",
-            "maxLength": 100,
-            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
-          },
-          "description": "The declared givens the student's code sets before reading them; nothing was run."
-        }
-      },
-      "required": [
-        "v",
-        "type",
-        "id",
-        "session",
-        "stdout",
-        "stderr",
-        "results",
-        "timing",
-        "status",
-        "interrupts",
-        "session_new",
-        "truncated",
-        "segments"
-      ],
-      "additionalProperties": false,
-      "description": "A version-3 result: a case check's raw observation, an expression case's student_stdout, and redefines."
-    },
     "result_v4": {
       "type": "object",
       "properties": {
@@ -611,6 +502,189 @@
       "additionalProperties": false,
       "description": "A version-4 result: a version-3 result's fields, images and ran."
     },
+    "result_v5": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 5
+        },
+        "type": {
+          "const": "result"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "session": {
+          "$ref": "#/$defs/id"
+        },
+        "stdout": {
+          "type": "string"
+        },
+        "stderr": {
+          "type": "string"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/case"
+          },
+          "maxItems": 300
+        },
+        "timing": {
+          "type": "object",
+          "properties": {
+            "boot_ms": {
+              "$ref": "#/$defs/ms"
+            },
+            "run_ms": {
+              "$ref": "#/$defs/ms"
+            },
+            "restart_ms": {
+              "$ref": "#/$defs/ms"
+            }
+          },
+          "required": [
+            "boot_ms",
+            "run_ms",
+            "restart_ms"
+          ],
+          "additionalProperties": false
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "error",
+            "timeout",
+            "interrupted"
+          ],
+          "description": "timeout: the budget ran out; interrupted: the Stop button."
+        },
+        "interrupts": {
+          "enum": [
+            "sab",
+            "restart"
+          ],
+          "description": "sab: the worker survived (SharedArrayBuffer interrupts work); restart: the worker was terminated and restarted (a lesson session is lost)."
+        },
+        "session_new": {
+          "type": "boolean",
+          "description": "The session had no state before this run (first run, or after a restart): replay the prelude."
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "stdout or stderr hit the size cap."
+        },
+        "segments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/segment"
+          },
+          "maxItems": 10000
+        },
+        "observation": {
+          "$ref": "#/$defs/observation"
+        },
+        "student_stdout": {
+          "type": "string",
+          "description": "An expression case: what the student's own top-level code printed (shown, never hashed)."
+        },
+        "redefines": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "description": "The declared givens the student's code sets before reading them; nothing was run."
+        },
+        "images": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/$defs/image"
+          },
+          "description": "The run's open matplotlib figures, as PNG."
+        },
+        "ran": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "A cases check: how many cases finished (each had its case-result)."
+        },
+        "problems": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "changed-input",
+                  "input-reassigned",
+                  "forbidden"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "line": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                ]
+              },
+              "message": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "line",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          "description": "A program check that did not start: nothing was run. An input's problem is not scored; a forbidden one scores zero."
+        },
+        "presence": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/outcome"
+          },
+          "description": "A program check that finished: its presence checks, by index."
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "session",
+        "stdout",
+        "stderr",
+        "results",
+        "timing",
+        "status",
+        "interrupts",
+        "session_new",
+        "truncated",
+        "segments"
+      ],
+      "additionalProperties": false,
+      "description": "A version-5 result: a version-4 result's fields, problems and presence."
+    },
     "image": {
       "type": "object",
       "properties": {
@@ -638,7 +712,7 @@
       ],
       "additionalProperties": false
     },
-    "case_result": {
+    "case_result_v4": {
       "type": "object",
       "description": "Version 4: one finished case of a cases check; it does not settle the request.",
       "properties": {
@@ -716,12 +790,131 @@
       ],
       "additionalProperties": false
     },
+    "case_result_v5": {
+      "type": "object",
+      "description": "Version 5: a version-4 case-result, or a finished program case with its outcomes.",
+      "properties": {
+        "v": {
+          "const": 5
+        },
+        "type": {
+          "const": "case-result"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99,
+          "description": "The case's place in the request's cases."
+        },
+        "stdout": {
+          "type": "string"
+        },
+        "stderr": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "error"
+          ],
+          "description": "A case that ran out of time or was stopped has no case-result: the result's status says so."
+        },
+        "run_ms": {
+          "$ref": "#/$defs/ms"
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "stdout or stderr hit the size cap."
+        },
+        "segments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/segment"
+          },
+          "maxItems": 10000
+        },
+        "observation": {
+          "$ref": "#/$defs/observation"
+        },
+        "student_stdout": {
+          "type": "string",
+          "description": "An expression case: what the student's own top-level code printed (shown, never hashed)."
+        },
+        "redefines": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "description": "The declared givens the student's code sets before reading them; nothing was run."
+        },
+        "outcomes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/outcome"
+          },
+          "description": "A program case: every part's outcome, in order."
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "index",
+        "stdout",
+        "stderr",
+        "status",
+        "run_ms",
+        "truncated",
+        "segments"
+      ],
+      "additionalProperties": false
+    },
+    "part_result": {
+      "type": "object",
+      "description": "Version 5: one part of a program case, sent as soon as it is known. It settles nothing; the case's case-result follows unless its time ran out.",
+      "properties": {
+        "v": {
+          "const": 5
+        },
+        "type": {
+          "const": "part-result"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99,
+          "description": "The case's place in the request's cases."
+        },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "index",
+        "outcome"
+      ],
+      "additionalProperties": false
+    },
     "boot_progress": {
       "type": "object",
       "description": "Version 4: package bytes loaded so far for the worker this request waits for, sent only when they have grown.",
       "properties": {
         "v": {
-          "const": 4
+          "$ref": "#/$defs/v"
         },
         "type": {
           "const": "boot-progress"
@@ -750,7 +943,7 @@
       "description": "Version 4: the answer to a ping, reset or run whose Python worker could not start: its packages could not be loaded, or Python itself.",
       "properties": {
         "v": {
-          "const": 4
+          "$ref": "#/$defs/v"
         },
         "type": {
           "const": "boot-failed"
@@ -813,6 +1006,42 @@
           "additionalProperties": false
         }
       ]
+    },
+    "outcome": {
+      "type": "object",
+      "description": "Version 5: what one part of a program case came to. Nothing here knows the expected value.",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+        },
+        "status": {
+          "enum": [
+            "value",
+            "not-set",
+            "not-reached",
+            "error"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 22000,
+          "description": "status value: the value's n1 text, which the site hashes."
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "What to tell the student."
+        }
+      },
+      "required": [
+        "index",
+        "status",
+        "text",
+        "detail"
+      ],
+      "additionalProperties": false
     }
   }
 }

@@ -20,10 +20,13 @@
  *   if the worker has not answered 1 s later (the student caught KeyboardInterrupt), or the page
  *   is not cross-origin isolated, it terminates the worker and restarts. Every result reports
  *   `interrupts: "sab"` (the worker survived) or `"restart"`.
- * - **Envelope versions (plans 105, cases-001, aio-005).** Requests of version 4 and of version 3 (N−1)
- *   are both served, and each is answered in its own version (a version-3 reply never carries the
- *   version-4 fields); a request newer than this runner gets `version-mismatch`. Versions 1 and 2
- *   are no longer accepted.
+ * - **Envelope versions (plans 105, cases-001, aio-005, aio-006).** Requests of version 5 and of version
+ *   4 (N−1) are both served, and each is answered in its own version (a version-4 reply never
+ *   carries the version-5 fields); a request newer than this runner gets `version-mismatch`.
+ *   Versions 1 to 3 are no longer accepted.
+ * - **Program checks (plan aio-006).** A `cases` check with `program`: each input set is a case with
+ *   the whole budget, its parts are passed on as they come, and the presence checks at the end have
+ *   a budget of their own. A timeout or a Stop ends the check; the parts already sent stand.
  * - **Test cases (plan cases-001).** A `case` check is a check: it runs in a fresh worker
  *   (`runCheck`) with its case fields in the job, and answers its raw observation. A run that
  *   carries `case` with any other check (the Given panel's Run) keeps that check's semantics.
@@ -248,6 +251,9 @@ function result(req: RunRequest, out: HarnessOut, fields: Pick<ResultReply, 'sta
   if (out.redefines !== undefined) reply.redefines = out.redefines;
   // Version 4: the run's plots.
   if (out.images?.length) reply.images = out.images;
+  // Version 5: a program check's own answers.
+  if (out.problems !== undefined) reply.problems = out.problems;
+  if (out.presence !== undefined) reply.presence = out.presence;
   return reply;
 }
 
@@ -281,7 +287,7 @@ async function execute(get: () => PyWorker, req: RunRequest, send: Send, isolate
 
 function runOn(w: PyWorker, req: RunRequest, send: Send, boot_ms: number, isolate: boolean): Promise<UnversionedResult> {
   const job: Job = { session: req.session, code: req.code, stdin: req.stdin, files: req.files, check: req.check, case: req.case ?? null };
-  for (const key of ['cases', 'packages', 'cwd', 'echo', 'figures'] as const) {
+  for (const key of ['cases', 'program', 'packages', 'cwd', 'echo', 'figures'] as const) {
     if (req[key] !== undefined) Object.assign(job, { [key]: req[key] });
   }
   if (isolate) job.isolate = true;
@@ -345,11 +351,15 @@ function runOn(w: PyWorker, req: RunRequest, send: Send, boot_ms: number, isolat
         kill();
         return;
       }
+      if (message.type === 'part') {
+        if (!reason && !settled) send({ type: 'part-result', id: req.id, index: message.index, outcome: message.outcome });
+        return;
+      }
       if (message.type === 'case') {
         // The budget is each case's own. One that finished after the end of the batch is not run.
         if (reason || settled) return;
         const now = performance.now();
-        const { status, results: _results, session_new: _new, images: _images, ...out } = message.out;
+        const { status, results: _results, session_new: _new, images: _images, problems: _problems, presence: _presence, ...out } = message.out;
         send({ type: 'case-result', id: req.id, index: message.index, status: status === 'ok' ? 'ok' : 'error', run_ms: now - caseStarted, ...out });
         ran++;
         caseStarted = now;
@@ -368,6 +378,7 @@ function runOn(w: PyWorker, req: RunRequest, send: Send, boot_ms: number, isolat
         // A case that ran past its budget observed nothing that counts.
         delete out.observation;
         delete out.images;
+        delete out.presence;
         if (reason === 'timeout' && !/time limit/.test(out.stderr)) out.stderr += 'time limit\n';
       }
       settle(result(req, out, { status, interrupts: 'sab', timing: { boot_ms, run_ms: performance.now() - started, restart_ms: 0 } }));
@@ -428,21 +439,15 @@ function post(message: Reply): void {
   window.parent.postMessage(message, SITE_ORIGIN);
 }
 
-/** The answer to a request whose worker could not start. Version 3 has none for `ping` and `reset`. */
-function bootFailure(req: Request, error: unknown): Unversioned | null {
+/** The answer to a request whose worker could not start. */
+function bootFailure(req: Request, error: unknown): Unversioned {
   console.error('runner: Python failed to boot', error);
   const reason = error instanceof BootError ? error.reason : 'python';
-  if (req.v >= 4) return { type: 'boot-failed', id: req.id, reason };
-  if (req.type !== 'run') return null;
-  return result(req, { ...emptyOut(`Python could not start: ${String(error)}\n`), status: 'error' }, {
-    status: 'error',
-    interrupts: 'restart',
-    timing: { boot_ms: 0, run_ms: 0, restart_ms: 0 },
-  });
+  return { type: 'boot-failed', id: req.id, reason };
 }
 
 async function handle(req: Request): Promise<void> {
-  // Answer in the request's own envelope version (3 or 4; parseRequest accepts nothing else).
+  // Answer in the request's own envelope version (4 or 5; parseRequest accepts nothing else).
   const reply: Send = (message) => post(versioned(message, req.v));
   if (req.type !== 'run' && req.type !== 'reset' && req.type !== 'ping') return handleOther(req, reply);
   const queue = req.type === 'ping' ? null : req.type === 'reset' || req.check === null ? lessonQueue : checkQueue;
@@ -452,8 +457,7 @@ async function handle(req: Request): Promise<void> {
   try {
     await handlePython(req, reply);
   } catch (error) {
-    const answer = bootFailure(req, error);
-    if (answer) reply(answer);
+    reply(bootFailure(req, error));
   } finally {
     waiting.delete(req.id);
   }

@@ -41,6 +41,10 @@ A run that carries ``packages`` (envelope 4, plan aio-005) may use more:
   this process, with ``process_state.ProcessState`` restored between them, each outcome handed to the
   worker's callback as it finishes.
 
+A ``cases`` check that carries ``program`` (envelope 5, plan aio-006) is a program item's: its cases are
+input sets, graded part by part by ``program_runs`` and ``case_program``. A worker with packages imports
+these when it is prepared, any other when the first such check comes.
+
 Process-state isolation is otherwise the runner page's job (a fresh worker per check and per
 fixture case), not this module's.
 """
@@ -52,6 +56,7 @@ import base64
 import builtins
 import contextlib
 import importlib
+import importlib.util
 import io
 import json
 import linecache
@@ -188,6 +193,8 @@ class Harness:
         self.cells = 0
         # The process as the worker booted it with its packages (None: without any).
         self.state = None if modules is None else process_state.ProcessState(modules)
+        # The modules it booted with (program_runs takes the process's state again after a run).
+        self.modules = modules or []
         # The current run's `packages` (None: a run that knows nothing of them).
         self.packages: list[str] | None = None
 
@@ -247,6 +254,9 @@ class Harness:
     def run(self, request: dict, case_done=None) -> dict:
         check = request["check"]
         self.packages = request.get("packages")
+        if check is not None and check["kind"] == "cases" and request.get("program") is not None:
+            tools = types.SimpleNamespace(Capture=_Capture, traceback=_student_traceback, not_provided=_not_provided)
+            return _library("program_runs", "case_program").run(self, request, case_done, tools)
         if check is not None and check["kind"] == "cases":
             return self.run_cases(request, case_done)
         if request.get("isolate"):
@@ -650,6 +660,24 @@ def _finite(*values) -> bool:
     return all(isinstance(v, (int, float)) and math.isfinite(v) for v in values)
 
 
+def _library(name: str, *needs: str):
+    """The module ``name`` that lies beside this one, after the ones that it imports, loaded once. The
+    worker takes this folder off ``sys.path``; in the repository ``case_program`` is in tools/aio."""
+    for each in (*needs, name):
+        if each not in _LIBRARY:
+            here = os.path.dirname(os.path.abspath(__file__))
+            folders = (here, os.path.join(here, "..", "..", "tools", "aio"))
+            path = next(path for folder in folders if os.path.isfile(path := os.path.join(folder, f"{each}.py")))
+            spec = importlib.util.spec_from_file_location(each, path)
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[each] = module
+            spec.loader.exec_module(module)
+            _LIBRARY[each] = module
+        sys.modules[each] = _LIBRARY[each]
+    return _LIBRARY[name]
+
+
+_LIBRARY: dict[str, types.ModuleType] = {}
 _HARNESS: Harness | None = None
 _ROOT = "/home/pyodide/sessions"
 
@@ -669,6 +697,7 @@ def prepare(modules_json: str, root: str = _ROOT) -> None:
         # The harness shows the open figures itself, after the run.
         pyplot.show = lambda *args, **kwargs: None
         figure.Figure.show = lambda self, *args, **kwargs: None
+    _library("program_runs", "case_program")  # the books that use packages have program checks
     _HARNESS = Harness(root, modules)
 
 
