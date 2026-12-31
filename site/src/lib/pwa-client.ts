@@ -28,7 +28,8 @@
  *   PY4KIDS_TEST_HOOKS=1 (`import.meta.env.PY4KIDS_TEST_HOOKS`, false otherwise, so the minifier
  *   drops them from production builds; scripts/build-release.sh refuses a test build).
  */
-import { RunnerUnavailableError, type PackageName, type RunnerClient } from './runner-client';
+import { RunnerUnavailableError, RunnerVersionError, type PackageName, type RunnerClient } from './runner-client';
+import { runnerFor } from './runner-update';
 import { getRecord, updateRecord } from '../../../runner/src/offline-store';
 import { bookStatus, lacksPackages, releaseOfScript, STEP_TIMEOUT_MS, workerScriptUrl, type BookStatus, type OfflineRecord } from '../../../runner/src/offline';
 
@@ -388,6 +389,11 @@ export interface DownloadResult {
   runnerPersisted: boolean | null;
   /** The site's part stopped making progress (`StalledError`). */
   stalled?: boolean;
+  /**
+   * The runner is not of the site's release (runner-update.ts): `tabs`, and stays so until every tab is
+   * closed; `reload`, it is now, but this page's connection is still to the old one.
+   */
+  update?: 'tabs' | 'reload';
   /** For the console, never shown to the student. */
   error?: string;
 }
@@ -437,6 +443,9 @@ export async function downloadBook(
   const runner = (async () => {
     try {
       const client = await connect();
+      if ((await runnerFor(status.release_id, client, async () => (await windowCount()) === 1)) === 'old') {
+        return { ok: false, persisted: null, update: 'tabs' as const };
+      }
       // Only a book that uses packages names any.
       const packages = summary.packages?.length ? { packages: summary.packages } : {};
       return await client.precache({ book, content_hash: summary.content_hash, release_id: status.release_id, ...packages }, (bytes, total) => {
@@ -445,6 +454,7 @@ export async function downloadBook(
         onProgress({ ...progress });
       });
     } catch (error) {
+      if (error instanceof RunnerVersionError) return { ok: false, persisted: null, update: 'reload' as const };
       return { ok: false, persisted: null, error: error instanceof RunnerUnavailableError ? error.message : String(error) };
     }
   })();
@@ -454,7 +464,7 @@ export async function downloadBook(
   if (!siteDone.ok) return { ok: false, runnerPersisted: null, stalled: siteDone.stalled === true, error: siteDone.error ?? 'The download did not finish.' };
   const runnerDone = await runner;
   const runnerPersisted = 'persisted' in runnerDone ? (runnerDone.persisted as boolean | null) : null;
-  if (!runnerDone.ok) return { ok: false, runnerPersisted, error: 'Python could not be stored for offline use.' };
+  if (!runnerDone.ok) return { ok: false, runnerPersisted, ...('update' in runnerDone ? { update: runnerDone.update } : {}), error: 'Python could not be stored for offline use.' };
   // Written after the site worker's own record (which it wrote last in its download).
   // Only that very record: another tab's download may have replaced it meanwhile. (A worker before
   // aio-005 does not say when it confirmed.)

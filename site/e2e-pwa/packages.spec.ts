@@ -563,7 +563,7 @@ test('the deployed release confirms books after this one has scanned: this one, 
   await pythonBookRuns(last);
 });
 
-test('an update cut off between the origins: the new pages beside the old runner still run a Python book offline, and say of package code that the update must be finished', async ({ page, context, servers }) => {
+for (const visited of [PLAIN, BOOK]) test(`an update cut off between the origins: the new pages beside the old runner still run a Python book offline, and say of package code that the update must be finished; a visit online to ${visited} finishes it`, async ({ page, context, servers }) => {
   test.setTimeout(900_000);
   const deployed = deployedRelease();
   const [idD, idA] = [idOf(deployed), idOf(A)];
@@ -584,7 +584,8 @@ test('an update cut off between the origins: the new pages beside the old runner
   for (const book of [BOOK, PLAIN]) {
     await tab.goto(`/${book}/`);
     await expect.poll(async () => (await siteRecord(tab, book))?.release_id, { timeout: 120_000 }).toBe(idA);
-    await expect(tab.locator(STATUS)).toHaveText(/^The download did not finish/, { timeout: 60_000 });
+    // (Trying again cannot help: this server has no new runner yet.)
+    await expect(tab.locator(STATUS)).toHaveText(/^The update of this site is not finished on this device\. Close every tab/, { timeout: 60_000 });
   }
 
   await servers.stop();
@@ -597,15 +598,17 @@ test('an update cut off between the origins: the new pages beside the old runner
   await tab.goto(`/${BOOK}/${numpy.entry}/`);
   await expect((await runBlock(tab, numpy)).locator('.runner-unavailable')).toContainText('The update of this site is not finished on this device');
 
-  // What the page asks for finishes it: open it online, close every tab, open it again.
+  // Online, with this the only tab, the page has the waiting runner take over and downloads the
+  // book; a book with packages needs one reload, as the page is still connected to the old runner.
   await context.setOffline(false);
   await servers.start(A);
-  await tab.goto(`/${BOOK}/`);
-  await expect.poll(() => ofRunner(tab, (f) => workerUrl(f, 'waiting'), ''), { timeout: 300_000 }).toContain(idA);
-  await tab.close();
-  await new Promise((r) => setTimeout(r, 1500));
-  const last = await context.newPage();
-  await last.goto(`/${BOOK}/`);
-  await available(last);
-  await aioCodeRuns(await reopenOffline(context, servers, `/${BOOK}/`));
+  await tab.goto(`/${visited}/`);
+  if (visited === BOOK) {
+    await expect(tab.locator(STATUS)).toHaveText(/^Python has been updated\. Reload this page/, { timeout: 300_000 });
+    await tab.locator('[data-offline-book]').getByRole('button', { name: 'Reload the page' }).click();
+  }
+  await available(tab);
+  expect(await siteRecord(tab, visited)).toMatchObject({ release_id: idA, runner_release_id: idA });
+  const last = await reopenOffline(context, servers, `/${visited}/`);
+  await (visited === BOOK ? aioCodeRuns(last) : pythonBookRuns(last));
 });

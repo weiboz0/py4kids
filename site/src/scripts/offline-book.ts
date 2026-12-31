@@ -32,6 +32,8 @@ const MESSAGES = {
     'The Python packages for this book are not saved on this device, so its code will not run offline. Connect to the internet and download the book again.',
   stalled: 'The download stopped. Try again.',
   failed: 'The download did not finish. Check the connection and try again.',
+  tabs: 'The update of this site is not finished on this device. Close every tab of this site, then open this page again while connected to the internet.',
+  reload: 'Python has been updated. Reload this page to finish the update of this book.',
 } as const;
 
 async function start(root: HTMLElement): Promise<void> {
@@ -96,15 +98,17 @@ async function start(root: HTMLElement): Promise<void> {
     if (!result.ok) {
       // The details go to the console only; the student gets a plain sentence and a retry.
       if (result.error) console.warn(`py4kids: the download of ${book} did not finish:`, result.error);
-      root.dataset.status = result.stalled ? 'stalled' : 'failed';
-      status.textContent = result.stalled ? MESSAGES.stalled : MESSAGES.failed;
-      offer('Try again');
+      const why = result.stalled ? 'stalled' : (result.update ?? 'failed');
+      root.dataset.status = why;
+      status.textContent = MESSAGES[why];
+      offer(why === 'reload' ? 'Reload the page' : 'Try again');
       return;
     }
     render(await check());
   };
 
   button.addEventListener('click', () => {
+    if (root.dataset.status === 'reload') return location.reload();
     // Inside the gesture: Firefox prompts for persistent storage only from a user action.
     const persisted = requestPersistence();
     void run(persisted);
