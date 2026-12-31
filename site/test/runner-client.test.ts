@@ -195,11 +195,11 @@ describe('RunnerClient: envelope versions (plans 105, cases-001, aio-005)', () =
     await expect(ping).resolves.toMatchObject({ type: 'ready' });
   });
 
-  it('rejects with RunnerVersionError when the runner speaks neither this version nor the one before', async () => {
+  it('rejects with RunnerVersionError when the runner speaks no version that this page knows', async () => {
     const { client, frame } = harness();
     const ping = client.ping();
     await flush();
-    expect(client.receive({ origin: ORIGIN, source: frame, data: { type: 'version-mismatch', id: 'id-1', supported: [1, 2] } })).toBe('accepted');
+    expect(client.receive({ origin: ORIGIN, source: frame, data: { type: 'version-mismatch', id: 'id-1', supported: [1] } })).toBe('accepted');
     await expect(ping).rejects.toBeInstanceOf(RunnerVersionError);
     await expect(ping).rejects.toBeInstanceOf(RunnerUnavailableError);
   });
@@ -246,6 +246,17 @@ describe('RunnerClient: envelope versions (plans 105, cases-001, aio-005)', () =
       await expect(run).rejects.toBeInstanceOf(RunnerVersionError);
       await expect(client.run({ session: 's', code: '1', packages: [], cwd: 'units/x' }).result).rejects.toBeInstanceOf(RunnerVersionError);
       expect(posted).toHaveLength(1);
+    });
+    it('speaks version 2 to a runner from before test cases, which cannot be asked for one', async () => {
+      const { client, frame, posted } = harness();
+      const run = client.run({ session: 's', code: 'print(1)', check: { kind: 'fixture', expected: '1', match: 'line', turtle: false } }).result;
+      await flush();
+      client.receive({ origin: ORIGIN, source: frame, data: { type: 'version-mismatch', id: 'id-1', supported: [1, 2] } });
+      await flush();
+      expect(posted[1]!.message).toEqual({ ...posted[0]!.message, v: 2 });
+      client.receive({ origin: ORIGIN, source: frame, data: { ...resultFor('id-1', 's'), v: 2 } });
+      await expect(run).resolves.toMatchObject({ v: 2, status: 'ok' });
+      await expect(client.run({ session: 's', code: '1', check: { kind: 'case' }, case: { n: 1 } }).result).rejects.toBeInstanceOf(RunnerVersionError);
     });
     it('sends again each request that was on its way', async () => {
       const { client, frame, posted } = harness();

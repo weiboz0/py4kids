@@ -2,8 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://py4kids.local/runner/reply.schema.json",
   "title": "Runner reply (runner -> site)",
-  "description": "Design 012 D7, plans 104, 105, cases-001 and aio-005: the only messages the site accepts from the runner. Validated on both sides (runner/src/envelope.ts is the hand-written twin; runner/test/envelope.test.ts proves they agree). Every reply but version-mismatch carries \"v\" (4, or 3 for a version-3 request); the runner answers in the request's own version. Only version 4 has case-result, boot-progress and boot-failed, and a result's images and ran. version-mismatch is version-independent.",
+  "description": "Design 012 D7, plans 104, 105, cases-001 and aio-005: the only messages the site accepts from the runner. Validated on both sides (runner/src/envelope.ts is the hand-written twin; runner/test/envelope.test.ts proves they agree). Every reply but version-mismatch carries \"v\" (4, or 2 or 3 for a request of that version); the runner answers in the request's own version. Only version 4 has case-result, boot-progress and boot-failed, and a result's images and ran; a version-2 result has no observation, student_stdout or redefines either. version-mismatch is version-independent.",
   "oneOf": [
+    {
+      "$ref": "#/$defs/result_v2"
+    },
     {
       "$ref": "#/$defs/result_v3"
     },
@@ -173,10 +176,11 @@
     },
     "v": {
       "enum": [
+        2,
         3,
         4
       ],
-      "description": "The envelope version: 4 (plan aio-005) or 3 (plan cases-001, accepted as N-1)."
+      "description": "The envelope version: 4 (plan aio-005), 3 (plan cases-001) or 2 (plan 105): what saved pages may still speak (runner/src/envelope.ts)."
     },
     "hex64": {
       "type": "string",
@@ -813,6 +817,104 @@
           "additionalProperties": false
         }
       ]
+    },
+    "result_v2": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 2
+        },
+        "type": {
+          "const": "result"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "session": {
+          "$ref": "#/$defs/id"
+        },
+        "stdout": {
+          "type": "string"
+        },
+        "stderr": {
+          "type": "string"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/case"
+          },
+          "maxItems": 300
+        },
+        "timing": {
+          "type": "object",
+          "properties": {
+            "boot_ms": {
+              "$ref": "#/$defs/ms"
+            },
+            "run_ms": {
+              "$ref": "#/$defs/ms"
+            },
+            "restart_ms": {
+              "$ref": "#/$defs/ms"
+            }
+          },
+          "required": [
+            "boot_ms",
+            "run_ms",
+            "restart_ms"
+          ],
+          "additionalProperties": false
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "error",
+            "timeout",
+            "interrupted"
+          ],
+          "description": "timeout: the budget ran out; interrupted: the Stop button."
+        },
+        "interrupts": {
+          "enum": [
+            "sab",
+            "restart"
+          ],
+          "description": "sab: the worker survived (SharedArrayBuffer interrupts work); restart: the worker was terminated and restarted (a lesson session is lost)."
+        },
+        "session_new": {
+          "type": "boolean",
+          "description": "The session had no state before this run (first run, or after a restart): replay the prelude."
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "stdout or stderr hit the size cap."
+        },
+        "segments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/segment"
+          },
+          "maxItems": 10000
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "session",
+        "stdout",
+        "stderr",
+        "results",
+        "timing",
+        "status",
+        "interrupts",
+        "session_new",
+        "truncated",
+        "segments"
+      ],
+      "additionalProperties": false,
+      "description": "A version-2 result."
     }
   }
 }

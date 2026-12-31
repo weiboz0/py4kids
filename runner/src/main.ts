@@ -20,10 +20,10 @@
  *   if the worker has not answered 1 s later (the student caught KeyboardInterrupt), or the page
  *   is not cross-origin isolated, it terminates the worker and restarts. Every result reports
  *   `interrupts: "sab"` (the worker survived) or `"restart"`.
- * - **Envelope versions (plans 105, cases-001, aio-005).** Requests of version 4 and of version 3 (N−1)
- *   are both served, and each is answered in its own version (a version-3 reply never carries the
- *   version-4 fields); a request newer than this runner gets `version-mismatch`. Versions 1 and 2
- *   are no longer accepted.
+ * - **Envelope versions (plans 105, cases-001, aio-005).** Requests of versions 2, 3 and 4 are served,
+ *   and each is answered in its own version (an older reply never carries a newer version's fields); a
+ *   request of any other version gets `version-mismatch`, never silence. Why the old ones are still
+ *   served: envelope.ts.
  * - **Test cases (plan cases-001).** A `case` check is a check: it runs in a fresh worker
  *   (`runCheck`) with its case fields in the job, and answers its raw observation. A run that
  *   carries `case` with any other check (the Given panel's Run) keeps that check's semantics.
@@ -33,7 +33,6 @@
  */
 import {
   ACCEPTED_VERSIONS,
-  ENVELOPE_VERSION,
   PACKAGE_NAMES,
   packageSet,
   parseReply,
@@ -423,7 +422,7 @@ function post(message: Reply): void {
   window.parent.postMessage(message, SITE_ORIGIN);
 }
 
-/** The answer to a request whose worker could not start. Version 3 has none for `ping` and `reset`. */
+/** The answer to a request whose worker could not start. Before version 4 there is none for `ping` and `reset`. */
 function bootFailure(req: Request, error: unknown): Unversioned | null {
   console.error('runner: Python failed to boot', error);
   const reason = error instanceof BootError ? error.reason : 'python';
@@ -437,7 +436,7 @@ function bootFailure(req: Request, error: unknown): Unversioned | null {
 }
 
 async function handle(req: Request): Promise<void> {
-  // Answer in the request's own envelope version (3 or 4; parseRequest accepts nothing else).
+  // Answer in the request's own envelope version (2, 3 or 4; parseRequest accepts nothing else).
   const reply: Send = (message) => post(versioned(message, req.v));
   if (req.type !== 'run' && req.type !== 'reset' && req.type !== 'ping') return handleOther(req, reply);
   const queue = req.type === 'ping' ? null : req.type === 'reset' || req.check === null ? lessonQueue : checkQueue;
@@ -540,10 +539,10 @@ window.addEventListener('message', (event: MessageEvent) => {
   if (event.origin !== SITE_ORIGIN || event.source !== window.parent) return;
   const req = parseRequest(event.data);
   if (!req) {
-    // A newer site page (a version this runner does not speak): tell it, so it asks for a reload.
+    // A site page of a version this runner does not speak, newer or older: tell it at once.
     const v = versionOf(event.data);
-    const id = (event.data as { id?: unknown }).id;
-    if (v !== null && v > ENVELOPE_VERSION && typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id)) {
+    const id = (event.data as { id?: unknown } | null)?.id;
+    if (v !== null && !(ACCEPTED_VERSIONS as readonly number[]).includes(v) && typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id)) {
       post({ type: 'version-mismatch', id, supported: [...ACCEPTED_VERSIONS] });
     }
     return;

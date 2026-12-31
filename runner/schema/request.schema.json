@@ -2,8 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://py4kids.local/runner/request.schema.json",
   "title": "Runner request (site -> runner)",
-  "description": "Design 012 D7, plans 104, 105, cases-001 and aio-005: the only messages the runner page accepts. Validated on both sides (runner/src/envelope.ts is the hand-written twin; runner/test/envelope.test.ts proves they agree). Every message carries its envelope version \"v\": 4 (aio-005) or 3 (cases-001; N-1); versions 1 and 2 are no longer accepted. Version 4 adds optional \"packages\" to run, reset, ping and precache, and \"cwd\", \"echo\", \"figures\" and \"cases\" (with the check {\"kind\": \"cases\"}) to run; a version-3 message carries none of them.",
+  "description": "Design 012 D7, plans 104, 105, cases-001 and aio-005: the only messages the runner page accepts. Validated on both sides (runner/src/envelope.ts is the hand-written twin; runner/test/envelope.test.ts proves they agree). Every message carries its envelope version \"v\": 4 (aio-005), 3 (cases-001) or 2 (plan 105), which saved pages may still speak; version 1 (plan 104, without \"v\") is not accepted. Version 3 adds a run's optional \"case\" and the check {\"kind\": \"case\"}; a version-2 run carries neither. Version 4 adds optional \"packages\" to run, reset, ping and precache, and \"cwd\", \"echo\", \"figures\" and \"cases\" (with the check {\"kind\": \"cases\"}) to run; an older message carries none of them.",
   "oneOf": [
+    {
+      "$ref": "#/$defs/run_v2"
+    },
     {
       "$ref": "#/$defs/run_v3"
     },
@@ -154,7 +157,10 @@
       "type": "object",
       "properties": {
         "v": {
-          "const": 3
+          "enum": [
+            2,
+            3
+          ]
         },
         "type": {
           "const": "reset"
@@ -205,7 +211,10 @@
       "type": "object",
       "properties": {
         "v": {
-          "const": 3
+          "enum": [
+            2,
+            3
+          ]
         },
         "type": {
           "const": "ping"
@@ -267,10 +276,11 @@
     },
     "v": {
       "enum": [
+        2,
         3,
         4
       ],
-      "description": "The envelope version: 4 (plan aio-005) or 3 (plan cases-001, accepted as N-1)."
+      "description": "The envelope version: 4 (plan aio-005), 3 (plan cases-001) or 2 (plan 105): what saved pages may still speak (runner/src/envelope.ts)."
     },
     "hex64": {
       "type": "string",
@@ -281,7 +291,10 @@
       "description": "cache the runner shell, Pyodide and this book's runner-origin files, and confirm the book for release_id (refused when release_id is not the runner's own).",
       "properties": {
         "v": {
-          "const": 3
+          "enum": [
+            2,
+            3
+          ]
         },
         "type": {
           "const": "precache"
@@ -950,6 +963,72 @@
         "n"
       ],
       "description": "The case of a case check: its number is required (the seed prelude)."
+    },
+    "run_v2": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 2
+        },
+        "type": {
+          "const": "run"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "session": {
+          "$ref": "#/$defs/session"
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 500000
+        },
+        "stdin": {
+          "type": "string",
+          "maxLength": 2000000
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/file"
+          },
+          "maxItems": 64
+        },
+        "check": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/check_output"
+            },
+            {
+              "$ref": "#/$defs/check_fixture"
+            },
+            {
+              "$ref": "#/$defs/check_asserts"
+            }
+          ]
+        },
+        "budget_ms": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 60000
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "session",
+        "code",
+        "stdin",
+        "files",
+        "check",
+        "budget_ms"
+      ],
+      "additionalProperties": false,
+      "description": "A version-2 run: no case."
     }
   }
 }
