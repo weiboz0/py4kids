@@ -146,6 +146,10 @@ Branch `feature/sav-009-variants-unit-00`, which holds sav-007 and sav-008 too. 
 
 1. The negative boundary fixture is `10 6` (`1 4 -2`), which the generator finds first; `11 9` is tested with the second method.
 2. "Trace the Sentinel Loop" has `weights`, as Part 2 foresaw.
+3. The first full CI run (2026-12-31, on `f5c9d71b`) failed in one browser test, `site/e2e/variants.spec.ts` "controls".
+   It looked for a typed ACSL Try-it without variants as an example of an item without the case controls, and this plan gave the last ones variants.
+   The site was right and the example was gone; the test now takes a typed exercise that is exempt (`f.item.kind === 'unit'`).
+   All other tests of that run passed (451 in the browser).
 
 ### Follow-ups
 
