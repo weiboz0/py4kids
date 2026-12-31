@@ -133,6 +133,21 @@ describe('the answers', () => {
     expect(observed(outcome('value', '!int 3', 'x'))).toBe('int 3');
   });
 
+  it('never call the result of a test on an answer the student\'s own', () => {
+    const part = (label: string, what: string) => checkOf(label).parts.find((p) => p.what === what)!;
+    const no = outcome('value', 'False');
+    // F1-p20's `mean_before` is right when a test on it holds: the student's 3.2 is not "False".
+    const test = { observe: 'abs((before - mean_before).sum()) < 1e-6' };
+    expect(whyNot(no, test)).toBe('not right yet');
+    expect([observed(no, test), observed(outcome('value', 'True'), test)]).toEqual(['does not hold', 'holds']);
+    for (const observe of ['isinstance(ok, bool) and ok', 'np.allclose(a, b)', 'all(x) == (y)', 'isinstance(x, int)', '(lambda v: v > 0)(x)', 'not f(x)']) expect(whyNot(no, { observe }), observe).toBe('not right yet');
+    // An answer that is itself a truth value, or what the student's function returns, is theirs.
+    for (const observe of ['symmetry_ok', 'is_fair(rolls, 6)', ' is_fair(f(x), (1, 2)) ']) expect(whyNot(no, { observe }), observe).toBe('not the expected value. Yours: False');
+    expect(whyNot(outcome('value', '3.2'), test)).toBe('not the expected value. Yours: 3.2');
+    expect(whyNot(outcome('not-set', '', '`x` is not set yet.'), test)).toBe('`x` is not set yet.');
+    expect(whyNot(no, part('C4-p16', 'col_stds'))).toBe('not right yet');
+  });
+
   it('are named by their case, and by their set when there are others', () => {
     expect(caseName(check, check.cases[1]!)).toBe('Case 2');
     const many = checkOf('F1-p03');

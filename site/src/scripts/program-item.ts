@@ -206,6 +206,7 @@ export async function checkSets(
   });
   region.replaceChildren(progress, list);
 
+  const partOf = (index: number) => check.parts.find((p) => p.index === index);
   const outputs: Output[] = [];
   const judging: Promise<void>[] = [];
   const reply = await start({
@@ -217,7 +218,7 @@ export async function checkSets(
         partPasses(check, c, outcome).then((pass) => {
           results.set(c.n, {
             state: pass ? 'pass' : 'fail',
-            words: pass ? '✓' : whyNot(outcome),
+            words: pass ? '✓' : whyNot(outcome, partOf(c.part)),
             ...(outcome.status === 'not-set' ? { unset: true } : {}),
             ...(outcome.status === 'not-reached' ? { cause: causeOf(outcome) } : {}),
           });
@@ -300,7 +301,8 @@ export async function runSet(region: HTMLElement, check: ProgramCheck, one: Clie
     const list = el('ul', 'case-list');
     for (const { part, outcome } of answers) {
       const li = el('li', 'case');
-      li.append(words(check.parts.find((p) => p.index === part)!.what), ': ', ...withCode(observed(outcome)));
+      const one = check.parts.find((p) => p.index === part)!;
+      li.append(words(one.what), ': ', ...withCode(observed(outcome, one)));
       list.append(li);
     }
     parts.push(el('p', 'case-group', 'Your answers on these values:'), list);

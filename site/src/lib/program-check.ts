@@ -119,11 +119,34 @@ export function valueText(text: string): string {
   return printedSummary(array ? `shape (${shape.includes(',') ? shape : `${shape},`}): ${text.slice(array[0].length)}` : text);
 }
 
-/** Why a case did not pass, in words; code is in backquotes. */
-export function whyNot(outcome: Outcome): string {
+/** Builtins that ask something of an answer: their result is no answer of the student's. */
+const ASKING = new Set(['isinstance', 'issubclass', 'callable', 'hasattr', 'all', 'any', 'bool']);
+
+/** Does `observe` give the answer itself: a name, or one call of a function of the student's? */
+function isAnswer(observe: string): boolean {
+  const text = observe.trim();
+  if (/^[A-Za-z_]\w*$/.test(text)) return true;
+  const name = /^([A-Za-z_]\w*)\(/.exec(text)?.[1];
+  if (name === undefined || ASKING.has(name)) return false;
+  // The bracket that opens after the name closes at the very end.
+  let depth = 0;
+  for (const [at, ch] of [...text].entries()) {
+    if ('([{'.includes(ch)) depth++;
+    else if (')]}'.includes(ch) && --depth === 0) return at === [...text].length - 1;
+  }
+  return false;
+}
+
+/** Is this value the result of a test on an answer (`abs(gap) < 1e-6`)? It is then not the student's own. */
+const isTest = (outcome: Outcome, part: { observe: string } | undefined): boolean =>
+  part !== undefined && (outcome.text === 'True' || outcome.text === 'False') && !isAnswer(part.observe);
+
+/** Why a case of `part` did not pass, in words; code is in backquotes. */
+export function whyNot(outcome: Outcome, part?: { observe: string }): string {
   const detail = printedSummary(outcome.detail, 400);
   switch (outcome.status) {
     case 'value':
+      if (outcome.detail === '' && isTest(outcome, part)) return 'not right yet';
       return outcome.detail !== '' ? detail : `not the expected value. Yours: ${valueText(outcome.text)}`;
     case 'not-set':
       return outcome.detail !== '' ? detail : 'not set yet';
@@ -135,7 +158,11 @@ export function whyNot(outcome: Outcome): string {
 }
 
 /** What a variant Run says of a part, never judged. */
-export const observed = (outcome: Outcome): string => (outcome.status === 'value' ? valueText(outcome.text.replace(/^!/, '')) : whyNot(outcome));
+export function observed(outcome: Outcome, part?: { observe: string }): string {
+  if (outcome.status !== 'value') return whyNot(outcome);
+  if (isTest(outcome, part)) return outcome.text === 'True' ? 'holds' : 'does not hold';
+  return valueText(outcome.text.replace(/^!/, ''));
+}
 
 export const BANNED = 'Nothing was run: this problem does not allow something that your code uses.';
 export const INPUT_CHANGED = 'Nothing was scored: Check needs the values that came with the problem as they were.';
