@@ -13,6 +13,7 @@
 
 import type { LessonRun, RunBlock } from '../lib/check-model';
 import { recordLessonRun, sharedProgress } from '../lib/progress';
+import { cutShort, replay, replayFailed } from '../lib/replay';
 import type { ResultReply, RunnerClient } from '../lib/runner-client';
 import { el, fetchJson, fetchRunFiles, isUnavailable, runner, runnerBooted, runOutput, startingPanel, unavailable, workingPanel } from './run-support';
 
@@ -31,6 +32,7 @@ const ranIn = (session: string): Set<string> => {
   return ran;
 };
 let busy = false;
+const CLEARED = 'Everything this lesson ran before was cleared.';
 
 async function lesson(): Promise<LessonRun> {
   return fetchJson<LessonRun>(article!.dataset.runHref!);
@@ -72,29 +74,34 @@ async function onRun(holder: HTMLElement, out: HTMLElement, stdinBox: HTMLTextAr
     const exec = async (runKey: string, runBlock: RunBlock, input: string) => {
       const r = await runCode(client, data, runBlock, input, runKey === key);
       first ??= r;
-      ran.add(runKey);
+      // Code cut short left half its names behind: what needs it must run it again.
+      if (cutShort(r)) ran.delete(runKey);
+      else ran.add(runKey);
       // The worker is gone, and every session with it.
       if (r.interrupts === 'restart') for (const each of sessions.values()) each.clear();
       return r;
     };
-    /** Replay, silently, the prelude blocks this session has not run. */
-    const replay = async () => {
-      const missing = block.prelude.filter((k) => !ran.has(k) && data.blocks[k]);
-      for (const k of missing) await exec(k, data.blocks[k]!, data.blocks[k]!.sample_input);
-      return missing.length > 0;
+    /** Replay, silently, the prelude blocks this session has not run: how many, or null when one was cut short (and the page says so). */
+    const replayed = async (note: string): Promise<number | null> => {
+      const { count, failed } = await replay(block.prelude.filter((k) => data.blocks[k]), ran, (k) => exec(k, data.blocks[k]!, data.blocks[k]!.sample_input));
+      if (count > 0) notes.push(note);
+      if (!failed) return count;
+      const said = [el('p', 'check-status', replayFailed(failed))];
+      if (failed.interrupts === 'restart') said.push(el('p', 'run-note', CLEARED));
+      out.replaceChildren(...said);
+      return null;
     };
-    if (await replay()) notes.push('First, the earlier code this example needs was run for you.');
+    if ((await replayed('First, the earlier code this example needs was run for you.')) === null) return;
     let result = await exec(key, block, stdin);
     if (hadState && (first as ResultReply | null)?.session_new) {
       // The session was lost (Python restarted): rebuild what this block needs and run it again.
       ran.clear();
-      if (await replay()) {
-        result = await exec(key, block, stdin);
-        notes.push('Python had started fresh, so the earlier code this example needs was run again first.');
-      }
+      const count = await replayed('Python had started fresh, so the earlier code this example needs was run again first.');
+      if (count === null) return;
+      if (count > 0) result = await exec(key, block, stdin);
     }
     const parts = runOutput(result, { drawingLabel: `Your drawing for this example` });
-    if (result.interrupts === 'restart') parts.push(el('p', 'run-note', 'Everything this lesson ran before was cleared.'));
+    if (result.interrupts === 'restart') parts.push(el('p', 'run-note', CLEARED));
     out.replaceChildren(...notes.map((n) => el('p', 'run-note', n)), ...parts);
     const ok = result.status === 'ok';
     sharedProgress()
