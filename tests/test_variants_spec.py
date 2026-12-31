@@ -6,6 +6,7 @@ import pytest
 import yaml
 from variants_helpers import entry_data, only
 
+from tools.variants.build import short_answers
 from tools.variants.programs import OPCODES, RESERVED
 from tools.variants.spec import load_lexicon, load_spec, pattern_problem
 
@@ -97,7 +98,7 @@ def test_command_fence_is_declared(tmp_path):
     assert [entry.command_fence for entry in spec.entries.values()] == [True, False]
 
 
-@pytest.mark.parametrize("language", ["assembly", "recursion", "lisp"])
+@pytest.mark.parametrize("language", ["assembly", "recursion", "lisp", "wdtpd", "python"])
 def test_program_fence_names_its_language(tmp_path, language):
     spec, findings = load(tmp_path, {"complete": False, "items": {
         "e-1": entry_data(program_fence=language), "e-2": entry_data()}})
@@ -105,13 +106,13 @@ def test_program_fence_names_its_language(tmp_path, language):
     assert [entry.program_fence for entry in spec.entries.values()] == [language, None]
 
 
-@pytest.mark.parametrize("language", [True, False, "", "python", "Assembly", ["assembly"], {}, 1])
+@pytest.mark.parametrize("language", [True, False, "", "java", "Python", "Assembly", ["assembly"], {}, 1])
 def test_a_program_fence_in_another_language_is_refused(tmp_path, language):
     spec, findings = load(tmp_path, {"complete": True, "items": {
         "e-1": entry_data(program_fence=language)}})
     assert spec is None and only(findings).endswith(
-        "`program_fence` is a language with a grammar (assembly, recursion, lisp) or left "
-        f"out, not {language!r}")
+        "`program_fence` is a language with a grammar (assembly, recursion, lisp, wdtpd, python) "
+        f"or left out, not {language!r}")
 
 
 @pytest.mark.parametrize("others", [("command_fence",), ("netlist_fence",),
@@ -273,12 +274,25 @@ def test_a_wrong_units_map_fails(tmp_path, units, message):
     assert message in only(findings)
 
 
-def test_the_books_lexicon_has_entries_for_seven_units():
+def test_every_acsl_unit_with_short_answers_is_complete():
+    """Plan sav-009 registered the last ones."""
+    items = {unit: short_answers(ROOT, "acsl", unit)[0] for unit in (ROOT / "acsl/units").iterdir()}
+    units = {unit for unit, found in items.items() if found}
+    assert len(units) == 16
+    for unit in units:
+        spec, findings = load_spec(unit / "variants.yaml")
+        assert findings == [] and spec.complete and set(spec.entries) == set(items[unit]), unit.name
+
+
+def test_the_books_lexicon_has_entries_for_twelve_units():
     """`-` is an operator in Unit 04 and part of a numeral in Units 01 and 05."""
     units = [path.name for path in (ROOT / "acsl/units").iterdir()]
     lexicon, findings = load_lexicon(ROOT / "acsl/variants", units)
     assert findings == [] and set(lexicon.units) == {
-        "unit-02-recursive-functions", "unit-04-prefix-infix-postfix", "unit-07-lisp",
+        "unit-00-acsl-foundations",
+        "unit-02-recursive-functions", "unit-03-wdtpd-branching", "unit-14-wdtpd-strings",
+        "unit-04-prefix-infix-postfix",
+        "unit-06-wdtpd-looping", "unit-07-lisp", "unit-10-wdtpd-arrays",
         "unit-08-boolean-algebra", "unit-09-data-structures", "unit-13-digital-electronics",
         "unit-15-assembly-language"}
     for sign in ("*", "/", "-", "↑", "^", "(", ")"):

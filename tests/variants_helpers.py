@@ -61,14 +61,16 @@ def entry_data(**changes) -> dict:
 
 def build(tmp_path: Path, code: str | None = None, *, statement: str = "Evaluate `NOT 1011`.",
           canonical: str = "0100", title: str = "Flip", answer_format: dict | None = None,
-          lexicon: Lexicon = LEXICON, **changes) -> tuple[ItemVariants | None, list[str]]:
+          lexicon: Lexicon = LEXICON, kind: str = "unit",
+          **changes) -> tuple[ItemVariants | None, list[str]]:
     """The item's variants, or None and the build's problems."""
     package = tmp_path / "variants"
     package.mkdir(exist_ok=True)
     (package / "gen.py").write_text(code or family(SAMPLE, FLIP), encoding="utf-8")
     entry, problems = _entry("e-1", entry_data(**changes))
     assert not problems, problems
-    item = SimpleNamespace(key="demo/unit-07/exercises/e-1", title=title, statement_md=statement)
+    item = SimpleNamespace(key="demo/unit-07/exercises/e-1", title=title, statement_md=statement,
+                           kind=kind)
     try:
         return ItemBuilder(item, canonical, answer_format or FORMAT, entry, lexicon,
                            package).build(), []

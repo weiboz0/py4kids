@@ -9,7 +9,7 @@
  * view), ACSL's *Letter at a Position* (stdin, "Run on the sample") and the ACSL program Try-it
  * u00t01 in its reading-view panel.
  *
- * - controls: present on those, absent on an ACSL checkpoint question, a typed Try-it and a
+ * - controls: present on those, absent on an ACSL checkpoint question, a typed exercise without variants and a
  *   usaco-bronze fixtures exercise; full panels; the editor untouched; Back and the wrap restore
  *   case 1 exactly (Given block, Run label, the ACSL sample note on the next Run);
  * - behaviour: Run and "Check these values" on a variant for each form; redefinition;
@@ -265,7 +265,7 @@ async function passingHash(f: Found, check: CasesCheck, n: number, stdout: strin
 // Controls and exclusions
 
 test.describe('controls', () => {
-  test('present on case exercises and Try-its; absent on a checkpoint question, a typed Try-it and a fixtures exercise', async ({ page }) => {
+  test('present on case exercises and Try-its; absent on a checkpoint question, a typed exercise and a fixtures exercise', async ({ page }) => {
     for (const f of [MEDAL, CALL, REPAIR, STEP, ACSL, ACSL_TRYIT]) {
       const item = await openItem(page, f);
       await expect(nextBtn(item), f.item.key).toBeVisible();
@@ -279,7 +279,8 @@ test.describe('controls', () => {
     }
     const checkpoint = everything.find((f) => f.book === 'acsl' && f.item.kind === 'checkpoint' && f.item.cases !== undefined)!;
     // A short answer with generated variants has its own controls (plan sav-001; e2e/answer-variants.spec.ts).
-    const typed = everything.find((f) => f.book === 'acsl' && f.item.kind === 'try-it' && f.item.check.kind === 'answer' && f.item.variants === undefined)!;
+    // Since plan sav-009 every typed Try-it has them, so the typed item here is an exempt exercise.
+    const typed = everything.find((f) => f.book === 'acsl' && f.item.kind === 'unit' && f.item.check.kind === 'answer' && f.item.variants === undefined)!;
     const fixtures = everything.find((f) => f.book === 'usaco-bronze' && f.item.kind === 'unit' && f.item.check.kind === 'fixtures')!;
     for (const f of [checkpoint, typed, fixtures]) {
       const item = await openItem(page, f);

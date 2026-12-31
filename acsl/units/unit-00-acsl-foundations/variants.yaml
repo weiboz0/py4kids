@@ -1,0 +1,132 @@
+# Short-answer variants (design 018 D2, v21; plan sav-009). Each item's generator is in acsl/variants/;
+# `example` is the authored question, and the build checks its answer against solutions.ipynb.
+# `rules` tells the sampler what to aim for and equals `invariants`, which the build checks.
+complete: true
+items:
+  "a19d52eb":  # Quotient and Remainder
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        line = input()
+        parts = line.split()
+        a = int(parts[0])
+        b = int(parts[1])
+        print(a // b, a % b, a - b * 2)
+      input: "{a} {b}"
+      ranges: {a: [10, 60], b: [3, 9]}
+      negative_fixture: true
+      rules: [runs_cleanly, in_range, remainder_not_zero, printed_differ]
+    bind:
+      - {text: "17", as: a, at: [1], pattern: '[1-5][0-9]|60'}
+      - {text: "5", as: b, at: [1], pattern: '[3-9]'}
+    example: {a: "17", b: "5"}
+    invariants: [runs_cleanly, in_range, remainder_not_zero, printed_differ]
+    answer_pattern: '[0-9]{1,2} [1-8] -?[0-9]{1,2}'
+  "19293a7c":  # Glue or Add?
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        parts = input().split()
+        x = parts[0] + parts[1]
+        y = int(parts[0]) + int(parts[1])
+        print(x, y)
+      input: "{a} {b}"
+      ranges: {a: [10, 99], b: [1, 20]}
+      rules: [runs_cleanly, in_range]
+    bind:
+      - {text: "40", as: a, at: [1], pattern: '[1-9][0-9]'}
+      - {text: "2", as: b, at: [1], pattern: '[1-9]|1[0-9]|20'}
+    example: {a: "40", b: "2"}
+    invariants: [runs_cleanly, in_range]
+    answer_pattern: '[0-9]{3,4} [0-9]{2,3}'
+  "cb202366":  # Trace the Sentinel Loop
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        total = 0
+        count = 0
+        value = int(input())
+        while value != 0:
+            if value > count:
+                total = total + value
+            count = count + 1
+            value = int(input())
+        print(count, total)
+      input: "{a}\n{b}\n{c}\n{d}\n0"
+      ranges: {a: [1, 12], b: [1, 12], c: [1, 12], d: [1, 12]}
+      truths: [1, 3]
+      weights: {"4 10": 1, "4 11": 1, "4 12": 1, "4 13": 1, "4 15": 1, "4 16": 1, "4 17": 1,
+        "4 18": 1, "4 19": 1, "4 20": 1, "4 21": 1, "4 22": 1, "4 23": 1, "4 24": 1,
+        "4 25": 1, "4 26": 1, "4 27": 1, "4 28": 1, "4 29": 1, "4 30": 1}
+      often: [equals_matter]
+      rules: [runs_cleanly, in_range, truths_within]
+    bind:
+      - {text: "5", as: a, at: [1], pattern: '[1-9]|1[0-2]'}
+      - {text: "1", as: b, at: [2], pattern: '[1-9]|1[0-2]', keep: [1]}
+      - {text: "2", as: c, at: [1], pattern: '[1-9]|1[0-2]'}
+      - {text: "9", as: d, at: [1], pattern: '[1-9]|1[0-2]'}
+    example: {a: "5", b: "1", c: "2", d: "9"}
+    invariants: [runs_cleanly, in_range, truths_within]
+    answer_pattern: '4 [0-9]{1,2}'
+  "7919fee6":  # Tuple Trouble
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        parts = input().split()
+        a = int(parts[0])
+        b = int(parts[1])
+        c = int(parts[2])
+        a, b = b, a
+        b, c = c, b + a
+        print(a, b, c)
+      input: "{a} {b} {c}"
+      ranges: {a: [1, 12], b: [1, 12], c: [1, 12]}
+      all_different: [a, b, c]
+      rules: [runs_cleanly, in_range, different]
+    bind:
+      - {text: "3", as: a, at: [1], pattern: '[1-9]|1[0-2]'}
+      - {text: "8", as: b, at: [1], pattern: '[1-9]|1[0-2]'}
+      - {text: "5", as: c, at: [1], pattern: '[1-9]|1[0-2]'}
+    example: {a: "3", b: "8", c: "5"}
+    invariants: [runs_cleanly, in_range, different]
+    answer_pattern: '[0-9]{1,2} [0-9]{1,2} [0-9]{1,2}'
+  "97e2a653":  # Count the Tens
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        values = []
+        for part in input().split():
+            values.append(int(part))
+        count = 0
+        last = (0, 0)
+        for i in range(len(values)):
+            for j in range(i + 1, len(values)):
+                if values[i] + values[j] == 10:
+                    count = count + 1
+                    last = (i + 1, j + 1)
+        print(count, last[0], last[1])
+      input: "{a} {b} {c} {d} {e} {f}"
+      ranges: {a: [1, 9], b: [1, 9], c: [1, 9], d: [1, 9], e: [1, 9], f: [1, 9]}
+      stored: {count: [1, 15]}
+      often: [counts_two]
+      rules: [runs_cleanly, in_range, stored_within]
+    bind:
+      - {text: "3", as: a, at: [1], pattern: '[1-9]'}
+      - {text: "7", as: b, at: [1], pattern: '[1-9]'}
+      - {text: "5", as: c, at: [1], pattern: '[1-9]'}
+      - {text: "5", as: d, at: [2], pattern: '[1-9]'}
+      - {text: "2", as: e, at: [1], pattern: '[1-9]'}
+      - {text: "8", as: f, at: [1], pattern: '[1-9]'}
+    example: {a: "3", b: "7", c: "5", d: "5", e: "2", f: "8"}
+    invariants: [runs_cleanly, in_range, stored_within]
+    answer_pattern: '[0-9]{1,2} [1-5] [2-6]'

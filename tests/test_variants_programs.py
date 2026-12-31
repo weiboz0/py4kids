@@ -154,10 +154,12 @@ def test_the_names_and_the_numbers_of_a_program():
 
 
 def test_a_language_without_a_grammar_has_no_rules():
-    assert programs.LANGUAGES == ("assembly", "recursion", "lisp")
-    assert [programs.info_string(name) for name in programs.LANGUAGES] == ["text", "text", "lisp"]
+    assert programs.LANGUAGES == ("assembly", "recursion", "lisp", "wdtpd", "python")
+    assert [programs.info_string(name) for name in programs.LANGUAGES] == [
+        "text", "text", "lisp", "text", "python"]
+    assert [name for name in programs.LANGUAGES if programs.takes_input(name)] == ["wdtpd", "python"]
     with pytest.raises(KeyError):
-        programs.grammar_problems(LINES, "python")
+        programs.grammar_problems(LINES, "java")
 
 
 # --- the slots ----------------------------------------------------------------------------------------
