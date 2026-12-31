@@ -5,7 +5,7 @@
  * out as "runner unavailable". The browser proofs are in e2e/runner.spec.ts.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRunnerFrame, RunnerBootError, RunnerClient, RunnerUnavailableError, RunnerVersionError, type CaseResultReply, type Incoming, type ResultReply } from '../src/lib/runner-client';
+import { createRunnerFrame, RunnerBootError, RunnerClient, RunnerUnavailableError, RunnerVersionError, type CaseResultReply, type Incoming, type ResultReply, type RunOptions } from '../src/lib/runner-client';
 
 const ORIGIN = 'http://localhost:4392';
 
@@ -204,25 +204,26 @@ describe('RunnerClient: envelope versions (plans 105, cases-001, aio-005, aio-00
     await expect(ping).rejects.toBeInstanceOf(RunnerUnavailableError);
   });
 
-  describe('with the runner of the release before (a device whose update is not finished)', () => {
-    const mismatch = (id: string) => ({ type: 'version-mismatch', id, supported: [3, 4] });
-    it('asks again in version 4 whatever version 4 can say, and goes on in it', async () => {
+  // [3, 4] is aio-005's runner; [2, 3] the one before it, on a device that has not visited since.
+  describe.each([{ supported: [3, 4], v: 4 }, { supported: [2, 3], v: 3 }])('with an older runner that speaks $supported (a device whose update is not finished)', ({ supported, v }) => {
+    const mismatch = (id: string) => ({ type: 'version-mismatch', id, supported });
+    it('asks again in the highest version both speak, and goes on in it', async () => {
       const { client, frame, posted } = harness();
       const first = client.run({ session: 's', code: 'print(1)', check: { kind: 'case' }, case: { n: 1, stdin_lines: ['1'] } });
       await flush();
       expect(client.receive({ origin: ORIGIN, source: frame, data: mismatch('id-1') })).toBe('accepted');
       await flush();
-      expect(posted[1]).toEqual({ ...posted[0]!, message: { ...posted[0]!.message, v: 4 } });
+      expect(posted[1]).toEqual({ ...posted[0]!, message: { ...posted[0]!.message, v } });
       // Stop reaches it too.
       client.interrupt(first.id);
       await flush();
-      expect(posted[2]!.message).toEqual({ v: 4, type: 'interrupt', id: 'id-1' });
+      expect(posted[2]!.message).toEqual({ v, type: 'interrupt', id: 'id-1' });
       expect(client.receive({ origin: ORIGIN, source: frame, data: resultFor('id-1', 's') })).toBe('invalid');
-      expect(client.receive({ origin: ORIGIN, source: frame, data: { ...resultFor('id-1', 's'), v: 4 } })).toBe('accepted');
-      await expect(first.result).resolves.toMatchObject({ v: 4, stdout: 'hi\n' });
+      expect(client.receive({ origin: ORIGIN, source: frame, data: { ...resultFor('id-1', 's'), v } })).toBe('accepted');
+      await expect(first.result).resolves.toMatchObject({ v, stdout: 'hi\n' });
       void client.reset('s').catch(() => {});
       await flush();
-      expect(posted[3]!.message).toMatchObject({ v: 4, type: 'reset' });
+      expect(posted[3]!.message).toMatchObject({ v, type: 'reset' });
       client.dispose();
     });
     it('a Stop pressed before the first refusal does not fail the run, and reaches the runner', async () => {
@@ -234,23 +235,9 @@ describe('RunnerClient: envelope versions (plans 105, cases-001, aio-005, aio-00
       // The runner refuses both, by the same id.
       for (let n = 0; n < 2; n++) client.receive({ origin: ORIGIN, source: frame, data: mismatch('id-1') });
       await flush();
-      expect(posted.map((p) => [p.message.type, p.message.v])).toEqual([['run', 5], ['interrupt', 5], ['run', 4], ['interrupt', 4]]);
-      client.receive({ origin: ORIGIN, source: frame, data: { ...resultFor('id-1', 's', { status: 'interrupted' }), v: 4 } });
+      expect(posted.map((p) => [p.message.type, p.message.v])).toEqual([['run', 5], ['interrupt', 5], ['run', v], ['interrupt', v]]);
+      client.receive({ origin: ORIGIN, source: frame, data: { ...resultFor('id-1', 's', { status: 'interrupted' }), v } });
       await expect(run.result).resolves.toMatchObject({ status: 'interrupted' });
-    });
-    it('refuses what only version 5 can say, at once: the test cases of a program; an aio lesson still runs', async () => {
-      const { client, frame, posted } = harness();
-      const program = { check: { kind: 'cases' as const }, cases: [{ set: 1, parts: [{ index: 0, observe: 'x' }] }], program: { given: 'n = 3\n' }, packages: ['numpy' as const], cwd: 'units/x' };
-      const run = client.run({ session: 's', code: 'x = n', ...program }).result;
-      await flush();
-      client.receive({ origin: ORIGIN, source: frame, data: mismatch('id-1') });
-      await expect(run).rejects.toBeInstanceOf(RunnerVersionError);
-      await expect(client.run({ session: 's', code: 'x = n', ...program }).result).rejects.toBeInstanceOf(RunnerVersionError);
-      expect(posted).toHaveLength(1);
-      void client.run({ session: 's', code: '1', packages: ['numpy'], cwd: 'units/x' }).result.catch(() => {});
-      await flush();
-      expect(posted[1]!.message).toMatchObject({ v: 4, packages: ['numpy'], cwd: 'units/x' });
-      client.dispose();
     });
     it('sends again each request that was on its way', async () => {
       const { client, frame, posted } = harness();
@@ -258,8 +245,62 @@ describe('RunnerClient: envelope versions (plans 105, cases-001, aio-005, aio-00
       await flush();
       for (const id of ['id-1', 'id-2']) client.receive({ origin: ORIGIN, source: frame, data: mismatch(id) });
       await flush();
-      expect(posted.map((p) => [p.message.id, p.message.v])).toEqual([['id-1', 5], ['id-2', 5], ['id-1', 4], ['id-2', 4]]);
+      expect(posted.map((p) => [p.message.id, p.message.v])).toEqual([['id-1', 5], ['id-2', 5], ['id-1', v], ['id-2', v]]);
       for (const p of both) p.catch(() => {});
+      client.dispose();
+    });
+    it('runs a Python book and an ACSL answer: a lesson block, a Check of given values, one of input lines', async () => {
+      const { client, frame, posted } = harness();
+      const cases = [{ n: 2, given_names: ['score'], given_block: 'score = 85\n', observe: 'score' }, { n: 3, stdin_lines: ['4', '5'] }];
+      const runs = [
+        client.run({ session: 'u01', code: 'print(1)' }),
+        ...cases.map((c) => client.run({ session: `check-${c.n}`, code: 'x', check: { kind: 'case' }, case: c })),
+      ];
+      await flush();
+      expect(posted).toHaveLength(3);
+      for (const r of runs) client.receive({ origin: ORIGIN, source: frame, data: mismatch(r.id) });
+      await flush();
+      expect(posted.slice(3).map((p) => p.message)).toEqual(posted.slice(0, 3).map((p) => ({ ...p.message, v })));
+      const observation = { stdout: '9\n', observed: false as const };
+      const sessions = ['u01', 'check-2', 'check-3'];
+      runs.forEach((r, i) => expect(client.receive({ origin: ORIGIN, source: frame, data: { ...resultFor(r.id, sessions[i]!, { observation }), v } })).toBe('accepted'));
+      for (const r of runs) await expect(r.result).resolves.toMatchObject({ v, observation });
+      // The next one is said in that version at once.
+      client.run({ session: 'check-4', code: 'x', check: { kind: 'case' }, case: cases[1]! }).result.catch(() => {});
+      await flush();
+      expect(posted.at(-1)!.message).toMatchObject({ v, case: cases[1] });
+      client.dispose();
+    });
+    it('refuses in the page what that version cannot say', async () => {
+      const { client, frame, posted } = harness();
+      const program: Partial<RunOptions> = { check: { kind: 'cases' }, cases: [{ set: 1, parts: [{ index: 0, observe: 'x' }] }], program: { given: 'n = 3\n' }, packages: ['numpy'], cwd: 'units/x' };
+      const newer: Partial<RunOptions>[] = [program];
+      const since4: Partial<RunOptions>[] = [{ packages: ['numpy'] }, { packages: [] }, { cwd: 'units/x' }, { echo: true }, { figures: false }, { check: { kind: 'cases' }, cases: [{ n: 1 }] }];
+      const ask = (more: Partial<RunOptions>) => client.run({ session: 's', code: 'x', ...more }).result;
+      const first = ask(program);
+      await flush();
+      client.receive({ origin: ORIGIN, source: frame, data: mismatch('id-1') });
+      await expect(first).rejects.toBeInstanceOf(RunnerVersionError);
+      for (const more of [...newer, ...(v < 4 ? since4 : [])]) await expect(ask(more), JSON.stringify(more)).rejects.toBeInstanceOf(RunnerVersionError);
+      if (v < 4) await expect(client.ping({ packages: ['numpy'] })).rejects.toBeInstanceOf(RunnerVersionError);
+      expect(posted).toHaveLength(1); // nothing of it was sent
+      if (v === 4) {
+        for (const more of since4) ask(more).catch(() => {});
+        await flush();
+        expect(posted.slice(1).map((p) => p.message.v)).toEqual(since4.map(() => 4));
+      }
+      client.dispose();
+    });
+    it('takes only what that version may answer', async () => {
+      const { client, frame } = harness();
+      const run = client.run({ session: 's', code: 'x', check: { kind: 'case' }, case: { n: 1 } });
+      await flush();
+      client.receive({ origin: ORIGIN, source: frame, data: mismatch(run.id) });
+      await flush();
+      const got = (data: object) => client.receive({ origin: ORIGIN, source: frame, data });
+      expect(got({ ...resultFor(run.id, 's', { presence: [] } as never), v })).toBe('invalid');
+      expect(got({ ...resultFor(run.id, 's', { ran: 1 } as never), v })).toBe(v < 4 ? 'invalid' : 'accepted');
+      run.result.catch(() => {});
       client.dispose();
     });
   });

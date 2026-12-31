@@ -9,12 +9,14 @@
  *
  * **Schema version (plans 105, cases-001, aio-005, aio-006).** The current envelope version is
  * `ENVELOPE_VERSION` (5): every message the site sends carries `v: 5`. Each runner release must
- * accept version N−1 too (the update handshake leaves runner B serving site A until the site's
- * worker activates), so the runner accepts versions 4 and 5 and answers in the request's own
- * version; versions 1 to 3 are no longer accepted (the N−1 policy). The site accepts only the
- * version it is speaking. A request whose `v` is newer than the runner's is answered with `version-mismatch` (a
- * version-independent reply), so a newer site page asks an older runner again in
- * version N−1, with whatever that version can say (site/src/lib/runner-client.ts).
+ * accept the versions that a device's older pages may still speak, and answers in the request's own.
+ * The release before is not enough: a saved book is served from the site's cache first, so its pages
+ * keep their old scripts until the book is opened again online, however many releases ago that was.
+ * So versions 3, 4 and 5 are accepted; 3 can go only when no saved book can hold pages from before
+ * aio-005 any more (plan aio-006, ruling 12). The site accepts only the version it is speaking. A
+ * request of any other version is answered with `version-mismatch` (a version-independent reply): a
+ * newer site page then asks an older runner again in the highest version that both speak, with
+ * whatever that version can say (site/src/lib/runner-client.ts).
  * Version 2 added the offline messages: `precache` (cache a book's runner files and confirm it
  * for a release) with `precache-progress` and `precached`, the update handshake's
  * `prepare-activate` with `runner-activated`, and `get-state` with `state` (the runner's own
@@ -27,7 +29,7 @@
  * Version 4 (plan aio-005, design 019 D1, D11) adds the scientific packages: `packages` on `run`,
  * `reset`, `ping` and `precache`; `cwd`, `echo`, `figures` and `cases` (with the check `{kind: 'cases'}`) on
  * `run`; `images` and `ran` on `result`; and the replies `case-result`, `boot-progress` and
- * `boot-failed`.
+ * `boot-failed`. A version-3 message has none of them.
  * Version 5 (plan aio-006, design 019 D3) adds program cases: a `run` with `program` (the Given code,
  * the starter's placeholders, the bans and the presence checks) has `ProgramCase`s in its `cases`,
  * each one input set with its parts, graded by `tools/aio/case_program.py` in the worker. Each part
@@ -40,8 +42,8 @@ export type Id = string;
 
 /** The envelope schema version this code speaks (plan aio-006). */
 export const ENVELOPE_VERSION = 5;
-/** The versions the runner accepts: its own and the one before (N−1). */
-export const ACCEPTED_VERSIONS = [4, 5] as const;
+/** The versions the runner accepts, and those the site can speak to an older runner; ascending. */
+export const ACCEPTED_VERSIONS = [3, 4, 5] as const;
 export type Version = (typeof ACCEPTED_VERSIONS)[number];
 /** Every accepted message carries its version. */
 interface Versioned {
@@ -411,18 +413,20 @@ export type Reply =
 /** A reply without its version (the runner adds the request's own `v`). */
 export type Unversioned = Reply extends infer R ? (R extends Reply ? Omit<R, 'v'> : never) : never;
 
+/** The fields only a result since version 4 may carry. */
+export const V4_RESULT_FIELDS = ['images', 'ran'] as const;
 /** The fields only a version-5 result may carry. */
 export const V5_RESULT_FIELDS = ['problems', 'presence'] as const;
 
 /**
- * `message` in envelope version `v` (the request's): `v` added, and a version-4 result stripped
- * of the version-5 fields, so a version-4 reply never carries them. `version-mismatch` is
+ * `message` in envelope version `v` (the request's): `v` added, and an older result stripped
+ * of the newer versions' fields, so it never carries them. `version-mismatch` is
  * version-independent and passes as it is.
  */
 export function versioned(message: Unversioned, v: Version): Reply {
   if (message.type === 'version-mismatch') return message as Reply;
   const out = { v, ...message } as Record<string, unknown>;
-  if (v < 5 && message.type === 'result') for (const key of V5_RESULT_FIELDS) delete out[key];
+  if (message.type === 'result') for (const key of [...(v < 4 ? V4_RESULT_FIELDS : []), ...(v < 5 ? V5_RESULT_FIELDS : [])]) delete out[key];
   return out as unknown as Reply;
 }
 
@@ -529,12 +533,12 @@ function isFile(v: unknown): boolean {
   );
 }
 
-function isCheck(v: unknown): boolean {
+function isCheck(v: unknown, version: Version): boolean {
   if (v === null) return true;
   if (typeof v !== 'object' || Array.isArray(v)) return false;
   const kind = (v as Obj).kind;
   if (kind === 'case') return exact(v, ['kind']);
-  if (kind === 'cases') return exact(v, ['kind']);
+  if (kind === 'cases') return version >= 4 && exact(v, ['kind']);
   if (kind === 'output') return exact(v, ['kind', 'turtle']) && bool(v.turtle);
   if (kind === 'fixture')
     return (
@@ -552,11 +556,11 @@ function isCheck(v: unknown): boolean {
   return false;
 }
 
-/** `data`'s accepted envelope version (its own `v`: 4 or 5), else null. */
+/** `data`'s accepted envelope version (its own `v`: 3, 4 or 5), else null. */
 function acceptedVersion(data: object): Version | null {
   if (!Object.hasOwn(data, 'v')) return null;
   const v = (data as Obj).v;
-  return v === 4 || v === 5 ? v : null;
+  return v === 3 || v === 4 || v === 5 ? v : null;
 }
 
 /** `data`'s envelope version: 1 without `v` (plan 104's), else its `v` when it is an integer (or null). */
@@ -644,15 +648,16 @@ const isProgram = (v: unknown): boolean =>
   maybe(v, 'forbid', (list) => arrayOf(list, LIMITS.bans, isForbid)) &&
   maybe(v, 'presence', (list) => arrayOf(list, LIMITS.presence, isPresence));
 
-/** The request if `data` is a valid site -> runner envelope (version 4 or 5), else `null`. */
+/** The request if `data` is a valid site -> runner envelope (version 3, 4 or 5), else `null`. */
 export function parseRequest(data: unknown): Request | null {
   if (typeof data !== 'object' || data === null) return null;
   const v = acceptedVersion(data);
   if (v === null) return null;
   const k = (base: string[]) => [...base, 'v'];
+  const packaged = v >= 4 ? ['packages'] : [];
   switch ((data as Obj).type) {
     case 'run': {
-      const has = present(data, ['case', 'cases', 'packages', 'cwd', 'echo', 'figures', ...(v === 5 ? ['program'] : [])]);
+      const has = present(data, ['case', ...(v >= 4 ? ['cases', 'packages', 'cwd', 'echo', 'figures'] : []), ...(v === 5 ? ['program'] : [])]);
       const isItem = has.includes('program') ? isProgramCase : isNumberedCase;
       return exact(data, k(['type', 'id', 'session', 'code', 'stdin', 'files', 'check', 'budget_ms', ...has])) &&
         id(data.id) &&
@@ -660,7 +665,7 @@ export function parseRequest(data: unknown): Request | null {
         str(data.code, LIMITS.code) &&
         str(data.stdin, LIMITS.stdin) &&
         arrayOf(data.files, LIMITS.files, isFile) &&
-        isCheck(data.check) &&
+        isCheck(data.check, v) &&
         Number.isInteger(data.budget_ms) &&
         (data.budget_ms as number) >= LIMITS.budgetMin &&
         (data.budget_ms as number) <= LIMITS.budgetMax &&
@@ -677,13 +682,13 @@ export function parseRequest(data: unknown): Request | null {
         : null;
     }
     case 'reset': {
-      const has = present(data, ['packages']);
+      const has = present(data, packaged);
       return exact(data, k(['type', 'id', 'session', ...has])) && id(data.id) && id(data.session) && (has.length === 0 || isPackages(data.packages))
         ? (data as unknown as ResetRequest)
         : null;
     }
     case 'ping': {
-      const has = present(data, ['packages']);
+      const has = present(data, packaged);
       return exact(data, k(['type', 'id', ...has])) && id(data.id) && (has.length === 0 || isPackages(data.packages))
         ? (data as unknown as PingRequest)
         : null;
@@ -691,7 +696,7 @@ export function parseRequest(data: unknown): Request | null {
     case 'interrupt':
       return exact(data, k(['type', 'id'])) && id(data.id) ? (data as unknown as InterruptRequest) : null;
     case 'precache': {
-      const has = present(data, ['packages']);
+      const has = present(data, packaged);
       return exact(data, k(['type', 'id', 'book', 'content_hash', 'files', 'release_id', ...has])) &&
         (has.length === 0 || isPackages(data.packages)) &&
         id(data.id) &&
@@ -800,7 +805,7 @@ export function parseReply(data: unknown): Reply | null {
   const k = (base: string[]) => [...base, 'v'];
   switch ((data as Obj).type) {
     case 'result': {
-      const extra = present(data, [...CASE_KEYS, 'images', 'ran', ...(v === 5 ? V5_RESULT_FIELDS : [])]);
+      const extra = present(data, [...CASE_KEYS, ...(v >= 4 ? V4_RESULT_FIELDS : []), ...(v === 5 ? V5_RESULT_FIELDS : [])]);
       const keys = k(['type', 'id', 'session', 'stdout', 'stderr', 'results', 'timing', 'status', 'interrupts', 'session_new', 'truncated', 'segments', ...extra]);
       if (!exact(data, keys)) return null;
       const t = data.timing;
@@ -828,7 +833,8 @@ export function parseReply(data: unknown): Reply | null {
     }
     case 'case-result': {
       const extra = present(data, [...CASE_KEYS, ...(v === 5 ? ['outcomes'] : [])]);
-      return exact(data, k(['type', 'id', 'index', 'stdout', 'stderr', 'status', 'run_ms', 'truncated', 'segments', ...extra])) &&
+      return v >= 4 &&
+        exact(data, k(['type', 'id', 'index', 'stdout', 'stderr', 'status', 'run_ms', 'truncated', 'segments', ...extra])) &&
         id(data.id) &&
         between(data.index, 0, LIMITS.cases - 1) &&
         str(data.stdout) &&
@@ -847,11 +853,11 @@ export function parseReply(data: unknown): Reply | null {
         ? (data as unknown as PartResultReply)
         : null;
     case 'boot-progress':
-      return exact(data, k(['type', 'id', 'loaded', 'total'])) && id(data.id) && ms(data.loaded) && ms(data.total)
+      return v >= 4 && exact(data, k(['type', 'id', 'loaded', 'total'])) && id(data.id) && ms(data.loaded) && ms(data.total)
         ? (data as unknown as BootProgressReply)
         : null;
     case 'boot-failed':
-      return exact(data, k(['type', 'id', 'reason'])) && id(data.id) && (data.reason === 'packages' || data.reason === 'python')
+      return v >= 4 && exact(data, k(['type', 'id', 'reason'])) && id(data.id) && (data.reason === 'packages' || data.reason === 'python')
         ? (data as unknown as BootFailedReply)
         : null;
     case 'ready':

@@ -2,8 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://py4kids.local/runner/request.schema.json",
   "title": "Runner request (site -> runner)",
-  "description": "Design 012 D7, plans 104, 105, cases-001, aio-005 and aio-006: the only messages the runner page accepts. Validated on both sides (runner/src/envelope.ts is the hand-written twin; runner/test/envelope.test.ts proves they agree). Every message carries its envelope version \"v\": 5 (aio-006) or 4 (aio-005; N-1); versions 1 to 3 are no longer accepted. Version 5 adds \"program\" to run, with program cases in its \"cases\"; a version-4 message carries neither.",
+  "description": "Design 012 D7, plans 104, 105, cases-001, aio-005 and aio-006: the only messages the runner page accepts. Validated on both sides (runner/src/envelope.ts is the hand-written twin; runner/test/envelope.test.ts proves they agree). Every message carries its envelope version \"v\": 5 (aio-006), 4 (aio-005) or 3 (cases-001, for saved pages from before aio-005); versions 1 and 2 are not accepted. A version-3 message has no packages, cwd, echo, figures or cases. Version 5 adds \"program\" to run, with program cases in its \"cases\"; an older message carries neither.",
   "oneOf": [
+    {
+      "$ref": "#/$defs/run_v3"
+    },
     {
       "$ref": "#/$defs/run_v4"
     },
@@ -11,13 +14,22 @@
       "$ref": "#/$defs/run_v5"
     },
     {
+      "$ref": "#/$defs/reset_v3"
+    },
+    {
       "$ref": "#/$defs/reset"
+    },
+    {
+      "$ref": "#/$defs/ping_v3"
     },
     {
       "$ref": "#/$defs/ping"
     },
     {
       "$ref": "#/$defs/interrupt"
+    },
+    {
+      "$ref": "#/$defs/precache_v3"
     },
     {
       "$ref": "#/$defs/precache"
@@ -145,7 +157,7 @@
       "type": "object",
       "properties": {
         "v": {
-          "$ref": "#/$defs/v"
+          "$ref": "#/$defs/v_since_4"
         },
         "type": {
           "const": "reset"
@@ -172,7 +184,7 @@
       "type": "object",
       "properties": {
         "v": {
-          "$ref": "#/$defs/v"
+          "$ref": "#/$defs/v_since_4"
         },
         "type": {
           "const": "ping"
@@ -214,10 +226,11 @@
     },
     "v": {
       "enum": [
+        3,
         4,
         5
       ],
-      "description": "The envelope version: 5 (plan aio-006) or 4 (plan aio-005, accepted as N-1)."
+      "description": "The envelope version: 5 (plan aio-006), 4 (plan aio-005), or 3 (plan cases-001: saved pages from before aio-005; see runner/src/envelope.ts)."
     },
     "hex64": {
       "type": "string",
@@ -228,7 +241,7 @@
       "description": "cache the runner shell, Pyodide and this book's runner-origin files, and confirm the book for release_id (refused when release_id is not the runner's own). packages: the scientific packages the book uses, cached and confirmed with it.",
       "properties": {
         "v": {
-          "$ref": "#/$defs/v"
+          "$ref": "#/$defs/v_since_4"
         },
         "type": {
           "const": "precache"
@@ -1250,6 +1263,202 @@
       },
       "required": [
         "given"
+      ],
+      "additionalProperties": false
+    },
+    "v_since_4": {
+      "enum": [
+        4,
+        5
+      ],
+      "description": "A message, or a field of it, that version 3 has not."
+    },
+    "run_v3": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 3
+        },
+        "type": {
+          "const": "run"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "session": {
+          "$ref": "#/$defs/session"
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 500000
+        },
+        "stdin": {
+          "type": "string",
+          "maxLength": 2000000
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/file"
+          },
+          "maxItems": 64
+        },
+        "check": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/check_output"
+            },
+            {
+              "$ref": "#/$defs/check_fixture"
+            },
+            {
+              "$ref": "#/$defs/check_asserts"
+            },
+            {
+              "$ref": "#/$defs/check_case"
+            }
+          ]
+        },
+        "budget_ms": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 60000
+        },
+        "case": {
+          "$ref": "#/$defs/run_case"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "session",
+        "code",
+        "stdin",
+        "files",
+        "check",
+        "budget_ms"
+      ],
+      "additionalProperties": false,
+      "description": "A version-3 run: it may carry a test case (plan cases-001), and check a case.",
+      "if": {
+        "properties": {
+          "check": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "case"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        },
+        "required": [
+          "check"
+        ]
+      },
+      "then": {
+        "required": [
+          "case"
+        ],
+        "properties": {
+          "case": {
+            "$ref": "#/$defs/run_case_numbered"
+          }
+        }
+      }
+    },
+    "reset_v3": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 3
+        },
+        "type": {
+          "const": "reset"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "session": {
+          "$ref": "#/$defs/session"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "session"
+      ],
+      "additionalProperties": false
+    },
+    "ping_v3": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 3
+        },
+        "type": {
+          "const": "ping"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "precache_v3": {
+      "type": "object",
+      "description": "cache the runner shell, Pyodide and this book's runner-origin files, and confirm the book for release_id (refused when release_id is not the runner's own).",
+      "properties": {
+        "v": {
+          "const": 3
+        },
+        "type": {
+          "const": "precache"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "book": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "content_hash": {
+          "$ref": "#/$defs/hex64"
+        },
+        "files": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "^/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*)?$"
+          },
+          "description": "Runner-origin paths of the book's own runner files (none today: fixtures and assets travel inside run)."
+        },
+        "release_id": {
+          "$ref": "#/$defs/hex64"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "id",
+        "book",
+        "content_hash",
+        "files",
+        "release_id"
       ],
       "additionalProperties": false
     }
