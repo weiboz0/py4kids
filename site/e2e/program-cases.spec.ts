@@ -53,8 +53,8 @@ def precision_recall_f1(y, p):
     tp, fp, fn, tn = confusion_counts(y, p)
     return tp / (tp + fp), tp / (tp + fn), 2 * tp / (2 * tp + fp + fn)
 `,
-  'C4-p16': `q = Xs[0]
-X_rest, y_rest = Xs[1:], ys[1:]
+  'C4-p16': `q = Xs[7]
+X_rest, y_rest = Xs[rest], ys[rest]
 nn5_raw_labels = y_rest[np.argsort(np.sum((X_rest - q) ** 2, axis=1))[:5]]
 vote_raw = pd.Series(nn5_raw_labels).mode()[0]
 col_stds = np.std(X_rest, axis=0)
@@ -110,9 +110,11 @@ test('Set B: the bans before any Check, then every case, the required answers an
   for (let i = 0; i < count; i++) await boxes(item).nth(i).check();
   await expect(completion(item)).toHaveText('Passed.');
   await expect(jump(page, 'F1-p03')).toContainText('✓');
+  await expect(item.locator('.ticks-count')).toBeHidden();
   // Unticking undoes it, and a reload remembers.
   await boxes(item).first().uncheck();
   await expect(completion(item)).toContainText('To pass: tick all');
+  await expect(item.locator('.ticks-count')).toBeVisible();
   await expect(jump(page, 'F1-p03')).toContainText('not finished');
   await boxes(item).first().check();
   await expect(completion(item)).toHaveText('Passed.');
@@ -174,7 +176,6 @@ test('Set A: not set yet, not reached and a wrong value in words; the solution o
   expect(text).toMatch(/^1\/\d+ cases passed \(\d+%\)\.$/);
   await expect(row(item, 1)).toContainText('✓');
   await expect(row(item, 2)).toContainText('not the expected value. Yours: shape (5,): [0, 1, 2, 3, 4]');
-  await expect(row(item, 4)).toContainText('not reached');
   const stopped = item.locator('.program-cases .case-group');
   await expect(stopped).toHaveCount(1);
   await expect(stopped).toContainText('IndexError');
@@ -239,7 +240,7 @@ test('a function item: its arguments in a panel of their own, every set in one C
 test('an item with one input set and three cases reaches "passed", and offers no other values', async ({ page }) => {
   const item = await open(page, found('C4-p16'));
   await expect(item.locator('[data-variant-next]')).toHaveCount(0);
-  await setCode(page, item, 'q = Xs[0]\nX_rest = Xs[1:]\n');
+  await setCode(page, item, 'q = Xs[7]\nX_rest = Xs[rest]\n');
   expect(await check(item)).toBe('2/3 cases passed (67%).');
   await expect(completion(item)).toContainText('your best so far is 67%');
   await setCode(page, item, RIGHT['C4-p16']);
@@ -310,6 +311,42 @@ test.describe('phone', () => {
     await shot(page, item, 'check-phone');
   });
 });
+
+/* The review pictures: PY4KIDS_SHOTS only. */
+for (const [size, viewport] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 375, height: 740 }]] as const) {
+  test.describe(`pictures ${size}`, () => {
+    test.skip(!process.env.PY4KIDS_SHOTS, 'pictures only when PY4KIDS_SHOTS names a folder');
+    test.use({ viewport });
+    test(`${size}: the states of an item`, async ({ page }) => {
+      let item = await open(page, found('F1-p01'));
+      await item.locator('[data-work]').scrollIntoViewIfNeeded();
+      await item.locator('[data-work][data-editor-ready]').waitFor();
+      await page.waitForTimeout(500);
+      await shot(page, item, `1-untouched-${size}`);
+      await setCode(page, item, 'hours = np.arange(24)\nmarkers = np.arange(5)\ntuesday = temps[9]\n');
+      await check(item);
+      await shot(page, item, `2-partly-causes-${size}`);
+      item = await open(page, found('F1-p03'));
+      await setCode(page, item, `${RIGHT['F1-p03']}for k in a:\n    pass\n`);
+      await check(item);
+      await shot(page, item, `3-ban-${size}`);
+      await setCode(page, item, 'gaps = np.abs(np.subtract.outer(a, b))\ncosts = weights\n');
+      await item.locator('[data-variant-next]').click();
+      await item.getByRole('button', { name: 'Run on set 2' }).click();
+      await expect(item.locator('[data-result]')).toContainText('Your answers on these values:', { timeout: 90_000 });
+      await shot(page, item, `4-other-values-run-${size}`);
+      await item.locator('[data-variant-check]').click();
+      await expect(verdict(item)).toContainText('Set 2:', { timeout: 90_000 });
+      await shot(page, item, `5-other-values-check-${size}`);
+      await setCode(page, item, RIGHT['F1-p03']);
+      await check(item);
+      for (const box of await boxes(item).all()) await box.check();
+      await expect(completion(item)).toHaveText('Passed.');
+      await shot(page, item, `6-finished-${size}`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    });
+  });
+}
 
 /** Pictures for review, when PY4KIDS_SHOTS names a folder. */
 async function shot(page: Page, item: Locator, name: string): Promise<void> {

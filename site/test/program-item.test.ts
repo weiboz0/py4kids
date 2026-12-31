@@ -68,6 +68,14 @@ describe('what stands there at the end', () => {
     expect(region.all().filter((n) => n.dataset.case !== undefined)).toHaveLength(run.cases.length);
   });
 
+  it('names a missing answer once', async () => {
+    const outcomes = [['not-set', '`same_a` is not set yet.'], ['value', ''], ['error', 'This answer must be a number.'], ['value', '']];
+    const presence = outcomes.map(([status, detail], index) => ({ index, status, text: '', detail })) as Outcome[];
+    await check('F1-p03', () => ({}), { presence });
+    const lines = region.all().filter((n) => n.tag === 'li' && n.dataset.presence !== undefined).map((n) => n.textContent);
+    expect(lines).toEqual(['✗ same_a is not set yet.', '✓ same_b', '✗ close_count: This answer must be a number.', '✓ cheap_fraction']);
+  });
+
   it('says after the time limit what was not run, and counts it as not passed', async () => {
     const c = checkOf('F1-p03');
     const run = await page.checkSets(region as never, c, c.sets, '', [], async () => ({ ...REPLY, status: 'timeout', stderr: 'time limit\n' }), () => false);
