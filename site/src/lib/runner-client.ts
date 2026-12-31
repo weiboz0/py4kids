@@ -179,9 +179,11 @@ interface Pending {
   restart: () => void;
   on: Listeners;
   /** Post the request (again), in the version this client speaks now. */
-  send: () => void;
+  send: () => Promise<void>;
   /** The version it was last posted in. */
   v?: Version;
+  /** A run: Stop was pressed. The runner may not have had the run yet, so Stop goes again after a new posting. */
+  stopped?: boolean;
 }
 
 /** What a request takes besides its answer. */
@@ -237,8 +239,7 @@ export class RunnerClient {
     if (reply.type === 'version-mismatch') {
       const version = common(reply.supported);
       if (version !== undefined && pending.v === version) {
-        // The request has been sent again already: this one refuses its Stop, pressed before that.
-        this.interrupt(reply.id);
+        // The request has been sent again already: this one refuses its Stop, which went after it.
         return 'accepted';
       }
       if (version !== undefined) {
@@ -246,7 +247,9 @@ export class RunnerClient {
         this.version = version;
         pending.v = version;
         pending.restart();
-        pending.send();
+        void pending.send().then(() => {
+          if (pending.stopped) this.interrupt(reply.id);
+        });
         return 'accepted';
       }
       this.pending.delete(reply.id);
@@ -325,14 +328,14 @@ export class RunnerClient {
         },
         on,
         send: () =>
-          void this.post(request).catch((error: unknown) => {
+          this.post(request).catch((error: unknown) => {
             clearTimeout(pending.timer);
             this.pending.delete(request.id);
             reject(error instanceof Error ? error : new Error(String(error)));
           }),
       };
       this.pending.set(request.id, pending);
-      pending.send();
+      void pending.send();
     });
   }
 
@@ -376,7 +379,9 @@ export class RunnerClient {
 
   /** The Stop button: the run's own result answers (status `interrupted`). */
   interrupt(runId: string): void {
-    if (!this.pending.has(runId)) return;
+    const pending = this.pending.get(runId);
+    if (!pending) return;
+    pending.stopped = true;
     void this.post({ type: 'interrupt', id: runId }).catch(() => {});
   }
 

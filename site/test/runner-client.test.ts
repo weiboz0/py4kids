@@ -238,6 +238,29 @@ describe('RunnerClient: envelope versions (plans 105, cases-001, aio-005)', () =
       client.receive({ origin: ORIGIN, source: frame, data: { ...resultFor('id-1', 's', { status: 'interrupted' }), v: 3 } });
       await expect(run.result).resolves.toMatchObject({ status: 'interrupted' });
     });
+    it('a Stop pressed after another request was refused, and before the run itself was, reaches the run', async () => {
+      const { client, frame, posted } = harness();
+      const refuse = async (id: string) => {
+        expect(client.receive({ origin: ORIGIN, source: frame, data: mismatch(id) })).toBe('accepted');
+        await flush();
+      };
+      client.state(null, 1000).catch(() => {});
+      const run = client.run({ session: 's', code: 'while True: pass' });
+      const other = client.run({ session: 't', code: 'print(1)' });
+      await flush();
+      await refuse('id-1'); // the client speaks the older version now, and the runner has no run yet
+      client.interrupt(run.id);
+      await flush();
+      const before = posted.length;
+      await refuse(run.id);
+      expect(posted.slice(before).map((p) => [p.message.type, p.message.id, p.message.v])).toEqual([['run', run.id, 3], ['interrupt', run.id, 3]]);
+      await refuse(other.id); // nobody stopped this one
+      expect(posted.slice(before + 2).map((p) => [p.message.type, p.message.id, p.message.v])).toEqual([['run', other.id, 3]]);
+      client.receive({ origin: ORIGIN, source: frame, data: { ...resultFor(run.id, 's', { status: 'interrupted' }), v: 3 } });
+      await expect(run.result).resolves.toMatchObject({ status: 'interrupted' });
+      other.result.catch(() => {});
+      client.dispose();
+    });
     it('refuses what only version 4 can say, at once: packages (even none), a folder', async () => {
       const { client, frame, posted } = harness();
       const run = client.run({ session: 's', code: 'import numpy', packages: ['numpy'], cwd: 'units/x' }).result;
