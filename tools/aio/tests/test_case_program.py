@@ -15,7 +15,6 @@ import case_program_items as pilot
 import numpy as np
 import pandas as pd
 import pytest
-import yaml
 from conftest import ROOT
 
 from tools.aio import case_program as cp
@@ -734,8 +733,8 @@ BOOK = ROOT / "aio-ml"
 
 @pytest.fixture(scope="module")
 def rows() -> dict[str, dict[str, Any]]:
-    table = yaml.safe_load((BOOK / pa.AUDIT_PATH).read_text(encoding="utf-8"))
-    return {item["id"]: item for unit in table["units"] for item in unit["items"]}
+    """The rows that `case_program_items` was written for: the table's own rows go on changing."""
+    return json.loads((Path(__file__).parent / "fixtures/case_program_rows.json").read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize("name", pilot.ITEMS)
@@ -1068,3 +1067,175 @@ def test_a_part_that_may_change_something_first_calls_for_itself(second: str, ca
     hooks = Noting()
     grade(submission(editor, NP), printed("f()", second), hooks=hooks)
     assert len(hooks.notes) == calls
+
+
+@pytest.mark.parametrize(("editor", "observe", "text"), [
+    ("x = [1, 2]\nsum = 0\n", "sum(x)", "3"),
+    ("x = [1, 2]\ndef max(v):\n    return 0\n", "max(x)", "2"),
+    ("x = [1, 2]\nlen = 5\ndef f(v):\n    return len\n", "(f(x), len(x))", "number[2] [5, 2]"),
+    ("import builtins\nbuiltins.sorted = lambda v: [0]\nx = [3, 1]\n", "sorted(x)", "number[2] [1, 3]")])
+def test_a_part_keeps_the_real_builtins(editor: str, observe: str, text: str) -> None:
+    assert one(editor, observe) == cp.Outcome(0, "value", text)
+    assert sorted([2, 1]) == [1, 2]
+
+
+def test_arguments_and_setup_keep_the_real_builtins() -> None:
+    case = {"set": 2, "parts": [{"index": 0, "observe": "f(v, w)"}], "setup": "w = sum(v)",
+            "arguments": [{"target": "v", "source": "list(range(4))"}]}
+    sub = submission("list = sum = range = 7\ndef f(v, w):\n    return (len(v), w, sum)\n")
+    assert grade(sub, case)[2, 0].text == "number[3] [4, 6, 7]"
+
+
+def test_a_builtin_name_that_is_the_answer_is_the_students() -> None:
+    assert one("hash = 12\n", "hash", starter={"hash": "..."}).text == "12"
+    assert one("hash = ...\n", "hash", starter={"hash": "..."}).status == "not-set"
+
+
+@pytest.mark.parametrize("terms", [250, 600, 1500, 20000])
+def test_a_line_too_deep_to_read_is_a_problem_and_no_crash(terms: int) -> None:
+    editor = f"y = 1\nx = {'+'.join(['1'] * terms)}\nfor i in range(2):\n    pass\n"
+    given, replace = "a = 1\n", [cp.Replace("a", "1", "2")]
+    for found in (cp.input_problems(given, editor, []), cp.input_problems(given, editor, replace),
+                  cp.forbidden(given, editor, [{"banned": ["for"], "scope": "editor"}])):
+        assert [(problem.kind, problem.line) for problem in found] in ([("unreadable", 2)], [("unreadable", None)])
+        assert "too long to read" in found[0].message
+    with pytest.raises(cp.InputError):
+        list(cp.evaluate(submission(editor, given), [printed("x")]))
+    with pytest.raises(cp.InputError):  # nor when the question is not asked first
+        list(cp.Session(submission(editor, given)).case(cp.Case.read(printed("y"))))
+
+
+def test_ordinary_long_code_is_read() -> None:
+    chain = "x = 5\nif x == 0:\n    y = 0\n" + "".join(f"elif x == {n}:\n    y = {n}\n" for n in range(1, 60))
+    flat = f"z = [{', '.join(['1'] * 3000)}]\ns = {' + '.join(['x'] * 90)}\n"
+    assert cp.input_problems("", chain + flat, []) == []
+    assert one(chain + flat, "(y, s)").text == "number[2] [5, 450]"
+
+
+def test_a_part_that_recurses_too_deeply_has_an_outcome() -> None:
+    found = one("def f(n):\n    return f(n + 1)\nclass Q:\n    def __deepcopy__(self, memo):\n        return f(1)\nq = Q()\n",
+                "f(q and 1)")
+    assert found.status == "error" and "RecursionError" in found.detail
+
+
+@pytest.mark.parametrize("kind", sorted(cp.KINDS))
+@pytest.mark.parametrize("value", [
+    "np.ma.array([1, 2], mask=[0, 1])", "np.ma.masked", "type('Q', (), {'__getattr__': lambda s, n: 1 / 0})()"])
+def test_presence_of_a_value_that_cannot_be_read(value: str, kind: str) -> None:
+    session = cp.Session(submission(f"import numpy as np\np = {value}\n"))
+    outcome, = session.presence([{"name": "p", "kind": kind}])
+    assert outcome.status in ("value", "error") and (outcome.status == "value" or outcome.detail)
+
+
+@pytest.mark.parametrize("depth", [9, 10, 11, 12, 30])
+def test_an_array_and_a_list_have_the_same_depth_limit(depth: int) -> None:
+    array = np.ones((1,) * depth)
+    for value in (array, array.tolist(), array.astype(object)):
+        if depth <= 10:
+            assert cp.n1(value) == cp.n1(array)
+        else:
+            with pytest.raises(cp.Unreadable, match="nested too deeply"):
+                cp.n1(value)
+
+
+_POINTS = {"target": "X", "expected": "np.array([1.0, 2.0])", "source": "np.array([5.0, 6.0])"}
+
+
+@pytest.mark.parametrize(("change", "put_back"), [
+    ("X[:] = [1.0, 2.0]\n", True), ("np.copyto(X, [1.0, 2.0])\n", True),
+    ("def f(v):\n    v[...] = np.array([1.0, 2.0])\nf(X)\n", True),
+    ("Z = X\nfor i in range(2):\n    Z[i] = i + 1.0\n", True),
+    ("X[:] = X - X.mean()\n", False), ("X[0] = 1.0\n", False), ("X *= 2\n", None), ("X.sort()\n", False)])
+def test_printed_values_put_back_into_an_input(change: str, put_back: bool | None) -> None:
+    given = "import numpy as np\nX = np.array([1.0, 2.0])\n"
+    sub = submission(f"{change}y = X * 2\n", given)
+    case = {"set": 2, "replace": [_POINTS], "parts": [{"index": 0, "observe": "y"}]}
+    if put_back is False:
+        assert grade(sub, case)[2, 0].status == "value"
+        return
+    with pytest.raises(cp.InputError) as caught:
+        grade(sub, case)
+    problem, = caught.value.problems
+    assert (problem.kind, problem.name) == ("input-reassigned", "X")
+    if put_back:
+        assert "puts the printed values back into `X`" in problem.message
+    # On the printed data the same program is right.
+    assert put_back is None or grade(sub, printed("y"))[1, 0].text == "number[2] [2, 4]"
+
+
+def test_values_put_back_are_seen_in_tables_and_pairs_and_not_guessed_at() -> None:
+    given = "import pandas as pd\nt, k = pd.DataFrame({'a': [1, 2]}), [3, 4]\n"
+    pair = {"target": "t, k", "expected": "pd.DataFrame({'a': [1, 2]}), [3, 4]",
+            "source": "pd.DataFrame({'a': [7, 8]}), [3, 5]"}
+    case = {"set": 2, "replace": [pair], "parts": [{"index": 0, "observe": "x"}]}
+    for change in ("t['a'] = [1, 2]", "k[1] = 4"):
+        with pytest.raises(cp.InputError):
+            grade(submission(f"{change}\nx = 1\n", given), case)
+    # A set may leave one of a pair as it was printed, and an input made from other data is not known.
+    same = {**pair, "source": "pd.DataFrame({'a': [1, 2]}), [3, 5]"}
+    assert grade(submission("x = 1\n", given), {**case, "replace": [same]})[2, 0].text == "1"
+    made = {"target": "v", "expected": "[n, 2]", "source": "[n, 9]"}
+    assert grade(submission("v[1] = 2\nx = 1\n", "n = 1\nv = [n, 2]\n"), {**case, "replace": [made]})[2, 0].text == "1"
+
+
+_STATE = {
+    "np.seterr(divide='raise')": ("np.divide(1.0, np.zeros(2))", "number[2] [inf, inf]"),
+    "np.mean = None": ("np.mean([1.0, 2.0])", "1.5"),
+    "np.linalg.norm = None": ("np.linalg.norm([3.0, 4.0])", "5"),
+    "np.set_printoptions(precision=1)": ("str(np.array([1.23456]))", '"[1.23456]"'),
+    "pd.set_option('display.precision', 1)": ("pd.get_option('display.precision')", "6"),
+    "builtins.sorted = None": ("sorted([2, 1])", "number[2] [1, 2]"),
+    "warnings.simplefilter('error')": ("len([f for f in warnings.filters if f[0] == 'error' and f[2] is Warning])", "0"),
+    "os.environ['AIO_TEST'] = 'x'": ("os.environ.get('AIO_TEST', 'none')", '"none"'),
+    "sys.setrecursionlimit(500)": ("sys.getrecursionlimit() == 500", "False"),
+}
+
+
+@pytest.mark.parametrize("change", _STATE)
+@pytest.mark.filterwarnings("ignore")
+def test_what_a_part_does_to_the_process_does_not_reach_the_next(change: str) -> None:
+    observe, right = _STATE[change]
+    head = "import builtins, os, sys, warnings\nimport numpy as np\nimport pandas as pd\n"
+    sub = submission(f"{head}def f(x):\n    {change}\n    return x\ndef g():\n    return {observe}\n")
+    parts = [{"index": 0, "observe": "f(1)"}, {"index": 1, "observe": "g()"}]
+    for order in (parts, parts[::-1], parts[1:]):
+        found = {outcome.index: outcome for _set, outcome in cp.evaluate(sub, [{"set": 1, "parts": order}])}
+        assert found[1] == cp.Outcome(1, "value", right)
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_what_the_program_does_stays_for_its_parts_and_ends_with_its_check() -> None:
+    sub = submission("import numpy as np\nnp.seterr(divide='raise')\ndef g():\n    return np.divide(1.0, np.zeros(1))\n")
+    outcomes = grade(sub, printed("g()", "g()"))
+    assert [outcome.status for outcome in outcomes.values()] == ["error", "error"]
+    assert np.geterr()["divide"] != "raise"
+
+
+@pytest.mark.parametrize(("value", "passes"), [
+    ("np.array(['a', 'b'])", True), ("np.arange(4)", True), ("pd.Series(['a', 'b'])", True), ("[1, 2, 3]", True),
+    ("('a', 'b')", True), ("[np.float64(1), 2]", True), ("pd.DataFrame({'a': [1]})", False), ("3", False),
+    ("'ab'", False), ("[]", False), ("np.array(3)", False), ("[[1, 2], [3, 4]]", False), ("{'a': 1}", False),
+    ("None", False)])
+def test_values_are_present_in_any_container(value: str, passes: bool) -> None:
+    session = cp.Session(submission(f"import numpy as np\nimport pandas as pd\ny = {value}\n"))
+    outcome, = session.presence([{"name": "y", "kind": "values"}])
+    assert (outcome.status == "value") is passes
+    assert passes or "`y` must be an array, a Series or a list of values." in outcome.detail
+
+
+def test_a_run_keeps_what_its_hooks_prepared_for_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AIO_RUN", "none")
+
+    class Numbered(cp.Hooks):
+        runs = 0
+
+        def module(self) -> Any:
+            self.runs += 1
+            os.environ["AIO_RUN"] = str(self.runs)
+            return super().module()
+
+    sub = submission("import os\nrun = os.environ['AIO_RUN']\nos.environ['AIO_RUN'] += 'x'\n", "n = 1\n")
+    parts = [{"index": 0, "observe": "run"}, {"index": 1, "observe": "os.environ['AIO_RUN']"}]
+    cases = [{"set": number, "parts": parts, "replace": [{"target": "n", "expected": "1", "source": str(number)}]}
+             for number in (2, 3)]
+    assert [outcome.text for outcome in grade(sub, *cases, hooks=Numbered()).values()] == ['"1"', '"1x"', '"2"', '"2x"']

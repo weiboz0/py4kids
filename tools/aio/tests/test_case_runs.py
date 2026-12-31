@@ -28,7 +28,7 @@ def book(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Book:
 
 def _jobs(book: Book, independent: str = RIGHT, mistake: tuple[str, str, str] = WRONG
           ) -> tuple[dict[str, dict], list[str]]:
-    for folder, name, rows in ((case_runs.INDEPENDENT, "SOLUTIONS", [("a tester", independent)]),
+    for folder, name, rows in ((cc.INDEPENDENT, "SOLUTIONS", [("a tester", independent)]),
                                (cc.MISTAKES, "MISTAKES", [mistake])):
         path = book.tmp / "tests" / folder / "F1_alpha.py"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -86,8 +86,8 @@ def test_a_changed_program_changes_the_digest(book: Book) -> None:
 
 @pytest.mark.parametrize("text", ["SOLUTIONS = make()\n", "SOLUTIONS = {'a': [('x',)]}\n", "x = 1\n", "(\n"])
 def test_the_solutions_file_is_read_as_a_literal(tmp_path: Path, text: str) -> None:
-    assert case_runs.read_independent(tmp_path / "none.py") == {}
+    assert cc.read_independent(tmp_path / "none.py") == {}
     path = tmp_path / "F1.py"
     path.write_text(text)
     with pytest.raises(cc.CasesError, match="must be a literal"):
-        case_runs.read_independent(path)
+        cc.read_independent(path)

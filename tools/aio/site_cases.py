@@ -246,7 +246,7 @@ def _digest(task: DigestTask, folder: str) -> list[str] | None:
 def digests(items: Iterable[tuple[Cased, str]], jobs: int | None = None) -> dict[str, list[str] | None]:
     """Each item's case hashes, by its id; None for one whose cases do not all pass on its solution."""
     tasks = [DigestTask(item.id, item.set_, item.row, item.entry, str(item.statement), str(item.solution),
-                        str(item.book), [], key) for item, key in items]
+                        str(item.book), [], key=key) for item, key in items]
     found = cc.supervise(tasks, _digest, cc.default_jobs() if jobs is None else jobs)
     return {task.item: None if isinstance(hashes, cc.Failed) else hashes
             for task, hashes in zip(tasks, found, strict=True)}

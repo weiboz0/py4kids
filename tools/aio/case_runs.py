@@ -27,7 +27,6 @@ and says `ok` or `failed`, never why: the job file and the report hold solutions
 from __future__ import annotations
 
 import argparse
-import ast
 import hashlib
 import inspect
 import json
@@ -40,7 +39,6 @@ from tools.aio import cases as cc
 from tools.aio import parity_audit as audit
 from tools.aio import site_cases, site_runnable
 
-INDEPENDENT = Path("tools/aio/tests/independent")
 SUFFIX = "#cases"
 _CHANGE = '''
 
@@ -58,22 +56,6 @@ def __aio_module__():
 
 __aio__ = __aio_module__()
 '''
-
-
-def read_independent(path: Path) -> dict[str, list[tuple[str, str]]]:
-    """`SOLUTIONS` of a unit's file, read as a literal: the file is never run."""
-    if not path.is_file():
-        return {}
-    try:
-        body = ast.parse(path.read_text(encoding="utf-8")).body
-        found = ast.literal_eval(next(node.value for node in body if cp.target_names(node) == ["SOLUTIONS"]))
-        if not all(isinstance(rows, list) and all(len(row) == 2 and all(isinstance(text, str) for text in row)
-                                                  for row in rows) for rows in found.values()):
-            raise ValueError("not a dict of lists of two texts")
-    except (SyntaxError, ValueError, StopIteration, AttributeError, TypeError) as exc:
-        raise cc.CasesError(f"{path.name}: `SOLUTIONS` must be a literal: {{item: [(whose, code)]}} ({exc})"
-                            ) from exc
-    return found
 
 
 def _helpers() -> str:
@@ -98,9 +80,8 @@ def changed_program(reference: str, results: list[str], functions: list[str], ch
 
 @dataclass
 class RunsTask(site_cases.DigestTask):
-    """`DigestTask` with what the item's own statement fixes, and its independent solutions."""
+    """`DigestTask` with the hashes that the exporter made."""
 
-    independent: list[tuple[str, str]] = field(default_factory=list)
     hashes: list[str] = field(default_factory=list)
 
 
@@ -179,8 +160,8 @@ def write_jobs(repo_root: Path, book: str, out: Path, *, jobs: int | None = None
         key = exporter._item_key(raw, unit)
         tasks.append(RunsTask(
             cased.id, cased.set_, cased.row, cased.entry, str(cased.statement), str(cased.solution),
-            str(cased.book), cc.read_mistakes(tests / cc.MISTAKES / file).get(cased.id, []), key,
-            read_independent(tests / INDEPENDENT / file).get(cased.id, []), facts["cases"]))
+            str(cased.book), cc.read_mistakes(tests / cc.MISTAKES / file).get(cased.id, []),
+            cc.read_independent(tests / cc.INDEPENDENT / file).get(cased.id, []), key=key, hashes=facts["cases"]))
         folder_name = cased.statement.parent.relative_to(exporter.root).as_posix()
         names = exporter.runnable.files(Path(folder_name).parent.as_posix())
         items.append({"key": key + SUFFIX, "salt": key, "packages": facts["packages"], "cwd": folder_name,
