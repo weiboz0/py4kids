@@ -49,6 +49,7 @@ TOKEN = re.compile(r"(?:(0|[1-9][0-9]*)|([a-z][a-z0-9]*|[A-Z]))(?![A-Za-z0-9])"
 TEST = re.compile(r"(.+?) (<=|>=|==|<|>) (.+)")
 FOR = re.compile(r"FOR (\S+) = (.+?) TO (.+?)(?: STEP (.+))?")
 FILLED = re.compile(r"([A-Z])\(([0-9]+)\) = ([0-9]+)")
+READ_AS = {"strict": {">=": ">", "<=": "<"}, "loose": {">": ">=", "<": "<="}}  # misreadings
 PYTHON_SIGNS = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Mod: "%", ast.FloorDiv: "//",
                 ast.LtE: "<=", ast.GtE: ">=", ast.Eq: "==", ast.Lt: "<", ast.Gt: ">"}
 PYTHON_WORDS = ("abs", "input", "int", "len", "print", "range")
@@ -504,7 +505,8 @@ class Runner:
 
     - "other end": `TO` stops before its end, and `range` includes it;
     - "toward zero": `int( )` and `//` chop;
-    - "strict": `>=` is read as `>`;
+    - "strict": `>=` is read as `>`, and `<=` as `<`;
+    - "loose": `>` is read as `>=`, and `<` as `<=`;
     - "downward": a loop whose start is past its end counts down;
     - "old boxes": inside a loop, every box is read as it was before the loop;
     - "full sort": the lists are sorted before the last line prints.
@@ -599,8 +601,7 @@ class Runner:
 
     def test(self, tree, names):
         sign, left, right = tree
-        if sign == ">=" and self.reading == "strict":
-            sign = ">"
+        sign = READ_AS.get(self.reading, {}).get(sign, sign)
         return compare(sign, self.number(left, names), self.number(right, names))
 
     def number(self, tree, names):
@@ -799,10 +800,10 @@ RULES = {
                      all(int(values[name]) == int(values[other]) + 1
                          for name, other in params["one_more"].items())),
     "end_is_hit": rule(lambda run, values, params: run["ends_hit"][0]),
-    "end_not_hit": rule(lambda run, values, params: not run["ends_hit"][0]),
     "end_matters": matters("other end"),
     "floor_matters": matters("toward zero"),
     "ties_matter": matters("strict"),
+    "equals_matter": matters("loose"),
     "direction_matters": matters("downward"),
     "old_values_matter": matters("old boxes"),
     "sorting_matters": matters("full sort"),
@@ -824,6 +825,8 @@ RULES = {
     "enough_values": rule(lambda run, values, params:
                           len(dict.fromkeys(values.values())) >= params["least_values"]),
     "one_heaviest_row": rule(one_heaviest_row),
+    "last_two_differ": rule(lambda run, values, params:
+                            run["printed"][-1] != run["printed"][-2]),
 }
 
 # The parameter that a rule reads, for the rules that have one.
@@ -930,6 +933,8 @@ def check_rules(params, run):
     problems += [f"the rule {name} needs the variable {variable}"
                  for name, variable in RULE_NAMES.items()
                  if name in params["rules"] and variable not in run["names"]]
+    problems += [f"often names {name}, which is no further rule" for name in params.get("often", [])
+                 if name not in RULES or name in params["rules"] or name in RULE_PARAMS]
     if len(params.get("passes", [])) > len(run["passes"]):
         problems.append("passes has more limits than the program has loops")
     if run["unread"]:
@@ -943,9 +948,19 @@ class output:
     INVARIANTS = RULES
 
     def sample(draw, params):
-        """Numbers for every slot that pass the item's rules."""
-        return retry(lambda: draw_values(draw, params),
-                     lambda values: holds(output, values, params), 500)
+        """Numbers for every slot that pass the item's rules, and two times out of three those of
+        `often` too, which the authored question need not pass."""
+        def valid(values):
+            return holds(output, values, params)
+
+        def telling(values):
+            return valid(values) and all(RULES[name](values, params) for name in params["often"])
+
+        def make():
+            return draw_values(draw, params)
+
+        found = retry(make, telling, 500) if "often" in params and draw.below(3) else make()
+        return found if valid(found) else retry(make, valid, 500)
 
     def answer(values, params):
         """The printed numbers, with one space between them."""
@@ -957,7 +972,7 @@ class output:
         slots = slots_of([params.get("program", ""), params.get("input", "")])
         problems = check_shape(output, example, params, slots, ("program", "language"),
                                ("input", "ranges", "choices", "intro", "short_question", "key",
-                                "tie_fixture", *RULE_PARAMS.values()))
+                                "tie_fixture", "often", *RULE_PARAMS.values()))
         problems = problems or check_domains(params, slots) + check_words(params)
         if problems:
             return problems

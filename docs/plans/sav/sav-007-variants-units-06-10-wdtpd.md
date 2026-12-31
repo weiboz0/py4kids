@@ -25,14 +25,14 @@ Every program prints one line of whole numbers. Seven have an input: four in a c
 - **The input.** Slots may stand in one more place, after the program:
   - `wdtpd`: a paragraph that is `**Input.**` and one code span `name = number`, where `name` is the program's `INPUT` name;
   - `python`: the paragraph `**Input**` followed at once by one `text` fence with one line of whole numbers separated by single spaces.
-  A program that reads input must have its language's form, and one that reads none must have neither. `int(input())` needs exactly one number, `input().split()` one or more. Any other second fence is refused, as before.
+  A program that reads input must have its language's form, and one that reads none must have neither; it may say `**Input.** None: the program reads no input.`, in exactly these words. `int(input())` needs exactly one number, `input().split()` one or more. Any other second fence is refused, as before.
 - Every slot of these two languages is exactly one whole numeral of the program or of the input, before and after substitution. A slot in the prose is refused. The names, the separators and how many numbers the input has never change.
 - An interpreter must agree with every authored item in its language **of the units that are registered**; Units 00, 03 and 14 join with their own plans.
 
 ## Part 1: mechanism
 
 1. **`wdtpd` in `tools/variants/programs.py`.** Blocks are indented by three spaces and must close: `FOR v = e TO e`, with or without ` STEP e`, and `NEXT v`; `WHILE c` and `END WHILE`; `IF c THEN`, with or without `ELSE`, and `END IF`. Other lines: `INPUT v`; `OUTPUT e, …`, as the last line only; `target = e`; and, as the first line only, the filling of one array, `A(0) = 4, A(1) = 9, …`, from position 0 or 1 upward.
-   - A name is a small letter with more letters or digits after it (`best`, `d1`); an array is one capital letter.
+   - A name is a small letter with more small letters or digits after it (`best`, `d1`); an array is one capital letter.
    - An expression holds numerals, names, `A(e)`, `A(e, e)`, `int(e)`, `abs(e)`, brackets, and `+ - * / %` with one space on each side, read with the usual precedence from left to right. `/` stands only inside `int( … )`.
    - A signed numeral (`-20`, no space) stands only after `STEP ` and as the whole right side of a comparison (044994d3).
    - A condition is one comparison (`<= >= == < >`).
@@ -54,34 +54,35 @@ Every program prints one line of whole numbers. Seven have an input: four in a c
    - Evaluation is from left to right. `int(a / b)` and `//` are exact and round down. `FOR` works out its bounds once. A list assigned to a second name is the same list. Each call of a function has its own parameters.
    - **A fault of the draw** makes `runs_cleanly`, and every other rule, false: a name or box read before it has a value; a Python position past the end or below 0, for reading or writing; a division by 0; `%` with a number below 0, which Unit 06 leaves out; a computed step of 0; input that runs out; a value beyond ±99,999; more than 400 passes over all loops together (the largest item needs about 150); more than 50 calls, or calls more than 20 deep.
    - **A defect** raises: anything outside the grammars, `STEP 0` as written, a wrong number of arguments or positions, a value of the wrong kind.
-3. **Items.** Every rule was run against the authored questions, and the versions were counted from 700 draws, both by a throwaway translator of the planner's; the counts are lower bounds, **after** the own-answer guard and with the authored question included. "End" and "Floor" stand only where the authored question catches that mistake too: d8eacfd1 and fa934184 do not hit their end, and their versions do not either. "End" rule: reading `TO` as stopping before its end, or `range` as including it, changes the answer. "Floor" rule: chopping toward zero changes it.
+3. **Items.** Every rule was run against the authored questions, and the versions were counted from 700 draws, both by a throwaway translator of the planner's; the counts are lower bounds, **after** the own-answer guard and with the authored question included. "End" and "Floor" stand only where the authored question catches that mistake too: d8eacfd1 and fa934184 do not hit their end, so for them it is an "often" rule.
+   **"Often" rules** (content gate): two draws out of three aim for them, and the authored question need not pass them. "Equal" is the rule that reading `>` as `>=` and `<` as `<=` changes the answer; "Strict" is the opposite reading. "End" rule: reading `TO` as stopping before its end, or `range` as including it, changes the answer. "Floor" rule: chopping toward zero changes it.
 
    | Item | Varies | Rules besides `runs_cleanly` | Versions |
    |---|---|---|---|
    | c9aeac8c "Up in Threes" | start 1–9, end 15–30; step stays | end is hit, so "End" holds | 48 |
-   | d8eacfd1 "Range Stops Early" | start 1–9, end 20–40, step 2–5 and not 3 | both branches run; the end is not hit exactly | 237 |
-   | fa934184 "Counting Down" | start 9–20, end 1–4, step 3–6, `p` 1–3 | 3 to 5 passes; the end is not hit exactly | 212 |
-   | afe7eb96 "Zero Passes or More?" | `x` 20–40, bounds 6–12 and 1–5, limit 8–20, step 2–5 | the first loop never starts; the second runs 2 to 6 times; running the first loop downward changes the answer | 395 |
+   | d8eacfd1 "Range Stops Early" | start 1–9, end 20–40, step 2–5 and not 3 | both branches run; often "End" | 349 |
+   | fa934184 "Counting Down" | start 9–20, end 1–4, step 3–6, `p` 1–3 | 3 to 5 passes; often "End" | 288 |
+   | afe7eb96 "Zero Passes or More?" | `x` 20–40, bounds 6–12 and 1–5, limit 8–20, step 2–5 | the first loop never starts; the second runs 2 to 6 times; running the first loop downward changes the answer; often "Equal" | 395 |
    | 9b7f57ab | a number of 5 digits | one digit is 0, not the first or last; odd and even digits | 146 |
    | 5435da91 | `n` 2–50, no multiple of 11 | the best is not in the last pass | 36 |
    | d3796d53 | `a` 2–9, passes 5–7 | a difference below 0 occurs before `abs`; "End" | 15 |
    | 1c8d4cef "Floor Division Below Zero" | `x` 2–12, step 3–7 | "Floor" | 41 |
-   | 044994d3 "Halving Past Zero" | `x` 25–70, 10–15; the −20 stays | "Floor" (a chopped trace that never ends counts as different); 3 to 6 passes | 181 |
+   | 044994d3 "Halving Past Zero" | `x` 25–70, 10–15; the −20 stays | "Floor" (a chopped trace that never ends counts as different); 3 to 6 passes; often "Equal" | 181 |
    | cce0ac2b "Pairs That Add to Threes" | size 3–7 | — | 5 |
    | 7d665dc6 "Stepping Down Inside" | `n` 4–9 | — | 6 |
-   | b65b7a35 "Powers of Three" | `n` 28–300 | — | 249 |
+   | b65b7a35 "Powers of Three" | `n` 27–300 | often "Strict" (`n` is a power of 3) | 249 |
    | e7c1fdf0 "Biggest Jump" | `prev` 1–22, factor 3–9 | reading `>=` as `>` changes the answer | 22 |
-   | a6114ad2 | `a` 1–4, `b` 50–150 | 4 to 6 passes | 281 |
+   | a6114ad2 | `a` 1–4, `b` 50–150 | 4 to 6 passes; often "Equal" | 281 |
    | 5290304a | `n` 6–14 | — | 7 |
-   | 63d63e74 | start 85–120, end 50–65, step 6–9 | 4 to 7 passes; both parities occur | 357 |
+   | 63d63e74 | start 85–120, end 50–65, step 6–9 | 4 to 7 passes; both parities occur; often "End" | 357 |
    | d58a828d "Squares Minus Threes" | `n` 5–8, the box printed 1–5 | — | 20 |
    | c91c1886 | seven values 1–9 | some value equals its position | 347 |
    | b7d59c39 | five different values 1–9 | — | 686 |
-   | 7c9c0e85 | six values 1–9 | reading `>=` as `>` changes the answer, so the largest stands at least twice | 205 |
-   | b59b6dc0 | six values 1–9 | 2 to 4 swaps; a full sort would print other values | 484 |
+   | 7c9c0e85 | six values 1–9 | reading `>=` as `>` changes the answer, so the largest stands at least twice; often "Equal" | 205 |
+   | b59b6dc0 | six values 1–9 | 2 to 4 swaps; a full sort would print other values; often "Equal" | 484 |
    | 9d9b8421 | five values 1–9, turns 2–4 | all differ | 185 |
    | c50d8794 "Shifting the Wrong Way" | five values 1–9 | all differ; a correct shift gives another answer; `key` is the first value | 8 |
-   | 8825c521 "Tally of Values" | ten values 1–6 | at least four different values; a tie for the most frequent is a boundary fixture | 645 |
+   | 8825c521 "Tally of Values" | ten values 1–6 | at least four different values; the last two printed numbers differ, so the most frequent value is not 4; a tie for the most frequent is a boundary fixture | 645 |
    | dd73c17e | five values 1–9 | adding the old neighbours gives another answer | 698 |
    | 8e33229f | seven different values 1–9 | — | 700 |
    | 1e554a86 "The Heaviest Row" | factor 2–4, modulus 4–9 | one row alone is the heaviest, and it is not row 0 | 13 |
@@ -89,7 +90,7 @@ Every program prints one line of whole numbers. Seven have an input: four in a c
    | ed29c57f | nine values 1–9 | all differ | 700 |
    | 1ee5e3e7 "Equal Neighbours" | modulus 2–5 | — | 4 |
    | c64b4187 "Marking Multiples" | the bound 20–36, in its four places | — | 17 |
-   | d8a8467a "The Snake Grid" | first number 1–9, the box printed: row 2–4, column 1–4 | — | 108 |
+   | d8a8467a "The Snake Grid" | first number 1–9, the box printed: row 2–4, column 2–4 | row and column differ | 54 |
    | e07cc1a2 | a number of 4 digits | the digits differ | 334 |
 
    `count` is 10, except: cce0ac2b 5, 7d665dc6 6, 5290304a 7, c50d8794 8, 59fd0235 4, 1ee5e3e7 4. Those are all the versions there are. Of the four of 1ee5e3e7, the one with modulus 4 gives the same number twice, so it does not catch swapping rows and columns; the others do.
@@ -156,5 +157,22 @@ Folded, by subject:
 - [opus] Opus 5.6: **APPROVE**, given in round 2 on condition of the five-digit input, which v2.1 has.
 
 ## Content Review
+
+### Round 1 (6009b255)
+
+- **Blind solve 1,** every version and boundary fixture (338 rows): [codex] 338 of 338, [opus] 338 of 338.
+- [codex] gpt-6.1-terra, three packets: generator **REJECT** (2 Must Fix, 2 Should Fix), tooling **APPROVE WITH NITS**, content **REJECT** (4 Should Fix). [opus] Opus 5.6: **APPROVE WITH NITS** (7 Nits); its own evaluator agrees on 9,596 draws and 9,150 random programs, and 136 of 137 bad bindings were refused, the last one harmless.
+
+By subject:
+1. `[FIXED]` "Range Stops Early" and "Counting Down" never hit their end; few versions of other items touch a tie or an equal comparison (both reviewers' notes) → "often" rules, for nine items. The rule that kept the end from being hit is gone.
+2. `[FIXED]` "Tally of Values" could print one count twice; "The Snake Grid" could print a box of the diagonal → a rule each.
+3. `[WONTFIX]` [codex] `key` of c50d8794 uses the first value alone → intended: the answer depends on nothing else, so two such versions would be one question.
+4. `[WONTFIX]` [codex] An append through a second name for a list → no wrong answer can ship: the generator raises when a loop goes through that list, and `range(len(A))` is worked out once, as in Python. Now said in the code.
+5. `[WONTFIX]` [codex] The generator does not check the width of a numeral → the mechanism does, on every version. `passes` may name fewer loops than there are, on purpose.
+6. `[FIXED]` [codex] The sentence "None: the program reads no input." was allowed and not in the plan → in the plan and the design. `[WONTFIX]` The lexicon's missing `+` stands in the book's own list.
+7. `[WONTFIX]` [codex] "The Snake Grid" hides a wrong direction → its second number is −4 for the snake and 0 for rows that all run one way, in every version.
+8. `[WONTFIX]` "Equal Neighbours" with modulus 4, equal answers for neighbouring bounds of "Marking Multiples", and answers with a pattern ("Shifting the Wrong Way", "Mirror Differences") → they come from the authored programs, whose text does not change. The same holds for the notes that ask for another operator, output line or title.
+9. `[WONTFIX]` Boundary fixtures repeat drawn versions → fixtures are for the tests and are not shown.
+10. `[FIXED]` [opus] Nits: capitals in names, a tab before `elif`, letters that Python reads as others, indentation. `[WONTFIX]` The pattern of 5435da91 also matches multiples of 11, which `in_range` refuses; `__Input.__` stands where no slot can.
 
 ## Post-Execution Report

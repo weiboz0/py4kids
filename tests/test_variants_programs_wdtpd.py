@@ -85,7 +85,7 @@ def test_the_names_and_the_numbers_of_pseudocode():
 
 
 @pytest.mark.parametrize("line", [
-    "x = 9999", "x = int(3)", "x = int((x + 1) / 2 + 3 / 4)", "x = int(abs(x / 2))", "bigSum2 = 0",
+    "x = 9999", "x = int(3)", "x = int((x + 1) / 2 + 3 / 4)", "x = int(abs(x / 2))", "big2 = 0",
     "A(x + 1) = A(A(x)) * (3 - x)", "C(1, x) = C(x, 1)", "x = 2 - (3 - 4) % 5",
     "IF x + 1 == -3 THEN\n   x = 1\nEND IF", "FOR k = 1 TO x STEP x\n   y = k\nNEXT k",
 ])
@@ -122,6 +122,7 @@ def test_other_lines_of_pseudocode_parse(line):
     ("x = int", "'int' is not a name that starts with a small letter"),
     ("x = A", "'(' is missing before ''"),
     ("x = AB", "'AB' is not a name that starts with a small letter"),
+    ("nA = 1", "'nA' is not a name that starts with a small letter"),
     ("x = A(1, 2, 3)", "')' is missing before ', 3)'"),
     ("A = 3", "'(' is missing before ' = 3'"),
     ("abs = 3", "'abs' is not a name that starts with a small letter"),
@@ -261,7 +262,8 @@ def test_the_names_and_the_numbers_of_python():
     ("x = y = 1", "a line gives a value to one name or item"),
     ("x, y = 1, 2", "Tuple is not part of the language"),
     ("len = 3", "'len' is not a name for a value"),
-    ("é = 3", "'é' is not a name for a value"),
+    ("é = 3", "it has a sign that is not ASCII"),
+    ("\uff41 = 3", "it has a sign that is not ASCII"),
     ("x = print", "'print' is not a name of a value there"),
     ("x = max(1, 2)", "'max' is not a function of the language there"),
     ("x = eval(x)", "'eval' is not a function of the language there"),

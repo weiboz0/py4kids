@@ -50,6 +50,9 @@ class _Reader:
         self.pieces: set[str] = set()  # and of its parts, in the loops over it
 
     def program(self) -> list[Step]:
+        for self.line in self.lines:
+            if not self.line.isascii():
+                raise Fault("it has a sign that is not ASCII")
         try:
             body = ast.parse(self.text).body
         except (SyntaxError, ValueError, RecursionError, MemoryError) as error:
@@ -70,7 +73,7 @@ class _Reader:
             for sign, what in SIGNS.items():
                 if sign in line:
                     raise Fault(f"{what} is not part of the language")
-            if re.match(" *elif\\b", line):
+            if re.match(r"\s*elif\b", line):
                 raise Fault("`elif` is not part of the language")
         return steps
 

@@ -227,7 +227,7 @@ class _Reader(Cursor):
             self._expect(")")
         else:
             raise Fault(f"a number, a variable, a call or a bracket is missing before "
-                         f"{self.text[self.at:]!r}")
+                        f"{self.text[self.at:]!r}")
         if self._peek("[A-Za-z0-9(]"):
             raise Fault(f"an operator is missing before {self.text[self.at:]!r}")
 
@@ -432,7 +432,7 @@ class _Lisp(Cursor):
             atom = self._atom()
             if not self._number(atom) and atom != "NIL" and atom not in self.variables:
                 raise Fault(f"{atom!r} is not a number of up to 3 digits, NIL or a name with "
-                             "a value here")
+                            "a value here")
 
     def _call(self) -> None:
         name = self._atom()
@@ -464,7 +464,7 @@ class _Lisp(Cursor):
             return
         if not WORD.fullmatch(atom):
             raise Fault(f"{atom!r} is not a number of up to 3 digits or a word of capital "
-                         "letters")
+                        "letters")
         self.words.append((self.at - len(atom), self.at))
 
 

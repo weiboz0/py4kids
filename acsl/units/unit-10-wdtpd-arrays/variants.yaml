@@ -104,6 +104,7 @@ items:
         OUTPUT bpos, spos, big - small
       ranges: {a1: [1, 9], a2: [1, 9], a3: [1, 9], a4: [1, 9], a5: [1, 9], a6: [1, 9]}
       intro: from_zero
+      often: [equals_matter]
       rules: [runs_cleanly, in_range, ties_matter]
     bind:
       - {text: "4", as: a1, at: [1], pattern: '[1-9]', keep: [2]}
@@ -132,6 +133,7 @@ items:
         print(A[0], A[2], A[5], swaps)
       ranges: {a1: [1, 9], a2: [1, 9], a3: [1, 9], a4: [1, 9], a5: [1, 9], a6: [1, 9]}
       swaps: [2, 4]
+      often: [equals_matter]
       rules: [runs_cleanly, in_range, swaps_within, sorting_matters]
     bind:
       - {text: "6", as: a1, at: [1], pattern: '[1-9]'}
@@ -223,7 +225,7 @@ items:
         a8: [1, 6], a9: [1, 6], a10: [1, 6]}
       least_values: 4
       tie_fixture: true
-      rules: [runs_cleanly, in_range, enough_values]
+      rules: [runs_cleanly, in_range, enough_values, last_two_differ]
     bind:
       - {text: "3", as: a1, at: [1], pattern: '[1-6]'}
       - {text: "1", as: a2, at: [3], pattern: '[1-6]', keep: [1, 2]}
@@ -237,7 +239,7 @@ items:
       - {text: "5", as: a10, at: [3], pattern: '[1-6]'}
     example: {a1: "3", a2: "1", a3: "4", a4: "1", a5: "5", a6: "2", a7: "6", a8: "5", a9: "3",
               a10: "5"}
-    invariants: [runs_cleanly, in_range, enough_values]
+    invariants: [runs_cleanly, in_range, enough_values, last_two_differ]
     answer_pattern: '[1-6] [2-7] [0-7]'
   "dd73c17e":  # Running Totals in Place
     generator: wdtpd.output
@@ -476,12 +478,13 @@ items:
            s = s + A(i, i) - A(i, 5 - i)
         NEXT i
         OUTPUT A({r}, {c}), s
-      ranges: {k: [1, 9], r: [2, 4], c: [1, 4]}
-      rules: [runs_cleanly, in_range]
+      ranges: {k: [1, 9], r: [2, 4], c: [2, 4]}
+      all_different: [r, c]
+      rules: [runs_cleanly, in_range, different]
     bind:
       - {text: "1", as: k, at: [1], pattern: '[1-9]', keep: [2, 3, 4, 5, 6, 7, 8, 9]}
       - {text: "3", as: r, at: [1], pattern: '[2-4]'}
-      - {text: "2", as: c, at: [2], pattern: '[1-4]', keep: [1]}
+      - {text: "2", as: c, at: [2], pattern: '[2-4]', keep: [1]}
     example: {k: "1", r: "3", c: "2"}
-    invariants: [runs_cleanly, in_range]
+    invariants: [runs_cleanly, in_range, different]
     answer_pattern: '[0-9]{1,2} -?[0-9]{1,2}'

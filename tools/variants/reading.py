@@ -77,7 +77,8 @@ def _inside(steps: list[Step]) -> Iterator[Step]:
 
 def loop_problems(steps: list[Step]) -> list[str]:
     """The counted loops whose bounds or counter change inside them, and the counters that are read
-    after their loop before they have a new value."""
+    after their loop before they have a new value. The check goes by name: a list that grows under a
+    second name is not seen here, and the generator raises when a loop goes through it."""
     found: dict[str, None] = {}
     for loop in _inside(steps):
         if loop.loop != "for":

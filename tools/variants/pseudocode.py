@@ -129,7 +129,7 @@ class _Reader(Cursor):
 
     def _name(self) -> str:
         word = self._take("[A-Za-z0-9]+") or ""
-        if not re.fullmatch("[a-z][A-Za-z0-9]*", word) or word in RESERVED:
+        if not re.fullmatch("[a-z][a-z0-9]*", word) or word in RESERVED:
             raise Fault(f"{word or self._rest()!r} is not a name that starts with a small letter")
         self.names.add(word)
         return word
