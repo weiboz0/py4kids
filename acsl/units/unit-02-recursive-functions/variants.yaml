@@ -1,8 +1,7 @@
-# Short-answer variants (design 018 D2, v17; plan sav-005). Each item's generator is in acsl/variants/;
+# Short-answer variants (design 018 D2, v17, v19; plans sav-005 and sav-007). Each item's generator is in acsl/variants/;
 # `example` is the authored question, and the build checks its answer against solutions.ipynb.
 # `rules` tells the sampler what to aim for and equals `invariants`, which the build checks.
-# e07cc1a2 "Trace the Python Function" is not listed yet: it waits for the Python program fence.
-complete: false
+complete: true
 items:
   "75f972fa":  # Step Down by Two
     generator: recursion.value
@@ -213,3 +212,24 @@ items:
     example: {"factor": "2", "plus": "7", "limit": "6", "n": "17"}
     invariants: [runs_cleanly, in_range, call_count, answer_in_limits, one_row_fits]
     answer_pattern: '[1-9][0-9]|1[0-9]{2}|200'
+  "e07cc1a2":  # Trace the Python Function
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        def digits(n):
+            if n < 10:
+                return n
+            return digits(n // 10) + 2 * (n % 10)
+
+
+        print(digits({n}))
+      ranges: {n: [1000, 9999]}
+      short_question: true
+      rules: [runs_cleanly, in_range, digits_differ]
+    bind:
+      - {text: "4071", as: n, at: [1], pattern: '[1-9][0-9]{3}'}
+    example: {n: "4071"}
+    invariants: [runs_cleanly, in_range, digits_differ]
+    answer_pattern: '[0-9]{1,2}'

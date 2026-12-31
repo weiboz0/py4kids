@@ -1,0 +1,544 @@
+# Short-answer variants (design 018 D2, v20; plan sav-008). Each item's generator is in acsl/variants/;
+# `example` is the authored question, and the build checks its answer against solutions.ipynb.
+# `rules` tells the sampler what to aim for and equals `invariants`, which the build checks.
+# A multiple of equal `branches` keeps their odds; the one chosen lets the shipped versions meet
+# every branch.
+complete: true
+items:
+  "52d47c0a":  # First True Branch
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        score = int(input())
+        bonus = 0
+        if score >= 90:
+            grade = "A"
+        elif score >= 80:
+            grade = "B"
+            bonus = 5
+        elif score >= 70:
+            grade = "C"
+            bonus = 10
+        else:
+            grade = "D"
+        if score + bonus >= 90:
+            grade = grade + "+"
+        print(grade, score + bonus)
+      input: '{s}'
+      ranges: {s: [60, 99]}
+      often: [bonus_lifts]
+      rules: [runs_cleanly, in_range]
+    bind:
+      - {text: "85", as: s, at: [1], pattern: '[6-9][0-9]'}
+    example: {s: "85"}
+    invariants: [runs_cleanly, in_range]
+    answer_pattern: '[A-D]\+? [0-9]{2}'
+  "0c40ee09":  # Nested Decisions
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        INPUT x, y
+        IF x > y THEN
+           IF x % 2 == 0 THEN
+              z = x * 2 - y
+           ELSE
+              z = x + y * 2
+           END IF
+        ELSE
+           IF y % 3 == 0 || x < 0 THEN
+              z = y - x
+           ELSE
+              z = x * y
+           END IF
+        END IF
+        OUTPUT z
+      input: 'x = {x}, y = {y}'
+      choices: {x: [-9, -8, -7, -6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        "y": [-9, -8, -7, -6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]}
+      branches: [9, 9, 9, 9]
+      rules: [runs_cleanly, in_range]
+    bind:
+      - {text: "-4", as: x, at: [1], pattern: '-?[1-9]|1[0-2]'}
+      - {text: "-9", as: "y", at: [1], pattern: '-?[1-9]|1[0-2]'}
+    example: {x: "-4", "y": "-9"}
+    invariants: [runs_cleanly, in_range]
+    answer_pattern: '-?[0-9]{1,3}'
+  "30181550":  # Shuffled Digits
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        n = int(input())
+        a = n // 100
+        b = n // 10 % 10
+        c = n % 10
+        if a + c == b:
+            result = n + 1
+        elif a > c:
+            if b % 2 == 0:
+                result = a * 100 + c * 10 + b
+            else:
+                result = c * 100 + b * 10 + a
+        else:
+            result = n - a - b - c
+        print(result)
+      input: '{n}'
+      ranges: {"n": [101, 999]}
+      branches: [1, 1, 1, 1]
+      rules: [runs_cleanly, in_range, no_zero_digit]
+    bind:
+      - {text: "734", as: "n", at: [1], pattern: '[1-9]{3}'}
+    example: {"n": "734"}
+    invariants: [runs_cleanly, in_range, no_zero_digit]
+    answer_pattern: '[1-9][0-9]{2}'
+  "b396abfe":  # Quotient and Leftover
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        INPUT a, b
+        q = int(a / b)
+        r = a - q * b
+        IF r == 0 THEN
+           OUTPUT q
+        ELSE IF q > r THEN
+           OUTPUT q * 10 + r
+        ELSE
+           OUTPUT r ^ 2 - q
+        END IF
+      input: 'a = {a}, b = {b}'
+      ranges: {a: [20, 99], b: [4, 12]}
+      branches: [3, 9, 9]
+      rules: [runs_cleanly, in_range]
+    bind:
+      - {text: "47", as: a, at: [1], pattern: '[2-9][0-9]'}
+      - {text: "9", as: b, at: [1], pattern: '[4-9]|1[0-2]'}
+    example: {a: "47", b: "9"}
+    invariants: [runs_cleanly, in_range]
+    answer_pattern: '-?[0-9]{1,3}'
+  "f16600e9":  # Counting the True Tests
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        a = {a}
+        b = {b}
+        c = {c}
+        count = 0
+        if a > 0 and b > 0:
+            count = count + 1
+        if a > 0 or b > 0:
+            count = count + 10
+        if not (c == 0) or a + b == 3:
+            count = count + 100
+        if a > 5 or b > 5 and c > 5:
+            count = count + 1000
+        if (a > 5 or b > 5) and c > 5:
+            count = count + 10000
+        print(count)
+      ranges: {a: [-3, 9], b: [-6, 9], c: [0, 9]}
+      weights: {"11": 1, "110": 1, "111": 1, "1010": 1, "1011": 1, "1110": 1, "1111": 1, "11110": 1,
+        "11111": 1}
+      rules: [runs_cleanly, in_range]
+    bind:
+      - {text: "6", as: a, at: [1], pattern: '-[1-3]|[0-9]'}
+      - {text: "-3", as: b, at: [1], pattern: '-[1-6]|[0-9]'}
+      - {text: "0", as: c, at: [1], pattern: '[0-9]', keep: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
+         14, 15, 16, 17]}
+    example: {a: "6", b: "-3", c: "0"}
+    invariants: [runs_cleanly, in_range]
+    answer_pattern: '0|1[01]{0,4}'
+  "27f14698":  # One IF After Another
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        x = {x}
+        y = 0
+        IF x > 10 THEN
+           x = x - {d}
+           y = y + 1
+        END IF
+        IF x < 10 THEN
+           x = x * {m}
+           y = y + 1
+        END IF
+        IF x % 4 == 0 THEN
+           x = int(x / 4)
+           y = y + 1
+        ELSE
+           x = x + 1
+        END IF
+        OUTPUT x, y
+      ranges: {x: [8, 24], d: [3, 9], m: [2, 5]}
+      often: [else_if_matters]
+      rules: [runs_cleanly, in_range]
+    bind:
+      - {text: "14", as: x, at: [1], pattern: '[89]|1[0-9]|2[0-4]'}
+      - {text: "6", as: d, at: [1], pattern: '[3-9]'}
+      - {text: "3", as: m, at: [1], pattern: '[2-5]'}
+    example: {x: "14", d: "6", m: "3"}
+    invariants: [runs_cleanly, in_range]
+    answer_pattern: '[0-9]{1,2} [0-3]'
+  "a74edd6f":  # Stepping Down
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        total = 0
+        FOR k = {a} TO {b} STEP -{s}
+           IF k % 2 == 0 THEN
+              total = total + k
+           ELSE
+              total = total - 1
+           END IF
+        NEXT k
+        OUTPUT total
+      ranges: {a: [14, 30], b: [1, 4]}
+      choices: {s: [3, 5]}
+      often: [end_matters]
+      rules: [runs_cleanly, in_range, counts_odd_and_even]
+    bind:
+      - {text: "20", as: a, at: [1], pattern: '1[4-9]|2[0-9]|30'}
+      - {text: "1", as: b, at: [1], pattern: '[1-4]', keep: [2]}
+      - {text: "3", as: s, at: [1], pattern: '[35]'}
+    example: {a: "20", b: "1", s: "3"}
+    invariants: [runs_cleanly, in_range, counts_odd_and_even]
+    answer_pattern: '[0-9]{1,3}'
+  "35c9216d":  # Digit Sums Until One Digit
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        n = int(input())
+        steps = 0
+        while n >= 10:
+            total = 0
+            while n > 0:
+                total = total + n % 10
+                n = n // 10
+            n = total
+            steps = steps + 1
+        print(n, steps)
+      input: '{n}'
+      ranges: {"n": [10000, 99999]}
+      stored: {steps: [2, 3]}
+      rules: [runs_cleanly, in_range, stored_within]
+    bind:
+      - {text: "98765", as: "n", at: [1], pattern: '[1-9][0-9]{4}'}
+    example: {"n": "98765"}
+    invariants: [runs_cleanly, in_range, stored_within]
+    answer_pattern: '[1-9] [23]'
+  "0a2a8241":  # Round Down, Even Below Zero
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        a = {a}
+        b = {b}
+        c = a / b
+        d = int(c)
+        e = int(abs(a) / b)
+        OUTPUT c, d, e
+      ranges: {a: [-60, -5]}
+      choices: {b: [2, 4, 5, 8]}
+      note: floor
+      rules: [runs_cleanly, in_range, quotient_not_whole]
+    bind:
+      - {text: "-17", as: a, at: [1], pattern: '-(?:[5-9]|[1-5][0-9]|60)'}
+      - {text: "4", as: b, at: [1], pattern: '[2458]'}
+    example: {a: "-17", b: "4"}
+    invariants: [runs_cleanly, in_range, quotient_not_whole]
+    answer_pattern: '-[0-9]{1,2}\.[0-9]{1,3} -[0-9]{1,2} [0-9]{1,2}'
+  "56c02bd7":  # One Pass of Swaps
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        n = 6
+        FOR j = 1 TO n - 1
+           IF A(j) > A(j + 1) THEN
+              t = A(j)
+              A(j) = A(j + 1)
+              A(j + 1) = t
+           END IF
+        NEXT j
+        OUTPUT A(2), A(4), A(6)
+      given: 'A(1) = {a1}, A(2) = {a2}, A(3) = {a3}, A(4) = {a4}, A(5) = {a5}, A(6) = {a6}'
+      ranges: {a1: [1, 9], a2: [1, 9], a3: [1, 9], a4: [1, 9], a5: [1, 9], a6: [1, 9]}
+      all_different: [a1, a2, a3, a4, a5, a6]
+      truths: [2, 4]
+      rules: [runs_cleanly, in_range, different, truths_within, sorting_matters]
+    bind:
+      - {text: "4", as: a1, at: [1], pattern: '[1-9]', keep: [2, 3]}
+      - {text: "9", as: a2, at: [1], pattern: '[1-9]'}
+      - {text: "2", as: a3, at: [2], pattern: '[1-9]', keep: [1, 3]}
+      - {text: "7", as: a4, at: [1], pattern: '[1-9]'}
+      - {text: "5", as: a5, at: [2], pattern: '[1-9]', keep: [1]}
+      - {text: "8", as: a6, at: [1], pattern: '[1-9]'}
+    example: {a1: "4", a2: "9", a3: "2", a4: "7", a5: "5", a6: "8"}
+    invariants: [runs_cleanly, in_range, different, truths_within, sorting_matters]
+    answer_pattern: '[1-9]( [1-9]){2}'
+  "ccbad0f3":  # Checkerboard Total
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        grid = [[{a1}, {a2}, {a3}, {a4}],
+                [{a5}, {a6}, {a7}, {a8}],
+                [{a9}, {a10}, {a11}, {a12}]]
+        total = 0
+        for r in range(len(grid)):
+            for c in range(len(grid[0])):
+                if (r + c) % 2 == 0:
+                    total = total + grid[r][c]
+                elif grid[r][c] > 5:
+                    total = total - grid[r][c]
+        print(total, grid[2][1] + grid[1][2])
+      ranges: {a1: [0, 9], a2: [0, 9], a3: [0, 9], a4: [0, 9], a5: [0, 9], a6: [0, 9], a7: [0, 9], a8:
+        [0, 9], a9: [0, 9], a10: [0, 9], a11: [0, 9], a12: [0, 9]}
+      rules: [runs_cleanly, in_range, big_on_odd_square]
+    bind:
+      - {text: "3", as: a1, at: [1], pattern: '[0-9]'}
+      - {text: "8", as: a2, at: [1], pattern: '[0-9]'}
+      - {text: "1", as: a3, at: [1], pattern: '[0-9]', keep: [2, 3]}
+      - {text: "6", as: a4, at: [1], pattern: '[0-9]'}
+      - {text: "7", as: a5, at: [1], pattern: '[0-9]'}
+      - {text: "2", as: a6, at: [1], pattern: '[0-9]', keep: [3, 4, 5]}
+      - {text: "9", as: a7, at: [1], pattern: '[0-9]'}
+      - {text: "4", as: a8, at: [1], pattern: '[0-9]'}
+      - {text: "5", as: a9, at: [1], pattern: '[0-9]', keep: [2]}
+      - {text: "0", as: a10, at: [1], pattern: '[0-9]', keep: [2, 3, 4]}
+      - {text: "6", as: a11, at: [2], pattern: '[0-9]'}
+      - {text: "2", as: a12, at: [2], pattern: '[0-9]', keep: [3, 4, 5]}
+    example: {a1: "3", a2: "8", a3: "1", a4: "6", a5: "7", a6: "2", a7: "9", a8: "4", a9: "5", a10:
+      "0", a11: "6", a12: "2"}
+    invariants: [runs_cleanly, in_range, big_on_odd_square]
+    answer_pattern: '-?[0-9]{1,2} [0-9]{1,2}'
+  "db28ebbe":  # Filling a Grid
+    generator: wdtpd.output
+    program_fence: wdtpd
+    count: 8
+    params:
+      language: wdtpd
+      program: |
+        FOR r = 1 TO 4
+           FOR c = 1 TO 4
+              IF r == c THEN
+                 A(r, c) = r * {m}
+              ELSE IF r < c THEN
+                 A(r, c) = c - r
+              ELSE
+                 A(r, c) = A(r - 1, c) + c
+              END IF
+           NEXT c
+        NEXT r
+        s = 0
+        FOR k = 1 TO 4
+           s = s + A(k, 5 - k)
+        NEXT k
+        OUTPUT s
+      ranges: {m: [2, 9]}
+      intro: grid_4
+      rules: [runs_cleanly, in_range]
+    bind:
+      - {text: "2", as: m, at: [2], pattern: '[2-9]', keep: [1]}
+    example: {m: "2"}
+    invariants: [runs_cleanly, in_range]
+    answer_pattern: '[0-9]{1,2}'
+  "d0ccc2d3":  # Slices and Swaps
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        word = input()
+        first = word[:3]
+        last = word[len(word) - 3:]
+        middle = word[2:6]
+        code = last.upper() + first.lower()
+        if "a" in middle:
+            code = code.replace("a", "@")
+        print(code, middle, len(code))
+      input: '{w}'
+      choices: {w: [Panorama, Mountain, Pineapple, Watermelon, Butterfly, Dragonfly, Snowflake,
+        Adventure, Crocodile, Elephant, Dinosaur, Kangaroo, Sandcastle, Telescope, Sunflower,
+        Lighthouse, Starfish, Skateboard, Basketball, Volleyball, Trampoline, Parachute,
+        Submarine, Helicopter, Chocolate, Raspberry, Strawberry, Blackberry, Cranberry, Popcorn,
+        Sandwich, Spaghetti, Notebook, Keyboard, Computer, Football, Campfire, Rainbow, Thunder,
+        Volcano, Penguin, Dolphin, Octopus, Hamster, Giraffe, Leopard, Panther, Buffalo, Gorilla,
+        Meerkat, Tortoise, Squirrel, Hedgehog, Seahorse, Jellyfish, Bluebird, Woodpecker,
+        Flamingo, Pelican, Sparrow, Peppermint, Cinnamon, Blossom, Buttercup, Daffodil, Lavender,
+        Marigold, Snowman, Cupcake, Pancake, Backpack, Treehouse]}
+      often: [swap_shows]
+      rules: [runs_cleanly, in_range]
+    bind:
+      - {text: "Panorama", as: w, at: [1], pattern: '[A-Z][a-z]{6,9}'}
+    example: {w: "Panorama"}
+    invariants: [runs_cleanly, in_range]
+    answer_pattern: '[A-Z]{3}[a-z@]{3} [a-z]{4} 6'
+  "e640753c":  # Backwards and Pieces
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        S = "{u} {v}"
+        R = ""
+        FOR j = len(S) - 1 TO 0 STEP -1
+           R = R + S[j]
+        NEXT j
+        T = R[:4] + S[{a}:{b}] + R[3:]
+        OUTPUT T
+      choices: {u: [ACSL, WINDOW, RABBIT, FALCON, ROBOT, PLANET, GARDEN, MONKEY, SILVER, WINTER,
+        ORANGE, TURKEY, BASKET, PIRATE, FOREST, TIGER, ZEBRA, LEMON, MANGO, CANDLE, BRIDGE,
+        ISLAND, MUSIC, PENCIL, SUMMER, HAMSTER, DRAGON], v: [CONTEST, SUMMER, MARKET, WINTER,
+        PROGRAM, PLANET, GARDEN, LIBRARY, JOURNEY, MUSEUM]}
+      ranges: {a: [3, 7]}
+      apart: {b: [a, 2, 2]}
+      intro: pieces
+      rules: [runs_cleanly, in_range, apart]
+    bind:
+      - {text: "ACSL", as: u, at: [2], pattern: '[A-Z]{4,7}', keep: [1, 3]}
+      - {text: "CONTEST", as: v, at: [1], pattern: '[A-Z]{6,7}'}
+      - {text: "5", as: a, at: [1], pattern: '[3-7]'}
+      - {text: "7", as: b, at: [1], pattern: '[5-9]'}
+    example: {u: "ACSL", v: "CONTEST", a: "5", b: "7"}
+    invariants: [runs_cleanly, in_range, apart]
+    answer_pattern: '[A-Z]{4}[A-Z ]{3}[A-Z]{3}'
+  "d6b8b0c8":  # Perfect Squares Only
+    generator: wdtpd.output
+    program_fence: python
+    params:
+      language: python
+      program: |
+        import math
+
+        total = 0
+        for n in range({a}, {b}, {s}):
+            root = math.sqrt(n)
+            if root == math.floor(root):
+                total = total + n
+            else:
+                total = total - math.floor(root)
+        print(total, math.sqrt(total + {c}))
+      ranges: {a: [1, 4], b: [20, 40], s: [2, 5], c: [1, 60]}
+      solve: c
+      key: [c]
+      key_counts: true
+      rules: [runs_cleanly, in_range, counts_two_squares, last_above_zero]
+    bind:
+      - {text: "1", as: a, at: [1], pattern: '[1-4]'}
+      - {text: "30", as: b, at: [1], pattern: '[23][0-9]|40'}
+      - {text: "4", as: s, at: [1], pattern: '[2-5]'}
+      - {text: "32", as: c, at: [1], pattern: '[1-9]|[1-5][0-9]|60'}
+    example: {a: "1", b: "30", s: "4", c: "32"}
+    invariants: [runs_cleanly, in_range, counts_two_squares, last_above_zero]
+    answer_pattern: '-?[0-9]{1,3} [1-9][0-9]?\.0'
+  "4bb2c8a5":  # A Walk on the Grid
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        S = "{s}"
+        FOR r = 1 TO 3
+           FOR c = 1 TO 3
+              A(r, c) = (r * {p} + c * {q}) % 6
+           NEXT c
+        NEXT r
+        r = 1
+        c = 1
+        out = ""
+        steps = 0
+        WHILE steps < 6
+           v = A(r, c)
+           out = out + S[v]
+           IF v % 2 == 0 THEN
+              r = r % 3 + 1
+           ELSE
+              A(r, c) = v - 1
+              c = c % 3 + 1
+           END IF
+           steps = steps + 1
+        END WHILE
+        OUTPUT out
+      choices: {s: [PYTHON, PLANET, ROCKET, GARDEN, MONKEY, SILVER, WINTER, ORANGE, CASTLE,
+        TURKEY, BASKET, PIRATE, FOREST, DRAGON, PENCIL, CANDLE, ISLAND, BRIDGE, MARBLE, PARENT,
+        WIZARD, JUNGLE, CLOUDS, SPRING, FLOWER, MAGNET]}
+      ranges: {p: [1, 5], q: [1, 5]}
+      least_letters: 4
+      often: [box_change_matters]
+      intro: grid_3
+      rules: [runs_cleanly, in_range, enough_letters]
+    bind:
+      - {text: "PYTHON", as: s, at: [1], pattern: '[A-Z]{6}'}
+      - {text: "2", as: p, at: [2], pattern: '[1-5]', keep: [1, 3]}
+      - {text: "3", as: q, at: [5], pattern: '[1-5]', keep: [1, 2, 3, 4, 6, 7]}
+    example: {s: "PYTHON", p: "2", q: "3"}
+    invariants: [runs_cleanly, in_range, enough_letters]
+    answer_pattern: '[A-Z]{6}'
+  "u03t01":  # Three Kinds of Division
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        INPUT m, n
+        x = m / n
+        z = (m % n) * 10 + int(m / n)
+        OUTPUT x, z
+      input: 'm = {m}, n = {n}'
+      ranges: {m: [10, 99]}
+      choices: {"n": [2, 4, 5, 8]}
+      try_it: true
+      rules: [runs_cleanly, in_range, quotient_not_whole]
+    bind:
+      - {text: "30", as: m, at: [1], pattern: '[1-9][0-9]'}
+      - {text: "8", as: "n", at: [1], pattern: '[2458]'}
+    example: {m: "30", "n": "8"}
+    invariants: [runs_cleanly, in_range, quotient_not_whole]
+    answer_pattern: '[0-9]{1,2}\.[0-9]{1,3} [0-9]{1,3}'
+  "u03t02":  # Stop at the First True
+    generator: wdtpd.output
+    program_fence: wdtpd
+    params:
+      language: wdtpd
+      program: |
+        INPUT p, q
+        t = q
+        IF p > q THEN
+           t = p - q
+        ELSE IF p % 2 == 0 THEN
+           t = t + p * 2
+        ELSE IF p + q > 20 THEN
+           t = t + 100
+        ELSE
+           t = 0
+        END IF
+        OUTPUT p, t
+      input: 'p = {p}, q = {q}'
+      ranges: {p: [5, 30], q: [5, 30]}
+      often: [later_test_matters]
+      branches: [1, 1, 1, 1]
+      try_it: true
+      rules: [runs_cleanly, in_range]
+    bind:
+      - {text: "14", as: p, at: [1], pattern: '[5-9]|[12][0-9]|30'}
+      - {text: "17", as: q, at: [1], pattern: '[5-9]|[12][0-9]|30'}
+    example: {p: "14", q: "17"}
+    invariants: [runs_cleanly, in_range]
+    answer_pattern: '[0-9]{1,2} [0-9]{1,3}'

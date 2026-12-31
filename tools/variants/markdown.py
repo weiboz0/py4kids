@@ -5,7 +5,8 @@
 that needs more waits for the plan that adds it with its parity fixtures. Plain parsing leaves the
 site's own syntax (math, comments, containers, raw spans) as ordinary text, so a scan of the source
 refuses that first. Only a `<` may stand in the content of a declared program fence, whose text is
-never read as HTML (v17).
+never read as HTML (v17). A program of some languages has an input (v19),
+or an array above it (v20), which `Statement` finds.
 
 **Offsets.** markdown-it gives inline tokens no source position. `Statement` finds them: a content
 line is a suffix of its source line, and the child tokens are then walked in order, where the source
@@ -27,10 +28,11 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from functools import cache
 from itertools import pairwise
+from typing import NamedTuple
 
 from markdown_it import MarkdownIt
 
-from .programs import info_string
+from .programs import info_string, takes_input
 
 SOURCE_REFUSED = (
     ("$", "`$` math"), ("<!--", "an HTML comment"), (":::", "a `:::` container"),
@@ -43,6 +45,8 @@ BLOCKS = frozenset({
     "tr_open", "tr_close", "th_open", "th_close", "td_open", "td_close",
 })
 FENCE_INFO = "text"  # of every fence but a declared program fence, which has its language's
+INPUT = "**Input"  # what an input's paragraph holds
+ARRAY_BOX = re.compile(r"[A-Z]\(.*\) = ")  # how a code span of an array starts
 DELIMITERS = frozenset({"em_open", "em_close", "strong_open", "strong_close"})
 SPECIAL = {"escape": "a backslash escape", "entity": "an entity", "s": "strikethrough"}
 SOFTBREAK = re.compile(r" ?\n[ \t]*")
@@ -79,6 +83,16 @@ class Run:
     content: str
     offsets: tuple[int, ...]
     ending: str = ""
+
+
+class Input(NamedTuple):
+    """A paragraph about the program's input, or the array above the program: the language whose
+    form it has, or None, and the runs with the input. `text` has them with `, ` between two, or
+    without a form the paragraph as written."""
+
+    form: str | None
+    text: str
+    runs: tuple[Run, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -125,13 +139,24 @@ def _code_text(raw: str) -> tuple[str, int]:
     return (text[1:-1], 1) if trimmed else (text, 0)
 
 
-def _outside_fence(source: str) -> str:
-    """The source without the lines inside its one fence, or all of it when it has none or more."""
-    fences = [token for token in _parser().parse(source) if token.type == "fence"]
+def _input_fences(found: list, lines: list[str]) -> set[int]:
+    """The indexes of the fences that follow the paragraph `**Input**` at once."""
+    return {index for index, token in enumerate(found)
+            if token.type == "fence" and index > 2 and found[index - 2].content == "**Input**"
+            and found[index - 1].type == "paragraph_close"
+            and lines[found[index - 2].map[0]] == "**Input**"}
+
+
+def _outside_fence(source: str, language: str) -> str:
+    """The source without the lines inside its one program fence, or all of it when it has none or
+    more."""
+    found, lines = _parser().parse(source), source.split("\n")
+    inputs = _input_fences(found, lines) if language == "python" else set()
+    fences = [token for index, token in enumerate(found)
+              if token.type == "fence" and index not in inputs]
     if len(fences) != 1:
         return source
     first, end = fences[0].map
-    lines = source.split("\n")
     return "\n".join(lines[:first + 1] + lines[end - 1:])
 
 
@@ -140,12 +165,17 @@ class Statement:
     the string that separates two of them) and its `fences`. A soft line break shows as a space, and
     a hard one or a new block as a line break. A table's cells are separated by a space and its rows
     by a line break, and a fence keeps its line breaks but the last. `program_fence` is the entry's
-    declaration: with it, a `<` may stand inside the statement's one fence, and a fence has the info
-    string of that language. Raises `MarkdownError` on an unsupported construct."""
+    declaration: with it, a `<` may stand inside the statement's one program fence, and that fence
+    has the info string of that language. When the language takes an input, `inputs` has the
+    paragraphs about it, all after the program; the `text` fence of a Python program's input is
+    there and not in `fences`. A Try-it (`try_it`) writes `**Input:**` for `**Input.**` before a
+    value. `arrays` has the arrays that paragraphs before a `wdtpd` program end with. Raises
+    `MarkdownError` on an unsupported construct."""
 
-    def __init__(self, source: str, program_fence: str | None = None):
+    def __init__(self, source: str, program_fence: str | None = None, *, try_it: bool = False):
+        outside = _outside_fence(source, program_fence) if program_fence else source
         for mark, construct in SOURCE_REFUSED:
-            if mark in (_outside_fence(source) if program_fence and mark == "<" else source):
+            if mark in (outside if mark == "<" else source):
                 _refuse(construct)
         self.info = info_string(program_fence) if program_fence else FENCE_INFO
         self.source = source
@@ -154,13 +184,22 @@ class Statement:
         self.shapes = _shapes(found)
         self.pieces: list[Run | str] = []
         self.fences: list[Run] = []
+        self.inputs: list[Input] = []
+        self.arrays: list[Input] = []
+        self.input_mark = "**Input:**" if try_it else "**Input.**"
+        input_fences = _input_fences(found, self.lines) if program_fence == "python" else set()
         index = column = columns = 0
         cells: list[tuple[str, int]] | None = None  # the current row's
-        for token in found:
+        for number, token in enumerate(found):
             if token.type == "fence":
                 self._separate("\n")
-                self.fences.append(self._fence(token, index))
-                self.pieces.append(self.fences[-1])
+                given = number in input_fences
+                run = self._fence(token, index, FENCE_INFO if given else self.info)
+                self.pieces.append(run)
+                if given:
+                    self.inputs[-1] = Input("python", run.content, (run,))
+                else:
+                    self.fences.append(run)
             elif token.type not in BLOCKS:
                 _refuse(token.type.removesuffix("_open"))
             elif token.type == "table_open":
@@ -182,7 +221,13 @@ class Statement:
                 column += 1
             elif token.type == "inline":
                 self._separate("\n")
+                before = len(self.pieces)
                 self._walk(token, index + 1, self._offsets(token))
+                if program_fence == "wdtpd" and not self.fences and token.level == 1:
+                    self._array(self.pieces[before:])
+            if token.type == "inline" and INPUT in token.content and takes_input(program_fence):
+                paragraph = self.pieces[before:] if cells is None else []
+                self.inputs.append(self._input(token, paragraph))
             index += 1 + len(token.children or ())
 
     def _separate(self, separator: str) -> None:
@@ -192,13 +237,39 @@ class Statement:
     def _line_start(self, number: int) -> int:
         return sum(len(before) + 1 for before in self.lines[:number])
 
-    def _fence(self, token, index: int) -> Run:
+    def _code(self, piece: Run | str) -> bool:
+        return isinstance(piece, Run) and self.shapes[piece.token][0] == "code_inline"
+
+    def _array(self, pieces: list[Run | str]) -> None:
+        """The array that a paragraph ends with, in code spans with `, ` between two and a `.`."""
+        runs: list[Run] = []
+        while (len(pieces) > 1 and self._code(pieces[-2]) and isinstance(pieces[-1], Run)
+               and pieces[-1].content == (", " if runs else ".")):
+            runs.insert(0, pieces[-2])
+            pieces = pieces[:-2]
+        if any(ARRAY_BOX.match(run.content) for run in runs) and not any(
+                "," in run.content for run in runs):
+            self.arrays.append(Input("wdtpd", ", ".join(run.content for run in runs), tuple(runs)))
+
+    def _input(self, token, pieces: list[Run | str]) -> Input:
+        """The paragraph just read, about the program's input."""
+        if not self.fences:
+            _refuse("an input before the program")
+        text = token.content
+        runs = tuple(piece for piece in pieces if self._code(piece))
+        shown = ", ".join(f"`{run.content}`" for run in runs)
+        if (runs and self.lines[token.map[0]] == text == f"{self.input_mark} {shown}"
+                and not any("," in run.content for run in runs)):
+            return Input("wdtpd", ", ".join(run.content for run in runs), runs)
+        return Input(None, text)
+
+    def _fence(self, token, index: int, info: str) -> Run:
         """A closed fence with the expected info string whose delimiters start at the left edge, its
         lines as written."""
         first, end = token.map
-        if token.info != self.info:
+        if token.info != info:
             _refuse(f"a fence with the info string {token.info!r}")
-        if self.lines[first] != token.markup + self.info:
+        if self.lines[first] != token.markup + info:
             _refuse(f"a fence that does not start at the left edge: {self.lines[first]!r}")
         closing = self.lines[end - 1].rstrip()
         if end - first < 2 or not closing.startswith(token.markup) or closing.strip(token.markup[0]):
@@ -290,8 +361,7 @@ class Statement:
     def code_around(self, slot: Slot) -> str | None:
         """The content of the code span that holds the slot, or None outside one."""
         span = tuple(range(slot.start, slot.end))
-        return next((piece.content for piece in self.pieces
-                     if isinstance(piece, Run) and self.shapes[piece.token][0] == "code_inline"
+        return next((piece.content for piece in self.pieces if self._code(piece)
                      and _find(piece.offsets, span) is not None), None)
 
     def place(self, slots: Iterable[Slot]) -> Placement:

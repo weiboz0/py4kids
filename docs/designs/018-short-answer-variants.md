@@ -1,6 +1,9 @@
 # Design 018 — Short-answer variants: the same question with generated values
 
-**Status:** APPROVED v18 (2026-12-30). v13.2: Design-gate consensus in round 13: [codex] gpt-6.3-astra APPROVE WITH NITS and [opus] Opus 5.6 APPROVE WITH NITS, with the nits folded into v13.2.
+**Status:** APPROVED v21 (2026-12-30). v13.2: Design-gate consensus in round 13: [codex] gpt-6.3-astra APPROVE WITH NITS and [opus] Opus 5.6 APPROVE WITH NITS, with the nits folded into v13.2.
+- **v21 (2026-12-30, approved with plan sav-009: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** replaces `program.output` by the language `python` of v19 and v20, and allows an input of several lines (D2, D3.1, D9, D10, §3).
+- **v20 (2026-12-30, approved with plan sav-008: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** adds texts, signed numbers, inputs of several names and an array above the program to the two languages of v19 (D2).
+- **v19 (2026-12-30, approved with plan sav-007: [codex] gpt-6.3-astra and [opus] Opus 5.6)** adds ACSL pseudocode and Python as languages of a program fence, and the place where a statement shows a program's input (D2, D3.1).
 - **v18 (2026-12-30, approved with plan sav-006: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** adds the third language, ACSL LISP, whose fence has its own info string (D2).
 - **v17 (2026-12-30, approved with plan sav-005: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** adds the second language, the cases notation of recursive functions; allows `<` inside a declared program fence only; and lets a unit wait for a language with `complete: false` (D2, D9.3).
 - **v16 (2026-12-30, approved with plan sav-004: [codex] gpt-6.3-astra and [opus] Opus 5.6, both APPROVE WITH NITS)** carries out the author's choice of 2026-12-29 for programs in other languages (D9.3, option a): a program fence whose literals are slots (D2), and one small interpreter per language. It covers assembly now; each further language is added by its own plan, with its grammar.
@@ -135,6 +138,23 @@ items:
     - A slot is one whole literal, its sign included. Labels, opcodes, operand names, the `=` of immediate data, the order of the lines and the spacing never vary. For assembly the literals are the number of a `DC` line and the number after `=`. (v17) For `recursion`, the cases notation of Unit 02, they are the whole numbers in the rows, a minus sign between two operands being an operator; its `if`, `and`, `or`, `mod`, `abs`, `floor`, comparisons, signs, function names, variables and brackets never vary.
     - (v17) A statement whose entry declares a program fence may hold `<` inside that fence, where a comparison needs it. The text of a fence is never read as HTML, by the parser or the site.
     - (v18) The info string is `text` for `assembly` and `recursion`, and `lisp` for `lisp`; each language has exactly one. The literals are the whole numbers, their minus sign included, and the atoms of quoted data that no statement gives a value; function names, variables, parameters, quotes and brackets never vary.
+    - (v19) `wdtpd` is ACSL pseudocode with the info string `text`, and `python` is Python with `python`. Their literals are the whole numbers in decimal digits, at most four in a program and five in an input. A minus sign is never part of a slot, so a sign or a direction never changes.
+    - (v19) **The input.** A statement with one of these two may show the program's input once, after the program, and slots may stand there too. For `wdtpd` it is the paragraph `**Input.**` with one code span `name = number`, where `name` is the program's `INPUT` name. For `python` it is the paragraph `**Input**` followed at once by one `text` fence that holds one line of whole numbers with single spaces between them. A program that reads input must have its form, and one that reads none must have neither, except the sentence `**Input.** None: the program reads no input.` in exactly these words. Every slot is one whole numeral of the program or the input, and how many numbers the input has never changes. Any other second fence is refused.
+    - (v20) The two languages of v19 also have:
+      - **Numerals.** A program may hold numerals of five digits (`count + 10000`); a slot in a program stays at four.
+      - **Text literals.** A program may hold a text in double quotes: letters, `@`, `+` and single spaces between words, or nothing. A **slot** is one whole word, 1 to 15 capital letters, of a text that is the whole right side of an assignment to a name outside every block. A text of several words has one literal per word. Every other text is fixed: one that is compared, joined, replaced or put in (`"AN"`, `"a"`, `"@"`, `"+"`), one inside a block (a grade), and `""`. Quotes and spaces never vary, and a word that is a lexicon keyword (`AND`) stays.
+      - **Signed literals.** Where a number is the whole right side of an assignment, or a number of a pseudocode input, the literal is the numeral **with** its minus sign (`a = -17`, `y = -9`), and a slot covers all of it. `-0` is refused. Everywhere else (`STEP -3`, a subtraction, a comparison) a minus sign stays outside, as in v19. No program of sav-007 has a signed right side, so none of its slots changes.
+      - **The input,** once and after the program, as in v19, with these additions:
+        - `wdtpd`: one code span for each name of the `INPUT` line, in its order, separated by a comma and a space: `` `x = -4`, `y = -9` ``. A capital name takes a text of one word, `[A-Z]{1,15}`, as in `` `S = "PROGRAMMING"` ``, and a small name a number. In a Try-it the paragraph starts with `**Input:**`.
+        - `python`: the one line may be one word, `[A-Z]{1,15}` or `[A-Z][a-z]{1,14}`, for a program with `input()` alone. The word keeps its form.
+      - **The array above the program** (56c02bd7). One paragraph before the fence may end with an array in code spans and a full stop, `` `A(1) = 4`, `A(2) = 9`, … ``: one array, positions 1, 2, 3 …, whole numbers, and an array that the program uses and has no filling line for (it may assign to single boxes). Slots are the numbers after the `=`. The program is then checked as if the array stood on its first line. With it, and only with it, the input paragraph is `**Input.** None: the array is given above.`, in exactly these words.
+      - The number, order and kind of the inputs and of the array's boxes never change. Every slot is one whole literal of the program, its input or that array, before and after substitution.
+    - (v21) **An input of several lines.** For `python`, the `text` fence after `**Input**` may hold several lines, each one whole number. The program decides the form, one per program:
+      - `int(input())` k times, all outside every block: exactly k lines;
+      - `int(input())` with one of them in a `while` body: one line or more, and the run decides whether they fit;
+      - `input().split()`, or `line = input()` with `line.split()`: one line of whole numbers with single spaces;
+      - `input()` alone as a text: one word, as in v20.
+      A program that mixes two of these, or reads twice in the last two forms, is refused. How many numbers and lines there are never changes, and every slot is one whole numeral, as before.
     - (v17) A `<` anywhere else, and any `<` in a statement without the declaration, is refused as before.
     - After substitution the program is parsed again. With every literal taken out, it must equal the authored program with every literal taken out.
     - The generator gets the program as a template in `params`, and `check_params` compares it with the statement in full, as the netlist families do.
@@ -142,7 +162,7 @@ items:
       - A construct outside them is a defect: it raises, and the item FAILs.
       - A fault that depends on the values (a division by zero, input that runs out, a name without a value, a number beyond the allowed size, the step limit) is a property of the draw. A named invariant, `runs_cleanly`, is false for it, and so is every other rule about the run, so the draw is redrawn.
       - A case the lessons leave open counts as one or the other, never as a guess.
-    - The interpreter must agree with **every authored item in its language, exempt ones included** (D9.3 a). An exempt item's program is run in the tests against what its question states.
+    - The interpreter must agree with **every authored item in its language, exempt ones included** (D9.3 a). An exempt item's program is run in the tests against what its question states. (v19) This covers the units that are registered; each further unit joins with its own plan.
     - It is independent of the interpreters that already check the solutions (D10): its author never sees them, and the tests' second method is neither of them.
   - **(v15) Same question, other order.** A family may define `key(values, params) -> str`, which the confined child computes with the answer. A draw whose key equals the authored question's or an earlier version's is a duplicate and is redrawn. The Boolean and circuit families use it, so swapping the operands of a two-input operator or gate never counts as a new version.
   - Variant 1's substitution with `example` reproduces `statement_md` exactly (D3.1).
@@ -161,7 +181,7 @@ items:
   It is **required on every registered item**: the default normalisation already collapses whitespace (`tools/export/normalise.py`), so every format erases some distinction. It must pin the authored form (`^[0-9A-F]+$` for uppercase hex), so a generator that writes lowercase on a generated row FAILs even though the hashes agree.
 - **`exempt`** with a reason is for a question with nothing to vary. The content gate judges each exemption.
 - **`complete: true`** requires every unit short answer and short-answer Try-it of the unit to be listed (registered or exempt). CI enforces it once set.
-- **Programs** (Unit 00's Python programs with an Input block; other program units wait for D9.3):
+- **Programs** (Unit 00's Python programs with an Input block). **(v21) Replaced:** `program.output` below was never built. Unit 00 uses `program_fence: python`, whose input rules are those of v19 to v21.
   - The family `program.output` runs the item's own Python block, unchanged, on the variant's input.
   - Its slots are in the Input block only: the visible content of the one fence marked as the item's input (in the **exported** `statement_md`, which is what slots bind to: a standalone paragraph exactly `**Input**`, immediately followed by one `text` fence. The exporter turns the notebook's `### Input` heading into that paragraph, `tools/publish.py:793–842`. Unit 00 has five such items: Exercises 1, 3, 6, 9 and 12. Exercise 6's input is multiline, ending in a terminating `0`. The fence content occupies source lines `map[0]+1` to `map[1]-1`. No match, or more than one, FAILs). The fence's delimiters and info string, and the program's own fence, stay fixed. Binding a literal inside program text is option (b) of D9.3, not part of this design yet.
   - Its stdin is the Input block's text, with a final newline.
@@ -184,9 +204,9 @@ The export generates each registered item's variants and checks them. Any failur
    - **Slots are visible text only.** On the unmodified parse of `statement_md` (`markdown-it-py`, below), every slot span must lie wholly inside one of these:
      - one inline `text` token;
      - one `code_inline` token's content;
-     - the content of the item's designated Input fence (D2 *Programs*);
+     - (v21) the content of a program's Input fence, under the rules of D2 (v19 to v21);
      - (v14) the content of the item's designated **command fence**: the entry declares `command_fence: true`, the statement holds exactly one fence, its info string is `text`, and every line matches `PUSH\(([A-Z]|\d{1,2})( [-+*] ([A-Z]|\d{1,2}))?\)` or `[A-Z] = POP\(\)` in full, before and after substitution. Any other line FAILs, so program text can never be bound this way. A slot is a whole numeral, or the single letter of a `PUSH(X)` whose letter no line assigns. Operators, assigned names and references to them stay fixed;
-     - (v15, v16) the content of the item's designated **netlist fence** or **program fence**, under the rules of D2;
+     - (v15, v16) the content of the item's designated **netlist fence** or **program fence**, and (v19) the input that belongs to a program, under the rules of D2;
      - (v14) one table cell's `text` or `code_inline` token.
      That rules out a link destination, an image source, any other fence's content or info string, an attribute and raw HTML. A slot that falls inside a backslash escape or an entity also FAILs, since the token's content differs from the source there.
      **Offsets.** Block tokens carry only line ranges, and inline tokens carry no map, so the parser is instrumented. The source is never rewritten.
@@ -343,7 +363,7 @@ As design 017 D4:
    - 11 (FSAs and regular expressions);
    - 12 (graphs);
    - 13 (digital electronics);
-   - 00, whose Python programs with Input blocks use `program.output`.
+   - 00, whose Python programs with Input blocks use `program_fence: python` (v21; `program.output` was the first plan).
    They come in groups of three or four, each to `complete: true`.
 3. **Programs in other languages** need an author decision before planning, recorded as an amendment to this design. These are Units 02 (recursive pseudocode), 03, 06, 10 and 14 (WDTPD: mostly ACSL pseudocode, some Python with written-in values), 07 (LISP) and 15 (assembly). The options are:
    - (a) a book interpreter per language, verified by agreement on every authored item in that language;
@@ -375,7 +395,7 @@ Every plan's content gate includes a **blind solve**:
       - **Threat model:** like the generator-side hook, this guards against accidental reuse by cooperative authors, the authors of both sides being this project's own sessions. It is not a sandbox against a hostile verifier.
         The author accepted this model on 2026-12-22, and declined an OS-level filesystem sandbox around notebook execution.
     So no answer computation is shared, and authored-point agreement never repeats one computation.
-    The `program.output` family runs the item's own block by design. It is outside the pilot, and outside this check.
+    (v21) Unit 00's generator is an interpreter like the others, and falls under this check.
   - The plan records each dispatch.
   - The agreement check (D3.2) then ties every generator to every separately verified answer it serves.
 - **`variants.yaml`** (bindings, params, invariants, exemptions): the active session or an Opus subagent. The content gate reviews them.
@@ -397,7 +417,7 @@ Every plan's content gate includes a **blind solve**:
   - a slot value containing a lexicon token (FAIL); `LCIRC-11 1011001` bound as amount and operand;
   - a domain invariant that rules out a negative octal difference;
   - the sampler's golden vectors;
-  - `program.output` on Unit 00's quotient item: the canonical text `3 2 7` equals the authored answer;
+  - (v21) Unit 00's quotient item, through the interpreter: `3 2 7` equals the authored answer;
   - a generator that disagrees with any authored answer it serves;
   - an invariant that fails on the example;
   - a draw with no unique answer (it is retried);
@@ -408,7 +428,7 @@ Every plan's content gate includes a **blind solve**:
   - a variant whose own answer appears in its statement (retried);
   - duplicate variants;
   - a shipped generator file or `variants.yaml`;
-  - `program.output` stdin feeding, a non-zero exit, a timeout, and an order-dependent program (iterating a set of strings) whose two child runs disagree (FAIL).
+  - (v21) input that runs out and input that is left over, both redrawn (`program.output` and its subprocess tests are replaced).
 - **More pytest:**
   - Determinism: two ACSL exports in fresh processes, with different `PYTHONHASHSEED`, are byte-identical (`site/content/acsl/`).
     A rejected draw (`3 **2** 7` in the rendered statement) consumes the same attempt in the export and in the audit.
