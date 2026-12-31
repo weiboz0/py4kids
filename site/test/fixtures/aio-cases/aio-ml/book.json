@@ -2126,7 +2126,7 @@
  "pdfs": null,
  "reference_md": "",
  "release": {
-  "content_hash": "sha256:236d3b32fb18c5414c2637204f0f9fa25d09f33357cdfc8ae496120d66d40f6a",
+  "content_hash": "sha256:eb039e1b8bcc02a7a836b8cccfe5ece17fc987a50a5a016f9c2585b5ed12baef",
   "tag": "unreleased"
  },
  "schema_version": "3.6.0",
