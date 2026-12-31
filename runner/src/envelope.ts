@@ -237,7 +237,7 @@ export interface CaseResultReply extends Versioned {
   student_stdout?: string;
   redefines?: string[];
 }
-/** Version 4: package bytes loaded for the worker this request waits for; sent only when they grow. */
+/** Version 4: package bytes loaded for the worker this request waits for; sent when they have grown, then (`loaded === total`) once for each module imported. */
 export interface BootProgressReply extends Versioned {
   type: 'boot-progress';
   id: Id;
