@@ -103,7 +103,9 @@ body:has(.deck) main {
   border-bottom: 1px solid var(--border);
 }
 
+/* A live slide scrolls, so it holds what is placed in it: the hidden whole of a split formula too. */
 .deck.is-live .slide {
+  position: relative;
   height: 100%;
   overflow: auto;
   border-bottom: 0;

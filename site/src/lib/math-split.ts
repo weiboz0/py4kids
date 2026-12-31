@@ -59,6 +59,8 @@ const base = (node: MathNode): MathNode => (SCRIPTS.has(node.tag) ? base(node.ch
 const isSpace = (node: MathNode) => node.tag === 'mspace' || (node.tag === 'mtext' && node.text.trim() === '');
 /** `\mid`: the one bar that KaTeX writes as a relation. */
 const isMid = (node: MathNode) => node.tag === 'mo' && node.text === '∣' && node.attrs === '';
+/** `a/b`: KaTeX writes the slash as a letter. A sign after it is a prefix sign. */
+const isSlash = (node: MathNode) => node.tag === 'mi' && node.text === '/';
 const isBar = (node: MathNode) => BARS.has(node.text) && (node.tag === 'mi' || node.tag === 'mo') && !isMid(node);
 
 type Role = 'open' | 'close' | 'other';
@@ -75,12 +77,20 @@ function endsTerm(node: MathNode | undefined, role: Role | undefined): boolean {
   const b = base(node);
   if (b.tag === 'mo') return TERMS.has(b.text);
   if (b.tag === 'mrow') return b.children.at(-1)?.text !== '\u2061'; // `\max_D`
-  return !isBar(b); // a bar that separates
+  return !isBar(b) && !isSlash(b); // a bar that separates
+}
+
+/** Can a term start with this element? A sign may stand before one. */
+function startsTerm(node: MathNode | undefined): boolean {
+  if (!node) return false;
+  const b = base(node);
+  return b.tag !== 'mo' || !(b.text === ',' || CLOSERS.has(b.text) || RELATIONS.has(b.text) || isMid(b));
 }
 
 /**
- * The fences of a row, or null when they do not balance. A bar alone among its neighbours separates
- * (`KL(q‖p)`); an even number of them opens and closes in turn (`‖w‖`), and anything else is not understood.
+ * The fences of a row, or null when they do not balance. A bar alone among its neighbours separates, if it
+ * stands between two terms (`KL(q‖p)`); an even number of them opens and closes in turn (`‖w‖`), and anything
+ * else is not understood.
  */
 function places(row: readonly MathNode[]): Place[] | null {
   const group: number[] = []; // the round, square, … group that each element stands in
@@ -116,6 +126,8 @@ function places(row: readonly MathNode[]): Place[] | null {
     else if (isBar(b)) {
       if (bars.get(barKey(i)) === 1) {
         if (b !== node) return null; // `f|_{x=0}`
+        const next = row.slice(i + 1).find((n) => !isSpace(n));
+        if (!endsTerm(row[before], found[before]?.role) || !startsTerm(next)) return null; // `|a + b`
       } else if (around.at(-1) === b.text) role = 'close';
       else role = 'open';
       if (role === 'open' && b !== node) return null;
@@ -127,15 +139,30 @@ function places(row: readonly MathNode[]): Place[] | null {
       if (opened === undefined || BARS.has(opened) !== isBar(b)) return null;
     }
     found.push({ role, around: [...around] });
-    // `\left(` grows with its row, so a cut inside would change its height.
-    if (role === 'open') around.push(b.attrs.includes('fence="true"') ? 'left' : b.text);
+    // `\left(` grows with its row, so a cut inside would change its height; `\bigl(` has a size of its own.
+    if (role === 'open') around.push(b.attrs.includes('fence="true"') && !b.attrs.includes('maxsize=') ? 'left' : b.text);
     if (!isSpace(node)) before = i;
   }
   return around.length === 0 ? found : null;
 }
 
+const isComma = (node: MathNode) => node.tag === 'mo' && node.text === ',';
+
+/**
+ * The commas inside a number, as in `10,000`. MathML does not keep the space that tells `1, 500` from `1,500`,
+ * so the TeX is asked. Where its commas cannot be matched, every comma that could be one counts as one.
+ */
+function numberCommas(row: readonly MathNode[], tex: string): Set<MathNode> {
+  const commas = (nodes: readonly MathNode[]): MathNode[] => nodes.flatMap((node) => (isComma(node) ? [node] : commas(node.children)));
+  const all = commas(row);
+  const spaced = [...tex.replaceAll('{,}', '').matchAll(/(?<!\\),(\s?)/g)].map((m) => m[1] !== '');
+  const inNumber = (node: MathNode, i: number) => /\d$/.test(row[i - 1]?.text ?? '') && /^\d{3}(?!\d)/.test(row[i + 1]?.text ?? '') && isComma(node);
+  return new Set(row.filter((node, i) => inNumber(node, i) && !(all.length === spaced.length && spaced[all.indexOf(node)])));
+}
+
 /** The indices of `row` that a line may start with, by level: 0 outside all fences, 1 inside one parenthesis. */
-function breaks(row: readonly MathNode[], at: readonly Place[]): Map<number, 0 | 1> {
+function breaks(row: readonly MathNode[], at: readonly Place[], tex: string): Map<number, 0 | 1> {
+  const numbers = numberCommas(row, tex);
   const found = new Map<number, 0 | 1>();
   const solid = (from: number, step: 1 | -1) => {
     let i = from;
@@ -148,8 +175,8 @@ function breaks(row: readonly MathNode[], at: readonly Place[]): Map<number, 0 |
     const level = around.length as 0 | 1;
     const next = solid(i + 1, 1);
     if (!row[next] || at[next]!.role === 'close') return; // nothing follows
-    if (node.tag === 'mo' && node.text === ',') {
-      found.set(next, level); // a space after the comma stays with it
+    if (isComma(node)) {
+      if (!numbers.has(node)) found.set(next, level); // a space after the comma stays with it
     } else if ((node.tag === 'mo' && (RELATIONS.has(node.text) || BINARY.has(node.text))) || isMid(node) || isBar(node)) {
       // A bar that is no fence separates, as in `KL(q‖p)`: a relation too.
       const last = solid(i - 1, -1);
@@ -218,13 +245,13 @@ function infix(node: MathNode): string {
  * `<math>…</math>` of KaTeX's output.
  */
 export function splitMath(math: string, limit = LIMIT): string[] | null {
-  const row = parseMath(math)[0]?.children[0]?.children[0];
+  const [row, annotation] = parseMath(math)[0]?.children[0]?.children ?? [];
   if (row?.tag !== 'mrow') return null;
   const nodes = row.children;
   if (rowWidth(nodes) <= limit) return null;
   const at = places(nodes);
   if (at === null) return null;
-  const all = breaks(nodes, at);
+  const all = breaks(nodes, at, annotation?.text ?? '');
   const starts = (level: 0 | 1, from: number, to: number) =>
     [...all].filter(([i, l]) => l === level && i > from && i < to).map(([i]) => i).sort((a, b) => a - b);
 

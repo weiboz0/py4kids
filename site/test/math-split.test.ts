@@ -37,9 +37,24 @@ describe('the places of a break', () => {
     ['\\max_D -x', null],
     ['\\sum_i -x', null],
     ['f(-x)', null],
+    ['a = b/-c', ['a', '=b/−c']],
+    ['a / -b', null],
     ['a,', null],
     ['x +', null],
   ])('a piece is never only an operator, and a prefix sign stays with its term: %s', (tex, want) => expect(top(tex)).toEqual(want));
+
+  it.each([
+    ['a = 10,000', ['a', '=10,000']],
+    ['a = 1,234,567 + b', ['a', '=1,234,567', '+b']],
+    ['a = 1,234.5', ['a', '=1,234.5']],
+    ['10, 000', ['10,', '000']],
+    ['64, 128, 256', ['64,', '128,', '256']],
+    ['1,2,300', ['1,', '2,300']],
+    ['3,1000', ['3,', '1000']],
+    ['n,500', ['n,', '500']],
+    ['a_{1,2} = 64, 128', ['a1,2', '=64,', '128']],
+    ['\\text{a, b} = 64, 128', ['a,\u00a0b', '=64,128']], // its commas cannot be told apart: not broken
+  ])('not after the comma inside a number, which has no space: %s', (tex, want) => expect(top(tex)).toEqual(want));
 
   it.each(['\\frac{a + b}{c - d}', '\\sqrt{a + b = c}', 'x^{a + b}', '\\begin{pmatrix} 1 + 2 & 3 \\\\ 4 & 5 = 6 \\end{pmatrix}', '\\left(a + b\\right)'])(
     'never inside a fraction, root, script or matrix: %s',
@@ -55,6 +70,7 @@ describe('one level down', () => {
     expect(pieces('[a + b] \\cdot c')).toEqual(['[a', '+b]', '⋅c']);
     expect(pieces('\\big(a + b\\big)^2')).toEqual(['(a', '+b)2']);
     expect(pieces('KL(q\\|p)')).toEqual(['KL(q', '∥p)']);
+    expect(pieces('\\bigl(a + b\\bigr) = \\Bigl[c, d\\Bigr]')).toEqual(['(a', '+b)', '=[c,', 'd]']);
   });
   it('not two levels down, and not in braces, bars or angles', () => {
     expect(pieces('f(g(a + b), c)')).toEqual(['f(g(a+b),', 'c)']);
@@ -78,12 +94,14 @@ describe('fences', () => {
     ['\\lvert a \\rvert \\cdot b', ['∣a∣', '⋅b']],
     ['KL(q\\|p) = 0', ['KL(q∥p)', '=0']],
     ['P(A \\mid B) = p', ['P(A∣B)', '=p']],
+    ['p(z=1 | x) = \\sigma', ['p(z=1∣x)', '=σ']],
+    ['q(x | -y) = 1', ['q(x∣−y)', '=1']],
     ['\\{x \\mid x > 0\\} = S', ['{x∣x>0}', '=S']],
     ['P(|\\cdot| > c) \\le 1', ['P(∣⋅∣>c)', '≤1']],
     ['|f(|x|)| = 1', ['∣f(∣x∣)∣', '=1']],
   ])('%s', (tex, want) => expect(top(tex)).toEqual(want));
 
-  it.each(['a) = b', '(a = b', '[a = b\\}', '|a = b + c| + |d', 'f|_{x=0} = 1', 'a = |b + | c'])('a row that does not balance is not split: %s', (tex) =>
+  it.each(['|a + b = c', 'a + b = c|', '\\|a + b = c', 'a = (|b, c)', 'a = (b|) + c', 'a = q| = b', 'a, | b = c', 'a) = b', '(a = b', '[a = b\\}', '|a = b + c| + |d', 'f|_{x=0} = 1', 'a = |b + | c'])('a row that does not balance is not split: %s', (tex) =>
     expect(pieces(tex)).toBeNull(),
   );
 });
