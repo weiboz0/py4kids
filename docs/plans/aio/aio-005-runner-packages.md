@@ -182,7 +182,7 @@ The Python books download nothing new and behave as before.
 **Not done:** the full CI, the deployment and the check of one block live.
 Cases and scoring for these items are aio-006, Try-its aio-007.
 
-**Results on the final code** (`e1c2021f`: py4aio `488a919f` mirrored, runner-001 merged; one worker, nothing had to run twice):
+**Results on the final code** (`e1c2021f`: py4aio `488a919f` mirrored, runner-001 merged; one worker, no browser test retried; the browser run just before runner-001 was merged):
 
 | Suite | Result |
 |---|---|
