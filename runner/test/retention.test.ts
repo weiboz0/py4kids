@@ -32,19 +32,22 @@ describe('is the waiting worker ready?', () => {
   const worker = (answers: { ready?: Answer; release?: Answer }) => ({
     postMessage: (message: { type: 'ready' | 'release' }, ports: unknown) => answers[message.type]?.((ports as MessagePort[])[0]!),
   });
-  const release: Answer = (port) => port.postMessage({ type: 'release', release_id: 'x' });
+  const old: Answer = (port) => port.postMessage({ type: 'release', release_id: 'x' });
+  const release: Answer = (port) => port.postMessage({ type: 'release', release_id: 'x', answers: ['ready'] });
 
-  it('takes its word', async () => {
+  it('takes its word, however long after its release it comes', async () => {
     for (const ready of [true, false]) {
-      const w = worker({ release, ready: (port) => (port.postMessage({ type: 'checking' }), port.postMessage({ type: 'ready', ready })) });
-      expect(await isReady(w, 1000)).toBe(ready);
+      for (const late of [0, 400]) {
+        const w = worker({ release, ready: (port) => void setTimeout(() => port.postMessage({ type: 'ready', ready }), late) });
+        expect(await isReady(w, 2000)).toBe(ready);
+      }
     }
   });
-  it('is one of an older release when it answers `release` but does not know the question', async () => {
-    expect(await isReady(worker({ release }), 1000)).toBe(true);
+  it('is one of an older release when its release answer does not name the question', async () => {
+    expect(await isReady(worker({ release: old }), 1000)).toBe(true);
   });
-  it('is not, when it is checking for too long or says nothing at all', async () => {
-    expect(await isReady(worker({ release, ready: (port) => port.postMessage({ type: 'checking' }) }), 400)).toBe(false);
+  it('is not, when it takes too long or says nothing at all', async () => {
+    expect(await isReady(worker({ release }), 400)).toBe(false);
     expect(await isReady(worker({}), 100)).toBe(false);
   });
 });

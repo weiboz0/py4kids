@@ -372,12 +372,10 @@ async function cleanup(port: MessagePort | undefined): Promise<void> {
 /**
  * Does this waiting worker hold everything the records need? It does (retention.ts), but for a book
  * a release before aio-005 confirmed while this one waited: then it completes its files now, in
- * the background, and the page asks again. `checking` comes at once: a page knows by it a worker
- * that may take a while from one of a release before aio-005, which does not know the question.
+ * the background, and the page asks again.
  */
 let completing: Promise<void> | null = null;
 async function ready(port: MessagePort): Promise<void> {
-  port.postMessage({ type: 'checking' });
   try {
     const sets = setsOf(await releaseInfo(), await allRecords());
     const complete = await filled(sets);
@@ -418,7 +416,9 @@ self.addEventListener('message', (event) => {
       event.waitUntil(cleanup(port));
       return;
     case 'release':
-      port?.postMessage({ type: 'release', release_id: RELEASE });
+      // `answers`: a page knows by it a worker that can say whether it is `ready` (a release before
+      // aio-005 names nothing).
+      port?.postMessage({ type: 'release', release_id: RELEASE, answers: ['ready'] });
       return;
     default:
       return;
