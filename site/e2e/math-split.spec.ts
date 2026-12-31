@@ -1,8 +1,8 @@
 /**
  * A split formula (plan aio-014) looks, reads and is copied as the whole one: against the unsplit rendering of the
- * same build in the same page, every formula that stays on one line has the same glyphs in the same places, in a
- * paragraph of the same height with its text in the same places; the accessibility tree has the same formulas,
- * and axe finds nothing.
+ * same build in the same page, every formula that stays on one line has the same box and baseline and the same
+ * glyphs in the same places, in a paragraph of the same height with its text in the same places; the accessibility
+ * tree has the same formulas, and axe finds nothing.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
@@ -52,16 +52,38 @@ const compare = (page: Page): Promise<Moved> =>
         }
         return found;
       };
+      /**
+       * The formula's own box, with the punctuation that belongs to it. A `<math>` box can be narrower than its glyphs
+       * in Chromium, so its sides are those of the visible span around it, and of an empty inline block before and
+       * after it, which also stands on the baseline and sees a space that nothing follows. The two are taken out again.
+       */
+      const formulaBox = (): Drawn[] => {
+        const probes = [0, 1].map(() => {
+          const probe = document.createElement('span');
+          probe.style.display = 'inline-block';
+          return probe;
+        });
+        host.before(probes[0]!);
+        host.after(probes[1]!);
+        const [start, end] = probes.map((probe) => probe.getBoundingClientRect());
+        const span = host.getBoundingClientRect();
+        const maths = [...host.querySelectorAll('math')].filter((math) => !math.closest('.math-whole')).map((math) => math.getBoundingClientRect());
+        probes.forEach((probe) => probe.remove());
+        return [
+          { what: "the formula's sides", box: [span.left, span.right, start!.left, end!.left] },
+          { what: "the formula's top, bottom and baseline", box: [span.top, span.bottom, Math.min(...maths.map((m) => m.top)), Math.max(...maths.map((m) => m.bottom)), start!.bottom, end!.bottom] },
+        ];
+      };
       const pieces = host.innerHTML;
       const tail = [...(host.querySelector('.math-tail')?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.textContent!);
       host.innerHTML = pieces;
       const lines = [...host.querySelectorAll('[aria-hidden] math')].map((math) => math.getBoundingClientRect());
       const stays = lines.every((line, i) => i === 0 || line.left >= lines[i - 1]!.right - 1);
-      const now = [...glyphs(), ...around()];
+      const now = [...formulaBox(), ...glyphs(), ...around()];
       host.innerHTML = host.querySelector('.math-whole')!.innerHTML;
       host.append(...tail);
-      const [formula, text] = [glyphs(), around()];
-      const before = [...formula, ...text];
+      const text = around();
+      const before = [...formulaBox(), ...glyphs(), ...text];
       host.innerHTML = pieces;
       if (!stays) continue;
       report.oneLine++;
