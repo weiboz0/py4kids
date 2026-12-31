@@ -17,6 +17,7 @@ const pages = ['aio-ml', 'aio-dl'].flatMap((book) =>
 );
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const MANY = '/aio-ml/12-F6-svd-spectral/';
+const LABEL = '/aio-dl/B2-023-generative-models-diffusion/practice/';
 
 const openAll = (page: Page) => page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
 /** Put the unsplit rendering in the place of every split formula, as the page had it before. */
@@ -91,7 +92,8 @@ test.describe('without script', () => {
   });
 
   test('a screen reader and a copy get each formula once', async ({ page }) => {
-    for (const path of [MANY, `${MANY}practice/`]) {
+    // The last one has a split formula in the label of a checkbox, whose name it is.
+    for (const path of [MANY, `${MANY}practice/`, LABEL]) {
       await page.goto(path);
       await openAll(page);
       const read = () => page.locator('main').ariaSnapshot();
@@ -104,6 +106,7 @@ test.describe('without script', () => {
           return text.replace(/\s+/g, '');
         });
       const [tree, text] = [await read(), await copied()];
+      if (path === LABEL) expect(await page.locator('.self-check label .math-whole').count()).toBeGreaterThan(0);
       await unsplit(page);
       expect(await page.locator('.math-whole').count()).toBe(0);
       expect(tree).toContain('- math');
