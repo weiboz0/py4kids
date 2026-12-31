@@ -251,7 +251,7 @@ Branch `feature/sav-003-variants-units-08-11-13`, stacked on sav-002.
 
 - Before full CI, on this branch: 365 tests of the new units, 879 of the mechanism at Phase A, 318 of the build, check and export modules, 761 site tests, and `answer-variants.spec.ts` with 64 passed.
 - Bundle compared with the deployed one: only `variants` (on the 60 items of sav-002 and these 42) and release stamps differ.
-- `scripts/ci-local.sh --all-books`: _pending_.
+- `scripts/ci-local.sh --all-books`: ALL GREEN on the merged branch at `525b88c9`, 2026-12-30, 16:31 to 19:28 (2 h 57 min): 5,538 unit tests (2 skipped) and the 82 aio site-export tests; every notebook, curriculum check, PDF and edition; 765 and 33 vitest tests; 420 browser, 26 and 10 offline tests; 314 reference solvers, 1,682 cases, no mismatch. One run covers ci-003 and sav-002 to sav-006.
 
 ### Deviations from the plan
 

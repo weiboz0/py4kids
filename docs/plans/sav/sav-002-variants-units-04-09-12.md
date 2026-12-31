@@ -324,8 +324,8 @@ Branch `feature/sav-002-variants-units-04-09-12`, from `2187c82d`.
 
 ### Verification (Phases E and G)
 
-- `scripts/ci-local.sh --all-books`: _pending_.
-- Comparison with the deployed build: _pending_.
+- `scripts/ci-local.sh --all-books`: ALL GREEN on the merged branch at `525b88c9`, 2026-12-30, 16:31 to 19:28 (2 h 57 min): 5,538 unit tests (2 skipped) and the 82 aio site-export tests; every notebook, curriculum check, PDF and edition; 765 and 33 vitest tests; 420 browser, 26 and 10 offline tests; 314 reference solvers, 1,682 cases, no mismatch. One run covers ci-003 and sav-002 to sav-006.
+- Comparison with the deployed build: the site that CI built differs from the deployed one only in `variants` on 138 ACSL items (sav-002 to sav-006 together) and in the release fields; no other book's content differs.
 - Phone-width screenshots (390 px, light and dark) of Unit 09 e-018, Unit 12 e-026 and Unit 12 e-008: read by the active session.
 
 ### Deviations from the plan

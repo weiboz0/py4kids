@@ -161,7 +161,7 @@ Branch `feature/ci-003-aio-out-of-ci`, merged into `feature/sav-006-variants-uni
 
 - A first full run of `1ca76ddd` reached the browser tests in 1 h 25 min; the old script was still building PDFs after three hours. Steps 1 to 5 passed: 3,453 unit tests in 32 min, the 82 aio site-export tests, every notebook, the curriculum checks, the PDFs; then 750 and 33 vitest tests.
 - It ended red: 359 browser tests passed and 1 failed, `acsl-cases.spec.ts` "a passing Check and a correct short answer …". The page shows "Correct." just before it saves the result, and the test left the page in between. The test now waits until the form is free again. It passed 12 of 12 repeats before the change too, so only the order in the code shows the cause.
-- The run that counts, on the merged branch: _pending_.
+- The run that counts, on the merged branch: ALL GREEN on the merged branch at `525b88c9`, 2026-12-30, 16:31 to 19:28 (2 h 57 min): 5,538 unit tests (2 skipped) and the 82 aio site-export tests; every notebook, curriculum check, PDF and edition; 765 and 33 vitest tests; 420 browser, 26 and 10 offline tests; 314 reference solvers, 1,682 cases, no mismatch. One run covers ci-003 and sav-002 to sav-006.
 
 ### Deviations from the plan
 
