@@ -163,6 +163,11 @@
   color: var(--muted);
 }
 
+/* A practice item's statement. Not `anywhere`: that lets a table's columns shrink to one letter. */
+.statement {
+  overflow-wrap: break-word;
+}
+
 /* Blocks */
 .block {
   margin: 1rem 0;
@@ -272,6 +277,15 @@ pre code {
 
 .math-error {
   color: var(--label-error);
+}
+
+/* A long inline formula (lib/math-split.ts): the whole one is for screen readers, its pieces for the eye. */
+.math-whole {
+  user-select: none;
+}
+
+.math-tail {
+  white-space: nowrap;
 }
 
 math[display='block'] {
@@ -386,6 +400,7 @@ math[display='block'] {
 }
 
 .self-check {
+  min-inline-size: 0;
   margin: 0.75rem 0 0;
   padding: 0.6rem 0.9rem;
   border: 1px solid var(--border);
@@ -408,6 +423,11 @@ math[display='block'] {
   gap: 0.6rem;
   align-items: flex-start;
   margin: 0.35rem 0;
+}
+
+.self-check label {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
 }
 
 .self-check input {
