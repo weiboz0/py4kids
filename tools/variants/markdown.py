@@ -247,7 +247,8 @@ class Statement:
                and pieces[-1].content == (", " if runs else ".")):
             runs.insert(0, pieces[-2])
             pieces = pieces[:-2]
-        if any(ARRAY_BOX.match(run.content) for run in runs):
+        if any(ARRAY_BOX.match(run.content) for run in runs) and not any(
+                "," in run.content for run in runs):
             self.arrays.append(Input("wdtpd", ", ".join(run.content for run in runs), tuple(runs)))
 
     def _input(self, token, pieces: list[Run | str]) -> Input:

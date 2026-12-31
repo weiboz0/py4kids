@@ -11,6 +11,7 @@ in the input, a slot is one whole word. What a slot may hold is in one of:
 
 - `params["ranges"]`: the lowest and the highest number;
 - `params["choices"]`: the numbers or the words themselves;
+- `params["authored"]`: words that only the authored question has;
 - `params["one_more"]`: another slot; this one holds that number and 1;
 - `params["apart"]`: another slot and two numbers; this one is larger by one of these or by a
   number between them;
@@ -163,10 +164,17 @@ def fits_string(value, wanted):
             and not any(piece in value for piece in NOT_IN_STRINGS))
 
 
+def middle_matters(run, values, params):
+    """Reading `S[a:b]` as the other language does prints something else, inside the text too."""
+    other = run_of(values, params, "other middle")
+    return other is not None and other["line"] != run["line"]
+
+
 def in_range(run, values, params):
-    """Each number or word is one that its slot may hold."""
+    """Each number or word is one that its slot may hold, or the `authored` one, never drawn."""
+    authored = params.get("authored", {})
     return (all((int(values[name]) if NUMBER.fullmatch(values[name]) else values[name]) in pool
-                for name, pool in pools(params).items())
+                or values[name] == authored.get(name) for name, pool in pools(params).items())
             and all(fits_string(values[name], wanted)
                     for name, wanted in params.get("strings", {}).items()))
 
@@ -226,7 +234,7 @@ RULES = {
     "else_if_matters": matters("else if"),
     "later_test_matters": matters("last true"),
     "tail_matters": matters("other tail"),
-    "middle_matters": matters("other middle"),
+    "middle_matters": rule(middle_matters),
     "box_change_matters": matters("fixed boxes"),
     # numbers
     "passes_within": rule(passes_within),
@@ -619,10 +627,10 @@ class output:
         slots = slots_of([params.get("program", ""), params.get("input", ""),
                           params.get("given", "")])
         problems = check_shape(output, example, params, slots, ("program", "language"),
-                               ("input", "given", "ranges", "choices", "strings", "intro", "note",
-                                "short_question", "try_it", "key", "key_counts", "tie_fixture",
-                                "often", "weights", "branches", "both_parities", "solve",
-                                *RULE_PARAMS.values()))
+                               ("input", "given", "ranges", "choices", "authored", "strings",
+                                "intro", "note", "short_question", "try_it", "key", "key_counts",
+                                "tie_fixture", "often", "weights", "branches", "both_parities",
+                                "solve", *RULE_PARAMS.values()))
         problems = problems or check_domains(params, slots) + check_words(params)
         if problems:
             return problems

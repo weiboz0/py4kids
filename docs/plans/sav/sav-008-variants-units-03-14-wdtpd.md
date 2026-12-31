@@ -56,7 +56,7 @@ A student on a "What does this program do?" question in Unit 03 or 14 can press 
    - **More defects:** comparing or adding a number and a text; `<` or `>` between texts that are not single capital letters; the wrong kind for a name.
    - Python's own slices never fail; an index outside the text is a fault of the draw.
    - No answer, run or rule of the items of sav-007 changes.
-3. **Words** stand in `params["words"]`, one list per slot, written for this book by the active session and put in the packet, which also lists the sentences around each program. They are friendly nouns (animals, food, places, games): no brand, no person's name (HANNAH and ANNA stay in the authored question alone), nothing rude in a word or in any piece that is printed. Each list holds the authored word only where it is no name. The strings of c604a077, a960a37a, c8e717c9, e9797ad7 and 73827ea2 are built by rule and need not be words. The content gate reads every version for rude pieces, those strings included.
+3. **Words** stand in `params["words"]`, one list per slot, written for this book by the active session and put in the packet, which also lists the sentences around each program. They are friendly nouns (animals, food, places, games): no brand, no person's name (HANNAH and ANNA stay in the authored question alone: `authored`), nothing rude in a word or in any piece that is printed. Each list holds the authored word only where it is no name. The strings of c604a077, a960a37a, c8e717c9, e9797ad7 and 73827ea2 are built by rule and need not be words. The content gate reads every version for rude pieces, those strings included.
 
    | List | Need | Least number |
    |---|---|---|
@@ -94,7 +94,7 @@ A student on a "What does this program do?" question in Unit 03 or 14 can press 
    | 024cedca "Python's Own Slices" | a word; its two 4s, each on its own, 2 to 5; `a` and `b` as before | the same, with ACSL's rules | 300 |
    | a7c48e1b "From the Middle" | a word of 8 to 11 letters | — | 57 |
    | ac3b3788 "Esses and Eyes" | the two words | the count is 3 or more; both `S` and `I` occur | 70 |
-   | 80d8b772 "Backwards, Then Pieces" | a word, two cuts 2–4 | often: reading `R[n:]` as Python does changes the answer | 270 |
+   | 80d8b772 "Backwards, Then Pieces" | a word, two cuts 2–4 | reading `R[n:]` as Python does changes the answer | 270 |
    | c604a077 "Mirror Pairs" | a string of 6 to 11 letters | both counts are 1 or more; `weights`, so that no line is common | 195 |
    | 494f6d6e "The Latest Letter" | a word | the latest letter is not the first one; often it stands twice, so `>` and `>=` differ | 50 |
    | 892676fa "Chopping From the Front" | a word | odd and even lengths equally often | 73 |
@@ -165,5 +165,20 @@ Folded, by subject:
   5. `[FIXED]` Nits: assignments outside blocks, the array's paragraph, a text input, comparing letters in Python, the needs of the word list, the packet.
 
 ## Content Review
+
+### Round 1 (b2bfe2dd)
+
+- **Blind solve 1,** every version and boundary fixture (361 rows): [codex] 361 of 361, [opus] 361 of 361.
+- [codex] gpt-6.1-terra, three packets: generator **REJECT** (2 Must Fix), tooling **REJECT** (2 Must Fix), content **REJECT** (3 Must Fix, 3 Should Fix). [opus] Opus 5.6: **APPROVE WITH NITS** (4 Should Fix, 4 Nits); its own evaluator agrees on 14,883 draws and 8,781 random programs, and the versions of Units 02, 06 and 10 are the same as before.
+
+By subject:
+1. `[FIXED]` Both: an array above a program that reads input passed the mechanism → refused, with a test. `[WONTFIX]` A filling line for the same array: it would stand on the second line, where the grammar allows none.
+2. `[WONTFIX]` [codex] Whole words compared with `<` through names → the mechanism lets names pass, because "The Latest Letter" compares `S[j] > big`; the interpreter raises when a name holds more than one letter.
+3. `[FIXED]` [opus] The end of a piece could stand one past the word in "Python's Own Slices" → the rule asks that the other reading has an answer.
+4. `[FIXED]` Words: ROCKET, CASTLE and others, which a script should have taken out already, and TELESCOPE, SEAHORSE, TREEHOUSE, BUTTERFLY, BUTTERCUP, for their pieces; SAVANNA, a name; HANNAH and ANNA are never drawn. Three words added to the second list of e640753c.
+5. `[FIXED]` [opus]'s notes: "Backwards, Then Pieces" always tells the two dialects apart; the shipped versions of "Quotient and Leftover" and "Nested Decisions" meet every branch.
+6. `[WONTFIX]` [codex] "Front Equals Back" prints `0 0` → no version does; its own blind solve has the right lines. The `key` of "Perfect Squares Only" holds the loop's values too (`key_counts`). "A Walk on the Grid" prints no space, so its letters are counted rightly.
+7. `[WONTFIX]` Answers with a pattern ("Filling a Grid", "The Perfect Shuffle", the third value of "Slices and Swaps"), "word" for a string of letters, a space inside an answer, `.0` in "Perfect Squares Only", and dead tests in some versions → they come from the authored programs and texts, which do not change.
+8. `[FIXED]` [opus] Nits: one code span for each box of the array; the limits of c8e717c9.
 
 ## Post-Execution Report

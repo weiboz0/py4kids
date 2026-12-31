@@ -558,6 +558,8 @@ def input_problems(text: str, shown: list[tuple[str | None, str]], language: str
         if not problems and [given for _form, given in shown] != [ARRAY_ABOVE]:
             problems = [("the array stands above the program, and the statement does not say once "
                          f"after it `{ARRAY_ABOVE}`")]
+        if not problems and wanted is not None:
+            problems = ["the program reads input, and an array stands above it"]
         return [f"program_fence: {problem}" for problem in problems]
     if wanted is None:
         return [f"program_fence: the program reads no input, and the statement shows {given!r}"
