@@ -8,6 +8,7 @@ runs in Pyodide: runner/test/harness-programs.test.ts.
 
 from __future__ import annotations
 
+import inspect
 import json
 import subprocess
 import sys
@@ -227,3 +228,11 @@ def test_a_stop_during_a_run_does_not_mark_the_next_check(h):
     limit = sys.getrecursionlimit()
     reply, _seen = check(h, "import sys\nsys.setrecursionlimit(777)\nraise KeyboardInterrupt\n", CASES, given="n = 3\n")
     assert reply["status"] == "interrupted" and sys.getrecursionlimit() == limit
+
+
+def test_a_run_and_a_part_keep_the_same_new_names():
+    # A Python book's worker has `process_state` and not `case_program`, so each has the rule.
+    import case_program
+    import process_state
+
+    assert inspect.getsource(process_state._from_library) == inspect.getsource(case_program._from_library)

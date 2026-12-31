@@ -96,15 +96,18 @@ class ProcessState:
                 sys.modules[name] = module
 
 
+def _from_library(module: types.ModuleType, value: object) -> bool:
+    """Whether a new name of `module` is the library's own, and stays: a submodule loaded since, or what
+    loading one adds to another (`sklearn.experimental` does), since a second import would not add it again."""
+    home = value.__name__ if isinstance(value, types.ModuleType) else getattr(value, "__module__", None)
+    package = module.__name__.partition(".")[0]
+    return isinstance(home, str) and home.partition(".")[0] == package and home in sys.modules
+
+
 def _restore_attributes(module, saved: dict) -> None:
     now = vars(module)
-    package = module.__name__.partition(".")[0]
     for name in [name for name in now if name not in saved]:
-        # What the library itself put there stays: a submodule imported since, or what loading one adds
-        # to another (`sklearn.experimental` does), since a second import would not add it again.
-        value = now[name]
-        home = value.__name__ if isinstance(value, types.ModuleType) else getattr(value, "__module__", None)
-        if not (isinstance(home, str) and home.partition(".")[0] == package and home in sys.modules):
+        if not _from_library(module, now[name]):
             del now[name]
     for name, value in saved.items():
         if now.get(name, _MISSING) is not value:
