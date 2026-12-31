@@ -232,7 +232,7 @@ function piecesOf(tex: string): string[] | null {
  */
 function renderSplit(tex: string, pieces: readonly string[], tail: string): string {
   const eye = (html: string) => `<span aria-hidden="true" data-pagefind-ignore>${html}</span>`;
-  const maths = pieces.map((row) => `<math><mrow>${row}</mrow></math>`);
+  const maths = pieces.map((row) => `<math>${row}</math>`);
   const last = maths.pop()!;
   const whole = renderMath(tex, false).replace(KATEX_SPAN, '<span class="visually-hidden math-whole">$1</span>');
   const start = `${maths.join('<wbr>')}<wbr>`;

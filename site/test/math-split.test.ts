@@ -54,6 +54,7 @@ describe('one level down', () => {
     expect(pieces(tex, 5)).toEqual(['(a', '+b,', 'c)', '=1']);
     expect(pieces('[a + b] \\cdot c')).toEqual(['[a', '+b]', '⋅c']);
     expect(pieces('\\big(a + b\\big)^2')).toEqual(['(a', '+b)2']);
+    expect(pieces('KL(q\\|p)')).toEqual(['KL(q', '∥p)']);
   });
   it('not two levels down, and not in braces, bars or angles', () => {
     expect(pieces('f(g(a + b), c)')).toEqual(['f(g(a+b),', 'c)']);
@@ -149,7 +150,7 @@ describe('what the page gets', () => {
 
   it('two layers: the whole formula, byte for byte, and the pieces, hidden from screen readers and from the search', () => {
     const html = renderMarkdown(`So $${LONG}$ holds`);
-    expect(html).toContain(`<span class="katex"><span class="visually-hidden math-whole">${whole}</span><span aria-hidden="true" data-pagefind-ignore><math><mrow>`);
+    expect(html).toContain(`<span class="katex"><span class="visually-hidden math-whole">${whole}</span><span aria-hidden="true" data-pagefind-ignore><math><mo>`);
     expect(count(html, '<wbr>')).toBe(6);
     expect(count(html, '<annotation')).toBe(1);
     expect(count(html, 'xmlns=')).toBe(1);

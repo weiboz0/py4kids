@@ -150,7 +150,8 @@ function breaks(row: readonly MathNode[], at: readonly Place[]): Map<number, 0 |
     if (!row[next] || at[next]!.role === 'close') return; // nothing follows
     if (node.tag === 'mo' && node.text === ',') {
       found.set(next, level); // a space after the comma stays with it
-    } else if ((node.tag === 'mo' && (RELATIONS.has(node.text) || BINARY.has(node.text))) || isMid(node)) {
+    } else if ((node.tag === 'mo' && (RELATIONS.has(node.text) || BINARY.has(node.text))) || isMid(node) || isBar(node)) {
+      // A bar that is no fence separates, as in `KL(q‖p)`: a relation too.
       const last = solid(i - 1, -1);
       if (endsTerm(row[last], at[last]?.role)) found.set(i, level);
     }
@@ -158,16 +159,22 @@ function breaks(row: readonly MathNode[], at: readonly Place[]): Map<number, 0 |
   return found;
 }
 
-const isWide = (node: MathNode) => node.tag === 'mo' && (RELATIONS.has(node.text) || BINARY.has(node.text) || isMid(node));
+/** The width of a symbol in digits, its spacing included: fitted to the 312 formulas measured for plan aio-014. */
+function symbolWidth({ tag, text }: MathNode): number {
+  if (text === '\u2061') return 0;
+  if (/^[∑∏]$/.test(text)) return 3;
+  if (/^[⋯…]$/.test(text)) return 2.5;
+  if (tag === 'mo' && (RELATIONS.has(text) || text === '∣')) return 3;
+  if (tag === 'mo' && BINARY.has(text)) return 2.3;
+  return [...text].length + 0.5 * (text.match(/[A-Z]/g)?.length ?? 0);
+}
 
 /** An estimate of an element's width, in digits: enough to tell long formulas from short ones. */
 function width(node: MathNode): number {
-  if (/^[A-Z∑∏⋯…]$/.test(node.text) && node.children.length === 0) return 1.5;
+  if (node.children.length === 0 && node.tag !== 'mspace') return symbolWidth(node);
   const parts = node.children.map(width);
   const sum = parts.reduce((a, b) => a + b, 0);
   switch (node.tag) {
-    case 'mo':
-      return node.text === '\u2061' ? 0 : isWide(node) ? 2.5 : 1;
     case 'mspace':
       return 0.5;
     case 'mfrac':
@@ -187,13 +194,13 @@ function width(node: MathNode): number {
     case 'mtable':
       return Math.max(0, ...parts);
     default:
-      return node.children.length > 0 ? sum : [...node.text].length;
+      return sum;
   }
 }
 const rowWidth = (row: readonly MathNode[]) => row.reduce((total, node) => total + width(node), 0);
 
 /** Formulas and pieces up to this estimate stay whole. Chosen by `e2e/phone-width.spec.ts` (plan aio-014). */
-export const LIMIT = 18;
+export const LIMIT = 24;
 
 /**
  * An operator's form (prefix, infix, postfix) follows from its place in its row, and its spacing from its form.
