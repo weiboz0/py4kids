@@ -168,97 +168,97 @@
      "set": 1
     },
     {
-     "hash": "sha256:586f993b431cc0cd23c53a782772e8f7c4b7a68705c78aeb0d970a2fe2623bf6",
+     "hash": "sha256:fd88d20400e387a819f131fdebac03bfb1e168aa19e25d8d70db7b85dfb8e3e2",
      "n": 4,
      "part": 3,
      "set": 2
     },
     {
-     "hash": "sha256:b1adea9ece6cf11800b64c1a4834eee273453ea27ddd954a315ff9b38d7af021",
+     "hash": "sha256:4f15617465d1ed1df49bc3ef2720df1324b1616307484b9cb37b9f15009ddc7c",
      "n": 5,
      "part": 4,
      "set": 2
     },
     {
-     "hash": "sha256:55ca6612f81a13c1ae7fed33199985427bb335ad72adfa3ad77749b6b99579cc",
+     "hash": "sha256:917ab11e630fb45006ee04eec894e421eaf44cca7acb57de6d2f785e8f0b68e5",
      "n": 6,
      "part": 5,
      "set": 2
     },
     {
-     "hash": "sha256:d96d890d58ef8d3adcaf1c650944556a1417befdecb23a372ab15b31ec4dd418",
+     "hash": "sha256:44a5a42c73806e8a96f8cafd89b4aa35bbb576d26c4f790e55cc21a4d79bca81",
      "n": 7,
      "part": 6,
      "set": 2
     },
     {
-     "hash": "sha256:4687b49f84c21c680d6194dee1526add6545aab2274cf51ef57cbfc1b1584722",
+     "hash": "sha256:3ec4af4644f8f7c4ea3ca35d3545ac5546a48f4db99e11afc9b186dca24a891b",
      "n": 8,
      "part": 7,
      "set": 2
     },
     {
-     "hash": "sha256:53526b78a2e01cf5ffd1a70de76b8a13ceadd2a043cd733b2b1c3c85e7ec4093",
+     "hash": "sha256:33f0af62b00cf33857110a53807ffe304d66c0ae7e9720e3101c30abae8df0f3",
      "n": 9,
      "part": 8,
      "set": 2
     },
     {
-     "hash": "sha256:28575ba6cf1f7f4e99fb747b91e87a35b82955465399c61b2a8e6c81edaf1c7e",
+     "hash": "sha256:c2bee21d6dca417d90d5068e7ca8bde76c0d18d15c1cb63de714e95b2d81718e",
      "n": 10,
      "part": 9,
      "set": 2
     },
     {
-     "hash": "sha256:12185ea9c17158d7b19654d281cec8702abd7eaf39428100fb27945d6c97c719",
+     "hash": "sha256:db10d66e3af66986d7aa988a3aedc3ac27b5535223acf4f1d65bd3c29d1dde24",
      "n": 11,
      "part": 10,
      "set": 2
     },
     {
-     "hash": "sha256:c87ed92c01f0077aac7e6fd18900ff1e7a66dc9a24847826e0a283b74f46fac3",
+     "hash": "sha256:54a344c42a6d9913d6f55f3ba004d0b908c3299f37e1a763b5e63672dc0fcb88",
      "n": 12,
      "part": 3,
      "set": 3
     },
     {
-     "hash": "sha256:85fd27950e895093f285228a2cbf3f7d635f89b621c16b0d7991734239fcbab7",
+     "hash": "sha256:c2ccc24303360acb07f6f7d9526472fc6956dd70ec40d5a4fc936a45d60096f5",
      "n": 13,
      "part": 4,
      "set": 3
     },
     {
-     "hash": "sha256:993fc85f8c3922048838b350e225c8917af5661906831d5d1b9ecebbdb30bd3c",
+     "hash": "sha256:700c45c8eb7fb615d1e11676a3a250c8d46b9f856bf15b3e5eb00e3f5123283a",
      "n": 14,
      "part": 5,
      "set": 3
     },
     {
-     "hash": "sha256:071986dc4c00424b1f317cb882cbbaf115b0e2c749a2fefd98db64cdd9c5e1c9",
+     "hash": "sha256:82a9af1be171a7255bde7ccf6f48384ae6561079596b369c4cdddbed1e9ce58d",
      "n": 15,
      "part": 6,
      "set": 3
     },
     {
-     "hash": "sha256:245838a1d83272ccd9779c9486170909a472b7f87c7c49e5f3f43a79cc352f26",
+     "hash": "sha256:de84b6380efa703e05e5675cc3f086150731f2258bdcdc2601b02255cd877f10",
      "n": 16,
      "part": 7,
      "set": 3
     },
     {
-     "hash": "sha256:66259d3242a052f54613b6740a7f1d24c7afcea69d9712f0d9aed027041c3fa8",
+     "hash": "sha256:d3ce45e11fd95b690d73aefbd30514f475533dc20ac21ae1eda9da2dab57e72d",
      "n": 17,
      "part": 8,
      "set": 3
     },
     {
-     "hash": "sha256:6151e002f93990ba6f66d502cf49190e544dc9fda3a6b2a98d9dae13254af34c",
+     "hash": "sha256:4d5f7ae0b50276838522dbb9579f3e77b76374ed0108e7efaed3b096ef2e591e",
      "n": 18,
      "part": 9,
      "set": 3
     },
     {
-     "hash": "sha256:a7b080e79dae0d12058bff71ea57e5a662d926b153b58067953db8cad977722c",
+     "hash": "sha256:37508189f7c572862ef76c0a3dc8877841c2d3fee967de1523adb5f74956f6e9",
      "n": 19,
      "part": 10,
      "set": 3
@@ -354,7 +354,7 @@
       "replace": [
        {
         "expected": "10 + (np.arange(7 * 24).reshape(7, 24) * 7) % 13",
-        "source": "5 + (np.arange(7 * 24).reshape(7, 24) * 11) % 17",
+        "source": "np.random.default_rng(11).integers(6, 29, size=(7, 24))",
         "target": "temps"
        }
       ],
@@ -364,7 +364,7 @@
       "replace": [
        {
         "expected": "10 + (np.arange(7 * 24).reshape(7, 24) * 7) % 13",
-        "source": "12 + (np.arange(168).reshape(7, 24) * 5) % 11",
+        "source": "np.random.default_rng(12).integers(9, 27, size=(7, 24))",
         "target": "temps"
        }
       ],
@@ -386,6 +386,7 @@
     "`same_b` is right",
     "`close_count` is right",
     "`cheap_fraction` is right",
+    "`gaps` and `costs` are computed without copying the loop version's result",
     "I kept to this problem's rules: its allowed and banned tools, and the methods it asks for"
    ],
    "answer_visibility": "none",
@@ -422,13 +423,13 @@
      "set": 4
     },
     {
-     "hash": "sha256:da8a1ccc8194a2182131d272cb9b707d2e520276f438414454b4b908c0febb2d",
+     "hash": "sha256:3984dac22d4ceb58e6f4a17acd7787047f6a4593d5c70b94a8cccac551266fa1",
      "n": 6,
      "part": 1,
      "set": 4
     },
     {
-     "hash": "sha256:532c186da49480dac371eb0873317f9f8c832cedeb515095324e2a912270e461",
+     "hash": "sha256:6ab0bf3f66153d1e0e0af9a9f0aec0ee7d83200779c0acb3fad21f2aa4868e2e",
      "n": 7,
      "part": 0,
      "set": 5
@@ -575,7 +576,7 @@
        },
        {
         "expected": "np.array([0.5, 1.0, 2.0, 3.5, 6.0, 0.25])",
-        "source": "np.array([3.15, 2.0, 0.4, 9.65, 1.25, 2.45])",
+        "source": "np.array([3.15, 2.0, 0.4, 9.65, 1.25, 2.5])",
         "target": "weights"
        }
       ],
@@ -585,7 +586,7 @@
       "replace": [
        {
         "expected": "np.array([2.0, 9.0, 4.0, 7.0])",
-        "source": "np.array([4.5, 7.75, 1.25, 9.5])",
+        "source": "np.array([4.5, 7.75, 1.25, 9.25])",
         "target": "a"
        },
        {
@@ -633,9 +634,11 @@
   },
   {
    "also_check": [
+    "`neighbors`, the result of your own function",
     "`lonely` is right",
     "`crowded` is right",
     "`quiet_empty` is right",
+    "no loop and no list comprehension in any of your cells, not only in `neighbor_counts`",
     "I kept to this problem's rules: its allowed and banned tools, and the methods it asks for"
    ],
    "answer_visibility": "none",
@@ -648,61 +651,61 @@
      "set": 1
     },
     {
-     "hash": "sha256:ce87b5b2f2899673a09c9edfcf5383f11b4f6cdc6072b70bade20288000500f6",
+     "hash": "sha256:7fbe592f966cd5893733fd01840b201aa7b5f9152603d654beff6cec9a6c417f",
      "n": 2,
      "part": 1,
      "set": 2
     },
     {
-     "hash": "sha256:1d67268039f84a14bc5ddf4b1a83ee553927d9b6d9873d2176a73bba7afaeb5c",
+     "hash": "sha256:d2b420741b5a5a8ccc3ed287c8bbd805e2b14e0690a54b8ba24af4b975c7bc51",
      "n": 3,
      "part": 1,
      "set": 3
     },
     {
-     "hash": "sha256:15044c52d2b37e532c8519f5ec079fc8b1ee401c83d0a70ba469e7ab4ee0bea2",
+     "hash": "sha256:0030550cc13a4bda27b37da9ed38be7880688e02e4166c3009c4b3e9a86d0ba8",
      "n": 4,
      "part": 1,
      "set": 4
     },
     {
-     "hash": "sha256:5d36a7ff7ffab0e0bc9b008da3f763481c7d0379a95fbd27293453eea54cd265",
+     "hash": "sha256:ede0b1f5efd602b2c904d1c23b3646415b7fa51a9cac09da0e916aada7e354eb",
      "n": 5,
      "part": 1,
      "set": 5
     },
     {
-     "hash": "sha256:4287372a58dccf3c5539fc88af7655edf087be344f4b30f4664cf4047051dcd0",
+     "hash": "sha256:0402c616e5ed73463ff39938e1340b7ca43246d3b63e56fa58314864a36a3e71",
      "n": 6,
      "part": 1,
      "set": 6
     },
     {
-     "hash": "sha256:1c367bc5ef87fed42a867fa9dc2b67d84ce91b1b9c2d88c584ddb0c5b5e9d4bc",
+     "hash": "sha256:18320d4b3b9bc236b4867c94d936741061ebe08f28bf57646bffc06b9059013d",
      "n": 7,
      "part": 1,
      "set": 7
     },
     {
-     "hash": "sha256:e04d1f029c9bad5b2cba2304b2a2c391b109a1969e15fa3f7593edc2a8135b90",
+     "hash": "sha256:8d38308567f83ff3675e6e8ae82753db6b90fb6c7ab6355c40886486a524e07a",
      "n": 8,
      "part": 1,
      "set": 8
     },
     {
-     "hash": "sha256:801431aeb29561862aa9e27c31f8ef2c38b5a6c27e2a469cccd4bb0142ecb2ce",
+     "hash": "sha256:503c1d5204d22bc5aa579e639dfb9804f397d70c0ee5ec29ef896c33b5590fed",
      "n": 9,
      "part": 1,
      "set": 9
     },
     {
-     "hash": "sha256:dbf20dea9c54f03e02de68ab6a38bc096f4fa063564c7ed8de168aeb89d89ca7",
+     "hash": "sha256:fe6f625019facf93b36d053107e3ed4475aca4b86008f1db4c15902311548920",
      "n": 10,
      "part": 1,
      "set": 10
     },
     {
-     "hash": "sha256:628334fa68f74a3768dee1493935da482a23dcb7c7c156bbfd14e2e660718176",
+     "hash": "sha256:2fc6f6b1acdac17a983e520c7071628b1d3d62166d8ad1051247defb404d258c",
      "n": 11,
      "part": 1,
      "set": 11
@@ -732,7 +735,7 @@
    ],
    "program": {
     "bans": [
-     "Your code may not use a `for` loop, a `while` loop or a comprehension (a loop inside brackets)."
+     "`neighbor_counts` may not use a `for` loop, a `while` loop or a comprehension (a loop inside brackets)."
     ],
     "editor": "# YOUR CODE HERE\n\n# YOUR CODE HERE\n\n# YOUR CODE HERE\n",
     "forbid": [
@@ -742,14 +745,18 @@
        "while",
        "comprehension"
       ],
-      "scope": "editor"
+      "scope": {
+       "functions": [
+        "neighbor_counts"
+       ]
+      }
      }
     ],
     "given": "import numpy as np\n\nSEED = 20260804\nrng = np.random.default_rng(SEED)\ngrid = (rng.random((12, 16)) < 0.35).astype(np.int64)   # ~35% of seats taken\nprint(grid.shape, \"taken seats:\", grid.sum())\n",
     "parts": [
      {
       "index": 0,
-      "observe": "padded.shape == (14, 18) and np.array_equal(padded[1:-1, 1:-1], grid) and padded.sum() == grid.sum()",
+      "observe": "np.shape(padded) == (14, 18) and np.array_equal(np.asarray(padded)[1:-1, 1:-1], grid) and np.all(np.asarray(padded)[[0, -1]] == 0) and np.all(np.asarray(padded)[:, [0, -1]] == 0)",
       "what": "padded"
      },
      {
@@ -760,6 +767,24 @@
      }
     ],
     "placeholders": [],
+    "presence": [
+     {
+      "kind": "array",
+      "name": "neighbors"
+     },
+     {
+      "kind": "number",
+      "name": "lonely"
+     },
+     {
+      "kind": "number",
+      "name": "crowded"
+     },
+     {
+      "kind": "number",
+      "name": "quiet_empty"
+     }
+    ],
     "sets": [
      {
       "set": 1
@@ -767,7 +792,7 @@
      {
       "arguments": [
        {
-        "source": "np.pad((np.random.default_rng(1).random((12, 16)) < 0.4).astype(int), 1)",
+        "source": "np.pad((np.random.default_rng(51).random((12, 16)) < 0.15).astype(np.int64), 1)",
         "target": "seats"
        }
       ],
@@ -776,7 +801,7 @@
      {
       "arguments": [
        {
-        "source": "np.pad((np.random.default_rng(2).random((12, 16)) < 0.4).astype(int), 1)",
+        "source": "np.pad((np.random.default_rng(52).random((12, 16)) < 0.22).astype(np.int64), 1)",
         "target": "seats"
        }
       ],
@@ -785,7 +810,7 @@
      {
       "arguments": [
        {
-        "source": "np.pad((np.random.default_rng(3).random((12, 16)) < 0.4).astype(int), 1)",
+        "source": "np.pad((np.random.default_rng(53).random((12, 16)) < 0.28).astype(np.int64), 1)",
         "target": "seats"
        }
       ],
@@ -794,7 +819,7 @@
      {
       "arguments": [
        {
-        "source": "np.pad((np.random.default_rng(4).random((12, 16)) < 0.4).astype(int), 1)",
+        "source": "np.pad((np.random.default_rng(54).random((12, 16)) < 0.33).astype(np.int64), 1)",
         "target": "seats"
        }
       ],
@@ -803,7 +828,7 @@
      {
       "arguments": [
        {
-        "source": "np.pad((np.random.default_rng(5).random((12, 16)) < 0.4).astype(int), 1)",
+        "source": "np.pad((np.random.default_rng(55).random((12, 16)) < 0.41).astype(np.int64), 1)",
         "target": "seats"
        }
       ],
@@ -812,7 +837,7 @@
      {
       "arguments": [
        {
-        "source": "np.pad((np.random.default_rng(6).random((12, 16)) < 0.4).astype(int), 1)",
+        "source": "np.pad((np.random.default_rng(56).random((12, 16)) < 0.47).astype(np.int64), 1)",
         "target": "seats"
        }
       ],
@@ -821,7 +846,7 @@
      {
       "arguments": [
        {
-        "source": "np.pad((np.random.default_rng(7).random((12, 16)) < 0.4).astype(int), 1)",
+        "source": "np.pad((np.random.default_rng(57).random((12, 16)) < 0.54).astype(np.int64), 1)",
         "target": "seats"
        }
       ],
@@ -830,7 +855,7 @@
      {
       "arguments": [
        {
-        "source": "np.pad((np.random.default_rng(8).random((12, 16)) < 0.4).astype(int), 1)",
+        "source": "np.pad((np.random.default_rng(58).random((12, 16)) < 0.62).astype(np.int64), 1)",
         "target": "seats"
        }
       ],
@@ -839,7 +864,7 @@
      {
       "arguments": [
        {
-        "source": "np.pad((np.random.default_rng(9).random((12, 16)) < 0.4).astype(int), 1)",
+        "source": "np.pad((np.random.default_rng(59).random((12, 16)) < 0.73).astype(np.int64), 1)",
         "target": "seats"
        }
       ],
@@ -848,7 +873,7 @@
      {
       "arguments": [
        {
-        "source": "np.pad((np.random.default_rng(10).random((12, 16)) < 0.4).astype(int), 1)",
+        "source": "np.pad((np.random.default_rng(60).random((12, 16)) < 0.86).astype(np.int64), 1)",
         "target": "seats"
        }
       ],
@@ -863,6 +888,127 @@
    "stretch": false,
    "title": "Practice p13",
    "type": "challenge-constrained"
+  },
+  {
+   "also_check": [
+    "Part a: the critique of the figure, with at least three concrete problems",
+    "Part b: why nobody can reproduce the figure, and the fix",
+    "one labelled figure with two overlaid histograms, transparency and a legend",
+    "Part d: whether the evidence supports the claim, and what the histogram adds to the means",
+    "I kept to this problem's rules: its allowed and banned tools, and the methods it asks for"
+   ],
+   "answer_visibility": "none",
+   "before": [],
+   "cases": [
+    {
+     "hash": "sha256:08f4cd488ad9e5e3d2f80afaf55f793f52a3e6450bdd251ca1fecec14df94349",
+     "n": 1,
+     "part": 0,
+     "set": 1
+    },
+    {
+     "hash": "sha256:3e8bf9ac53cf7f0f811dbb7251f91d61fee41a96c653cf74755c99c1d229c9db",
+     "n": 2,
+     "part": 1,
+     "set": 1
+    },
+    {
+     "hash": "sha256:841ed597243eb3504eedb2a9abc92c0bea380b77a2c40232da285295c8bd9fed",
+     "n": 3,
+     "part": 2,
+     "set": 1
+    },
+    {
+     "hash": "sha256:4e52b422f61c4488cfaaeeb784cc47506da913c19e806933cc5f7ef2c974f664",
+     "n": 4,
+     "part": 3,
+     "set": 1
+    },
+    {
+     "hash": "sha256:63694f7402b33a6fc253e6b8b78f163fa6188d6d2c127aa1aaf8ff3bf0575aa3",
+     "n": 5,
+     "part": 4,
+     "set": 1
+    },
+    {
+     "hash": "sha256:fbf90fde83557a2325f2acde2b284dea20f87525de4ee41184602d7d64e10988",
+     "n": 6,
+     "part": 5,
+     "set": 1
+    }
+   ],
+   "check": {
+    "confirmed": false,
+    "kind": "program-cases",
+    "turtle": false
+   },
+   "completion": "cases+checklist",
+   "concepts": [
+    "matplotlib-basics",
+    "random-seeding"
+   ],
+   "cwd": "units/01-F1-scientific-python/practice",
+   "difficulty": "core",
+   "division": [],
+   "files": [],
+   "key": "aio-ml/01-F1-scientific-python/p20/4d7e4553",
+   "kind": "practice",
+   "label": "F1-p20",
+   "number": 22,
+   "packages": [
+    "matplotlib",
+    "numpy"
+   ],
+   "program": {
+    "editor": "# YOUR CODE HERE\n\n# YOUR CODE HERE\n",
+    "given": "import numpy as np\nimport matplotlib.pyplot as plt\n\n# no code for part a — write your critique in the markdown cell above\n\n# no code for part b — write your critique in the markdown cell above\n",
+    "parts": [
+     {
+      "index": 0,
+      "observe": "SEED == 20260804",
+      "what": "`SEED` and a seeded generator"
+     },
+     {
+      "index": 1,
+      "observe": "before[::6]",
+      "what": "before"
+     },
+     {
+      "index": 2,
+      "observe": "after[::6]",
+      "what": "after"
+     },
+     {
+      "index": 3,
+      "observe": "abs((before - mean_before).sum()) < 1e-6",
+      "what": "mean_before"
+     },
+     {
+      "index": 4,
+      "observe": "abs((after - mean_after).sum()) < 1e-6",
+      "what": "mean_after"
+     },
+     {
+      "index": 5,
+      "observe": "abs(mean_after + shift - mean_before) < 1e-9",
+      "what": "shift"
+     }
+    ],
+    "placeholders": [],
+    "sets": [
+     {
+      "set": 1
+     }
+    ]
+   },
+   "runnable": true,
+   "set": "C",
+   "single_set": true,
+   "starter": "import numpy as np\nimport matplotlib.pyplot as plt\n\n\n# no code for part a — write your critique in the markdown cell above\n\n\n# no code for part b — write your critique in the markdown cell above\n\n\n# YOUR CODE HERE\n\n\n# YOUR CODE HERE\n",
+   "statement_md": "**Set C (scenario\nanalysis)** — judge a claim, then redo the analysis properly.\n\nA classmate timed a webpage before and after a speed tweak and shows you this\ncell plus the claim: *\"the plot clearly shows the tweak worked.\"*\n\n```python\nrng = np.random.default_rng()\nbefore = rng.integers(60, 101, size=250)     # load times before, ms\nafter = rng.integers(55, 96, size=250)       # load times after, ms\nplt.plot(before)\nplt.plot(after)\nplt.show()\n```\n\n```python\nimport numpy as np\nimport matplotlib.pyplot as plt\n```\n\n**Part a — critique the figure.** In 2–4 sentences (edit this cell): what is\nwrong with using `plt.plot` here, and what is missing from the figure? (At\nleast three concrete problems.)\n\n*(Write your critique here.)*\n\n```python\n# no code for part a — write your critique in the markdown cell above\n```\n\n**Part b — critique the experiment.** In 1–2 sentences (edit this cell): why\ncan nobody — including the classmate — reproduce this figure, and what is the\nfix?\n\n*(Write your critique here.)*\n\n```python\n# no code for part b — write your critique in the markdown cell above\n```\n\n**Part c — redo it properly.** With `SEED = 20260804` and a seeded generator,\nredraw `before` and `after` exactly as above (`before` first, then `after` —\ndraw order matters). Then make ONE labeled figure comparing the two groups\nwith overlaid histograms: 10 bins each, a `label=` per group,\ntransparency (`alpha=0.6`) so both stay visible, title, axis labels, legend.\n\n```python\n# YOUR CODE HERE\n```\n\n**Part d — the verdict, with numbers.** Compute **`mean_before`**,\n**`mean_after`**, and **`shift`** (their difference, before minus after).\nThen, in 1–2 sentences (edit this cell): does the evidence support \"the tweak\nworked\", and what does the histogram add that the two means alone do not?\n\n*(Write your verdict here.)*\n\n```python\n# YOUR CODE HERE\n```",
+   "stretch": false,
+   "title": "Practice p20",
+   "type": "scenario"
   }
  ],
  "lesson": {
