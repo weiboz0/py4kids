@@ -189,3 +189,25 @@ def test_a_python_books_worker_never_loads_the_program_modules():
               "print(sorted({'case_program', 'program_runs', 'pickle', 'decimal'} & set(sys.modules)))\n")
     done = subprocess.run([sys.executable, "-c", script], cwd=ROOT, capture_output=True, text=True, check=True)
     assert done.stdout == "[]\n"
+
+
+def test_an_input_put_back_to_its_printed_value_calls_the_check_off(h):
+    points = {"target": "v", "expected": "[1, 2]", "source": "[5, 6]"}
+    cases = [{"set": 1, "parts": [part(0, "w")]}, {"set": 2, "replace": [points], "parts": [part(0, "w")]}]
+    reply, seen = check(h, "v[:] = [1, 2]\nw = sum(v)\n", cases, given="v = [1, 2]\n")
+    assert texts(seen) == [(0, 0, "value", "3")]  # the printed set had been answered
+    problem, = reply["problems"]
+    assert reply["status"] == "ok" and "presence" not in reply
+    assert (problem["kind"], problem["name"]) == ("input-reassigned", "v")
+
+
+def test_code_too_deep_to_read_is_a_problem_of_its_own(h):
+    reply, seen = check(h, f"double = {'+'.join(['1'] * 600)}\nhalf = 1\n", CASES, given="n = 3\n",
+                        program={"forbid": [{"banned": ["for"], "scope": "editor"}]})
+    assert seen == [] and [problem["kind"] for problem in reply["problems"]] == ["unreadable"]
+
+
+def test_a_part_keeps_the_builtins_that_a_student_took(h):
+    _reply, seen = check(h, "double = [n, n]\nhalf = 1\nsum = 0\n", [
+        {"set": 1, "parts": [part(0, "sum(double)")]}], given="n = 3\n")
+    assert texts(seen) == [(0, 0, "value", "6")]

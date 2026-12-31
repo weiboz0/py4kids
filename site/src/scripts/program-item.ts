@@ -25,6 +25,7 @@ import {
   programOf,
   soFar,
   TIME_LIMIT,
+  UNREADABLE,
   whyNot,
   type AnswerRow,
   type AnswerView,
@@ -55,6 +56,8 @@ export interface ProgramRun {
 export function withCode(text: string): Node[] {
   return text.split(/`([^`]*)`/).map((piece, i) => (i % 2 === 1 ? el('code', undefined, piece) : document.createTextNode(piece)));
 }
+
+const whyNotRun = (problems: readonly { kind: string }[]): string => (problems.every((p) => p.kind === 'unreadable') ? UNREADABLE : INPUT_CHANGED);
 
 function problemList(reply: ResultReply): HTMLElement {
   const list = el('ul', 'case-list');
@@ -234,7 +237,7 @@ export async function checkSets(
   const problems = reply.problems ?? [];
   if (problems.length > 0) {
     const banned = problems.every((p) => p.kind === 'forbidden');
-    region.replaceChildren(el('p', `verdict verdict-${banned ? 'fail' : 'error'}`, banned ? BANNED : INPUT_CHANGED), problemList(reply));
+    region.replaceChildren(el('p', `verdict verdict-${banned ? 'fail' : 'error'}`, banned ? BANNED : whyNotRun(problems)), problemList(reply));
     return banned ? { cases: cases.map((c) => ({ n: c.n, pass: false })), presence: [], end: 'banned' } : { cases: [], presence: [], end: 'not-scored' };
   }
 
@@ -287,7 +290,7 @@ export async function runSet(region: HTMLElement, check: ProgramCheck, one: Clie
     onCase: ({ stdout, stderr }) => outputs.push({ set: one.set, stdout, stderr }),
   });
   refuse(reply);
-  if ((reply.problems ?? []).length > 0) return region.replaceChildren(el('p', 'verdict verdict-error', INPUT_CHANGED), problemList(reply));
+  if ((reply.problems ?? []).length > 0) return region.replaceChildren(el('p', 'verdict verdict-error', whyNotRun(reply.problems!)), problemList(reply));
   const stopped = reply.status === 'interrupted';
   const parts: HTMLElement[] = [el('p', 'variant-case-heading', `Set ${one.set}:${stopped ? ' stopped' : ''}`)];
   // An unfinished set has no output of its own: the reply holds what it printed.

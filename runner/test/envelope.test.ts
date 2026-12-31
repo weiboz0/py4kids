@@ -130,7 +130,7 @@ const VALID_REQUESTS: unknown[] = [
       given: 'import numpy as np\nSEED = 7\n',
       placeholders: [{ target: 'gaps', source: '...' }],
       forbid: [{ banned: ['for', 'np.linalg'], scope: 'editor', allow: ['np.linalg.eigh'] }, { banned: ['matmul'], scope: { functions: ['f'] } }],
-      presence: [{ name: 'preds', kind: 'array' }],
+      presence: [{ name: 'preds', kind: 'array' }, { name: 'y', kind: 'values' }],
     },
     cases: [
       { set: 1, parts: [{ index: 0, observe: 'gaps', rounding: { decimals: 4 }, strict: 'float64', container: 'array' }] },
@@ -222,7 +222,7 @@ const VALID_REPLIES: unknown[] = [
       { index: 2, status: 'error', text: '', detail: 'TypeError' },
     ],
   },
-  { v: 5, ...RESULT, results: [], problems: [{ kind: 'forbidden', name: 'for', line: 3, message: 'Line 3' }, { kind: 'changed-input', name: 'X, y', line: null, message: 'm' }] },
+  { v: 5, ...RESULT, results: [], problems: [{ kind: 'forbidden', name: 'for', line: 3, message: 'Line 3' }, { kind: 'changed-input', name: 'X, y', line: null, message: 'm' }, { kind: 'unreadable', name: 'code', line: 2, message: 'm' }] },
   { v: 5, ...RESULT, results: [], ran: 2, presence: [{ index: 0, status: 'value', text: 'set', detail: '' }] },
   // Version 4 (N-1).
   { v: 4, ...RESULT, results: [], observation: { stdout: 'Silver\n', observed: false }, student_stdout: '' },

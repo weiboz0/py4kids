@@ -154,7 +154,7 @@ test('a banned tool scores zero; a reassigned input is not scored at all; each s
   await expect(item.locator('[data-result]')).toContainText('does not allow a for loop');
   await expect.poll(() => events(page, 'F1-p03')).toEqual([{ kind: 'exercise', result: 'fail', cases: total('F1-p03') }]);
   await setCode(page, item, `a = np.array([1.0, 2.0, 3.0, 4.0])\n${RIGHT['F1-p03']}`);
-  expect(await check(item)).toContain('Nothing was run or scored');
+  expect(await check(item)).toContain('Nothing was scored');
   await expect(item.locator('[data-result]')).toContainText('sets a again');
   expect(await events(page, 'F1-p03')).toHaveLength(1);
 });

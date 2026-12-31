@@ -5,7 +5,9 @@ are written and what a student is told are in ``case_program`` (``tools/aio/case
 same file that the exporter runs. This module is its ``Hooks`` in the worker: streams, folders, the
 state of the process, and the handing over of each outcome.
 
-- Nothing runs when an input was changed or a ban is broken: the reply carries ``problems``.
+- Nothing runs when an input was changed, code is too deep to read or a ban is broken: the reply carries
+  ``problems``. A program that puts an input's printed value back is found out after its run: the check
+  ends there, with the same reply.
 - Each program run starts as a ``cases`` case does: the process restored, a fresh namespace, a fresh
   folder with the request's files, the working folder and ``AIO_BOOK_ROOT``. An item's argument sets
   share the run on the printed data, so between them the process goes back to what it was when that
@@ -147,6 +149,8 @@ def run(harness, request: dict, emit, tools) -> dict:
         hooks.begin()
         return {**reply, "presence": [
             _outcome(outcome) for outcome in session.presence(program.get("presence", []))]}
+    except case_program.InputError as error:  # the program put an input's printed value back
+        return {**reply, "problems": [_problem(problem) for problem in error.problems[:PROBLEM_CAP]]}
     except case_program.CaseError as error:  # an authored case that cannot be used: never graded
         return {**reply, "status": "error", "stderr": f"{error}\n"}
     except KeyboardInterrupt:

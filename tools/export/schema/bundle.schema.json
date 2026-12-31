@@ -2696,6 +2696,7 @@
        "kind": {
         "enum": [
          "array",
+         "values",
          "number",
          "bool",
          "text",

@@ -623,6 +623,7 @@
                 "enum": [
                   "changed-input",
                   "input-reassigned",
+                  "unreadable",
                   "forbidden"
                 ]
               },
@@ -655,7 +656,7 @@
             ],
             "additionalProperties": false
           },
-          "description": "A program check that did not start: nothing was run. An input's problem is not scored; a forbidden one scores zero."
+          "description": "A program check that did not start or was called off. An input's problem, or unreadable code, is not scored; a forbidden construct scores zero."
         },
         "presence": {
           "type": "array",

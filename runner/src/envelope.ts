@@ -125,7 +125,7 @@ export interface ProgramCase {
   setup?: string;
 }
 export type PresenceKind = (typeof PRESENCE_KINDS)[number];
-export const PRESENCE_KINDS = ['array', 'number', 'bool', 'text', 'list', 'tuple', 'dict'] as const;
+export const PRESENCE_KINDS = ['array', 'values', 'number', 'bool', 'text', 'list', 'tuple', 'dict'] as const;
 export interface Forbid {
   banned: string[];
   scope: 'editor' | { functions: string[] };
@@ -264,19 +264,23 @@ export interface ResultReply extends Versioned {
   images?: RunImage[];
   /** Version 4, a `cases` check: how many cases finished. */
   ran?: number;
-  /** Version 5: why a program check did not start; nothing was run. */
+  /** Version 5: why a program check did not start, or was called off: nothing of it is scored as it stands. */
   problems?: ProgramProblem[];
   /** Version 5, a program check that finished: its presence checks, by index. */
   presence?: Outcome[];
 }
-/** An input's problem is not scored; a forbidden construct scores zero. `line` is the editor's. */
+/**
+ * An input's problem, or code nested too deeply to be read, is not scored; a forbidden construct scores zero.
+ * `line` is the editor's. An input that the program puts back to its printed value is seen after its run:
+ * sets may have been answered by then, and count for nothing.
+ */
 export interface ProgramProblem {
   kind: (typeof PROBLEM_KINDS)[number];
   name: string;
   line: number | null;
   message: string;
 }
-export const PROBLEM_KINDS = ['changed-input', 'input-reassigned', 'forbidden'] as const;
+export const PROBLEM_KINDS = ['changed-input', 'input-reassigned', 'unreadable', 'forbidden'] as const;
 export const OUTCOME_STATUSES = ['value', 'not-set', 'not-reached', 'error'] as const;
 /** Version 5: what one part came to. `text` is the value's n1 text, which the site hashes. */
 export interface Outcome {

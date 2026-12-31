@@ -138,7 +138,8 @@ export function whyNot(outcome: Outcome): string {
 export const observed = (outcome: Outcome): string => (outcome.status === 'value' ? valueText(outcome.text.replace(/^!/, '')) : whyNot(outcome));
 
 export const BANNED = 'Nothing was run: this problem does not allow something that your code uses.';
-export const INPUT_CHANGED = 'Nothing was run or scored: Check needs the lines that came with the problem as they were.';
+export const INPUT_CHANGED = 'Nothing was scored: Check needs the values that came with the problem as they were.';
+export const UNREADABLE = 'Nothing was run or scored: Check cannot read a part of your code.';
 export const TICKS_COUNT = 'Passing also needs the ticks under “Also check yourself”.';
 export const PRESENCE_LABEL = 'Also needed, but not scored:';
 export const TIME_LIMIT = 'not run: time limit';

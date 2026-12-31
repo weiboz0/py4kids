@@ -282,7 +282,7 @@ export interface ItemProgram {
   /** `forbid` in words, shown beside the editor (Markdown). */
   bans?: string[];
   /** Required answers that are ticked, not scored. */
-  presence?: { name: string; kind: 'array' | 'number' | 'bool' | 'text' | 'list' | 'tuple' | 'dict' }[];
+  presence?: { name: string; kind: 'array' | 'values' | 'number' | 'bool' | 'text' | 'list' | 'tuple' | 'dict' }[];
 }
 
 /**
