@@ -6,7 +6,8 @@ It never ships an expected value, or a field that says how the cases were chosen
 `unreachable`, `combinations`, `survives`, the flags `enumerable`, `scalar`, `predicate` and `invariant`,
 `under`, and `note` stay behind.
 
-Everything here comes from the statement, the table and `cases.yaml`, except the hashes. These are made by
+Everything here comes from the statement, the table and `cases.yaml`, except the hashes and a Try-it's row,
+which `tryits.grading_row` computes from its cells as `parity-audit` computes the table's. These are made by
 `digests`, which runs the solution in a process of its own and returns nothing but them: a case's hash is
 `case_hash(item key, n, …)` over the value's n1 text, framed as an observation with no printed output.
 Only `AioSiteExporter.solution_facts` calls it.
@@ -42,7 +43,10 @@ class CasesNotUsable(ValueError):
 
 @dataclass
 class Cased:
-    """An item with cases: its row, its entry, and what the site gets."""
+    """An item with cases: its row, its entry, and what the site gets.
+
+    A Try-it has no notebook of its own: `cells` are its statement's and its solution's, `statement` and
+    `solution` are the lesson part that it stands in, and its row is computed from its cells."""
 
     id: str
     set_: str
@@ -51,6 +55,7 @@ class Cased:
     statement: Path
     solution: Path
     book: Path
+    cells: tuple[list[audit.Cell], list[audit.Cell]] | None = None
     split: cp.Split = field(init=False)
     cases: list[cp.Case] = field(init=False)
 
@@ -58,10 +63,18 @@ class Cased:
         if errors := cc.entry_errors(self.entry, self.row):
             raise CasesNotUsable(f"{self.id}: its cases.yaml entry is not valid ({errors[0]})")
         try:
-            self.split = statement_split(audit._code(audit.read_cells(self.statement)), self.row)
+            self.split = statement_split(audit._code(self.statement_cells), self.row)
             self.cases = cc.build_cases(self.row, self.entry, self.split)
         except (cp.CaseError, audit.AuditError) as exc:
             raise CasesNotUsable(f"{self.id}: its cases cannot be built: run cases-check") from exc
+
+    @property
+    def statement_cells(self) -> list[audit.Cell]:
+        return audit.read_cells(self.statement) if self.cells is None else self.cells[0]
+
+    @property
+    def solution_cells(self) -> list[audit.Cell]:
+        return audit.read_cells(self.solution) if self.cells is None else self.cells[1]
 
     @property
     def numbered(self) -> list[tuple[int, int, int]]:
@@ -73,7 +86,7 @@ class Cased:
         """The answers that the student ticks, and the standard line about the problem's rules."""
         lines = [_NAME.sub(r"`\1` is right", answer["what"]) for answer in self.row["answers"]
                  if answer["place"] == "checklist"]
-        shown = "\n".join(cell.source for cell in audit.read_cells(self.statement))
+        shown = "\n".join(cell.source for cell in self.statement_cells)
         return [*lines, RULES_LINE] if self.row.get("forbid") or _RULE.search(shown) else lines
 
     def program(self) -> dict[str, Any]:
@@ -131,7 +144,7 @@ class Cased:
 
         `parity-audit` and `cases-check` refuse the same in the sources; this reads what ships. It names
         the field and never what it found. Only the leak guard calls it."""
-        statement, solution = audit.read_cells(self.statement), audit.read_cells(self.solution)
+        statement, solution = self.statement_cells, self.solution_cells
         evidence = audit.Evidence(statement, solution, self.row.get("names", []),
                                   self.row.get("functions", []))
         shown = _flat("\n".join(cell.source for cell in statement))
@@ -189,7 +202,7 @@ def statement_split(statement: list[str], row: dict[str, Any]) -> cp.Split:
 
 
 def cased_items(book: Path, folder: Path, table: dict[str, Any] | None) -> dict[str, Cased]:
-    """The items of a unit's `cases.yaml`, by id; empty when it has none."""
+    """The items and the program Try-its of a unit's `cases.yaml`, by id; empty when it has none."""
     path = folder / cc.FILE
     if not path.is_file():
         return {}
@@ -199,9 +212,11 @@ def cased_items(book: Path, folder: Path, table: dict[str, Any] | None) -> dict[
     except (cc.CasesError, OSError) as exc:
         raise CasesNotUsable(f"{folder.name}/{cc.FILE}: {exc}") from exc
     if errors:
-        raise CasesNotUsable(f"{folder.name}/{cc.FILE}: {errors[0]}")
+        # What is wrong with a Try-it may quote its answer; cases-check and teaching-check say it.
+        first = errors[0].partition(":")[0] + ": run cases-check" if "Try-it" in errors[0] else errors[0]
+        raise CasesNotUsable(f"{folder.name}/{cc.FILE}: {first}")
     return {task.item: Cased(task.item, task.set_, task.row, task.entry, Path(task.statement),
-                             Path(task.solution), book) for task in tasks}
+                             Path(task.solution), book, task.cells) for task in tasks}
 
 
 # --- the hashes ----------------------------------------------------------------------------------
@@ -225,9 +240,9 @@ def _digest(task: DigestTask, folder: str) -> list[str] | None:
         frame = load_case_norm().frame_observation
         with cc.disposable_process(task, folder):
             cased = Cased(task.item, task.set_, task.row, task.entry, Path(task.statement),
-                          Path(task.solution), Path(task.book))
+                          Path(task.solution), Path(task.book), task.cells)
             hooks = cc._Watch()
-            reference = cp.reference_program(audit._code(audit.read_cells(cased.solution)))
+            reference = cp.reference_program(audit._code(cased.solution_cells))
             session = cp.Session(cp.Submission("", reference), hooks)
             found = {}
             for case in cased.cases:
@@ -246,7 +261,7 @@ def _digest(task: DigestTask, folder: str) -> list[str] | None:
 def digests(items: Iterable[tuple[Cased, str]], jobs: int | None = None) -> dict[str, list[str] | None]:
     """Each item's case hashes, by its id; None for one whose cases do not all pass on its solution."""
     tasks = [DigestTask(item.id, item.set_, item.row, item.entry, str(item.statement), str(item.solution),
-                        str(item.book), [], key=key) for item, key in items]
+                        str(item.book), [], cells=item.cells, key=key) for item, key in items]
     found = cc.supervise(tasks, _digest, cc.default_jobs() if jobs is None else jobs)
     return {task.item: None if isinstance(hashes, cc.Failed) else hashes
             for task, hashes in zip(tasks, found, strict=True)}

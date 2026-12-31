@@ -48,9 +48,11 @@ The file
 - `unreachable`: statements of the solution that no case can run, `cell:line` or `cell:line-line` in
   the solution notebook (cells counted from 0, lines from 1), each with a reason. A range may hold no
   statement that runs.
-
 - `same_number`: a reviewed reason why a small whole number in the sets may equal a named answer of the
   printed problem. Without it that is an error in Sets B and C: the page would show the answer.
+
+`try-its:` and `try-its-complete:` hold the unit's in-class Try-its (plan aio-007). Their entries, and the
+rules beyond those below, are described in `tools/aio/tryits.py`; `--item` takes a Try-it's id too.
 
 `cases.yaml` is public like the table. Phase C keeps `require`, `unreachable`, `combinations` and
 `survives` out of the bundle.
@@ -142,7 +144,7 @@ FOLDER_PREFIX = "aio-cases-"
 VERSION = 1
 MISTAKES = Path("tools/aio/tests/mistakes")
 INDEPENDENT = Path("tools/aio/tests/independent")
-FILE_KEYS = {"cases_version", "unit", "complete", "items"}
+FILE_KEYS = {"cases_version", "unit", "complete", "items", "try-its", "try-its-complete"}
 ENTRY_KEYS = {"sets", "rounding", "setup", "require", "unreachable", "same_number"}
 MINIMUM_NUMBERS = 8
 MINIMUM_COMBINATIONS = 1e9
@@ -165,6 +167,8 @@ class UnitCases:
     folder: Path
     complete: bool
     items: dict[str, dict[str, Any]]
+    try_its: dict[str, dict[str, Any]] = field(default_factory=dict)  # tools/aio/tryits.py
+    try_its_complete: bool = False
 
 
 def load_cases(path: Path) -> UnitCases:
@@ -174,17 +178,26 @@ def load_cases(path: Path) -> UnitCases:
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
         raise CasesError(f"cannot read the file: {exc}") from exc
     if not isinstance(raw, dict) or not {"cases_version", "unit", "items"} <= set(raw) <= FILE_KEYS:
-        raise CasesError(f"the file has exactly {', '.join(sorted(FILE_KEYS))} (`complete` is optional)")
+        raise CasesError(f"the file has exactly {', '.join(sorted(FILE_KEYS))} (`complete`, `try-its` and "
+                         "`try-its-complete` are optional)")
     if type(raw["cases_version"]) is not int or raw["cases_version"] != VERSION:
         raise CasesError(f"cases_version must be {VERSION}")
     if raw.get("complete", True) is not True:
         raise CasesError("`complete` is true or absent")
+    if raw.get("try-its-complete", True) is not True:
+        raise CasesError("`try-its-complete` is true or absent")
+    try_its = raw.get("try-its", {})
+    if not isinstance(try_its, dict) or not all(isinstance(entry, dict) for entry in try_its.values()):
+        raise CasesError("`try-its` maps a Try-it's id to its entry")
+    if number := next((name for name in try_its if not isinstance(name, str)), None):
+        raise CasesError(f"`try-its`: quote the id {number!r}, which YAML reads as a number")
     items = raw["items"]
     if not isinstance(items, dict) or not all(
             isinstance(entry, dict) or entry is None for entry in items.values()):
         raise CasesError("`items` maps an item's id to its cases")
     return UnitCases(str(raw["unit"]), path.parent, bool(raw.get("complete")),
-                     {str(name): entry or {} for name, entry in items.items()})
+                     {str(name): entry or {} for name, entry in items.items()},
+                     try_its, bool(raw.get("try-its-complete")))
 
 
 def entry_errors(entry: dict[str, Any], row: dict[str, Any]) -> list[str]:
@@ -559,6 +572,7 @@ class Task:
     book: str
     mistakes: list[tuple[str, str, str]]
     independent: list[tuple[str, str]] = field(default_factory=list)
+    cells: tuple[list, list] | None = None  # a Try-it's statement and solution; it has no notebook
 
 
 @dataclass
@@ -651,8 +665,8 @@ class ItemCheck:
         self.task, self.row, self.entry = task, task.row, task.entry
         self.hidden = task.set_ in ("B", "C")
         self.parts = audit._parts(task.row)
-        self.statement = audit.read_cells(Path(task.statement))
-        self.solution = audit.read_cells(Path(task.solution))
+        self.statement, self.solution = task.cells or (
+            audit.read_cells(Path(task.statement)), audit.read_cells(Path(task.solution)))
         self.result = Result(task.item, parts=len(self.parts))
         self.outcomes: dict[tuple[int, int], cp.Outcome] = {}
         self.small: list[tuple[str, float]] = []  # whole numbers in the sets that only the solution has
@@ -698,6 +712,10 @@ class ItemCheck:
             self.mutants()
             self.mistakes()
             self.independent()
+        if self.task.cells is not None and not self.result.errors:
+            from tools.aio.tryits import starter_errors
+
+            self.result.errors += starter_errors(self)
         return self.result
 
     # what the text shows
@@ -1457,7 +1475,8 @@ def unit_tasks(book: Path, cases: UnitCases, table: dict[str, Any], mistakes: Pa
     solved = {} if independent is None else read_independent(mistakes_file(independent, str(manifest.get("unit"))))
     errors += [f"{name}: not a scored item of the unit" for name in cases.items if name not in scored]
     errors += [f"{name}: `{where}` has no such item with cases" for where, names in (
-        ("mistakes", written), ("independent", solved)) for name in names if name not in cases.items]
+        ("mistakes", written), ("independent", solved)) for name in names
+        if name not in cases.items and name not in cases.try_its]
     if cases.complete:
         errors += [f"{name}: `complete: true`, but the item has no cases" for name in scored
                    if name not in cases.items]
@@ -1468,7 +1487,10 @@ def unit_tasks(book: Path, cases: UnitCases, table: dict[str, Any], mistakes: Pa
             tasks.append(Task(name, str(raw.get("set", "")), rows[name], cases.items[name],
                               str(cases.folder / raw["path"]), str(cases.folder / raw["solution_path"]),
                               str(book), written.get(name, []), solved.get(name, [])))
-    return tasks, errors
+    from tools.aio.tryits import tryit_tasks
+
+    more, wrong = tryit_tasks(book, cases, written, only, solved)
+    return tasks + more, errors + wrong
 
 
 def default_jobs() -> int:
@@ -1577,7 +1599,7 @@ def check_cases(root: str | Path, *, unit: str | None = None, item: str | None =
         try:
             cases = load_cases(path)
             if (unit is not None and not (cases.unit == unit or cases.unit.startswith(f"{unit}-"))) or (
-                    item is not None and item not in cases.items):
+                    item is not None and item not in cases.items and item not in cases.try_its):
                 continue
             chosen += 1
             found, errors = unit_tasks(book, cases, table, folder, item, solved)

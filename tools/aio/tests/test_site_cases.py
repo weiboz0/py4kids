@@ -95,7 +95,7 @@ class Book:
         cases = self.unit / "cases.yaml"
         cases.unlink(missing_ok=True)
         if self.cases:
-            write_yaml(cases, {"cases_version": 1, "unit": "F1-alpha", "items": self.items})
+            self.write_cases()
         books = yaml.safe_load((self.repo / "books.yaml").read_text())
         books["books"][0]["test_cases"] = self.flag
         write_yaml(self.repo / "books.yaml", books)
@@ -106,6 +106,9 @@ class Book:
             job.key: {"digest": job.digest, "result": next(
                 (result for name, result in self.failing.items() if f"/{name}/" in job.key), "ok")}
             for job in jobs}}))
+
+    def write_cases(self) -> None:
+        write_yaml(self.unit / "cases.yaml", {"cases_version": 1, "unit": "F1-alpha", "items": self.items})
 
     def exporter(self) -> AioSiteExporter:
         return AioSiteExporter(self.repo, BOOK, site_runnable.RUNS, jobs=0)
