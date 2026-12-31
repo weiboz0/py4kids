@@ -7,106 +7,73 @@
  * If a formula fails here, it cannot be broken (`src/lib/math-split.ts`): rewrite it, or make it a display formula.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import type { DeckProjection } from '../src/lib/cards';
-import type { ClientAnswer } from '../src/lib/check-model';
-import { DIST } from './helpers/env';
-import { phoneWidth } from './helpers/phone';
+import { eachCard, mathCards, openEverything, pagesIn, phoneWidth, visit } from './helpers/phone';
 
 const WIDTHS = [360, 390];
-const BOOKS = ['python-projects', 'python-concepts', 'usaco-bronze', 'acsl', 'aio-ml', 'aio-dl'];
-const MATHS = '<math';
+/** The books, and the least number of formulas and pieces, of answers and of cards that must be measured. */
+const BOOKS: Record<string, { formulas: number; answers: number; cards: number }> = {
+  'python-projects': { formulas: 0, answers: 0, cards: 0 },
+  'python-concepts': { formulas: 0, answers: 0, cards: 0 },
+  'usaco-bronze': { formulas: 0, answers: 0, cards: 0 },
+  acsl: { formulas: 5, answers: 0, cards: 0 },
+  'aio-ml': { formulas: 12_000, answers: 40, cards: 40 },
+  'aio-dl': { formulas: 5_000, answers: 10, cards: 8 },
+};
 
-/** The pages below a folder of the build. */
-const pagesIn = (path: string): string[] =>
-  readdirSync(join(DIST, path), { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory() ? pagesIn(`${path}${entry.name}/`) : entry.name === 'index.html' ? [path] : [],
-  );
-
-/** The answers with a formula that a practice page fetches, by item key. */
-function answersOf(path: string): Record<string, string> {
-  const folder = join(DIST, path, 'answer');
-  if (!path.endsWith('/practice/') || !existsSync(folder)) return {};
-  const answers = readdirSync(folder).map((name) => JSON.parse(readFileSync(join(folder, name), 'utf-8')) as ClientAnswer);
-  return Object.fromEntries(answers.filter((a) => a.html.includes(MATHS)).map((a) => [a.key, a.html]));
-}
-
-async function expectNarrow(page: Page, where: string, problems: string[]): Promise<number> {
-  let formulas = 0;
+/** Measure at each width; the formulas in `within`, which must be the same ones at each. */
+async function expectNarrow(page: Page, where: string, problems: string[], within?: string): Promise<number> {
+  const counts: number[] = [];
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 740 });
-    const found = await phoneWidth(page);
+    const found = await phoneWidth(page, within);
     if (found.over > 0) problems.push(`${where} at ${width}: the page is ${found.over} px too wide`);
     problems.push(...found.out.map((text) => `${where} at ${width}: ${text}`));
-    formulas = found.formulas;
+    counts.push(found.formulas);
   }
-  return formulas;
+  expect(new Set(counts).size, `${where}: formulas at each width: ${counts.join(', ')}`).toBe(1);
+  return counts[0]!;
 }
 
-for (const book of BOOKS) {
-  const pages = pagesIn(`/${book}/`);
-
+for (const [book, least] of Object.entries(BOOKS)) {
   test.describe(book, () => {
     test.use({ javaScriptEnabled: false });
     test(`${book}: every page fits`, async ({ page }) => {
       test.setTimeout(240_000);
+      const pages = pagesIn(`/${book}/`);
       const problems: string[] = [];
       let answers = 0;
       let formulas = 0;
       for (const path of pages) {
-        await page.goto(path);
-        const wanted = answersOf(path);
-        const placed = await page.evaluate((html) => {
-          for (const details of document.querySelectorAll('details')) details.open = true;
-          let count = 0;
-          for (const [key, answer] of Object.entries(html)) {
-            const slot = document.querySelector<HTMLElement>(`section.practice-item[data-item-key="${CSS.escape(key)}"] [data-answer-slot]`);
-            if (!slot) continue;
-            const body = document.createElement('div');
-            body.className = 'answer-body';
-            body.innerHTML = answer;
-            slot.hidden = false;
-            slot.append(body);
-            count++;
-          }
-          return count;
-        }, wanted);
-        expect(placed, `${path}: the answers with a formula`).toBe(Object.keys(wanted).length);
-        answers += placed;
+        await visit(page, path);
+        answers += await openEverything(page, path);
         formulas += await expectNarrow(page, path, problems);
       }
       console.log(`${book}: ${pages.length} pages, ${formulas} formulas and pieces, ${answers} answers`);
       expect(pages.length).toBeGreaterThan(25);
-      if (book.startsWith('aio-')) expect(answers).toBeGreaterThan(10);
+      expect(formulas).toBeGreaterThanOrEqual(least.formulas);
+      expect(answers).toBeGreaterThanOrEqual(least.answers);
       expect(problems).toEqual([]);
     });
   });
 
-  const deckFile = join(DIST, book, 'cards', 'deck.json');
-  const deck = existsSync(deckFile) ? (JSON.parse(readFileSync(deckFile, 'utf-8')) as DeckProjection) : null;
-  const cards = deck?.cards.filter((card) => card.kind === 'concept' && card.definition_html.includes(MATHS)) ?? [];
-  if (!deck || cards.length === 0) continue;
+  const cards = mathCards(book)?.cards.length ?? 0;
+  test(`${book}: ${least.cards} or more cards have a formula`, () => {
+    if (least.cards === 0) expect(cards, 'add this book to the card test').toBe(0);
+    else expect(cards).toBeGreaterThanOrEqual(least.cards);
+  });
+  if (cards === 0) continue;
 
   test(`${book}: every card with a formula fits, front and back`, async ({ page }) => {
     test.setTimeout(240_000);
     const problems: string[] = [];
-    let seen = 0;
-    let shown: DeckProjection = deck;
-    await page.route(`**/${book}/cards/deck.json`, (route) => route.fulfill({ json: shown }));
-    for (const card of cards) {
-      if (card.kind !== 'concept') continue;
-      for (const mode of ['choice', 'flip'] as const) {
-        const options = card.options.length > 0 ? card.options : [card.term, 'Another term'];
-        shown = { ...deck, cards: [{ ...card, mode, options: mode === 'choice' ? options : [] }] };
-        await page.goto(`/${book}/cards/`);
-        if (mode === 'flip') await page.getByRole('button', { name: 'Show the meaning' }).click();
-        await expect(page.locator('.card-definition .katex').first()).toBeAttached();
-        if ((await expectNarrow(page, `${card.key} (${mode})`, problems)) > 0) seen++;
-      }
-    }
-    console.log(`${book}: ${cards.length} cards with a formula`);
-    expect(seen).toBe(2 * cards.length);
+    let formulas = 0;
+    const seen = await eachCard(page, book, async (where) => {
+      const inside = await expectNarrow(page, where, problems, '.card-definition');
+      expect(inside, `${where}: formulas in the definition`).toBeGreaterThan(0);
+      formulas += inside;
+    });
+    console.log(`${book}: ${cards} cards with a formula, ${formulas} formulas and pieces on both sides`);
+    expect(seen).toBe(2 * cards);
     expect(problems).toEqual([]);
   });
 }
