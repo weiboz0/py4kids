@@ -2,8 +2,8 @@
 
 `solve(statement)` lets Python itself run the program that the statement shows, with the input that
 it shows. ACSL pseudocode is first translated line by line with the lesson's table: `int` is
-`floor`, `FOR` includes its end, and an array is a dictionary, so a box without a value stops the
-run. The programs run in one other process, in an empty folder and with a time limit. Only the
+`floor`, `FOR` includes its end, `S[a:b]` includes both ends, `S[n:]` is the last n characters, and
+an array is a dictionary, so a box without a value stops the run. The programs run in one other process, in an empty folder and with a time limit. Only the
 standard library is imported, and nothing is taken from `acsl/variants/` or from `tools/`.
 """
 
@@ -17,7 +17,9 @@ import tempfile
 
 SECONDS = 60  # for one call of `solve_all`
 FENCE = re.compile(r"```(\w+)\n(.*?)\n```", re.DOTALL)
-SPAN = re.compile(r"\*\*Input\.\*\* `\w+ = (\d+)`")
+SPANS = re.compile(r"\*\*Input[.:]\*\*((?:,? `\w+ = [^`]+`)+)")
+SPAN = re.compile(r"`\w+ = ([^`]+)`")
+GIVEN = re.compile(r"`([A-Z]\(\d+\) = \d+)`")  # an array that the text above the program fills
 FILLS = re.compile(r", (?=[A-Z]\(\d+\) = )")  # between two boxes that one line fills
 FOR = re.compile(r"FOR (\w+) = (.+?) TO (.+?)(?: STEP (.+))?")
 
@@ -35,6 +37,23 @@ json.dump(shown, sys.stdout)
 PRELUDE = """from math import floor
 def including(start, end, step=1):
     return range(start, end + (1 if step > 0 else -1), step)
+class Text(str):
+    def __getitem__(self, at):
+        if not isinstance(at, slice):
+            assert 0 <= at < len(self)
+            return Text(str(self)[at])
+        first, last = at.start, at.stop
+        if first is None:
+            first, last = 0, last - 1
+        elif last is None:
+            first, last = len(self) - first, len(self) - 1
+        assert 0 <= first <= last + 1 <= len(self)
+        return Text(str(self)[first:last + 1])
+    def __add__(self, other):
+        return Text(str(self) + str(other))
+def given():
+    text = input()
+    return Text(text[1:-1]) if text[0] == '"' else int(text)
 """
 
 
@@ -43,7 +62,7 @@ def boxes(text: str) -> str:
     out, open_brackets = "", []
     for at, char in enumerate(text):
         if char == "(":
-            open_brackets.append(at > 0 and text[at - 1].isupper())
+            open_brackets.append(re.search(r"\b[A-Z]$", text[:at]) is not None)
             out += "[" if open_brackets[-1] else "("
         elif char == ")":
             out += "]" if open_brackets.pop() else ")"
@@ -55,6 +74,8 @@ def boxes(text: str) -> str:
 def python_lines(line: str) -> tuple[int, list[str], int]:
     """A line of pseudocode in Python, and how the indentation changes before and after it."""
     line = re.sub(r"\bint\(", "floor(", line)
+    line = re.sub(r'"[^"]*"', lambda text: f"Text({text[0]})", line)
+    line = line.replace("&&", "and").replace("||", "or").replace("^", "**")
     if match := FOR.fullmatch(line):
         name, *bounds = match.groups()
         return 0, [f"for {name} in including({boxes(', '.join(filter(None, bounds)))}):"], 1
@@ -62,12 +83,14 @@ def python_lines(line: str) -> tuple[int, list[str], int]:
         return 0, [f"while {boxes(line[6:])}:"], 1
     if line.startswith("IF "):
         return 0, [f"if {boxes(line[3:].removesuffix(' THEN'))}:"], 1
+    if line.startswith("ELSE IF "):
+        return -1, [f"elif {boxes(line[8:].removesuffix(' THEN'))}:"], 1
     if line == "ELSE":
         return -1, ["else:"], 1
     if line in ("END IF", "END WHILE") or line.startswith("NEXT "):
         return -1, [], 0
     if line.startswith("INPUT "):
-        return 0, [f"{line[6:]} = int(input())"], 0
+        return 0, [f"{name} = given()" for name in line[6:].split(", ")], 0
     if line.startswith("OUTPUT "):
         return 0, [f"print({boxes(line[7:])})"], 0
     return 0, [boxes(part) for part in FILLS.split(line)], 0
@@ -90,7 +113,10 @@ def program_and_input(statement: str) -> tuple[str, str]:
     (language, program), *more = FENCE.findall(statement)
     if language == "python":
         return program + "\n", "".join(f"{text}\n" for _info, text in more)
-    return translated(program), "".join(f"{given}\n" for given in SPAN.findall(statement))
+    filled = "\n".join(GIVEN.findall(statement.partition("```")[0]))
+    shown = SPANS.search(statement)
+    given = SPAN.findall(shown[1]) if shown else []
+    return translated(f"{filled}\n{program}"), "".join(f"{text}\n" for text in given)
 
 
 def solve_all(statements: list[str]) -> list[str]:
