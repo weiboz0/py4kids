@@ -24,6 +24,7 @@ import HARNESS from '../py/harness.py';
 import FAKE_TURTLE from '../py/fake_turtle.py';
 import CASE_NORM from '../py/case_norm.py';
 import PROGRAM_RUNS from '../py/program_runs.py';
+import WIDE_INTS from '../py/wide_ints.py';
 import CASE_PROGRAM from '../../tools/aio/case_program.py';
 import type { Check, Observation, RunCase, RunFile } from './envelope';
 
@@ -162,6 +163,8 @@ async function boot(interrupt: Int32Array | null, packages: PackageName[]): Prom
     // used, so a Python book's worker pays nothing for them.
     pyodide.FS.writeFile(`${LIB}/program_runs.py`, PROGRAM_RUNS);
     pyodide.FS.writeFile(`${LIB}/case_program.py`, CASE_PROGRAM);
+    // 64-bit counts and positions for NumPy; `prepare` loads it, only in a worker with packages.
+    pyodide.FS.writeFile(`${LIB}/wide_ints.py`, WIDE_INTS);
     // Import the harness, then take its directory off sys.path (a student's own module named
     // `harness` must not be shadowed by it).
     const python = pyodide.runPython(
