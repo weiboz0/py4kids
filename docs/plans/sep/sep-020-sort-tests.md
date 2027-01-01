@@ -63,7 +63,7 @@ The Python tests of the site's exporter (`test_site_*.py`) are sorted here; only
 
 ## Phase A — Book tests move
 
-- 23 files move whole, 32 are split (the table counts 24 and 33 with the two AI cases that are left alone). The book half of a split file is named `test_<name>_books.py`, because two test files may not have the same name.
+- 22 files move whole, 33 are split (the table counts 24 and 33: the two AI cases are left alone, and `test_site_confirmed.py` is split). The book half of a split file is named `test_<name>_books.py`, because two test files may not have the same name.
 - **`tests/conftest.py` stays as it is.** Its fixture `real_site_bundle` is used by tests that stay until sep-021, `tests/books/` inherits it, and each real book is still exported once per run. sep-021 moves it.
 - The other helper modules move or split as section 5 of the table says. What both halves of a split file need is imported, not copied. A helper that reads a module's own constant (`circuit()` reads `LEXICON`) gets it as an argument, so that the half about the real book cannot work on the copy unnoticed.
 - `test_ci_mode_skips_only_real_book_execution` goes where `_skip_exec_in_ci` and its real user go.
