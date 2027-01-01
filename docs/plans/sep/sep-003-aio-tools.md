@@ -1,6 +1,6 @@
 # sep-003 — The AI tools get their own package, and the grader its own place
 
-**Status:** plan gate, v2.
+**Status:** plan gate, v3.
 **Design:** 020 v11 (weiboz0/py4aio), D4 and step 1; the inventory of step 1, PR 4 and PR 5.
 **Repositories:** py4kids (phases A and B), py4aio (phases C and D, its own branches and pull requests, same plan).
 **Kind:** moves and renames. No book content, no change of what a student sees.
@@ -15,16 +15,19 @@ One file of them, `case_program.py`, is part of the code runner: the page's Pyth
 ## Phase A (pull request 1, py4kids) — the grader moves to the runner
 
 - **First commit: the mirror check narrows** to the two book folders (`tools/aio_mirror.py`: no tool roots, no list of own files; its tests follow). The moved file, its test and its fixture are mirrored today, so A could not pass otherwise, and every later correction of a wrong answer would be stuck. A correction in the books still has to exist in both repositories; the tools no longer.
-  Comparison point for the books: today py4aio's main already holds aio-011. So the check takes `AIO_VERIFIED_IN` as before, a commit of py4aio whose two book folders equal py4kids'; for a correction that is a commit on a branch from `d1eda1b`, kept in py4aio as `correction/<name>` beside the same correction on its main.
+  Comparison point for the books: today py4aio's main already holds aio-011. So the check takes `AIO_VERIFIED_IN` as before, a commit of py4aio whose two book folders equal py4kids'; for corrections that is the one lasting branch `correction/py4kids-copy` in py4aio. It starts at `d1eda1b`, each correction is a commit on top of the one before, and the same correction goes to py4aio's main. (Tried: a second branch from `d1eda1b` is refused, because whole folders are compared.) If a correction changes an item's cases, its browser record, independent solutions and planted mistakes are carried over by hand: the narrowed check no longer compares them.
 - `tools/aio/case_program.py` becomes `runner/py/case_program.py`, byte for byte.
 - At the old place a file of about ten lines loads it under its own module name, and under the plain name `case_program` too. The 24 places that import it stay as they are.
 - `runner/src/worker.ts`, `runner/scripts/python-files.ts` and `runner/py/harness.py` look in one folder only.
-- **Every text under `runner/` that names the old folder changes here:** the docstring of `program_runs.py`, the lines in `harness.py`, the comments in `envelope.ts` and `request.schema.json`. The Python files are built into the worker as text, so a comment changed in B would give readers a second update.
+- **Every text that is built into the runner and names the old folder changes here:** the docstring of `program_runs.py`, the lines in `harness.py`, the comments in `envelope.ts` and `request.schema.json`. The Python files are built into the worker as text, so a comment changed in B would give readers a second update.
 - The fixture that `runner/test/harness-programs.test.ts` reads moves to `runner/test/fixtures/`; the AI tests read it there.
 - **The grader keeps its routing:** a change of `runner/py/case_program.py` alone asks for the same stages as today in both scope tools, editions and notebooks of the AI books included. `runner/py/` joins the global prefixes of the AI scope tool.
 - **The wheel** holds the grader at a place that the loading file finds, in A already.
 
-**Intended difference, the whole list, written down before the run:** the worker `worker-<hash>.js` (old name gone, new name there), `main-<hash>.js`, which holds the worker's address (likewise), the runner's `index.html`, and the two `release.json`, because both origins share one release id and the site's names the runner's size. Inside the two workers the Python text differs in `harness.py` and `program_runs.py` only, by the lines above. Nothing else under `runner/`, nothing under `site/`.
+**Intended difference, written down before the run.**
+*On disk:* `worker-<hash>.js` and `main-<hash>.js` of the runner under new names, its `index.html`, and both `release.json` (one release id for both origins; the site's also names the runner's size). Nothing else.
+*What sep-001's program prints for it* is another list, because it reads the two `release.json` by themselves and prints a renamed file only as "only in old" and "only in new": that list is made from a run on a throwaway build of A, read by both sessions, and then fixed.
+*Inside the files,* which the program does not look at for renamed ones, a small script of this plan compares in full: the new worker equals the old one after the named edits to the Python text of `harness.py` and `program_runs.py`; `main` and `index.html` equal the old ones after the old addresses are replaced by the new; in both `release.json` only the release id, the sizes and the hashes that follow from these files differ. It is tried with an extra changed character in each file, and must find it.
 
 ## Phase B (pull request 2, py4kids) — `tools/aio` becomes `aio_tools`
 
@@ -47,7 +50,7 @@ One file of them, `case_program.py`, is part of the code runner: the page's Pyth
 | `pyproject.toml` | both packages | works by accident in an editable install |
 | the first line of both books' `parity-audit.yaml` | keeps the old path for now: the books are mirrored | the books would differ |
 
-No file under `runner/` changes in B.
+No file that is built into the runner changes in B. Three scripts under `runner/scripts/` (`browser-runs.ts`, `case-runs.ts`, `rows.ts`) name files of the old folder that are right until B; they change in B and are in no build.
 
 ## Phases C and D (two pull requests, py4aio) — the same there
 
@@ -70,7 +73,7 @@ D comes after the last roll-out. A branch that is still open then is merged with
 
 ## Verification (named)
 
-- **sep-001's comparison of main and A:** bundles exit 0. Sites exit 1, because that program never excuses a runner file, and it should not: its complete list of lines equals the list above, line for line, and a diff of the Python text inside both workers shows the named lines only. The py4kids session reads both.
+- **sep-001's comparison of main and A:** bundles exit 0. Sites exit 1, because that program never excuses a runner file, and it should not: its complete output equals the fixed list, line for line; the script of phase A finds the named differences and no other inside the files; both `release.json` pass the program's own checks. The py4kids session reads the result.
 - **Of A and B:** exit 0 in both stages. The old tree is built with the old module name, the new one with `--runs-module aio_tools.site_outputs`; the wrong name is seen to fail. Once, both trees export the two AI books with an empty output cache, because B renames the code that runs notebooks.
 - `browser-runs.sh --check` in full after A and after B: no row goes stale.
 - The six AI site suites and `tests/test_aio_cases_fixture.py`, which the ordinary run leaves out.
@@ -81,7 +84,7 @@ D comes after the last roll-out. A branch that is still open then is merged with
 ## Way back
 
 B, then A; each step is tried on a clone with its checks. A's revert while B stands conflicts in the loading file, its test and the fixture, which is the sign that the order is wrong. In py4aio D, then C. The narrowed mirror check is a commit of its own and stays when A is reverted, unless py4aio's tools are the same as py4kids' again.
-A correction of a wrong answer that landed in between touches book folders only; no revert here touches them.
+A correction of a wrong answer that landed in between touches the book folders, and sometimes records, independent solutions and mistakes in the AI tools' folder. Git carries those edits back to `tools/aio/` when B is reverted (tried, without a conflict).
 
 ## Out of scope
 
@@ -94,3 +97,7 @@ The exporter chosen by content model and the declared runner (sep-004); roots of
 - **[opus] Opus 5.6: REJECT,** after doing both phases on clones. Two blocking, five should-fix, four small; all `[FIXED]` in v2 but one: the open py4kids branch of aio-011 is not merged (design 020, section 6).
 - The py4kids session: three must-fix, four small; all `[FIXED]` in v2.
 - Found by all: A could not pass its own mirror check; the list of differences was incomplete; the comparison rightly refuses runner files.
+
+### Round 2 (e3b2cf5c, v2)
+- **[codex] gpt-6.3-astra: REJECT.** Five of six closed; the verification of A `[FIXED]` in v3: what changes on disk, what the program prints, and a full comparison inside renamed files are three things.
+- **[opus] Opus 5.6: APPROVE WITH NITS,** with trials. Corrections must stack, three scripts change in B, the sentence on corrections: all in v3.
