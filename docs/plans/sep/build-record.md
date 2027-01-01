@@ -12,7 +12,8 @@ OUT/content/<book>/…   OUT/site/…   OUT/runner/…           stage "sites"
 |---|---|
 | `format` | `1` |
 | `stage` | `"bundles"` or `"sites"` |
-| `code_commit`, `books_commit` | full SHAs (the same one while books and code share a repository) |
+| `code_commit` | full SHA of the tree that was built |
+| `books_commit` | full SHA that both builds of a pair name; each tree's book folders are checked against it |
 | `release_tag` | the tag given to the exporter |
 | `target` | `"production"`, `"stand-in"` or `"local"` |
 | `origins` | `{"site": …, "runner": …}` as `deploy/origins.mjs` resolves them |
