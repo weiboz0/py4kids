@@ -6,6 +6,10 @@ cd "$(dirname "$0")/.."
 # is the branch's, so it is a convenience; the command that counts stands in that script's header.
 # Only while origin/main has no such script does the branch's own guard run, with a notice.
 if [[ $# -eq 1 && $1 == --pr ]]; then
+  # Only this repository, and its commits as the remote has them; the trusted script says why.
+  # shellcheck disable=SC2046 # a list of names
+  unset $(git rev-parse --local-env-vars)
+  export GIT_NO_REPLACE_OBJECTS=1
   trusted=scripts/pre-merge-guard-from-main.sh
   git fetch -q --no-recurse-submodules origin +refs/heads/main:refs/remotes/origin/main \
     || { echo "FAIL: origin/main fetch unavailable; --pr union is unverified" >&2; exit 1; }

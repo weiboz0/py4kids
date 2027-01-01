@@ -2,11 +2,14 @@
 # The merge gate (design 016 D6 point 4; plans split-002, sep-002). Run it in the pull request's
 # checkout, after the push. This command counts, because it takes nothing from the branch:
 #
-#   git fetch -q --no-recurse-submodules origin +refs/heads/main:refs/remotes/origin/main \
+#   (unset $(git rev-parse --local-env-vars); export GIT_NO_REPLACE_OBJECTS=1; \
+#     git fetch -q --no-recurse-submodules origin +refs/heads/main:refs/remotes/origin/main \
 #     && base=$(git rev-parse refs/remotes/origin/main) \
 #     && s=$(git show "$base:scripts/pre-merge-guard-from-main.sh") \
-#     && [ -n "$s" ] && bash -c "$s" pre-merge-guard-from-main "$base"
+#     && [ -n "$s" ] && bash -c "$s" pre-merge-guard-from-main "$base")
 #
+# Its first line keeps git in this repository and at the remote's commits, as below in this script:
+# without it another repository's script could be read here.
 # `scripts/pre-merge-guard.sh --pr` does the same, but it is the branch's file: a convenience.
 #
 # One commit of main is noted before this text is read from it. That commit gives the script, the

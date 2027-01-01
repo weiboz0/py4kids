@@ -290,13 +290,31 @@ def _show(root: Path, ref: str, path: str) -> str:
 _SURROGATE = re.compile("[\ud800-\udfff]")  # what `_git` makes of a byte that is not UTF-8
 
 
-def _ambiguous(name: str) -> bool:
-    """A name that some file system stores or reads as another one."""
-    return (
-        name != unicodedata.normalize("NFC", name)
-        or name.endswith((".", " "))
-        or any(unicodedata.category(c) in retired_roots.UNSEEN for c in name)
-    )
+def _ambiguous(path: str) -> str:
+    """Why some file system stores or reads a name in this path as another one; empty if none does."""
+    reasons = [f"U+{ord(c):04X}" for c in path if unicodedata.category(c) in retired_roots.UNSEEN]
+    if path != unicodedata.normalize("NFC", path):
+        reasons.append("not in Unicode's form NFC")
+    if any(name.endswith((".", " ")) for name in path.split("/")):
+        reasons.append("a dot or space at the end")
+    return ", ".join(reasons)
+
+
+def _one_name_failures(files: Iterable[str]) -> list[str]:
+    """Files or folders of one tree that some file systems take for one and the same. Of two such
+    folders only the folders are named, not again all that is in them."""
+    spellings: dict[str, set[str]] = {}
+    for path in files:
+        names = path.split("/")
+        for end in range(1, len(names) + 1):
+            spelling = "/".join(names[:end])
+            spellings.setdefault(fold(spelling), set()).add(spelling)
+    double = {folded: found for folded, found in spellings.items() if len(found) > 1}
+    return [
+        f"one name to some file systems: {', '.join(sorted(found))}"
+        for folded, found in sorted(double.items())
+        if folded.rpartition("/")[0] not in double
+    ]
 
 
 def _name_failures(
@@ -315,8 +333,8 @@ def _name_failures(
     failures.extend(aio_tracked_path_failures(tracked, aio_roots))
     failures.extend(f"file name is not UTF-8: {path}" for path in tracked if _SURROGATE.search(path))
     for path in retired_roots.retired_paths(tracked, [book.root for book in books]):
-        if any(_ambiguous(name) for name in path.split("/")):
-            failures.append(f"ambiguous name in a book: {path}")
+        if why := _ambiguous(path):
+            failures.append(f"ambiguous name in a book: {path} ({why})")
     for path in tracked:
         folded = fold(path)
         name = folded.rsplit("/", 1)[-1]
@@ -358,6 +376,10 @@ _FILE_MODES = ("100644", "100755")
 _PLACES = ("LIST_PATHS", "LIST_PATH")
 
 
+# Where the reader beside this guard looks; it may say so in either way that `_places_read` accepts.
+LIST_PLACES = tuple(vars(retired_roots).get("LIST_PATHS") or [vars(retired_roots)["LIST_PATH"]])
+
+
 def _gives_the_places(node: ast.AST) -> bool:
     """Whether this piece of a program can give one of the names `_PLACES` a value: it has the name
     in any role but reading it (a variable, an import, an argument, a function, a `global`, ...)."""
@@ -384,8 +406,24 @@ def _places_read(source: str) -> list[str]:
             strings = [node.value] if plain else node.value.elts
             values = [string.value for string in strings if isinstance(string, ast.Constant)]
             if len(values) == len(strings):
-                return [place for place in retired_roots.LIST_PATHS if place in values]
+                return [place for place in LIST_PLACES if place in values]
     return []
+
+
+def _unfit(guard: str, reader: str) -> list[str]:
+    """What this `guard.py` takes from `retired_roots` and this `retired_roots.py` does not have."""
+    used: set[str] = set()
+    for node in ast.walk(ast.parse(guard)):
+        if isinstance(node, ast.Attribute) and ast.unparse(node.value) == "retired_roots":
+            used.add(node.attr)
+        if isinstance(node, ast.ImportFrom) and node.module == "tools.retired_roots":
+            used.update(alias.name for alias in node.names)
+    had: set[str] = set()
+    for node in ast.parse(reader).body:
+        if isinstance(node, ast.FunctionDef | ast.ClassDef):
+            had.add(node.name)
+        had.update(name.id for name in getattr(node, "targets", []) if isinstance(name, ast.Name))
+    return sorted(used - had)
 
 
 def _cannot_run(path: str, source: str) -> str | None:
@@ -470,21 +508,22 @@ def merge_failures(root: Path, base: str, head: str) -> list[str]:
         for path in retired_roots.retired_paths(links, aio_roots)
     ]
     failures += _conflict_marker_failures(root, head)
+    failures += _one_name_failures(merged.files)
     if merge.returncode == 1:
         failures.append("proposed merge with origin/main has conflicts")
 
     # Retired roots (design 016 D6): nothing may land under one, and a retirement is permanent.
-    if not any(place in main.files for place in retired_roots.LIST_PATHS):
-        failures.append(f"origin/main has no retired-root list ({' or '.join(retired_roots.LIST_PATHS)})")
-    main_retired = main.retired(retired_roots.LIST_PATHS, failures)
-    merged_retired = merged.retired(retired_roots.LIST_PATHS, failures)
+    if not any(place in main.files for place in LIST_PLACES):
+        failures.append(f"origin/main has no retired-root list ({' or '.join(LIST_PLACES)})")
+    main_retired = main.retired(LIST_PLACES, failures)
+    merged_retired = merged.retired(LIST_PLACES, failures)
     under = retired_roots.retired_paths(merged.files, main_retired + merged_retired)
     failures += [f"path under retired root: {path}" for path in under]
     dropped = [name for name in main_retired if name not in merged_retired]
     failures += [f"retired root dropped from the list: {name}" for name in dropped]
 
     # The merged tree is the next main: its guard must run, and must see every retired root.
-    places: list[str] = []
+    sources: dict[str, str] = {}
     for path in NEXT_RUN:
         if not merged.is_file(path):
             failures.append(
@@ -494,10 +533,16 @@ def merge_failures(root: Path, base: str, head: str) -> list[str]:
         source = merged.text(path)
         if reason := _cannot_run(path, source):
             failures.append(f"{path} of {merged.name} cannot run: {reason}")
-        elif path == READER:
-            places = _places_read(source)
+        else:
+            sources[path] = source
         if not main.is_file(path) or main.text(path) != source:
             print(f"NOTE: this merge changes the guard itself: {path}; read it with care", file=sys.stderr)
+    places = _places_read(sources[READER]) if READER in sources else []
+    if GUARD in sources and READER in sources:
+        failures += [
+            f"the merged {GUARD} uses retired_roots.{name}, which the merged {READER} does not have"
+            for name in _unfit(sources[GUARD], sources[READER])
+        ]
     if not any(merged.is_file(place) for place in places):
         failures.append(f"the merged tree has no retired-root list where its {READER} looks")
     seen = merged.retired(places, [])  # an unreadable list is reported above
