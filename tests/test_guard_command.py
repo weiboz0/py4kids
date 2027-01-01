@@ -286,7 +286,7 @@ def test_the_reader_may_say_it_another_way(repos):
     ).replace("for name in LIST_PATHS", "for name in (LIST_PATH,)")
     assert "LIST_PATHS" not in source  # a whole reader of that form: its own `load` works too
     reader: dict = {}
-    exec(compile(source, READER, "exec"), reader)
+    exec(compile(source, READER, "exec"), reader)  # noqa: S102 - this repository's own file
     (repos.path / OLD_LIST).parent.mkdir()
     (repos.path / OLD_LIST).write_text("gone\n", encoding="utf-8")
     assert reader["load"](repos.path) == ["gone"]

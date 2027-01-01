@@ -16,6 +16,9 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = "scripts/pre-merge-guard-from-main.sh"
 GUARD_FILES = ("tools/guard.py", "tools/retired_roots.py")
+# A checkout's own guard is run as `python -m tools.guard`. Without this file its `tools` would be a
+# namespace package, and the installed package, which is this repository, would run in its place.
+PACKAGE = "tools/__init__.py"
 OLD_GUARD = 'print("pre-merge-guard: OK")\n'
 
 
@@ -96,7 +99,7 @@ def run_guard(work, env, head="HEAD"):
 
 def run_branch_guard(work, env):
     """Bootstrap mode: the branch's own guard (`--pr` without `--repo`), as before main had a list."""
-    write(work, {name: (REPO / name).read_text(encoding="utf-8") for name in GUARD_FILES})
+    write(work, {name: (REPO / name).read_text(encoding="utf-8") for name in (PACKAGE, *GUARD_FILES)})
     return subprocess.run(
         [sys.executable, "-m", "tools.guard", "--pr"],
         cwd=work,
@@ -404,7 +407,7 @@ def test_wrapper_falls_back_to_the_branch_guard_while_main_lacks_the_script(tmp_
     # Bootstrap only (before split-002 merged): main has no trusted script, so the branch's own
     # wrapper runs the branch's guard, with a notice.
     origin, _ = make_origin(tmp_path, env, {SCRIPT: None})
-    files = {name: (REPO / name).read_text(encoding="utf-8") for name in GUARD_FILES}
+    files = {name: (REPO / name).read_text(encoding="utf-8") for name in (PACKAGE, *GUARD_FILES)}
     files["scripts/pre-merge-guard.sh"] = (REPO / "scripts/pre-merge-guard.sh").read_text(encoding="utf-8")
     work = pushed_branch(tmp_path, env, origin, {**files, **LIST, "recsys/x.md": "x\n"}, "origin/main")
     fake_uv = tmp_path / "bin" / "uv"
