@@ -140,22 +140,32 @@ run_guard() { # run_guard REPOSITORY COMMIT ARGUMENTS...: the guard that COMMIT 
     uv run --isolated --no-project --python 3.12 --with 'pyyaml>=6' python -m tools.guard --pr --repo "$repo" "$@")
 }
 
-# The way back: main has a pin and the merged tree has none. The next guard is then this
-# repository's own again. It must be the one that stood here before the pin, script included, and
-# it must run on the result: it is tried once, with the merged tree as if it were main.
-if [[ -n $main_pin && -z $pin ]]; then
-  last=
-  for commit in $(in_repo rev-list --first-parent "$base"); do
-    [[ -n $(pin_of "$commit" "$commit") ]] || { last=$commit; break; }
-  done
-  [[ -n $last ]] || fail "main never stood without a pin: there is no guard to go back to"
-  code=(scripts/pre-merge-guard-from-main.sh tools/guard.py tools/retired_roots.py)
-  [[ $(in_repo ls-tree "$tree" -- "${code[@]}") == "$(in_repo ls-tree "$last" -- "${code[@]}")" ]] \
-    || fail "the pin goes, and ${code[*]} are not those of $last, main's newest commit without a pin"
+# The next guard, when this merge exchanges it: a new pin's or, without a pin again, this
+# repository's own. It is tried once, with the merged tree as if it were main. If it cannot run here
+# or refuses what would stand on main, every later pull request would be stopped.
+if [[ $pin != "$main_pin" ]]; then
   trial=$(in_repo -c user.name=guard -c user.email=guard@example.invalid \
     commit-tree "$tree" -p "$base" -p "$head" -m "the merged tree as if it were main")
-  run_guard "$repo" "$last" --base "$trial" --head "$trial" >&2 \
-    || fail "the restored guard refuses the merged tree; the next pull request could not be checked"
+  if [[ -n $pin ]]; then
+    next=("$tmp/base.git" "$pin" --pins "$tmp/base.git")
+  else
+    # The way back: script and guard must be those that stood here before the pin.
+    last=
+    line=$(in_repo rev-list --first-parent "$base") # assigned first, so that git's failure stops here
+    for commit in $line; do
+      its_pin=$(pin_of "$commit" "$commit")
+      [[ -n $its_pin ]] || { last=$commit; break; }
+    done
+    [[ -n $last ]] || fail "main never stood without a pin: there is no guard to go back to"
+    code=(scripts/pre-merge-guard-from-main.sh tools/guard.py tools/retired_roots.py)
+    restored=$(in_repo ls-tree "$tree" -- "${code[@]}")
+    former=$(in_repo ls-tree "$last" -- "${code[@]}")
+    [[ $restored == "$former" ]] \
+      || fail "the pin goes, and ${code[*]} are not those of $last, main's newest commit without a pin"
+    next=("$repo" "$last")
+  fi
+  run_guard "${next[@]}" --base "$trial" --head "$trial" >&2 \
+    || fail "the guard of ${next[1]} refuses the merged tree as the next main, or cannot run on it"
 fi
 
 # The judge is the guard that is in force on main: the base's at main's pin or, without a pin, main's

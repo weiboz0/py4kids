@@ -50,7 +50,7 @@ class Shared(Repos):
 
     def adopt(self, commit: str | None = None):
         """Put the adoption of the base on main, as design 020's step 4 does."""
-        self.pin(commit or self.v1, NO_TOOLS).passes("main")
+        self.pin(commit or self.v1, NO_TOOLS).passes("v1.0.0", "main")
         self.merge()
 
 
@@ -70,7 +70,8 @@ def pinned(repos):
 
 def test_step_4_as_a_whole(repos):
     # tools/ gone and the pin added, judged by main's own guard; from then on the base's guard runs.
-    repos.pin(repos.v1, NO_TOOLS).passes("main")
+    # Before that, the base's guard is tried on the merged tree.
+    repos.pin(repos.v1, NO_TOOLS).passes("v1.0.0", "main")
     repos.merge()
     repos.propose({"n.md": "x\n"}).passes("v1.0.0")
     repos.propose({"recsys/a": "x\n"}).refuses("path under retired root: recsys/a", "v1.0.0")
@@ -97,7 +98,7 @@ def test_only_a_final_version_can_be_pinned(repos):
         result = repos.pin(commit, NO_TOOLS)
         assert result.guards == [] and result.code == 1, result
         assert f"{commit} {reason}" in result.err, result
-    repos.pin(release, NO_TOOLS).passes("main")
+    repos.pin(release, NO_TOOLS).passes("v1.0.1", "main")
 
 
 def refused_by_script(result, reason):
@@ -135,7 +136,7 @@ def refused_by_script(result, reason):
 )
 def test_gitmodules_says_exactly_one_thing(repos, modules):
     refused_by_script(repos.pin(repos.v1, NO_TOOLS, modules), "must hold exactly the section")
-    repos.pin(repos.v1, NO_TOOLS, "# the shared base\n" + MODULES).passes("main")
+    repos.pin(repos.v1, NO_TOOLS, "# the shared base\n" + MODULES).passes("v1.0.0", "main")
 
 
 def test_pin_and_gitmodules_go_together(repos):
@@ -176,12 +177,12 @@ def test_a_pin_taken_over_by_a_folder(pinned):
 def test_a_pin_moves_forward_and_backward(pinned):
     v2 = pinned.base.version("v1.1.0")
     forward = pinned.pin(v2)
-    forward.passes("v1.0.0")
+    forward.passes("v1.1.0", "v1.0.0")
     assert "backward" not in forward.err
     pinned.merge()
     pinned.propose({"n.md": "x\n"}).passes("v1.1.0")
     backward = pinned.pin(pinned.v1)
-    backward.passes("v1.1.0")
+    backward.passes("v1.0.0", "v1.1.0")
     assert "the pin moves backward" in backward.err and "two reviewers" in backward.err
 
 
@@ -189,24 +190,42 @@ def test_a_pin_moves_to_a_candidate(pinned):
     refused_by_script(pinned.pin(pinned.base.version("v1.1.0-rc1")), "is a release candidate")
 
 
-@pytest.mark.parametrize(
-    ("files", "reason"),
-    [
-        ({GUARD: None}, "the base at the pin of the merged tree has no ordinary file tools/guard.py"),
-        ({READER: reader_of(OLD_LIST)}, "no retired-root list where its tools/retired_roots.py looks"),
-    ],
-    ids=["no guard", "looks elsewhere"],
-)
-def test_the_pinned_version_can_run_the_next_guard(repos, files, reason):
-    if files.get(GUARD, "") is None:
-        (repos.base.work / GUARD).unlink()
-        repos.base.git("commit", "-qam", "no guard")
-        repos.base.git("tag", "v1.0.1")
-        repos.base.git("push", "-q", "--tags", "origin", "HEAD:main")
-        commit = repos.base.git("rev-parse", "HEAD")
-    else:
-        commit = repos.base.version("v1.0.1", files=files)
-    repos.pin(commit, NO_TOOLS).refuses(reason, "main")
+STOPS = {
+    "crashes": marked_guard("v1.0.1").replace("\n\nfrom tools import", "\nraise SystemExit(3)\n\nfrom tools import", 1),
+    "does not know --pins": marked_guard("v1.0.1").replace("not in (7, 9)", "!= 7"),
+    "refuses": marked_guard("v1.0.1").replace('"scripts/pre-merge-guard-from-main.sh"', '"scripts/else.sh"'),
+}
+
+
+@pytest.mark.parametrize("how", STOPS)
+def test_a_new_pins_guard_is_tried_before_it_is_in_force(pinned, how):
+    # Final, tagged, on main, and its guard stops in this repository: nothing could be merged later.
+    assert STOPS[how] != marked_guard("v1.0.1")
+    bad = pinned.base.version("v1.0.1", files={GUARD: STOPS[how]})
+    result = pinned.pin(bad)
+    assert result.code == 1 and "pre-merge-guard: OK" not in result.out, result
+    assert f"the guard of {bad} refuses the merged tree" in result.err, result
+    pinned.pin(pinned.base.version("v1.0.2")).passes("v1.0.2", "v1.0.0")
+
+
+def test_a_pinned_version_without_a_guard(repos):
+    (repos.base.work / GUARD).unlink()
+    repos.base.git("commit", "-qam", "no guard")
+    repos.base.git("tag", "v1.0.1")
+    repos.base.git("push", "-q", "--tags", "origin", "HEAD:main")
+    commit = repos.base.git("rev-parse", "HEAD")
+    refused_by_script(repos.pin(commit, NO_TOOLS), f"{commit} has no tools/guard.py")
+
+
+def test_a_pinned_version_whose_reader_looks_elsewhere(repos):
+    # Its own guard lets everything through; the one in force reads the reader at the pin.
+    lax = 'import sys\n\nsys.stderr.write("GUARD-RAN lax\\n")\nprint("pre-merge-guard: OK")\n'
+    elsewhere = repos.base.version("v1.0.1", files={GUARD: lax, READER: reader_of(OLD_LIST)})
+    repos.pin(elsewhere, NO_TOOLS).refuses(
+        "no retired-root list where its tools/retired_roots.py looks", "lax", "main"
+    )
+    right = repos.base.version("v1.0.2", files={GUARD: lax})
+    repos.pin(right, NO_TOOLS).passes("lax", "main")
 
 
 # --- the base's side --------------------------------------------------------------------------
@@ -251,7 +270,7 @@ def test_a_branch_cut_before_the_adoption(repos):
 
 def test_a_branch_cut_before_a_pin_move(pinned):
     old = pinned.main()
-    pinned.pin(pinned.base.version("v1.1.0")).passes("v1.0.0")
+    pinned.pin(pinned.base.version("v1.1.0")).passes("v1.1.0", "v1.0.0")
     pinned.merge()
     result = pinned.propose({"n.md": "x\n"}, at=old)
     result.passes("v1.1.0")
@@ -290,9 +309,9 @@ def test_the_way_back(pinned):
 
 
 def test_the_way_back_after_a_pin_move(pinned):
-    pinned.pin(pinned.base.version("v1.1.0")).passes("v1.0.0")
+    pinned.pin(pinned.base.version("v1.1.0")).passes("v1.1.0", "v1.0.0")
     pinned.merge()
-    pinned.pin(pinned.v1).passes("v1.1.0")  # the newest pin first
+    pinned.pin(pinned.v1).passes("v1.0.0", "v1.1.0")  # the newest pin first
     pinned.merge()
     go_back(pinned).passes("main", "v1.0.0")
     pinned.merge()
@@ -319,16 +338,32 @@ def test_the_way_back_needs_the_newest_guard_before_the_pin(tmp_path):
     go_back(repos).passes("main", "v1.0.0")
 
 
+def test_the_way_back_when_git_does_not_answer(pinned):
+    # Two answers that are both empty are not equal files.
+    broken = pinned.path / "bin" / "git"
+    broken.parent.mkdir()
+    broken.write_text(
+        f'#!/bin/sh\ncase "$*" in *ls-tree*tools/retired_roots.py*) exit 1;; esac\n'
+        f'exec "{shutil.which("git")}" "$@"\n',
+        encoding="utf-8",
+    )
+    broken.chmod(0o755)
+    go_back(pinned, {READER: text(READER) + "# x\n"})
+    result = pinned.judge(path=str(broken.parent))
+    assert result.code != 0 and result.out == "", result
+    go_back(pinned).passes("main", "v1.0.0")
+
+
 def test_the_way_back_with_the_list_where_the_old_guard_does_not_look(tmp_path):
     old = reader_of(OLD_LIST)
     repos = Shared(tmp_path, {READER: old, NEW_LIST: None, OLD_LIST: LIST})
-    repos.pin(repos.v1, {**NO_TOOLS, NEW_LIST: LIST}).passes("main")
+    repos.pin(repos.v1, {**NO_TOOLS, NEW_LIST: LIST}).passes("v1.0.0", "main")
     repos.merge()
     repos.propose({OLD_LIST: None}).passes("v1.0.0")
     repos.merge()
     result = go_back(repos, {READER: old})
     result.refuses("origin/main has no retired-root list", "main")
-    result.refuses("the restored guard refuses the merged tree", "main")
+    result.refuses("refuses the merged tree as the next main", "main")
     go_back(repos, {READER: old, NEW_LIST: None, OLD_LIST: LIST}).passes("main", "v1.0.0")
 
 
@@ -337,7 +372,7 @@ def test_the_way_back_with_the_list_where_the_old_guard_does_not_look(tmp_path):
 
 def test_a_merge_with_conflicts(pinned):
     old = pinned.main()
-    pinned.pin(pinned.base.version("v1.1.0")).passes("v1.0.0")
+    pinned.pin(pinned.base.version("v1.1.0")).passes("v1.1.0", "v1.0.0")
     pinned.merge()
     other = pinned.base.version("v1.2.0")
     refused_by_script(pinned.pin(other, at=old), "proposed merge with origin/main has conflicts")
