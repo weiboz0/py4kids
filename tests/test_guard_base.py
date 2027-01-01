@@ -4,7 +4,12 @@
 whose versions mark themselves. Every case asserts which guard ran.
 """
 
+import os
+import re
 import shutil
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 from guard_repos import (
@@ -15,6 +20,7 @@ from guard_repos import (
     OLD_LIST,
     PLAIN,
     READER,
+    REPO,
     SCRIPT,
     WRAPPER,
     Base,
@@ -382,3 +388,27 @@ def test_the_wrapper_follows_mains_pin(pinned):
     pinned.start()
     pinned.change({"n.md": "x\n"})
     pinned.judge(f"bash {WRAPPER} --pr").passes("v1.0.0")
+
+
+def guard_in_force() -> Path:
+    """The guard that judges this repository's pull requests: the base's at its pin, or its own."""
+    pinned = REPO / "base" / GUARD
+    return pinned if pinned.is_file() else REPO / GUARD
+
+
+@pytest.mark.parametrize("pins", [False, True], ids=["without --pins", "with --pins"])
+def test_this_repositorys_script_fits_the_guard_in_force(pins):
+    # Script and guard come from two repositories once the base is pinned. The arguments are the
+    # script's, word for word; the guard must understand them and answer.
+    options = set(re.findall(r" (--(?:pr|repo|base|head|pins))\b", text(SCRIPT)))
+    assert options == {"--pr", "--repo", "--base", "--head", "--pins"}
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    arguments = ["--pr", "--repo", str(REPO)] + ["--pins", str(REPO)] * pins
+    guard = guard_in_force().parents[1]
+    result = subprocess.run(
+        [sys.executable, "-m", "tools.guard", *arguments, "--base", head, "--head", head],
+        cwd=guard, env=os.environ | {"PYTHONPATH": str(guard)}, capture_output=True, text=True, check=False,
+    )
+    assert (result.returncode, result.stdout) == (0, "pre-merge-guard: OK\n"), result

@@ -21,6 +21,10 @@
 #
 # Whose word counts: what the branch and main's other files say does not. The operator's own git
 # configuration (~/.gitconfig, this clone's .git/config) and programs (git, uv, ssh) are trusted.
+#
+# Script and guard can come from two repositories: this one and the base. Each book repository tests
+# its script against the guard at its pin (tests/test_guard_base.py). A version of the base may add
+# arguments of the guard, and never renames or drops one.
 set -euo pipefail
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
