@@ -3,7 +3,8 @@ Part 3)."""
 
 
 import pytest
-from variants_helpers import build, copied_lexicon, family, only
+from variants_helpers import build, family, only
+from variants_lexicon import copied_lexicon
 
 from tools.variants.operators import OPERATORS, is_expression
 from tools.variants.spec import Lexicon
@@ -11,6 +12,9 @@ from tools.variants.spec import Lexicon
 UNIT_08 = "unit-08-boolean-algebra"
 LEXICON = copied_lexicon().for_unit(UNIT_08)
 ALL = list(OPERATORS)
+# The statement of the ACSL book's unit 08, e-042.
+E_042 = ("How many ordered quadruples `(A,B,C,D)` make "
+         "`(A ⊕ B) * (C + ~D) + ~(A + C) * B * D` TRUE?\n")
 # The result column of `l o r`, worked with Python's own operators. It never raises, so a wrong value
 # reaches the builder.
 TOP = """
@@ -98,8 +102,7 @@ def test_the_other_operators_stay_in_their_places(tmp_path):
 
 def test_a_real_statement_with_every_operator_as_a_slot(tmp_path):
     """Unit 08 e-042: seven operators, brackets and NOT signs, and `(A,B,C,D)` in the prose."""
-    source = ("How many ordered quadruples `(A,B,C,D)` make "
-              "`(A ⊕ B) * (C + ~D) + ~(A + C) * B * D` TRUE?\n")
+    source = E_042
     signs = [sign for sign in source if sign in OPERATORS]
     assert signs == ["⊕", "*", "+", "+", "+", "*", "*"]
     # Each slot is one occurrence of its sign, and the sign's other slots account for the rest.

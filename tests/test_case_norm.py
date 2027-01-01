@@ -86,29 +86,29 @@ def test_split_given_rejects(starter, names):
         cn.split_given(starter, names)
 
 
-# The five debug starters of python-concepts that do not parse: units 01, 03 and 04, as literals.
+# The five debug starters of python-concepts that do not parse: (unit, exercise) -> its text.
 STARTERS = {
-    ("unit-01-output-and-variables", 6): (
+    (1, 6): (
         'badge_type = "Visitor"\n'
         'print(badge_type + " badge ready!)'),
-    ("unit-01-output-and-variables", 20): (
+    (1, 20): (
         'activity_name = "Puzzle Lab"\n'
         'room_name = "Room B"\n'
         'print("ACTIVITY CARD")\n'
         'print(f"Activity: {activity}")\n'
         'print("Room: + room_name)'),
-    ("unit-03-decisions", 6): (
+    (3, 6): (
         'score = 90\n'
         'if score = 90:\n'
         '    print("Exact score!")\n'
         'else:\n'
         '    print("Not exact")'),
-    ("unit-04-loops-and-counting", 22): (
+    (4, 22): (
         'n = 3\n'
         'while n > 0\n'
         '    print(n)\n'
         '    n = n - 1'),
-    ("unit-04-loops-and-counting", 23): (
+    (4, 23): (
         'last = 3\n'
         'total = 0\n'
         'n = 1\n'
@@ -127,7 +127,7 @@ STARTERS = {
     ("unit-04-loops-and-counting", 23, ["last"], {"last": 3}),
 ])
 def test_the_five_unparsable_debug_starters_split(unit, n, names, values):
-    starter = STARTERS[unit, n]
+    starter = STARTERS[int(unit[5:7]), n]
     with pytest.raises(SyntaxError):
         ast.parse(starter)
     block, body = cn.split_given(starter, names)

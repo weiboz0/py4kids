@@ -45,39 +45,38 @@ AIO_EXEMPT_RULES = frozenset({"book name"})
 AIO_TOOL_DIRS = ("tools/aio/", "scripts/aio/")
 
 
-def _aio_roots(repo: Path = REPO) -> tuple[str, ...]:
-    registry = yaml.safe_load((repo / "books.yaml").read_text(encoding="utf-8"))
+def _aio_roots() -> tuple[str, ...]:
+    registry = yaml.safe_load((REPO / "books.yaml").read_text(encoding="utf-8"))
     return tuple(
         book["root"] + "/" for book in registry["books"] if book.get("content_model") == "aio"
     )
 
 
-def _repo_files(repo: Path = REPO) -> list[str]:
+def _repo_files() -> list[str]:
     listed = subprocess.run(
         ["git", "ls-files", "-co", "--exclude-standard"],
-        cwd=repo, capture_output=True, text=True, check=True,
+        cwd=REPO, capture_output=True, text=True, check=True,
     ).stdout.splitlines()
-    return [path for path in listed if (repo / path).is_file()]
+    return [path for path in listed if (REPO / path).is_file()]
 
 
-def live_files(folders: tuple[str, ...] = LIVE_DIRS, files: tuple[str, ...] = (),
-               repo: Path = REPO) -> list[str]:
+def live_files(folders: tuple[str, ...] = LIVE_DIRS, files: tuple[str, ...] = ()) -> list[str]:
     """The tracked live files under `folders`, and `files`. The book folders are scanned by
     `tests/books/test_book_ids_books.py`."""
     selected = []
-    for path in _repo_files(repo):
+    for path in _repo_files():
         if path.startswith(HISTORICAL_PREFIXES) or path.rsplit("/", 1)[-1] == "ERRATA.md":
             continue
-        if (repo / path).resolve() == THIS_FILE:
+        if (REPO / path).resolve() == THIS_FILE:
             continue  # this test's own patterns
         if path.startswith(folders) or path in files:
             selected.append(path)
     return selected
 
 
-def _text(path: str, repo: Path = REPO) -> str | None:
+def _text(path: str) -> str | None:
     try:
-        return (repo / path).read_text(encoding="utf-8")
+        return (REPO / path).read_text(encoding="utf-8")
     except UnicodeDecodeError:
         return None  # binary asset
 

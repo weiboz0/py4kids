@@ -115,10 +115,11 @@ def test_registry_feature_flags_are_booleans():
 
 def test_acsl_is_covered_by_the_id_guards():
     # The importable pre-merge guard and the plan-091 id guard read roots from books.yaml.
-    from test_book_ids_books import _book_roots, live_files
+    from test_book_ids import live_files
+    from test_book_ids_books import _book_roots
 
     assert "acsl/" in _book_roots()
-    assert any(path.startswith("acsl/") for path in live_files(_book_roots(), repo=REPO))
+    assert any(path.startswith("acsl/") for path in live_files(_book_roots()))
     guard = (REPO / "tools/guard.py").read_text(encoding="utf-8")
     assert 'registry["books"]' in guard and "book_roots" in guard
 

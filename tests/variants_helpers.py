@@ -6,21 +6,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from tools.variants.build import ItemBuilder, ItemVariants, VariantError
-from tools.variants.spec import Lexicon, _entry, load_lexicon
+from tools.variants.spec import Lexicon, _entry
 
 LEXICON = Lexicon(frozenset({"NOT", "AND", "OR", "XOR", "LCIRC"}),
                   ("⊕", "&", "~", "₂", "₈", "₁", "₀", "₆", "+"))
-# A byte copy of `acsl/variants/lexicon.yaml`, and the names of the units that it may name (plan
-# sep-020). The tests in `tests/books/` read the book's own.
-COPIED_LEXICON = Path(__file__).resolve().parent / "fixtures" / "variants"
 FORMAT = {"case": "sensitive", "hint": "one line"}
-
-
-def copied_lexicon() -> Lexicon:
-    units = (COPIED_LEXICON / "units.txt").read_text(encoding="utf-8").split()
-    lexicon, findings = load_lexicon(COPIED_LEXICON, units)
-    assert findings == [], findings
-    return lexicon
 
 
 def family(sample: str, answer: str, *, invariants: str = '{"domain": lambda v, p: True}',

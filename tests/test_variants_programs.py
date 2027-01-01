@@ -4,7 +4,8 @@ slots (design 018 D2 v16 to v18; plans sav-004 to sav-006, Part 3)."""
 import re
 
 import pytest
-from variants_helpers import build, copied_lexicon, family, only
+from variants_helpers import build, family, only
+from variants_lexicon import copied_lexicon
 
 from tools.variants import programs
 from tools.variants.spec import Lexicon

@@ -2,7 +2,8 @@
 v21; plans sav-007 to sav-009, Part 3)."""
 
 import pytest
-from variants_helpers import build, copied_lexicon, family, only
+from variants_helpers import build, family, only
+from variants_lexicon import copied_lexicon
 
 from tools.variants import programs
 from tools.variants.spec import Lexicon

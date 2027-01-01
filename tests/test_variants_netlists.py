@@ -1,7 +1,8 @@
 """Netlist fences: the wiring of a circuit as slots (design 018 D2 v15; plan sav-003 Part 3)."""
 
 import pytest
-from variants_helpers import build, copied_lexicon, family, only
+from variants_helpers import build, family, only
+from variants_lexicon import copied_lexicon
 
 from tools.variants import netlists
 from tools.variants.spec import Lexicon
