@@ -1,6 +1,7 @@
 # Plan fixes-001 — Printed indentation, eight tree statements, four answer hints, editor focus, leftovers
 
-**v2** (2027-01-01) folds plan-review round 1 ([codex] REJECT, [opus] REJECT): the publication baseline, tests that see the real print fault, errata for every unit, exact revision checks, fuller editor tests.
+**v2.1** (2027-01-01) folds round 2 ([codex] REJECT, [opus] APPROVE WITH NITS): the root probe skips one-node trees; Exercises 5 and 9 define `root`.
+**v2** (2027-01-01) folded plan-review round 1 ([codex] REJECT, [opus] REJECT): the publication baseline, tests that see the real print fault, errata for every unit, exact revision checks, fuller editor tests.
 **v1** (2027-01-01) was the first draft.
 
 **Origin:** the author, 2027-01-01: fix the open follow-ups, and add no new lessons.
@@ -33,16 +34,16 @@ Five recorded defects are closed. No lesson, exercise, answer or concept is adde
 - Test first, in `tests/test_publication_editions.py`: a statement whose fence has a blank line followed by an indented method prints that method with its indentation, in the student, student-print and teacher editions. It fails before the change.
 - A second test runs `render_items` on the real Unit 13 notebook, in the same three editions. It asserts that all three listings are found, that each printed fence equals the notebook's fence exactly, and, with `ast`, that `area`, `volume` and `increment` are methods of their classes.
 - **Publication baseline** (`tests/test_publication_regression.py`): Phases A and B change `unit-13-objects.qmd` and `unit-12-binary-trees.qmd` in the student, student-print and teacher editions. These six files join the two allowed-diffs lists. The baselines do not change.
-  - None of the accepted reasons is honest for an erratum, so `reason_ok` gains one rule: a reason that holds the literal `erratum fixes-001`. Its parametrised test gains an accepted case and two refused ones (`erratum` alone; `fixes-001` alone).
+  - None of the accepted reasons is honest for an erratum, so `reason_ok` gains one rule: a reason that holds the literal `erratum fixes-001`. Its parametrised test gains an accepted case and two refused ones (`erratum` alone; `fixes-001` alone). The docstrings, the assertion message and the two lists' header comments state the new rule.
 - `ERRATA.md` in python-concepts Unit 13 names the three exercises and the releases with the fault: `pdfs-2026-09-29`, `pdfs-2026-09-30` and `pdfs-2026-12-10`, each confirmed from its tagged source.
 
 ## Phase B — Statements and hints (content)
 
 - Exercises 1–4, 7 and 8 gain, after the first paragraph:
   > The first line contains `N root`, where `root` is the index of the root node. Each of the next `N` lines describes one node, for nodes `0` through `N - 1` in order, as `value left right`: the node's value, then the indices of its left and right children. An index of `-1` means there is no child.
-- Exercises 5 and 9 gain the second and third sentences, fitted to their first line.
+- Exercises 5 and 9 keep their first line (`N root target`) and gain the same definition of `root` and the second and third sentences.
 - The wording is checked against every fixture and against the reference solvers' parsing. No fixture or solver changes.
-- Every fixture has root `0`. A probe in Phase E renumbers each fixture's nodes so that the root is not `0` and checks that the reference solver's answer stays the same. Shipping such a fixture would change a judge item's check, so it is a follow-up.
+- Every fixture has root `0`. A probe in Phase E renumbers the nodes of the 25 fixtures with `N > 1` so that the root is not `0`, and checks that the reference solver's answer stays the same. The nine one-node fixtures can only have root `0` and keep the ordinary check. Shipping such a fixture would change a judge item's check, so it is a follow-up.
 - `ERRATA.md` in usaco-bronze Unit 12 and in acsl Units 01 and 05.
 - Authored `answer_format` on the four acsl heading cells, `case: sensitive`:
   - `e-008`, `e-014`, `e-016`: the wording nine items already use, "A bit string at its full length, with the 0s on the left kept (`00110`, not `110`)."
@@ -66,7 +67,7 @@ Five recorded defects are closed. No lesson, exercise, answer or concept is adde
 
 ## Phase E — Verification
 
-1. The new tests fail on `main`'s code and pass on the branch.
+1. The print tests, the axe tests and the accepted `reason_ok` case fail on `main`'s code and pass on the branch. The keyboard test passes on both: it is a regression guard.
 2. Each edition of python-concepts, usaco-bronze and acsl builds, and `publish-audit` passes. The three printed listings are read in the built PDF.
 3. Solutions execute, judge fixtures pass, and `variants-check`, `cases-check`, hygiene, prereq, coverage and stretch checks pass.
 4. Exported bundles before and after differ only in the twelve items, release stamps and timings. Exactly four check revisions change, those of the hint items; the eight tree items keep theirs. The four items' generated variant questions and answers are the same, or the report lists each that was redrawn.
@@ -79,7 +80,7 @@ New lessons, exercises, units, projects or checkpoints; the PDF release and the 
 
 ## Follow-ups
 
-- **Seven more "a number" hints:** acsl Unit 01 `e-044`, `e-050`, `e-060`, `e-064` (base 7 or 8), Unit 08 `e-004`, `e-022` and Unit 13 `e-004` (truth-table columns; variants of the last two can start with 0). Each fix resets saved results, and the author agreed to four resets, so the author decides.
+- **Seven more "a number" hints:** acsl Unit 01 `e-044`, `e-050`, `e-060`, `e-064` (base 7 or 8), Unit 08 `e-004`, `e-022` and Unit 13 `e-004` (truth-table columns). Unit 08 `e-022` and Unit 13 `e-004` come first: their variants can have answers that start with 0, which "a number" invites a student to drop. Each fix resets saved results, and the author agreed to four resets, so the author decides.
 - A nonzero-root fixture for the eight tree exercises.
 
 ## Errata diagnosis (2-way)
@@ -88,6 +89,16 @@ New lessons, exercises, units, projects or checkpoints; the PDF release and the 
 - [codex] gpt-6.3-astra, in plan-review round 1: reproduced the print fault in all three editions and corrected its effect (the code compiles); confirmed the tree and hint faults.
 
 ## Plan Review
+
+### Round 2 (9222a37c)
+
+- [codex] `-m gpt-6.3-astra`: **REJECT** (1 Must Fix, 1 Should Fix). All other round-1 findings close; both WONTFIX reasons hold.
+  1. `[FIXED]` A one-node tree has only root `0` → the probe covers the 25 fixtures with `N > 1`.
+  2. `[FIXED]` Exercises 5 and 9 lacked the definition of `root` → added.
+- [opus] Opus 5.6: **APPROVE WITH NITS** (3 Nit). It applied Phases A and B to a scratch copy: exactly the six named files leave the baseline, exactly four revisions change, and no variant is redrawn.
+  1. `[FIXED]` The keyboard test cannot fail first → stated.
+  2. `[FIXED]` Two follow-up hints matter most → listed first.
+  3. `[FIXED]` The text around `reason_ok` → included.
 
 ### Round 1 (a5205fde)
 
