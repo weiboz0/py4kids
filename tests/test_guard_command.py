@@ -283,7 +283,13 @@ def test_the_reader_may_say_it_another_way(repos):
     source = text(READER).replace(
         next(line for line in text(READER).splitlines() if line.startswith("LIST_PATHS = ")),
         f'LIST_PATH = "{OLD_LIST}"\nunused = "{NEW_LIST}"',
-    )
+    ).replace("for name in LIST_PATHS", "for name in (LIST_PATH,)")
+    assert "LIST_PATHS" not in source  # a whole reader of that form: its own `load` works too
+    reader: dict = {}
+    exec(compile(source, READER, "exec"), reader)
+    (repos.path / OLD_LIST).parent.mkdir()
+    (repos.path / OLD_LIST).write_text("gone\n", encoding="utf-8")
+    assert reader["load"](repos.path) == ["gone"]
     repos.propose({READER: source, NEW_LIST: "more\n"}).refuses(f"retired root more {UNREAD}")
     repos.propose({READER: source}).passes()
     repos.merge()
