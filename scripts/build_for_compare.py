@@ -3,7 +3,7 @@
 Each command runs in the environment of the tree under test, with that tree as the working
 directory; this file itself comes from the wrapper's checkout.
 
-  books                         one "<id> <dependency_group or ->" line per `site: true` book
+  books                         one "<id> <dependency_group or -> <folder>" line per `site: true` book
   export BOOK TAG MODULE OUT    export one book with the tree's own CLI; write MODULE.RUNS to OUT
   runs OUT DIR BOOK...          gather DIR/<book>.runs.json of each book in OUT
   digest CONTENT                the content digest of the build record
@@ -30,7 +30,7 @@ def books() -> None:
     catalog = yaml.safe_load(Path("books.yaml").read_text(encoding="utf-8"))
     for book in catalog["books"]:
         if book.get("site") is True:
-            print(book["id"], book.get("dependency_group") or "-")
+            print(book["id"], book.get("dependency_group") or "-", book.get("root") or book["id"])
 
 
 def export(book: str, tag: str, module_name: str, out: str) -> None:
