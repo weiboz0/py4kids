@@ -1,6 +1,6 @@
 # sep-004 — The exporter finds a book's own code through the registry
 
-**Status:** draft v3.
+**Status:** plan gate CLOSED on v3 (2027-01-01).
 Part of design 020 (py4aio `docs/designs/020-full-separation.md`), step 1. Starts when sep-003 B is in py4kids' main; its py4aio part when sep-003 D is in py4aio's main. Tooling only; no unit or mock test changes.
 
 ## Goal
@@ -80,7 +80,7 @@ content_models:
 - **Tests run and skipped,** parametrised ones included, before and after, for each command of `ci-local.sh`.
 - **Phase A:** no row; a row for `py4kids` or for an unknown model; wrong form, module or name; a package that is only installed; two roots one after the other in one process; an exporter that leaves out each field and each report key in turn; a failure while assembling and one in the last guard, each through `site-check`: whole messages, exit 1, nothing stored. `py4kids-tools aio` with its exit codes, 3 included, and with `--root`. A scan that no Python file under `tools/` imports `aio_tools`.
 - **Phase B:** flag without runner, without `package.json` only, runner without flag, quoted flag, flag on a Python book; one block's `runnable` turned off in the exported documents while the counters stay: noticed.
-- **Phase C:** a failure from a missing ignored file passes once the file is there, nothing deleted. For a Python book with and without `depends_on` and for both aio books: first a stored pass that is really read again, then each input of the key changed alone, committed, uncommitted and untracked, and the list is refused. An undeclared `aio-extra/`, a file `aio-extra` that becomes a folder, `runner/packages.json` added for a book without the flag, and a ledger renamed away, each on a warm store. The output store: another Python version, and a changed `is_tryit_cell` in `tools/tryits.py` that turns a starter into an ordinary cell, give new outputs and not only a new key.
+- **Phase C:** a failure from a missing ignored file passes once the file is there, nothing deleted. For a Python book with and without `depends_on` and for both aio books: first a stored pass that is really read again, then each input of the key changed alone, committed, uncommitted and untracked, and the list is refused. An undeclared `aio-extra/` with a file in it (git does not show an empty one), a file `aio-extra` that becomes a folder, `runner/packages.json` added for a book without the flag, and a ledger renamed away, each on a warm store. The output store: another Python version, and a changed `is_tryit_cell` in `tools/tryits.py` that turns a starter into an ordinary cell, give new outputs and not only a new key.
 - `scripts/browser-runs.sh --check`; `scripts/ci-local.sh --all-books`.
 
 ## py4aio
@@ -110,3 +110,12 @@ All `[FIXED]` in v2. Found by both: the strict catalog of `aio_tools/books.py`; 
 - **[opus] Opus 5.6: APPROVE WITH NITS:** the top folder's names would change by `build/`; counts against fixtures; installed packages inside `.venv/`; the starters' key; two nits.
 
 All `[FIXED]` in v3.
+
+### Round 3 (9bb01bb8, v3): CONSENSUS
+- **[codex] gpt-6.3-astra: APPROVE WITH NITS.** All closed; the nit on an empty folder is in. [opus] Opus 5.6 had approved v2; its points are in v3.
+
+## Rulings during implementation
+
+## Content Review
+
+## Post-Execution Report
