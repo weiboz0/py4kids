@@ -179,3 +179,15 @@ Inside the files, `tools.compare_runner_move` (630e57fc): exit 0, the five named
 - **[codex] gpt-6.1-terra: APPROVE WITH NITS;** the sentence on what changes on disk names the search index, `[FIXED]`.
 
 ## Post-Execution Report
+
+### Phase A (2027-01-01)
+
+**Done:** the grader is `runner/py/case_program.py`, `tools/aio/case_program.py` loads it, both scope tools route it, the mirror check compares the two book folders only, and step 2 runs the tests of the code that grades students. Code gate closed: Codex, Opus and the py4kids session.
+
+On `e3d39cc4` (main with sep-002 A merged in), besides the comparison above:
+- **Records of the browser's Python:** `scripts/browser-runs.sh --check` exit 0, no stale row. `aio-ml` 790 of 790 programs and 149 of 149 items with cases, `aio-dl` 25 of 25 and 6 of 6.
+- **The six AI site suites** are `test_site_export`, `test_site_outputs`, `test_site_runnable`, `test_site_cases`, `test_case_runs` and `test_site_tryits` of `tools/aio/tests`: 246 passed, and `tests/test_aio_cases_fixture.py` 1. Since ruling 4 step 2 runs them too. The browser suites of the AI books: 117 passed, 2 skipped (they only make pictures).
+- **Old pages, new runner.** The builds of the comparison are for the production addresses and cannot be served in a test, so release 0769661c was built again for local ones.
+  - The update itself, old site and old runner saved, then the new runner: `update.spec.ts` 5 and, with hooks, 5 passed. It uses Python books only.
+  - The whole offline suite on old pages and the new runner stamped as one release, which no student has: 40 and 10 passed.
+  - A trial that is not in the repository: `aio-ml` saved under 0769661c, only the new runner installed, servers stopped, tabs closed and opened again. The new worker graded a Try-it (10 of 10; a wrong program 5 of 10) and the Set B item F1-p03 (10 of 10; an empty one 0). Nothing came from the network; the four update checks of the pages failed, as they should. `aio-dl` was not tried on this path.
