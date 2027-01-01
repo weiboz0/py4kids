@@ -126,3 +126,8 @@ One PR, two commits that can be read apart: the moves (phase A), then the inputs
 - `[codex]` gpt-6.3-astra, REJECT: `[FIXED]` 1 replaced inputs would fail check 3, and the lexicon has to be checked for each test; 2 the registry's order lost its guard. Nit `[FIXED]` 3 the third book of the ACSL registry.
 - `[opus]` Opus 5.6, APPROVE WITH NITS, all 11 findings of round 1 closed. Nits `[FIXED]`: the `site-check` cache, what counts as an assert, `PY4KIDS_CI`, the third book.
 - The py4aio session on v2: no conflict, agrees with its rows; its nit on names built from parts `[FIXED]`.
+
+### Round 3 (984b2e58, v3): CONSENSUS
+
+- `[codex]` gpt-6.3-astra, APPROVE, no findings.
+- `[opus]` Opus 5.6, APPROVE, no findings.
