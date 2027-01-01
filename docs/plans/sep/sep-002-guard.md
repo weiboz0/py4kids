@@ -174,3 +174,12 @@ The tests are in `tests/test_guard_base.py`.
   4. One solver case of 1,682 (acsl unit 13, ex10, case 1) ran into the browser's time limit of one second, while two full runs shared the machine. The next run, on a quieter machine, passed it; no limit was raised and no retry added. That load was the cause is likely, not proved.
 - **Old against new:** both guards judged py4kids' 14 pull requests since main has a retired list, and py4aio's 8 (the plan counted five; three came since) with the guard's files and an empty list supplied. Every head could still be had. The output is the same line for line, and all 22 pass.
 - **Not done here:** phase B, and phase C in py4aio, which waits for the owner's yes.
+
+### Phase B (2027-01-01)
+
+**Done:** the list of retired names stands at the top of the repository, `scripts/pre-merge-guard-from-main.sh` knows a pinned base and the way back from it, and the fallback to the branch's own guard is gone. Code gate closed: Codex, Opus and the py4kids session.
+
+- **Full gate:** `scripts/ci-local.sh` at `ab8e50af`, **ALL GREEN** at the first run, in 2 h 52 min: 7,898 and 85 tests, notebooks, editions, the site's 1,017 and the runner's 144 tests, 528 + 40 + 10 browser tests, and the 1,682 solver cases with no mismatch. Later commits change only this report.
+- **Trials:** steps 4 and 9 of design 020 as real commits on a throwaway clone with a dummy base: both pass, and step 9 without its retirement is refused.
+- **Not tried:** the real base repository, which does not exist yet. Every rule about a pin has only met dummy bases.
+- **Not done here:** phase C in py4aio, which waits for the owner's yes.
