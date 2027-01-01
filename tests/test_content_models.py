@@ -176,8 +176,9 @@ def packaged(tmp_path, monkeypatch):
 
 
 def refused(root: Path, capsys) -> list[str]:
-    """What `site-check` prints, with exit 1."""
+    """What `site-check` prints, with exit 1 and nothing stored."""
     assert main(["--root", str(root), "--book", "demo", "site-check"]) == 1
+    assert not (root / "build/site-check/demo/findings.json").exists()
     said = capsys.readouterr().out.splitlines()
     assert "site-check: PASS" not in said
     return said

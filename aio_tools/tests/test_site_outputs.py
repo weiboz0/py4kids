@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -18,7 +19,7 @@ import nbformat
 import pytest
 import yaml
 
-from aio_tools import site_outputs
+from aio_tools import site_outputs, tryits
 from aio_tools.site_export import AioExportError
 
 BOOK = "aio-ml"
@@ -125,6 +126,14 @@ def test_untracked_files_are_not_hashed(repo):
     assert key(repo) == before
 
 
+def test_key_changes_with_the_code_that_runs_a_notebook(repo, tmp_path, monkeypatch):
+    before = key(repo)
+    changed = tmp_path / "site_outputs.py"
+    changed.write_text(Path(site_outputs.__file__).read_text(encoding="utf-8") + "# changed\n", encoding="utf-8")
+    monkeypatch.setattr(site_outputs, "__file__", str(changed))
+    assert key(repo) != before
+
+
 def test_consumed_artifacts_follow_unit_codes():
     rows = [
         {"id": "index", "path": "b/reference/cache/gensim/information.json", "sha256": "0",
@@ -167,6 +176,28 @@ def test_outputs_are_cached_and_injected_cells_stripped(repo):
     assert site_outputs.MARKER not in json.dumps(outputs)
     again, record = run(repo, lesson)
     assert record["status"] == "hit" and again == outputs
+
+
+def test_another_python_runs_the_notebook_again(repo, monkeypatch):
+    lesson = write_lesson(repo, UNIT, "print('hello')")
+    git_add(repo)
+    assert run(repo, lesson)[1]["status"] == "stored"
+    monkeypatch.setattr(sys, "version", sys.version.replace("3.", "3.9", 1))
+    assert [run(repo, lesson)[1]["status"] for _ in range(2)] == ["stored", "hit"]
+
+
+def test_a_starter_that_becomes_an_ordinary_cell_gets_its_output(repo, monkeypatch):
+    """What a starter is, `tools/tryits.py` decides too: the notebook is the same, and its outputs are not."""
+    lesson = write_lesson(repo, UNIT, "x = 1", "print('of the starter')")
+    nb = nbformat.read(lesson, as_version=4)
+    nb.cells.insert(2, nbformat.v4.new_markdown_cell("#### Try it: Say it\n\nPrint it.", metadata={"tags": ["try-it"]}))
+    nbformat.write(nb, lesson)
+    git_add(repo)
+    outputs, record = run(repo, lesson)
+    assert outputs == [[], []] and record["status"] == "stored"
+    monkeypatch.setattr(tryits, "is_tryit_cell", lambda _cell: False)
+    outputs, record = run(repo, lesson)
+    assert text(outputs[1]) == "of the starter\n" and record["status"] == "stored"
 
 
 def test_reading_a_hashed_data_file_and_a_cached_artifact_stays_cacheable(repo):

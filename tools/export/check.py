@@ -21,12 +21,28 @@ this order:
 8. a `FAIL:` per real-lesson probe `error` or `timeout`, naming the cell key;
 9. `WARN:` per over-budget fixture item, per unmatched sample, per probe `mismatch`.
 
-Only `FAIL:` lines fail. The findings are cached in `build/site-check/<book>/findings.json`, keyed
-by the committed git tree hashes of `<book>/`, `tools/`, for an aio book its exporter's package (`books.yaml`
-`content_models`), `runner/py/` (the case module
-`case_norm.py` and `fake_turtle.py`, which the case observations run), `books.yaml`,
-`uv.lock` and `site/ids/<book>*`; the cache is read and written only when `git status --porcelain`
-shows those paths clean.
+Only `FAIL:` lines fail. A list without one is stored in `build/site-check/<book>/findings.json` and
+given again while its key is the same (plan sep-004). A list with one is never stored: its cause may be
+outside the key, such as a folder that was not copied yet, and would be repeated when it is gone.
+
+The key (`cache_key`) is the committed git hash of everything committed that the findings depend on:
+
+- `<book>/`, and the other books that its export reads: `depends_on`, `variant_of` and `peers`, and
+  theirs; for an aio book also the one of round 1, whose `curriculum/artifacts.yaml` is for both;
+- `tools/`, `runner/py/` (the case module `case_norm.py` and `fake_turtle.py`, which the case
+  observations run), `books.yaml`, `uv.lock`, `pyproject.toml`, `.python-version`, `site/ids/<book>*`;
+- for an aio book its exporter's package (`books.yaml` `content_models`), the runner's two files, which
+  decide what runs, and the names in the repository's top folder, each with its kind, because the
+  catalog refuses a book's folder that is not registered.
+
+The stored list is read and written only when `git status` shows no change in those paths.
+
+What a stored pass does **not** promise, because git does not see it: the outputs of notebook runs that
+the recorder calls uncacheable (`site_outputs.py`; 18 notebooks of aio-ml, which read the system's time
+zone file), and what a notebook reads in the places that the recorder allows without a hash (`~/.cache`,
+the temporary folder, matplotlib's settings, site-packages). Every real export runs the former again,
+and reads no `findings.json`. The files under `reference/cache/` are compared with their committed
+SHA-256 before a notebook uses them.
 """
 
 from __future__ import annotations
@@ -37,16 +53,21 @@ from pathlib import Path
 
 from tools.books import (
     ContentModelError,
+    aio_round,
+    book_entry,
+    books_with_content_model,
     content_model,
     model_package,
+    peers,
     site_config,
     site_config_errors,
+    variant_of,
 )
 
 from .bundle import ExportError, dumps, export_book
 from .ids import continuity_findings
 
-CACHE_VERSION = 12  # 2: the answer-model checks (plan 101 F); 3: the statement tie (plan 102);
+CACHE_VERSION = 13  # 2: the answer-model checks (plan 101 F); 3: the statement tie (plan 102);
 # 4: runner/py joins the key (the case module and the fake turtle; plan cases-001 B.4);
 # 5: schema 3.0.0, Try-it items and panels (plan tryit-001 B);
 # 6: schema 3.1.0, the stdin-cases kind and answer-model check 8 (plan acsl-cases-001);
@@ -55,7 +76,8 @@ CACHE_VERSION = 12  # 2: the answer-model checks (plan 101 F); 3: the statement 
 # 9: schema 3.3.0, an item's variants and answer-model check 9 (plan sav-001);
 # 10: schema 3.4.0, what runs in an aio book, and its browser runs (plan aio-005 D)
 # 11: schema 3.5.0, an aio item's program cases (plan aio-006 C)
-# 12: schema 3.6.0, an aio book's Try-its (plan aio-007 D)
+# 12: schema 3.6.0, an aio book's Try-its (plan aio-007 D);
+# 13: no failure is stored, and the key covers every committed file that is read (plan sep-004 C)
 
 
 def answer_model_findings(root: Path, book: str, bundle_dir: Path) -> list[str]:
@@ -72,30 +94,64 @@ def _git(root: Path, *args: str) -> str | None:
     return result.stdout if result.returncode == 0 else None
 
 
+def _books_read(root: Path, book: str) -> list[str]:
+    """The other books whose folders the export of `book` reads (see the module docstring)."""
+    found, left = {book}, [book]
+    while left:
+        current = left.pop()
+        named = [*(book_entry(root, current).get("depends_on") or []), variant_of(root, current), *peers(root, current)]
+        if content_model(root, current) == "aio":
+            named += [other for other in books_with_content_model(root, "aio") if aio_round(root, other) == 1]
+        new = [name for name in dict.fromkeys(named) if isinstance(name, str) and name not in found]
+        found.update(new)
+        left += new
+    return sorted(found - {book})
+
+
+def _top_names(root: Path) -> list[str] | None:
+    """What stands in the top folder, each name with its kind, without what git ignores: `build/`, which
+    `site-check` itself makes, is no reason to compute again."""
+    listing = _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    if listing is None:
+        return None
+    out = []
+    for name in sorted({path.split("/", 1)[0] for path in listing.split("\0") if path}):
+        path = root / name
+        if path.is_symlink() or path.exists():  # a deleted file is still in the index
+            out.append(f"{name}:{'link' if path.is_symlink() else 'folder' if path.is_dir() else 'file'}")
+    return out
+
+
 def cache_key(root: Path, book: str) -> str | None:
-    """The committed tree hashes the findings depend on, or None when a path is dirty (or no git)."""
-    aio: list[str] = []
+    """The committed hashes of what the findings depend on (see the module docstring), or None when one
+    of these paths has a change that is not committed (or there is no git)."""
+    paths = [book, *_books_read(root, book), "tools", "runner/py", "books.yaml", "uv.lock"]
+    may_lack = ["pyproject.toml", ".python-version"]  # absent, each is in the key as absent
+    names: list[str] | None = []
     if (model := content_model(root, book)) != "py4kids":
-        # Its runnable code depends on the runner's packages too (plan aio-005 Phase D), and its
-        # exporter is a package of its own (plan sep-003).
         try:
-            aio = [model_package(root, model), "runner/packages.json", "runner/package.json"]
+            paths.append(model_package(root, model))
         except ContentModelError:
             return None
-    paths = [book, "tools", "runner/py", "books.yaml", "uv.lock", *aio, "site/ids"]
-    status = _git(root, "status", "--porcelain", "--untracked-files=all", "--", *paths)
-    if status is None:
+        # Also without `runs_code`: that they are there makes findings then.
+        may_lack += ["runner/packages.json", "runner/package.json"]
+        names = _top_names(root)
+    # --no-renames: of a renamed file, git would else name only the new path.
+    status = _git(root, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--",
+                  *paths, *may_lack, "site/ids")
+    if status is None or names is None:
         return None
-    for line in status.splitlines():
-        path = line[3:].split(" -> ")[-1].strip('"')
+    for line in filter(None, status.split("\0")):
+        path = line[3:]
         if not path.startswith("site/ids/") or Path(path).name.startswith(book):
             return None
     parts = []
-    for path in (book, "tools", "runner/py", "books.yaml", "uv.lock", *aio):
+    for path in [*paths, *may_lack]:
         tree = _git(root, "rev-parse", f"HEAD:{path}")
-        if tree is None:
+        # A file that is there and not in HEAD is one that git ignores: nothing shows its changes.
+        if tree is None and (path not in may_lack or (root / path).exists()):
             return None
-        parts.append(f"{path}={tree.strip()}")
+        parts.append(f"{path}={'absent' if tree is None else tree.strip()}")
     listing = _git(root, "ls-tree", "HEAD", "--", "site/ids/")
     if listing is None:
         return None
@@ -103,6 +159,7 @@ def cache_key(root: Path, book: str) -> str | None:
         meta, _, name = line.partition("\t")
         if Path(name).name.startswith((f"{book}.", f"{book}-")):
             parts.append(f"{name}={meta.split()[2]}")
+    parts += [f"top={json.dumps(names)}"] if names else []
     return f"v{CACHE_VERSION};" + ";".join(parts)
 
 
@@ -175,7 +232,8 @@ def site_check_findings(root: Path, book: str) -> list[str]:
             return cached["findings"]
     cache.unlink(missing_ok=True)  # it stands in the bundle's folder, where only the bundle may be
     findings = _compute(root, book, out_dir)
-    if key is not None and key == cache_key(root, book):
+    failed = any(line.startswith("FAIL:") for line in findings)
+    if key is not None and not failed and key == cache_key(root, book):
         out_dir.mkdir(parents=True, exist_ok=True)
         cache.write_text(dumps({"key": key, "findings": findings}), encoding="utf-8")
     return findings

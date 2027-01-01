@@ -6,7 +6,10 @@ in a fresh kernel, and caches the outputs.
 
 **Key (E.1).** sha256 over, in this order, each part length-framed:
   - `FORMAT` (this module's cache format; bumping it invalidates every entry);
+  - the Python version, and this module's own bytes: what runs the notebook (plan sep-004);
   - the notebook bytes;
+  - the numbers of the cells that are left out as Try-it starters: the result, because several
+    functions in two packages decide it;
   - the repository `uv.lock` bytes;
   - every git-tracked file under the notebook's unit directory and the book's `curriculum/` and
     `data/`, as sorted (repo-relative path, working-tree bytes);
@@ -60,7 +63,6 @@ reasons, wall seconds) for the export report and the plan's measurements.
 
 from __future__ import annotations
 
-import copy
 import hashlib
 import json
 import os
@@ -74,7 +76,7 @@ from pathlib import Path
 
 import yaml
 
-FORMAT = b"aio-outputs/1"
+FORMAT = b"aio-outputs/2"
 CELL_TIMEOUT = 1200
 PROVISION = "scripts/aio/aio-provision-cache.sh"
 MARKER = "<<aio-site-outputs-telemetry>>"
@@ -208,6 +210,12 @@ def verify_artifacts(repo_root: Path, artifacts: list[dict]) -> None:
 # --- the key ------------------------------------------------------------------------------------
 
 
+def _read(notebook: Path):
+    import nbformat
+
+    return nbformat.reads(notebook.read_text(encoding="utf-8"), as_version=4)
+
+
 def _unit_dir(repo_root: Path, book_root: str, notebook: Path) -> Path:
     book_dir = repo_root / book_root
     units = (book_dir / "units").resolve()
@@ -232,10 +240,22 @@ def _frame(digest, label: bytes, data: bytes) -> None:
     digest.update(label + b"\0" + str(len(data)).encode() + b"\0" + data)
 
 
+def starter_cells(cells: list) -> list[int]:
+    """The numbers of a notebook's in-class Try-it starters. They are the student's: they do not run with
+    the lesson and have no outputs."""
+    # Imported here: it needs the exporter, which imports this module.
+    from aio_tools.tryits import lesson_starters
+
+    return sorted(lesson_starters(cells))
+
+
 def cache_key(repo_root: Path, notebook: Path, tracked: list[str], artifacts: list[dict]) -> str:
     digest = hashlib.sha256()
     _frame(digest, b"format", FORMAT)
+    _frame(digest, b"python", sys.version.encode())
+    _frame(digest, b"runner", Path(__file__).read_bytes())
     _frame(digest, b"notebook", notebook.read_bytes())
+    _frame(digest, b"starters", json.dumps(starter_cells(_read(notebook).cells)).encode())
     lock = repo_root / "uv.lock"
     _frame(digest, b"uv.lock", lock.read_bytes() if lock.is_file() else b"<missing>")
     for name in tracked:
@@ -385,13 +405,8 @@ def execute(notebook: Path, book_dir: Path, recorder: str, rel: str) -> tuple[li
     from nbclient import NotebookClient
     from nbclient.exceptions import CellExecutionError, CellTimeoutError, DeadKernelError
 
-    # Imported here: it needs the exporter, which imports this module.
-    from aio_tools.tryits import lesson_starters
-
-    nb = nbformat.reads(notebook.read_text(encoding="utf-8"), as_version=4)
-    nb = copy.deepcopy(nb)
-    # In-class Try-it starters are the student's: they do not run with the lesson and have no outputs.
-    starters = lesson_starters(nb.cells)
+    nb = _read(notebook)
+    starters = starter_cells(nb.cells)
     skipped = [number for number, index in enumerate(
         index for index, cell in enumerate(nb.cells) if cell.cell_type == "code") if index in starters]
     nb.cells = [cell for index, cell in enumerate(nb.cells) if index not in starters]
