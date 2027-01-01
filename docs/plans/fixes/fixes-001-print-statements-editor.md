@@ -1,6 +1,6 @@
 # Plan fixes-001 — Printed indentation, eight tree statements, four answer hints, editor focus, leftovers
 
-**v2.1** (2027-01-01) folds round 2 ([codex] REJECT, [opus] APPROVE WITH NITS): the root probe skips one-node trees; Exercises 5 and 9 define `root`.
+**v2.1** (2027-01-01; **plan gate CLOSED**, round 3) folds round 2 ([codex] REJECT, [opus] APPROVE WITH NITS): the root probe skips one-node trees; Exercises 5 and 9 define `root`.
 **v2** (2027-01-01) folded plan-review round 1 ([codex] REJECT, [opus] REJECT): the publication baseline, tests that see the real print fault, errata for every unit, exact revision checks, fuller editor tests.
 **v1** (2027-01-01) was the first draft.
 
@@ -89,6 +89,12 @@ New lessons, exercises, units, projects or checkpoints; the PDF release and the 
 - [codex] gpt-6.3-astra, in plan-review round 1: reproduced the print fault in all three editions and corrected its effect (the code compiles); confirmed the tree and hint faults.
 
 ## Plan Review
+
+**Plan gate closed:** [codex] APPROVE (round 3), [opus] APPROVE WITH NITS (round 2, nits folded); no `[OPEN]` items.
+
+### Round 3 (cf3f53d5)
+
+- [codex] `-m gpt-6.3-astra`: **APPROVE**. Both round-2 findings close; it re-ran the probe on all 34 fixtures.
 
 ### Round 2 (9222a37c)
 
