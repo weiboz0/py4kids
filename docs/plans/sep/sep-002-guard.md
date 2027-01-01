@@ -154,4 +154,5 @@ Each test was seen to fail on 35692784 first, the one of the bare command by tak
   2. Ignored folders (the reference cache, runner packages) were not copied into the new worktree.
   3. `site-check` repeated a failure that it had stored in run 2, although its cause was gone (repair: sep-004).
   4. One solver case of 1,682 (acsl unit 13, ex10, case 1) ran into the browser's time limit of one second, while two full runs shared the machine. The next run, on a quieter machine, passed it; no limit was raised and no retry added. That load was the cause is likely, not proved.
+- **Old against new:** both guards judged py4kids' 14 pull requests since main has a retired list, and py4aio's 8 (the plan counted five; three came since) with the guard's files and an empty list supplied. Every head could still be had. The output is the same line for line, and all 22 pass.
 - **Not done here:** phase B, and phase C in py4aio, which waits for the owner's yes.
