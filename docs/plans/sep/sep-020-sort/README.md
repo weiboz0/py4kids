@@ -63,6 +63,7 @@ $PY docs/plans/sep/sep-020-sort/plant_faults.py OLD NEW --out $OUT --map map.yam
 - **Caches inside one process:** a file that an earlier test left in a cache is not opened again, so the record names the first test only. A test is therefore compared with what it opened itself in the old tree.
 - **Questions without opening:** `exists()`, `is_dir()` and `stat()` leave no trace. Listing a folder does.
 - **Asserts** are those of `assert` that passed. `pytest.raises` and `monkeypatch` are not counted; check 2 covers their text.
+- **New files** of the map (`new_files`) come from no old one, so nothing is compared. Each Python file among them is printed as `READ:`. A fixture that a test did not have before is a finding of `reads`.
 - **Values** are compared by their text (`repr`). An object whose text does not show its content looks the same.
 - The recorder uses one private function of pytest 9.1 (`_check_if_assertion_pass_impl`), so that no explanation is made for each passed assert. With another pytest, look first whether `record` still counts asserts.
 - The order of statements in a file is not compared; a constant that gets another value by it shows in check 3.

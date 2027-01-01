@@ -706,6 +706,7 @@ def check_statements(old: Store, new: Store, sort: Map, only: list[str], report:
             used_new_files.add(rel)
             if origins:
                 report.fail("map.unused", rel, f"`new_files`, but {few(origins)} goes there")
+            report.read(f"new file {rel}, compared with nothing: {sort.new_files[rel]}")
             continue
         if not origins:
             report.fail("statements.file-unexplained", rel, "comes from no old file")
@@ -929,6 +930,8 @@ def check_reads(old: Store, new: Store, sort: Map, only: list[str], report: Repo
             for path in filter(counted, before["reads"].get(ident, [])):
                 totals["book files and folders" if path.split("/")[0] in (*BOOKS, *AIO) else "other"] += 1
                 if path in itself:
+                    if target.kind == "twice" and (ident, path) in replaced:
+                        used.add((ident, path))  # for the half with the replaced input
                     continue
                 if (ident, path) in replaced:
                     used.add((ident, path))
@@ -1023,6 +1026,9 @@ def compare_bindings(ident, before, there, differing, valued, used_values, repor
             had, has = before[section].get(ident, {}), record[section].get(new_id)
             if has is None:
                 continue  # not collected: check 1
+            if section == "fixtures" and ident.partition("::")[2] not in differing:
+                for name in sorted(set(has) - set(had)):  # such as an autouse one in a new conftest.py
+                    report.fail("fixture.added", ident, f"{new_id} gets a fixture {name} that it did not have")
             for name in sorted(had):
                 if name not in has:
                     if section == "fixtures" and ident.partition("::")[2] not in differing:

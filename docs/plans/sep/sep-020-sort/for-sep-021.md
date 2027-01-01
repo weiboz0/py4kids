@@ -1,16 +1,16 @@
 # For sep-021: what stays in `tests/` and still needs something real
 
-Made from three things: the table of sep-020, a run of `pytest tests --ignore tests/books` without the six book folders, and a run that also has a small `books.yaml` with other ids.
+Made from three things: the table of sep-020, a run of `pytest tests --ignore tests/books` without the six book folders, and a run that also has a small `books.yaml` with other ids (check 5 of `compare_tests.py`).
 In the two runs, only functions of this list fail or skip for want of a book.
 "Demo" is the demo books of the py4aio session; the numbers are those of section 7 of `python.md`.
 
 | Run (dev dependencies only) | Cases | Passed | Failed | Errors | Skipped |
 |---|---|---|---|---|---|
 | without the six folders, real `books.yaml` | 4,299 | 4,253 | 38 | 7 | 1 |
-| the same, a `books.yaml` with two py4kids books `first-py` and `second-py`, whose folders are empty | 4,299 | 4,251 | 40 | 7 | 1 |
+| the same, a `books.yaml` with three other ids and no folder for any of them | 4,299 | 4,249 | 42 | 7 | 1 |
 
 All 4,299 cases of `tests/` without `tests/books/` are collected in both runs, as in the full tree.
-The second run fails the four functions of `test_books.py` below as well; `test_a_failing_mirror_check_ends_the_gate_before_step_2` passes in it, because both registered folders exist.
+The second run fails the four functions of `test_books.py` below as well.
 
 ## Needs a real book folder
 
