@@ -146,4 +146,9 @@ Phase A, 2027-01-01: where the plan was wrong or silent, and what was decided.
 
 No file under `runner/` changed in these repairs.
 
+### Round 2 (b6792f92)
+- **The py4kids session: APPROVE,** by reading. **[codex] gpt-6.1-terra: REJECT;** its two findings of round 1 are closed, three new ones:
+- `[WONTFIX]` Two threads that import the two names at the same moment, and `importlib.reload` of the grader. Searched: no code reloads it; the shared code imports it at the top of its modules, before any thread starts, and under the package's name only; the plain name is used by the page and by child programs, which have one thread and no loading file. A lock or a guard against reload would be code for a case that does not exist.
+- `[FIXED]` The reading of imports follows no import by name and no package's `__init__.py`: it refuses the first, and a test holds that the second import nothing.
+
 ## Post-Execution Report

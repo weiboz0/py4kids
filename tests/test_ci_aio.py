@@ -93,6 +93,9 @@ def imports(module: str) -> set[str]:
         elif isinstance(node, ast.ImportFrom):
             assert node.level == 0, f"{path}: a relative import, which this reading does not follow"
             names |= {node.module, *(f"{node.module}.{alias.name}" for alias in node.names)}
+        elif isinstance(node, ast.Call):
+            called = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            assert called not in ("import_module", "__import__"), f"{path}: an import by name, which this reading does not follow"
     found = {name.removeprefix("tools.aio.") for name in names if name.startswith("tools.aio.")}
     return {name for name in found if (REPO / "tools/aio" / f"{name.replace('.', '/')}.py").is_file()}
 
@@ -110,6 +113,23 @@ def untested(step_2: str) -> set[str]:
     """The modules behind the website that have no test file in step 2."""
     return {module for module in used()
             if f"{AIO_TESTS}/test_{module.rsplit('.', 1)[-1]}.py" not in run_by(step_2)}
+
+
+def test_the_packages_of_the_ai_tools_import_nothing_by_themselves():
+    """`imports` reads modules, not the `__init__.py` of their packages."""
+    for path in (REPO / "tools/aio").rglob("__init__.py"):
+        nodes = ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        assert not any(isinstance(node, ast.Import | ast.ImportFrom | ast.Call) for node in nodes), path
+
+
+@pytest.mark.parametrize("line", ['importlib.import_module("tools.aio.x")', '__import__("tools.aio.x")',
+                                  'import_module("tools.aio.x")', "from . import x"])
+def test_an_import_that_cannot_be_followed_is_refused(line, tmp_path, monkeypatch):
+    (tmp_path / "tools/aio").mkdir(parents=True)
+    (tmp_path / "tools/aio/new.py").write_text(f"def later():\n    {line}\n", encoding="utf-8")
+    monkeypatch.setitem(globals(), "REPO", tmp_path)
+    with pytest.raises(AssertionError, match="does not follow"):
+        imports("new")
 
 
 def test_every_module_behind_the_website_has_its_tests_in_step_2_or_an_excuse():
