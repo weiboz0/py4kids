@@ -192,7 +192,7 @@ def test_a_pin_moves_to_a_candidate(pinned):
 @pytest.mark.parametrize(
     ("files", "reason"),
     [
-        ({GUARD: None}, "the base at the merged pin has no ordinary file tools/guard.py"),
+        ({GUARD: None}, "the base at the pin of the merged tree has no ordinary file tools/guard.py"),
         ({READER: reader_of(OLD_LIST)}, "no retired-root list where its tools/retired_roots.py looks"),
     ],
     ids=["no guard", "looks elsewhere"],

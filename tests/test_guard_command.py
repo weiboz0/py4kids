@@ -77,6 +77,16 @@ def test_a_registered_book_cannot_lose_its_rules(repos, change, paper, requests)
     result.refuses("registered book aio-x (root aio-x, model aio) is gone or changed")
 
 
+def test_a_retirement_does_not_excuse_a_book_that_moves(repos):
+    # Retired here and registered again under another root, the book would leave its rules behind.
+    moved = {"aio-x": None, "ai-y/a.md": "x\n", OLD_LIST: LIST + "aio-x\n"}
+    for entry in ("- {id: aio-x, root: ai-y}\n", "- {id: AIO-x, root: ai-y}\n"):
+        repos.propose({**moved, "books.yaml": "books:\n" + PLAIN + entry}).refuses(
+            "registered book aio-x (root aio-x, model aio) is gone or changed"
+        )
+    repos.propose({**moved, **GONE}).passes()
+
+
 def test_a_book_may_be_added_or_described_anew(repos):
     repos.propose(
         {"books.yaml": BOOKS.replace("root: plain", "root: plain, title: New") + "- {id: more}\n"}
@@ -108,6 +118,8 @@ def test_a_retirement_that_leaves_files_behind_is_refused(repos):
         (BOOKS + "- {id: more, root: AIO-X}\n", "twice"),
         (BOOKS + "- {id: more, root: more, root: other}\n", "the same key twice"),
         ("books: []\n" + BOOKS, "the same key twice"),
+        (BOOKS + "- {<<: {id: first}, id: second}\n", "a merge (<<)"),
+        (BOOKS + "- {id: more.}\n", "not one plain folder name"),
     ],
 )
 def test_a_registry_that_cannot_be_read_strictly_is_refused(repos, books, reason):
@@ -240,8 +252,59 @@ def test_a_place_named_only_in_a_docstring_does_not_count(repos):
     repos.propose({NEW_LIST: "more\n"}).passes()
 
 
-def test_a_reader_that_is_not_python_is_refused(repos):
-    repos.propose({READER: "def\n"}).refuses("the merged tools/retired_roots.py is not Python")
+@pytest.mark.parametrize(
+    ("declares", "more"),
+    [
+        ((OLD_LIST,), f'\nunused = "{NEW_LIST}"\n'),
+        ((OLD_LIST,), f'\nif True:\n    LIST_PATHS = ("{NEW_LIST}",)\n'),
+        ((NEW_LIST, OLD_LIST), f'\nLIST_PATHS = ("{OLD_LIST}",)\n'),
+        ((NEW_LIST, OLD_LIST), "\nLIST_PATHS += ()\n"),
+        ((NEW_LIST, OLD_LIST), "\nfrom os import path as LIST_PATHS\n"),
+        ((NEW_LIST, OLD_LIST), "\nfrom os import *\n"),
+        ((NEW_LIST, OLD_LIST), "\ntry:\n    1 / 0\nexcept Exception as LIST_PATHS:\n    pass\n"),
+        ((NEW_LIST, OLD_LIST), "\ndef f():\n    global LIST_PATHS\n    LIST_PATHS = ()\n"),
+    ],
+    ids=["an unused string", "in a branch", "said twice", "changed later", "imported", "star", "caught", "in a function"],
+)
+def test_the_reader_says_once_where_it_looks(repos, declares, more):
+    result = repos.propose({OLD_LIST: None, NEW_LIST: LIST, READER: reader_of(*declares) + more})
+    result.refuses("no retired-root list where its tools/retired_roots.py looks")
+
+
+def test_a_string_where_the_reader_wants_a_tuple(repos):
+    # Python would go through its letters.
+    source = reader_of(OLD_LIST).replace(f"({OLD_LIST!r},)", f"({OLD_LIST!r})")
+    assert source != reader_of(OLD_LIST)
+    repos.propose({READER: source}).refuses("no retired-root list where its tools/retired_roots.py looks")
+
+
+def test_the_reader_may_say_it_another_way(repos):
+    # As this file said it before plan sep-002: one place, one string.
+    source = text(READER).replace(
+        next(line for line in text(READER).splitlines() if line.startswith("LIST_PATHS = ")),
+        f'LIST_PATH = "{OLD_LIST}"\nunused = "{NEW_LIST}"',
+    )
+    repos.propose({READER: source}).passes()
+    repos.propose({READER: source, NEW_LIST: "more\n"}).refuses(f"retired root more {UNREAD}")
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [(READER, "def\n"), (GUARD, "def\n"), (GUARD, "return 1\n"), (SCRIPT, "if true; then\n"), (SCRIPT, "")],
+)
+def test_what_the_next_run_needs_can_be_parsed(repos, name, content):
+    repos.propose({name: content}).refuses(f"{name} of the merged tree cannot run")
+
+
+def test_a_change_of_the_guard_itself_is_announced(repos):
+    for name in (SCRIPT, GUARD, READER):
+        source = marked_guard("main") if name == GUARD else text(name)
+        result = repos.propose({name: source + "# x\n"})
+        result.passes()
+        assert f"NOTE: this merge changes the guard itself: {name}" in result.err
+    result = repos.propose({"n.md": "x\n"})
+    result.passes()
+    assert "NOTE" not in result.err
 
 
 # --- only the trusted files run ---------------------------------------------------------------
@@ -313,6 +376,46 @@ def test_a_commit_that_is_not_main_is_refused(repos):
     repos.judge().passes()
 
 
+def test_variables_of_another_repository_do_not_count(repos):
+    # In a git hook GIT_DIR is set. Here it names a clone whose branch is clean.
+    other = repos.path / "other"
+    repos.start()
+    repos.change({"n.md": "x\n"})
+    repos.git("push", "-q", "origin", "HEAD")
+    repos.git("clone", "-q", "-b", "feature-1", str(repos.origin), str(other), cwd=repos.path)
+    repos.start()
+    repos.change({"recsys/a": "x\n"})
+    repos.git("push", "-q", "origin", "HEAD")
+    for variables in (
+        f"GIT_DIR={other}/.git GIT_WORK_TREE={other}",
+        "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=/nowhere",
+        "GIT_CONFIG_PARAMETERS=\"'remote.origin.url'='/nowhere'\"",
+    ):
+        command = COMMAND.replace('bash -c "$s"', f'env {variables} bash -c "$s"')
+        repos.judge(command).refuses("path under retired root: recsys/a")
+    repos.start()
+    repos.change({"m.md": "x\n"})
+    command = COMMAND.replace('bash -c "$s"', f'env GIT_DIR={other}/.git bash -c "$s"')
+    repos.judge(command).passes()
+
+
+def test_a_replaced_commit_does_not_count(repos):
+    # `git replace` shows a clean commit here where GitHub has the forged one.
+    repos.start()
+    clean = repos.git("commit-tree", "origin/main^{tree}", "-p", "origin/main", "-m", "clean")
+    forged = repos.change({"recsys/a": "x\n"})
+    repos.git("replace", forged, clean)
+    repos.judge().refuses("path under retired root: recsys/a")
+    repos.git("replace", "-d", forged)
+    repos.propose({"n.md": "x\n"}).passes()
+
+
+def test_pythonsafepath_does_not_stop_the_guard(repos):
+    repos.start()
+    repos.change({"n.md": "x\n"})
+    repos.judge("export PYTHONSAFEPATH=1 PYTHONPATH=/nowhere; " + COMMAND).passes()
+
+
 # --- names and links ------------------------------------------------------------------------
 
 
@@ -330,6 +433,62 @@ def test_a_commit_that_is_not_main_is_refused(repos):
 def test_another_spelling_is_the_same_path(repos, name, reason):
     repos.propose({name: "x\n"}).refuses(f"{reason}: {name}")
     repos.propose({"aio-x/reference/analysis.md": "x\n", "recsys-notes/a": "x\n"}).passes()
+
+
+@pytest.mark.parametrize(
+    ("name", "reason"),
+    [
+        ("aio-x/reference./paper.txt", "tracked local-only aio reference file"),
+        ("aio-x/reference /paper.txt", "tracked local-only aio reference file"),
+        ("aio-x./reference/paper.txt", "tracked local-only aio reference file"),
+        ("aio-x/re\uff46erence/paper.txt", "tracked local-only aio reference file"),
+        ("aio-x/re\u200dference/paper.txt", "tracked local-only aio reference file"),
+        ("recsy\u017f/a", "path under retired root"),
+        ("recsys./a", "path under retired root"),
+        ("aio-x/units/a.", "ambiguous name in a book"),
+        ("aio-x/units/b /x", "ambiguous name in a book"),
+        ("aio-x/units/c\td", "ambiguous name in a book"),
+        ("plain/cafe\u0301.md", "ambiguous name in a book"),
+    ],
+)
+def test_a_name_that_some_file_system_reads_as_another(repos, name, reason):
+    repos.propose({name: "x\n"}).refuses(f"{reason}: {name}")
+    repos.propose({"plain/caf\u00e9.md": "x\n", "aio-x/units/a.b c": "x\n", "other/a.": "x\n"}).passes()
+
+
+def test_a_root_is_matched_by_its_folded_name(tmp_path):
+    books = BOOKS + "- {id: aiss, content_model: aio}\n"
+    repos = with_main(tmp_path, {"books.yaml": books})
+    for name in ("ai\u00df/reference/paper.txt", "AISS/reference/paper.txt"):
+        repos.propose({name: "x\n"}).refuses(f"tracked local-only aio reference file: {name}")
+    repos.propose({"ai\u00df/a.md": "x\n"}).passes()
+
+
+@pytest.mark.parametrize(
+    ("name", "reason"),
+    [
+        ("aio-x/Units/01-F2-b/x.md", "duplicate aio-x/units order number(s): 01"),
+        ("aio-x/units/02-f1-b/x.md", "duplicate aio-x/units code(s): F1"),
+        ("AIO-X/units/b2-020-b/x.md", "duplicate aio-x/units number(s): B2-020"),
+        ("aio-x/Mocktests/R1-001-b/x.md", "duplicate aio-x/mocktests number(s): r1-001"),
+        ("plain/Units/Unit-01-b/x.md", "duplicate plain/units number(s): unit-01"),
+        ("docs/Plans/sep/SEP-001-b.md", "duplicate docs/plans/sep number(s): sep-001"),
+        ("Docs/designs/001-b.md", "duplicate docs/designs number(s): 001"),
+    ],
+)
+def test_collisions_in_another_spelling(tmp_path, name, reason):
+    taken = ("aio-x/units/B2-020-a/x.md", "aio-x/mocktests/r1-001/x.md", "docs/plans/sep/sep-001-a.md")
+    repos = with_main(tmp_path, dict.fromkeys((*taken, "docs/designs/001-a.md"), "x\n"))
+    repos.propose({name: "x\n"}).refuses(reason)
+    repos.propose({"aio-x/units/B2-021-b/x.md": "x\n", "docs/plans/sep/sep-002-b.md": "x\n"}).passes()
+
+
+def test_a_name_that_is_not_utf_8_is_named(repos):
+    repos.start()
+    blob = repos.git("rev-parse", "HEAD:books.yaml")
+    repos.git("update-index", "--add", "--cacheinfo", f"100644,{blob},notes/a\udcffb")
+    repos.git("commit", "-q", "-m", "odd")
+    repos.judge().refuses("file name is not UTF-8: notes/a\\udcffb")
 
 
 def test_reference_is_a_folder_or_nothing(repos):
@@ -363,7 +522,7 @@ def test_a_quoted_name_collides_too(repos):
     repos.propose({"plain/units/unit-01-\u00e9\t/x.md": "x\n"}).refuses(
         "duplicate plain/units number(s): unit-01"
     )
-    repos.propose({"plain/units/unit-02-\u00e9\t/x.md": "x\n"}).passes()
+    repos.propose({"plain/units/unit-02-\u00e9/x.md": "x\n"}).passes()
 
 
 def test_what_only_the_merge_brings_is_seen(repos):

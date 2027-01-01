@@ -6,14 +6,16 @@ import ast
 import re
 import subprocess
 import sys
+import unicodedata
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
 import yaml
 
 from tools import retired_roots
+from tools.retired_roots import fold
 
 # One-release transition map (plan 091, design 008): branches cut before the book rename still
 # carry the old root folders; normalise them so their unit/project/checkpoint ids collide-check
@@ -29,16 +31,18 @@ def normalise(path: str) -> str:
 
 
 def _merged_paths(path_sets: Mapping[str, Iterable[str]]) -> set[str]:
-    """Return the pathname-deduplicated union of all injected refs."""
-    return {normalise(path) for paths in path_sets.values() for path in paths}
+    """Return the union of all injected refs, each path as it is compared (`fold`)."""
+    return {normalise(fold(path)) for paths in path_sets.values() for path in paths}
 
 
-def _duplicate_failure(label: str, names: Iterable[str], pattern: str) -> list[str]:
+def _duplicate_failure(
+    label: str, names: Iterable[str], pattern: str, show: Callable[[str], str] = str
+) -> list[str]:
     numbers = [match.group(0) for name in names if (match := re.match(pattern, name))]
     duplicates = sorted(value for value, count in Counter(numbers).items() if count > 1)
     if not duplicates:
         return []
-    return [f"duplicate {label} number(s): {' '.join(duplicates)}"]
+    return [f"duplicate {label} number(s): {show(' '.join(duplicates))}"]
 
 
 def plan_collision_failures(path_sets: Mapping[str, Iterable[str]]) -> list[str]:
@@ -103,7 +107,7 @@ def collision_failures(
             ("projects", r"^project-[0-9]{2}(?=-)"),
             ("checkpoints", r"^checkpoint-[0-9]{2}(?=-)"),
         ):
-            prefix = f"{book_id}/{kind}/"
+            prefix = f"{fold(book_id)}/{kind}/"
             names = {
                 path[len(prefix) :].split("/", 1)[0]
                 for path in paths
@@ -115,10 +119,10 @@ def collision_failures(
 
 # aio-model books (design 014; plan aio-001 Phase D). Their ids follow usaaio's layout, keyed on
 # `content_model: aio`, never on a book id: `units/NN-<code>-<slug>` (teaching-order prefix NN and
-# unit code such as `C5`), `units/B2-0NN-<slug>`, and `mocktests/rN-NNN`.
+# unit code such as `C5`), `units/B2-0NN-<slug>`, and `mocktests/rN-NNN`. Names are folded here.
 _AIO_UNIT_ORDER = r"^[0-9]{2}(?=-)"
-_AIO_UNIT_CODE = re.compile(r"^[0-9]{2}-(?P<code>[A-Z]+[0-9]+)(?=-)")
-_AIO_ROUND2_UNIT = r"^B2-[0-9]{3}(?=-)"
+_AIO_UNIT_CODE = re.compile(r"^[0-9]{2}-(?P<code>[a-z]+[0-9]+)(?=-)")
+_AIO_ROUND2_UNIT = r"^b2-[0-9]{3}(?=-)"
 _AIO_MOCKTEST = r"^r[0-9]+-[0-9]{3}(?![0-9])"
 # The D3 ignore rules as tracked-path refusals (design 014 D3; the repo is PUBLIC): under an aio
 # root, `reference/*` other than `.gitkeep`/`analysis.md` (raw past papers, the download cache),
@@ -152,14 +156,14 @@ def aio_collision_failures(
     paths = _merged_paths(path_sets)
     failures: list[str] = []
     for root in aio_roots:
-        units = _child_names(paths, f"{root}/units/")
+        units = _child_names(paths, f"{fold(root)}/units/")
         failures.extend(_duplicate_failure(f"{root}/units order", units, _AIO_UNIT_ORDER))
         codes = [match["code"] for name in units if (match := _AIO_UNIT_CODE.match(name))]
         duplicates = sorted(code for code, count in Counter(codes).items() if count > 1)
         if duplicates:
-            failures.append(f"duplicate {root}/units code(s): {' '.join(duplicates)}")
-        failures.extend(_duplicate_failure(f"{root}/units", units, _AIO_ROUND2_UNIT))
-        mocktests = _child_names(paths, f"{root}/mocktests/")
+            failures.append(f"duplicate {root}/units code(s): {' '.join(duplicates).upper()}")
+        failures.extend(_duplicate_failure(f"{root}/units", units, _AIO_ROUND2_UNIT, str.upper))
+        mocktests = _child_names(paths, f"{fold(root)}/mocktests/")
         failures.extend(_duplicate_failure(f"{root}/mocktests", mocktests, _AIO_MOCKTEST))
     return failures
 
@@ -167,27 +171,28 @@ def aio_collision_failures(
 def aio_tracked_path_failures(tracked: Iterable[str], aio_roots: Iterable[str]) -> list[str]:
     """Refuse tracked files the D3 ignore rules keep local-only under an aio root.
 
-    Capitals make no difference, except that the two allowed files have exactly their names.
+    Names are compared folded, except that the two allowed files have exactly their names.
     `reference` itself among the files is a link, a submodule or a file where only a folder may be.
     """
     failures: list[str] = []
     roots = list(aio_roots)
-    ignored = {name.casefold() for name in _AIO_IGNORED_FILES}
+    ignored = {fold(name) for name in _AIO_IGNORED_FILES}
     for path in sorted(tracked):
         for root in roots:
-            if not path.casefold().startswith(root.casefold() + "/"):
+            prefix = fold(root) + "/"
+            if not fold(path).startswith(prefix):
                 continue
-            relative = path[len(root) + 1 :]
-            folded = relative.casefold()
-            if folded.split("/")[0] == "reference" and relative not in _AIO_REFERENCE_KEEP:
+            inside = fold(path)[len(prefix) :]
+            allowed = path in {f"{root}/{name}" for name in _AIO_REFERENCE_KEEP}
+            if inside.split("/")[0] == "reference" and not allowed:
                 failures.append(f"tracked local-only aio reference file: {path}")
-            elif folded in ignored:
+            elif inside in ignored:
                 failures.append(f"tracked local-only aio grading file: {path}")
     return failures
 
 
 CONTENT_MODELS = ("py4kids", "aio")
-_PLAIN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+_PLAIN_NAME = re.compile(r"[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9_-])?")
 
 
 class Book(NamedTuple):
@@ -203,9 +208,12 @@ class Unreadable(ValueError):
 
 
 class _StrictLoader(yaml.SafeLoader):
-    """Safe YAML that refuses the same key twice; PyYAML alone would keep the last one."""
+    """Safe YAML that refuses the same key twice, of which PyYAML alone would keep the last, and the
+    merge key `<<`, which brings a second value for a key without showing it."""
 
     def construct_mapping(self, node, deep=False):
+        if any(key.tag == "tag:yaml.org,2002:merge" for key, _ in node.value):
+            raise Unreadable(f"a merge (<<), line {node.start_mark.line + 1}")
         keys = [str(key.value) for key, _ in node.value]
         if len(keys) != len(set(keys)):
             raise Unreadable(f"the same key twice in one mapping, line {node.start_mark.line + 1}")
@@ -241,7 +249,8 @@ def read_registry(text: str) -> list[Book]:
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["git", *args], cwd=root, capture_output=True, text=True, check=False
+        ["git", *args], cwd=root, capture_output=True, encoding="utf-8", errors="surrogateescape",
+        check=False,
     )
 
 
@@ -277,10 +286,23 @@ def _show(root: Path, ref: str, path: str) -> str:
     return shown.stdout
 
 
+_SURROGATE = re.compile("[\ud800-\udfff]")  # what `_git` makes of a byte that is not UTF-8
+
+
+def _ambiguous(name: str) -> bool:
+    """A name that some file system stores or reads as another one."""
+    return (
+        name != unicodedata.normalize("NFC", name)
+        or name.endswith((".", " "))
+        or any(unicodedata.category(c) in retired_roots.UNSEEN for c in name)
+    )
+
+
 def _name_failures(
     path_sets: Mapping[str, Iterable[str]], tracked: Iterable[str], books: Sequence[Book]
 ) -> list[str]:
-    """The rules on names: collisions between the path sets, and files that are never tracked."""
+    """The rules on names: collisions between the path sets, names that two file systems read
+    differently, and files that are never tracked."""
     # The unit-/project-/checkpoint-NN rules are py4kids layout (design 014 D1); aio roots get
     # their own id rules (aio_collision_failures, keyed on content_model: aio).
     book_roots = [book.root for book in books if book.model == "py4kids"]
@@ -290,8 +312,12 @@ def _name_failures(
 
     tracked = sorted(tracked)
     failures.extend(aio_tracked_path_failures(tracked, aio_roots))
+    failures.extend(f"file name is not UTF-8: {path}" for path in tracked if _SURROGATE.search(path))
+    for path in retired_roots.retired_paths(tracked, [book.root for book in books]):
+        if any(_ambiguous(name) for name in path.split("/")):
+            failures.append(f"ambiguous name in a book: {path}")
     for path in tracked:
-        folded = path.casefold()
+        folded = fold(path)
         name = folded.rsplit("/", 1)[-1]
         if name == ".gh-token" or name.startswith(".env") or name.endswith((".pem", ".key")):
             failures.append(f"tracked secret-like file: {path}")
@@ -322,18 +348,58 @@ def guard_failures(root: Path) -> list[str]:
 
 SCRIPT = "scripts/pre-merge-guard-from-main.sh"
 READER = "tools/retired_roots.py"
-GUARD_CODE = ("tools/guard.py", READER)
+GUARD = "tools/guard.py"
+NEXT_RUN = (SCRIPT, GUARD, READER)
 _FILE_MODES, _SUBMODULE = ("100644", "100755"), "160000"
 
 
+_PLACES = ("LIST_PATHS", "LIST_PATH")
+
+
+def _gives_the_places(node: ast.AST) -> bool:
+    """Whether this piece of a program can give one of the names `_PLACES` a value: it has the name
+    in any role but reading it (a variable, an import, an argument, a function, a `global`, ...)."""
+    if isinstance(node, ast.Constant) or (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)):
+        return False
+    values = [value for _, value in ast.iter_fields(node)]
+    names = [name for value in values for name in (value if isinstance(value, list) else [value])]
+    everything = isinstance(node, ast.alias) and node.name == "*"
+    return everything or any(isinstance(name, str) and name in _PLACES for name in names)
+
+
 def _places_read(source: str) -> list[str]:
-    """Where a `retired_roots.py` looks for the list: the places of `retired_roots.LIST_PATHS` that
-    are whole string constants in it. It is only parsed, never run: it is the branch's text. A
-    string that stands alone as a statement, such as a docstring, does nothing and does not count."""
-    nodes = list(ast.walk(ast.parse(source)))
-    alone = {id(node.value) for node in nodes if isinstance(node, ast.Expr)}
-    constants = [node.value for node in nodes if isinstance(node, ast.Constant) and id(node) not in alone]
-    return [place for place in retired_roots.LIST_PATHS if place in constants]
+    """Where a `retired_roots.py` looks for the list. It is only parsed, never run: it is the
+    branch's text. It must say so in one assignment at its top level, of strings and nothing else:
+    `LIST_PATHS = ("...", "...")` or, as before plan sep-002, `LIST_PATH = "..."`. Anything less
+    plain, or a second word about it anywhere, counts as no place at all."""
+    tree = ast.parse(source)
+    said = [node for node in ast.walk(tree) if _gives_the_places(node)]
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and node.targets == said:
+            plain = node.targets[0].id == "LIST_PATH"  # one string; the other name has a tuple
+            if isinstance(node.value, ast.Tuple) == plain:
+                return []
+            strings = [node.value] if plain else node.value.elts
+            values = [string.value for string in strings if isinstance(string, ast.Constant)]
+            if len(values) == len(strings):
+                return [place for place in retired_roots.LIST_PATHS if place in values]
+    return []
+
+
+def _cannot_run(path: str, source: str) -> str | None:
+    """Why the next run would stop at this file, as far as its text alone tells."""
+    if not source.strip():
+        return "it is empty"
+    if path == SCRIPT:
+        parsed = subprocess.run(
+            ["bash", "-n"], input=source, capture_output=True, text=True, check=False, errors="replace"
+        )
+        return parsed.stderr.strip() or "bash -n" if parsed.returncode else None
+    try:
+        compile(source, path, "exec", dont_inherit=True)
+    except (SyntaxError, ValueError) as error:
+        return str(error)
+    return None
 
 
 class Snapshot(NamedTuple):
@@ -356,6 +422,13 @@ class Snapshot(NamedTuple):
         if not self.is_file(path):
             raise ValueError(f"{path} is not an ordinary file")
         return _show(self.root, self.ref, path)
+
+    def code(self, pins: Path | None) -> Snapshot:
+        """Where this tree has the guard's Python: in the base that it pins, or in itself."""
+        if pins is None or self.files.get("base") != _SUBMODULE:
+            return self
+        pin = _git_names(self.root, "ls-tree", "-z", self.ref, "--", "base")[0].split()[2]
+        return Snapshot.of(f"the base at the pin of {self.name}", pins, pin)
 
     def books(self, failures: list[str]) -> list[Book]:
         try:
@@ -418,23 +491,23 @@ def merge_failures(root: Path, base: str, head: str, pins: Path | None = None) -
 
     # The merged tree is the next main: its guard must run, and must see every retired root.
     # That guard is the merged tree's own or, with a pin, the one of the base at the merged pin.
-    code = merged
-    if merged.files.get("base") == _SUBMODULE:
-        if pins is None:
-            return [*failures, "the merged tree pins a base, and its repository was not given"]
-        pin = _git_names(root, "ls-tree", "-z", tree, "--", "base")[0].split()[2]
-        code = Snapshot.of("the base at the merged pin", pins, pin)
-    failures += [
-        f"{side.name} has no ordinary file {path}: no later pull request could be checked"
-        for side, path in ((merged, SCRIPT), *((code, path) for path in GUARD_CODE))
-        if not side.is_file(path)
-    ]
+    if merged.files.get("base") == _SUBMODULE and pins is None:
+        return [*failures, "the merged tree pins a base, and its repository was not given"]
     places: list[str] = []
-    if code.is_file(READER):
-        try:
-            places = _places_read(code.text(READER))
-        except (SyntaxError, ValueError) as error:
-            failures.append(f"the merged {READER} is not Python: {error}")
+    for path in NEXT_RUN:
+        before, after = (side if path == SCRIPT else side.code(pins) for side in (main, merged))
+        if not after.is_file(path):
+            failures.append(
+                f"{after.name} has no ordinary file {path}: no later pull request could be checked"
+            )
+            continue
+        source = after.text(path)
+        if reason := _cannot_run(path, source):
+            failures.append(f"{path} of {after.name} cannot run: {reason}")
+        elif path == READER:
+            places = _places_read(source)
+        if not before.is_file(path) or before.text(path) != source:
+            print(f"NOTE: this merge changes the guard itself: {path}; read it with care", file=sys.stderr)
     if not any(merged.is_file(place) for place in places):
         failures.append(f"the merged tree has no retired-root list where its {READER} looks")
     seen = merged.retired(places, [])  # an unreadable list is reported above
@@ -446,12 +519,14 @@ def merge_failures(root: Path, base: str, head: str, pins: Path | None = None) -
         if places and name not in seen
     ]
 
-    # A registered book stays what it is. Only a retirement that the next guard sees excuses it.
+    # A registered book stays what it is. Only a retirement that the next guard sees excuses it, and
+    # only a book that is gone: under another root the same id would leave its rules behind.
+    ids = {fold(book.id) for book in merged_books}
     failures += [
         f"registered book {book.id} (root {book.root}, model {book.model}) is gone or changed in the"
         " merged tree: retire its root, or change the guard first"
         for book in main_books
-        if book not in merged_books and book.root not in seen
+        if book not in merged_books and (book.root not in seen or fold(book.id) in ids)
     ]
     return failures
 
@@ -502,6 +577,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"FAIL: {error}", file=sys.stderr)
         return 1
 
+    sys.stdout.reconfigure(errors="backslashreplace")  # a name that is not UTF-8 is shown, too
     for failure in failures:
         print(f"FAIL: {failure}")
     if any("local-only aio reference file" in failure for failure in failures):
