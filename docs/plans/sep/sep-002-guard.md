@@ -136,6 +136,24 @@ Each test was seen to fail on 35692784 first, the one of the bare command by tak
 - `[FIXED]` [opus should-fix] Two names of the merged tree that are one to some file systems are refused; a plain change of capitals passes. `test_two_names_that_are_one_elsewhere`, `test_one_line_for_two_folders`.
 - `[FIXED]` [opus nit] The refusal names a hidden character. `test_the_refusal_names_what_is_hidden`.
 
+### Phase B, round 1 (5d4c30d5)
+- The py4kids session: APPROVE.
+- **[opus] Opus 5.6: REJECT** for one finding; phase A's findings hold here too.
+- **[codex] gpt-6.1-terra: REJECT,** for phase A's findings and the missing whole-tree trials.
+
+The tests are in `tests/test_guard_base.py`.
+- `[FIXED]` [opus must-fix] A final version whose guard cannot run here could be pinned, and then stopped every later pull request. A new pin's guard now runs once on the merged tree as if it were main. `test_a_new_pins_guard_is_tried_before_it_is_in_force`, `test_a_pinned_version_without_a_guard`, `test_a_pinned_version_whose_reader_looks_elsewhere`.
+- `[FIXED]` [opus nit] On the way back two empty answers of git counted as equal files. `test_the_way_back_when_git_does_not_answer`.
+- `[FIXED]` [opus nit] The fetch of a commit by its id has a test since 5d4c30d5: `test_the_tag_of_mains_pin_does_not_stop_the_repository`, case "gone from every branch".
+- `[FIXED]` [codex P2] Steps 4 and 9 were only tried on small trees. Both were made as real commits on a throwaway clone of py4kids, with a dummy base that holds the real shared code, and judged by the command: both pass, and the twin of step 9 that forgets a retirement is refused. py4aio's five own pull requests are compared in phase C.
+
+### Phase B, round 2 (24bac369)
+- **[opus] Opus 5.6: APPROVE WITH NITS.**
+- **[codex] gpt-6.1-terra: REJECT,** for the two findings of phase A, round 2.
+
+- `[FIXED]` [opus nit] The script's header says that each book repository tests its script against the guard at its pin. That test runs here already, on main's own guard: `test_this_repositorys_script_fits_the_guard_in_force` in `tests/test_guard_base.py`.
+- `[FIXED]` [opus nit] The header says that a version of the base may add arguments of the guard and never renames or drops one. Words only; the same test holds this repository's side.
+- The trials of steps 4 and 9 and the comparison with py4kids' merged pull requests were run again on the result.
 ### Rounds 3 to 5, phases A and B: CONSENSUS
 - **[codex] gpt-6.1-terra:** round 3 REJECT (the old-form reader in a test had no working `load`, `[FIXED]`), round 4 REJECT (that example would fail a test of the real repository, `[WONTFIX]`: it is a proposal in a throwaway repository, and the repository's tests are `ci-local.sh`'s business), round 5 **APPROVE** for A and for B.
 - **[opus] Opus 5.6: APPROVE WITH NITS** in round 2 for both; its points are in.
@@ -156,3 +174,12 @@ Each test was seen to fail on 35692784 first, the one of the bare command by tak
   4. One solver case of 1,682 (acsl unit 13, ex10, case 1) ran into the browser's time limit of one second, while two full runs shared the machine. The next run, on a quieter machine, passed it; no limit was raised and no retry added. That load was the cause is likely, not proved.
 - **Old against new:** both guards judged py4kids' 14 pull requests since main has a retired list, and py4aio's 8 (the plan counted five; three came since) with the guard's files and an empty list supplied. Every head could still be had. The output is the same line for line, and all 22 pass.
 - **Not done here:** phase B, and phase C in py4aio, which waits for the owner's yes.
+
+### Phase B (2027-01-01)
+
+**Done:** the list of retired names stands at the top of the repository, `scripts/pre-merge-guard-from-main.sh` knows a pinned base and the way back from it, and the fallback to the branch's own guard is gone. Code gate closed: Codex, Opus and the py4kids session.
+
+- **Full gate:** `scripts/ci-local.sh` at `ab8e50af`, **ALL GREEN** at the first run, in 2 h 52 min: 7,898 and 85 tests, notebooks, editions, the site's 1,017 and the runner's 144 tests, 528 + 40 + 10 browser tests, and the 1,682 solver cases with no mismatch. Later commits change only this report.
+- **Trials:** steps 4 and 9 of design 020 as real commits on a throwaway clone with a dummy base: both pass, and step 9 without its retirement is refused.
+- **Not tried:** the real base repository, which does not exist yet. Every rule about a pin has only met dummy bases.
+- **Not done here:** phase C in py4aio, which waits for the owner's yes.
