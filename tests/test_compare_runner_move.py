@@ -22,12 +22,13 @@ def dump(path, data):
     path.write_bytes((json.dumps(data, separators=(",", ":")) + "\n").encode())
 
 
-def build(root, worker, main="const w='/%s';\n", index="<script src='/%s'></script>\n", site="<p>hé</p>\n"):
+def build(root, worker, main="const w='/%s';\n", index="<script src='/%s'></script>\n", site=None):
     """A build whose names, sizes and release id fit its files, whatever is in them."""
     assets = root / "runner/assets"
     assets.mkdir(parents=True)
-    (root / "site").mkdir()
-    (root / "site/index.html").write_text(site)
+    for name, text in (site or {"index.html": "<p>hé</p>\n"}).items():
+        (root / "site" / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / "site" / name).write_text(text)
     (root / "runner/sw.js").write_text("sw\n")
     worker_name = f"assets/worker-{sha(worker.encode())[:12]}.js"
     (root / "runner" / worker_name).write_text(worker)
@@ -48,7 +49,11 @@ def seal(root):
     size = sum(row["bytes"] for row in shell)
     dump(root / "runner/release.json", {"release_id": release, "app": "runner",
                                         "shell": {"files": shell, "bytes": size}})
-    dump(root / "site/release.json", {"release_id": release, "app": "site", "runner": {"bytes": size + 7}})
+    pages = [{"url": f"/{p.removeprefix('site/')}", "bytes": len(files[p])} for p in sorted(files)
+             if p.startswith("site/")]
+    dump(root / "site/release.json", {
+        "release_id": release, "app": "site", "shell": {"files": pages, "bytes": sum(r["bytes"] for r in pages)},
+        "books": {"plain": {"count": 3}, "aio": {"count": 4, "package_bytes": 90}}, "runner": {"bytes": size + 7}})
 
 
 def edited(worker):
@@ -71,7 +76,7 @@ def said(capsys, old, new):
 def test_the_named_differences_pass(tmp_path, old, capsys):
     code, out = said(capsys, old, build(tmp_path / "new", edited(WORKER)))
     assert code == 0, out
-    assert out.count("as named: ") == 5 and out.endswith("0 other differences\n")
+    assert out.count("as named: ") == 5 and "\n0 other differences in the runner; the site is" in out
 
 
 MORE = {
@@ -80,7 +85,6 @@ MORE = {
                            "runner/assets/worker-"),
     "main": ({"main": "const w='/%s'; \n"}, "runner/assets/main-"),
     "index.html": ({"index": "<script src='/%s'> </script>\n"}, "runner/index.html"),
-    "a page": ({"site": "<p>hè</p>\n"}, "site/index.html"),
 }
 
 
@@ -92,16 +96,39 @@ def test_one_more_changed_character_is_found_though_all_else_fits_it(tmp_path, o
     assert f"DIFF {file}" in out
 
 
-@pytest.mark.parametrize("part", ["site", "runner"])
-@pytest.mark.parametrize("before, after", [
-    ('"app":"', '"app":"x'), ('"bytes":', '"bytes":1'), ('"release_id":"', '"release_id":"0'), (",", ", ")])
+def index_of(name):
+    """A site as the build makes it: the search index has another folder on every build."""
+    return {"index.html": "<p>hé</p>\n", f"pagefind/{name}/words.pf_index": f"words {name}",
+            "search/index.html": f"<div data-index='/pagefind/{name}/'></div>\n",
+            "_offline/plain.json": json.dumps({"files": [f"/pagefind/{name}/words.pf_index"]})}
+
+
+def test_another_search_index_is_not_this_scripts_business(tmp_path, capsys):
+    old = build(tmp_path / "old", WORKER, site=index_of("1a2b"))
+    new = build(tmp_path / "new", edited(WORKER), site=index_of("3c4d5"))
+    shells = [json.loads((root / "site/release.json").read_text())["shell"] for root in (old, new)]
+    assert shells[0]["bytes"] != shells[1]["bytes"] and shells[0]["files"] != shells[1]["files"]
+    code, out = said(capsys, old, new)
+    assert code == 0, out
+    assert out.count("as named: ") == 5 and "compared by tools.compare_builds, not here" in out
+    for number, (change, file) in enumerate(MORE.values()):  # and the runner's faults are found beside it
+        faulty = build(tmp_path / f"faulty{number}", **{"worker": edited(WORKER), "site": index_of("5e"), **change})
+        code, out = said(capsys, old, faulty)
+        assert code == 1 and f"DIFF {file}" in out
+
+
+@pytest.mark.parametrize("part, before, after", [
+    ("runner", '"app":"', '"app":"x'), ("runner", '"bytes":', '"bytes":1'),
+    ("runner", '"release_id":"', '"release_id":"0'), ("runner", ",", ", "),
+    ("site", '"runner":{"bytes":', '"runner":{"bytes":1'), ("site", '"package_bytes":', '"package_bytes":1'),
+    ("site", '"release_id":"', '"release_id":"0'), ("site", ",", ", ")])
 def test_one_more_changed_character_in_a_release_json_is_found(tmp_path, old, capsys, part, before, after):
     new = build(tmp_path / "new", edited(WORKER))
     path = new / part / "release.json"
     path.write_text(path.read_text().replace(before, after, 1))
     code, out = said(capsys, old, new)
     assert code == 1, out
-    assert f"DIFF {part}/release.json" in out and out.endswith("1 other differences\n")
+    assert f"DIFF {part}/release.json" in out and "\n1 other differences in the runner" in out
 
 
 def test_every_edit_must_have_been_made(tmp_path, old, capsys):
