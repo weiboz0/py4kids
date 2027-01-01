@@ -354,7 +354,9 @@ def test_no_submodule_below_an_ai_root(repos):
     commit = repos.main()
     repos.start()
     repos.submodule("aio-x/units/s", commit)
-    repos.judge().refuses("link or submodule in an aio book: aio-x/units/s")
+    result = repos.judge()
+    assert (result.code, result.guards) == (1, [])  # refused before any guard runs
+    assert "a submodule other than base: aio-x/units/s" in result.err
 
 
 def test_a_quoted_name_collides_too(repos):

@@ -10,8 +10,9 @@
 # `scripts/pre-merge-guard.sh --pr` does the same, but it is the branch's file: a convenience.
 #
 # One commit of main is noted before this text is read from it. That commit gives the script, the
-# guard, the rules and the main side of the merge; at the end it must still be main. Without a
-# commit, as older branches call it, the script notes main itself.
+# guard (or the pin of the shared base that has it), the rules and the main side of the merge; at the
+# end it must still be main. Without a commit, as older branches call it, the script notes main
+# itself.
 # Merge only what was judged: `gh pr merge --squash --match-head-commit <head>`, one at a time, and
 # only while origin/main is still <base>.
 set -euo pipefail
@@ -40,23 +41,121 @@ pushed=$(in_repo rev-parse "refs/remotes/origin/$branch")
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/pre-merge-guard-main.XXXXXX")
 trap 'rm -rf -- "${tmp:?}"' EXIT
 trap 'exit 130' INT TERM HUP
+echo "trusted-base guard: head $head (origin/$branch) base $base (origin/main)" >&2
 
-# Two files run, and nothing else can be imported: they are written from main's commit into an empty
-# folder and run there. In a checkout of main, a yaml.py or a tools/guard/ would take their place.
-mkdir -p "$tmp/guard/tools"
-for name in guard.py retired_roots.py; do
-  in_repo cat-file blob "$base:tools/$name" > "$tmp/guard/tools/$name" || fail "main has no tools/$name"
-done
+# --- the shared base (design 020). Its address stands here and is read from no branch. -----------
+base_url=git@github-weiboz0:weiboz0/py4base.git
+base_link=../py4base.git # the same, as .gitmodules has it: relative to this repository's own address
 
-# The interpreter is a throwaway uv environment holding only PyYAML (the guard's one dependency),
-# never a project's environment.
-run_guard() {
-  (cd "$tmp/guard" && env -u PYTHONPATH -u PYTHONHOME \
-    uv run --isolated --no-project --python 3.12 --with 'pyyaml>=6' python -m tools.guard "$@")
+# The tree that the merge would write. Pins are judged on it, never on the head alone: a branch cut
+# before the adoption has no pin, and that is no way back.
+tree=$(in_repo merge-tree --write-tree "$base" "$head") \
+  || fail "proposed merge with origin/main has conflicts (or git could not merge): ${tree#*$'\n'}"
+
+pin_of() { # the commit of the base that commit or tree $1 ($2) pins; nothing when it has no `base`
+  local entry
+  entry=$(in_repo ls-tree "$1" -- base) || fail "$2: cannot be read"
+  [[ -n $entry ]] || return 0
+  [[ $entry == "160000 commit "* ]] || fail "$2: base is not a submodule; no file, folder or link may have that name"
+  entry=${entry#160000 commit }
+  echo "${entry%%$'\t'*}"
 }
 
-echo "trusted-base guard: head $head (origin/$branch) base $base (origin/main)" >&2
-run_guard --pr --repo "$repo" --base "$base" --head "$head" || exit
+check_modules() { # commit or tree $1 ($2): a pin and its .gitmodules go together, and nothing else
+  local pin others modules settings
+  pin=$(pin_of "$1" "$2")
+  others=$(in_repo ls-tree -r "$1" | awk '$1 == "160000"' | cut -f2 | sed '/^base$/d') || fail "$2: cannot be read"
+  [[ -z $others ]] || fail "$2: a submodule other than base: $others"
+  modules=$(in_repo ls-tree "$1" -- .gitmodules) || fail "$2: cannot be read"
+  if [[ -z $pin ]]; then
+    [[ -z $modules ]] || fail "$2: .gitmodules without a pin of the base"
+    return 0
+  fi
+  [[ $modules == "100644 blob "* ]] || fail "$2: a pin of the base, and no ordinary file .gitmodules"
+  # git itself reads the file. Each setting ends in NUL there, so a line break inside a value shows.
+  # An empty second section has no settings; only its bracket gives it away.
+  settings=$(in_repo config --blob "$1:.gitmodules" -z --list 2>/dev/null | tr '\n\0' '=\n' | sort) || settings=
+  [[ $settings == "submodule.base.path=base"$'\n'"submodule.base.url=$base_link" \
+    && $(in_repo show "$1:.gitmodules" | tr -cd '[' | wc -c) -eq 1 ]] \
+    || fail "$2: .gitmodules must hold exactly the section \"base\" with path = base and url = $base_link"
+}
+
+check_modules "$head" "the branch"
+check_modules "$tree" "the merged tree"
+main_pin=$(pin_of "$base" "origin/main")
+pin=$(pin_of "$tree" "the merged tree")
+
+in_base() { git -C "$tmp/base.git" "$@"; }
+if [[ -n $main_pin$pin ]]; then
+  git clone -q --bare --no-recurse-submodules "$base_url" "$tmp/base.git" || fail "cannot read the base repository $base_url"
+  for commit in $main_pin $pin; do
+    # A commit on no branch any more is still there; ask for it by its id.
+    in_base cat-file -e "$commit^{commit}" 2>/dev/null || \
+      in_base fetch -q --no-recurse-submodules "$base_url" "$commit" 2>/dev/null \
+      || fail "$commit is not in the base repository $base_url"
+  done
+fi
+
+# A new pin: a final version, on a branch where the base keeps its versions. Main's own pin passed
+# this once; a tag that moves later must not stop this repository.
+if [[ -n $pin && $pin != "$main_pin" ]]; then
+  tags=$(in_base tag --points-at "$pin")
+  if ! grep -qxE 'v[0-9]+\.[0-9]+\.[0-9]+' <<< "$tags"; then
+    [[ $tags != *-rc* ]] || fail "$pin is a release candidate (${tags//$'\n'/ }); only a final version may reach main"
+    fail "$pin carries no tag vX.Y.Z of the base"
+  fi
+  [[ -n $(in_base for-each-ref --contains "$pin" refs/heads/main refs/heads/release/) ]] \
+    || fail "$pin is not on main or a release/ branch of the base"
+  if [[ -n $main_pin ]] && ! in_base merge-base --is-ancestor "$main_pin" "$pin"; then
+    echo "NOTE: the pin moves backward or sideways, from $main_pin to $pin: this needs two reviewers" >&2
+  fi
+fi
+
+# --- the guard ------------------------------------------------------------------------------------
+
+# Two files run, and nothing else can be imported: they are written from a trusted commit into an
+# empty folder and run there. In a checkout, a yaml.py or a tools/guard/ would take their place.
+# The interpreter is a throwaway uv environment holding only PyYAML (the guard's one dependency),
+# never a project's environment.
+run_guard() { # run_guard REPOSITORY COMMIT ARGUMENTS...: the guard that COMMIT has, on this repository
+  local code name
+  code=$(mktemp -d "$tmp/guard.XXXXXX")
+  mkdir "$code/tools"
+  for name in guard.py retired_roots.py; do
+    git -C "$1" cat-file blob "$2:tools/$name" > "$code/tools/$name" || fail "$2 has no tools/$name"
+  done
+  shift 2
+  (cd "$code" && env -u PYTHONPATH -u PYTHONHOME \
+    uv run --isolated --no-project --python 3.12 --with 'pyyaml>=6' python -m tools.guard --pr --repo "$repo" "$@")
+}
+
+# The way back: main has a pin and the merged tree has none. The next guard is then this
+# repository's own again. It must be the one that stood here before the pin, script included, and
+# it must run on the result: it is tried once, with the merged tree as if it were main.
+if [[ -n $main_pin && -z $pin ]]; then
+  last=
+  for commit in $(in_repo rev-list --first-parent "$base"); do
+    [[ -n $(pin_of "$commit" "$commit") ]] || { last=$commit; break; }
+  done
+  [[ -n $last ]] || fail "main never stood without a pin: there is no guard to go back to"
+  code=(scripts/pre-merge-guard-from-main.sh tools/guard.py tools/retired_roots.py)
+  [[ $(in_repo ls-tree "$tree" -- "${code[@]}") == "$(in_repo ls-tree "$last" -- "${code[@]}")" ]] \
+    || fail "the pin goes, and ${code[*]} are not those of $last, main's newest commit without a pin"
+  trial=$(in_repo -c user.name=guard -c user.email=guard@example.invalid \
+    commit-tree "$tree" -p "$base" -p "$head" -m "the merged tree as if it were main")
+  run_guard "$repo" "$last" --base "$trial" --head "$trial" >&2 \
+    || fail "the restored guard refuses the merged tree; the next pull request could not be checked"
+fi
+
+# The judge is the guard that is in force on main: the base's at main's pin or, without a pin, main's
+# own. There is no fallback from one to the other.
+judge=(--base "$base" --head "$head")
+[[ -z $main_pin$pin ]] || judge+=(--pins "$tmp/base.git")
+if [[ -n $main_pin ]]; then
+  run_guard "$tmp/base.git" "$main_pin" "${judge[@]}" || exit
+else
+  run_guard "$repo" "$base" "${judge[@]}" || exit
+fi
 
 now=$(in_repo ls-remote origin refs/heads/main | awk '$2 == "refs/heads/main" {print $1}') \
   || fail "cannot ask origin where main is"

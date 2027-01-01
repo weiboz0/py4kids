@@ -6,6 +6,7 @@ Each guard is marked with a line of its own, so that a test sees which copy ran.
 """
 
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -110,9 +111,10 @@ class Repos:
         self.change(files)
         self.git("push", "-q", "origin", "HEAD:main")
 
-    def git(self, *args: str, cwd: Path | None = None) -> str:
+    def git(self, *args: str, cwd: Path | None = None, stdin: str | None = None) -> str:
         return subprocess.run(
-            ["git", *args], cwd=cwd or self.work, env=self.env, capture_output=True, text=True, check=True
+            ["git", *args], cwd=cwd or self.work, env=self.env, input=stdin, capture_output=True,
+            text=True, check=True,
         ).stdout.strip()
 
     def main(self) -> str:
@@ -137,6 +139,7 @@ class Repos:
 
     def submodule(self, path: str, commit: str):
         self.git("update-index", "--add", "--cacheinfo", f"160000,{commit},{path}")
+        (self.work / path).mkdir(parents=True, exist_ok=True)
         self.git("commit", "-q", "-m", f"submodule {path}")
 
     def start(self, at: str | None = None) -> str:
@@ -172,3 +175,38 @@ class Repos:
         self.start()
         self.change(files)
         self.git("push", "-q", "--no-recurse-submodules", "origin", "HEAD:main")
+
+
+MODULES = '[submodule "base"]\n\tpath = base\n\turl = ../py4base.git\n'
+
+
+class Base:
+    """A dummy of the shared base: each version's guard leaves a mark of its own. Git is told to go
+    here when the trusted script asks for the base's real address."""
+
+    def __init__(self, repos: Repos):
+        self.repos = repos
+        self.origin, self.work = repos.path / "base.git", repos.path / "base"
+        address = re.search(r"^base_url=(\S+)$", text(SCRIPT), re.MULTILINE)
+        address = address[1] if address else "git@github-weiboz0:weiboz0/py4base.git"
+        with repos.config.open("a", encoding="utf-8") as config:
+            config.write(f'[url "{self.origin}"]\n\tinsteadOf = {address}\n')
+        repos.git("init", "-q", "--bare", str(self.origin), cwd=repos.path)
+        repos.git("clone", "-q", str(self.origin), str(self.work), cwd=repos.path)
+
+    def git(self, *args: str) -> str:
+        return self.repos.git(*args, cwd=self.work)
+
+    def version(self, name: str, *, branch: str = "main", tag: bool = True, files=None) -> str:
+        """Commit a version on top of `branch`, tag it with its name, publish both."""
+        contents = {GUARD: marked_guard(name), READER: text(READER), **(files or {})}
+        for path, content in contents.items():
+            (self.work / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.work / path).write_text(content, encoding="utf-8")
+        self.git("checkout", "-q", "-B", branch)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", name)
+        if tag:
+            self.git("tag", name)
+        self.git("push", "-q", "--tags", "origin", f"HEAD:refs/heads/{branch}")
+        return self.git("rev-parse", "HEAD")

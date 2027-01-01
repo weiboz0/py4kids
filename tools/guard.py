@@ -253,16 +253,15 @@ def _git_names(root: Path, *args: str) -> list[str]:
     return [name for name in proc.stdout.split("\0") if name]
 
 
-def _paths(root: Path, ref: str) -> set[str]:
-    if ref == "WORKTREE":
-        return {
-            path.relative_to(root).as_posix()
-            for path in root.rglob("*")
-            if path.is_file()
-            and ".git" not in path.relative_to(root).parts
-            and ".venv" not in path.relative_to(root).parts
-        }
-    return set(_tree(root, ref))
+def _paths(root: Path) -> set[str]:
+    """The files of a checkout, tracked or not."""
+    return {
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*")
+        if path.is_file()
+        and ".git" not in path.relative_to(root).parts
+        and ".venv" not in path.relative_to(root).parts
+    }
 
 
 def _tree(root: Path, ref: str) -> dict[str, str]:
@@ -309,14 +308,13 @@ def _conflict_marker_failures(root: Path, *ref: str) -> list[str]:
     return ["conflict markers found"] if conflicts.returncode == 0 else []
 
 
-def guard_failures(root: Path, refs: Sequence[str]) -> list[str]:
-    """The checkout by itself: the plain run in ci-local, and half of an untrusted `--pr`."""
+def guard_failures(root: Path) -> list[str]:
+    """The checkout by itself, untracked files included: the plain run, in ci-local."""
     try:
         books = read_registry((root / "books.yaml").read_text(encoding="utf-8"))
     except ValueError as error:
         return [f"books.yaml is unreadable: {error}"]
-    path_sets = {ref: _paths(root, ref) for ref in refs}
-    failures = _name_failures(path_sets, _git_names(root, "ls-files", "-z"), books)
+    failures = _name_failures({"WORKTREE": _paths(root)}, _git_names(root, "ls-files", "-z"), books)
     return failures + _conflict_marker_failures(root)
 
 
@@ -324,8 +322,8 @@ def guard_failures(root: Path, refs: Sequence[str]) -> list[str]:
 
 SCRIPT = "scripts/pre-merge-guard-from-main.sh"
 READER = "tools/retired_roots.py"
-NEXT_RUN = (SCRIPT, "tools/guard.py", READER)
-_FILE_MODES = ("100644", "100755")
+GUARD_CODE = ("tools/guard.py", READER)
+_FILE_MODES, _SUBMODULE = ("100644", "100755"), "160000"
 
 
 def _places_read(source: str) -> list[str]:
@@ -376,12 +374,13 @@ class Snapshot(NamedTuple):
             return []
 
 
-def merge_failures(root: Path, base: str, head: str) -> list[str]:
+def merge_failures(root: Path, base: str, head: str, pins: Path | None = None) -> list[str]:
     """Judge the merge of `head` into main at `base`. Everything is read from these two commits and
     from the tree that the merge would write, never from the checkout.
 
     No branch can drop a rule that main has: books and retired roots are main's and the merged
-    tree's together, and the merged tree must keep main's.
+    tree's together, and the merged tree must keep main's. `pins` is a repository that holds the
+    commit of the shared base that the merged tree pins, when it pins one.
     """
     merge = _git(root, "merge-tree", "--write-tree", base, head)
     tree = merge.stdout.split("\n", 1)[0].strip()
@@ -418,15 +417,22 @@ def merge_failures(root: Path, base: str, head: str) -> list[str]:
     failures += [f"retired root dropped from the list: {name}" for name in dropped]
 
     # The merged tree is the next main: its guard must run, and must see every retired root.
+    # That guard is the merged tree's own or, with a pin, the one of the base at the merged pin.
+    code = merged
+    if merged.files.get("base") == _SUBMODULE:
+        if pins is None:
+            return [*failures, "the merged tree pins a base, and its repository was not given"]
+        pin = _git_names(root, "ls-tree", "-z", tree, "--", "base")[0].split()[2]
+        code = Snapshot.of("the base at the merged pin", pins, pin)
     failures += [
-        f"the merged tree has no ordinary file {path}: no later pull request could be checked"
-        for path in NEXT_RUN
-        if not merged.is_file(path)
+        f"{side.name} has no ordinary file {path}: no later pull request could be checked"
+        for side, path in ((merged, SCRIPT), *((code, path) for path in GUARD_CODE))
+        if not side.is_file(path)
     ]
     places: list[str] = []
-    if merged.is_file(READER):
+    if code.is_file(READER):
         try:
-            places = _places_read(merged.text(READER))
+            places = _places_read(code.text(READER))
         except (SyntaxError, ValueError) as error:
             failures.append(f"the merged {READER} is not Python: {error}")
     if not any(merged.is_file(place) for place in places):
@@ -451,15 +457,18 @@ def merge_failures(root: Path, base: str, head: str) -> list[str]:
 
 
 _OID = re.compile(r"[0-9a-f]{40}([0-9a-f]{24})?")
-USAGE = "usage: pre-merge-guard.sh [--pr]   (trusted run: --pr --repo PATH --base SHA --head SHA)"
+USAGE = (
+    "usage: python -m tools.guard   (judge a merge: bash scripts/pre-merge-guard.sh --pr, which runs"
+    " main's guard with --pr --repo PATH --base SHA --head SHA [--pins PATH])"
+)
 
 
 def _trusted_args(args: list[str]) -> dict[str, str] | None:
-    """Parse `--pr --repo PATH --base SHA --head SHA` (any order after --pr), or None."""
-    if args[:1] != ["--pr"] or len(args) != 7:
+    """Parse `--pr --repo PATH --base SHA --head SHA [--pins PATH]`, in any order after --pr."""
+    if args[:1] != ["--pr"] or len(args) not in (7, 9):
         return None
     pairs = dict(zip(args[1::2], args[2::2], strict=True))
-    if set(pairs) != {"--repo", "--base", "--head"}:
+    if set(pairs) - {"--pins"} != {"--repo", "--base", "--head"} or len(pairs) != len(args) // 2:
         return None
     return {key[2:]: value for key, value in pairs.items()}
 
@@ -467,51 +476,33 @@ def _trusted_args(args: list[str]) -> dict[str, str] | None:
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     trusted = _trusted_args(args)
-    if trusted is None and (len(args) > 1 or (args and args[0] != "--pr")):
-        unknown = next((arg for arg in args if arg != "--pr"), args[-1])
-        print(f"{USAGE}   (unknown argument: {unknown})", file=sys.stderr)
+    if args and trusted is None:
+        print(f"{USAGE}   (not understood: {' '.join(args)})", file=sys.stderr)
         return 2
 
-    if trusted is not None:
-        # Main's guard, run from a temporary folder that holds it and nothing else, judging a pushed
-        # head (scripts/pre-merge-guard-from-main.sh). Both commits are fixed there, so nothing is
-        # resolved or fetched again here.
-        root = Path(trusted["repo"])
-        if not root.is_dir():
-            print(f"{USAGE}   (no such directory: {trusted['repo']})", file=sys.stderr)
-            return 2
-        root = root.resolve()
-        base, head = trusted["base"], trusted["head"]
-        for sha in (base, head):
-            if not _OID.fullmatch(sha) or _git(root, "cat-file", "-e", f"{sha}^{{commit}}").returncode:
-                print(f"{USAGE}   (not a commit id: {sha})", file=sys.stderr)
-                return 2
-    else:
-        root = Path(__file__).resolve().parents[1]
-        base, head = "origin/main", "HEAD"
-        refs = ["WORKTREE"]
-        if args == ["--pr"]:
-            fetch = _git(
-                root,
-                "fetch",
-                "-q",
-                "origin",
-                "+refs/heads/main:refs/remotes/origin/main",
-            )
-            if fetch.returncode != 0:
-                print("FAIL: origin/main fetch unavailable; --pr union is unverified", file=sys.stderr)
-                return 1
-            refs.append("origin/main")
-
     try:
-        failures = [] if trusted is not None else guard_failures(root, refs)
-        if args[:1] == ["--pr"]:
-            failures.extend(merge_failures(root, base, head))
+        if trusted is None:
+            failures = guard_failures(Path(__file__).resolve().parents[1])
+        else:
+            # Main's guard, run from a temporary folder that holds it and nothing else, judging a
+            # pushed head (scripts/pre-merge-guard-from-main.sh). Both commits are fixed there, so
+            # nothing is resolved or fetched again here.
+            root = Path(trusted["repo"])
+            if not root.is_dir():
+                print(f"{USAGE}   (no such directory: {trusted['repo']})", file=sys.stderr)
+                return 2
+            root, base, head = root.resolve(), trusted["base"], trusted["head"]
+            for sha in (base, head):
+                if not _OID.fullmatch(sha) or _git(root, "cat-file", "-e", f"{sha}^{{commit}}").returncode:
+                    print(f"{USAGE}   (not a commit id: {sha})", file=sys.stderr)
+                    return 2
+            pins = Path(trusted["pins"]) if "pins" in trusted else None
+            failures = merge_failures(root, base, head, pins)
     except RuntimeError as error:
         print(f"FAIL: {error}", file=sys.stderr)
         return 1
 
-    for failure in dict.fromkeys(failures):
+    for failure in failures:
         print(f"FAIL: {failure}")
     if any("local-only aio reference file" in failure for failure in failures):
         print(
