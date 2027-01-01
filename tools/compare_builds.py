@@ -30,7 +30,7 @@ A place `<<name>>` stands for one number. Both outputs must match the whole temp
       old: 0f3c...
       new: 91ab...
 
-An entry of either list may also have a `reason`, which is printed.
+An entry of either list may also have a `reason`, for its readers; it is not printed.
 """
 
 from __future__ import annotations
