@@ -12,6 +12,9 @@
 #   --stage sites     build site and runner from the content folder DIR, with build-site.sh's commands
 #                     after its export; OUT gets content/, site/, runner/ and the record
 #   --tag TAG         bundles: the release tag (the PDF links)
+#   --books-commit C  bundles: the full SHA that the record names for the books (default: TREE's own
+#                     commit). Use it when old and new code are two commits with the same books: give
+#                     both builds the same C. TREE's book folders must be those of C.
 #   --content DIR     sites: OUT/content of a "bundles" build; the record beside it gives the tag,
 #                     the books and the books' commit, and must fit the folder
 #   --target T        production (default), stand-in or local; the last two are the local origins
@@ -32,7 +35,7 @@ usage() { sed -n '5,6s/^# *//p' "$here/build-for-compare.sh" >&2; exit 2; }
 refuse() { echo "FAIL: build-for-compare: $*" >&2; exit 2; }
 die() { echo "FAIL: build-for-compare: $*" >&2; exit 1; }
 
-stage="" tag="" content="" target=production jobs=3 runs_module=tools.aio.site_outputs
+stage="" tag="" content="" target=production jobs=3 books_commit="" runs_module=tools.aio.site_outputs
 while [[ $# -gt 0 && "$1" == --* ]]; do
   [[ $# -ge 2 ]] || usage
   case "$1" in
@@ -41,6 +44,7 @@ while [[ $# -gt 0 && "$1" == --* ]]; do
     --content) content="$2" ;;
     --target) target="$2" ;;
     --jobs) jobs="$2" ;;
+    --books-commit) books_commit="$2" ;;
     --runs-module) runs_module="$2" ;;
     *) usage ;;
   esac
@@ -56,9 +60,10 @@ esac
 case "$stage" in
   bundles)
     [[ -z "$content" ]] || usage
+    [[ -z "$books_commit" || "$books_commit" =~ ^[0-9a-f]{40}$ ]] || refuse "--books-commit needs a full SHA"
     [[ "$tag" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || refuse "--stage bundles needs a release tag (--tag)" ;;
   sites)
-    [[ -z "$tag" && -n "$content" ]] || usage
+    [[ -z "$tag" && -z "$books_commit" && -n "$content" ]] || usage
     [[ -d "$content" && ! -L "$content" ]] || refuse "no content folder $content"
     content="$(cd "$content" && pwd -P)" ;;
   *) usage ;;
@@ -111,6 +116,12 @@ node --input-type=module -e '
 site_books="$(py books)"
 [[ -n "$site_books" ]] || die "no book in books.yaml has site: true"
 mapfile -t books < <(cut -d' ' -f1 <<< "$site_books")
+if [[ "$stage" == bundles ]]; then
+  books_commit="${books_commit:-$commit}"
+  mapfile -t roots < <(cut -d' ' -f3 <<< "$site_books")
+  git cat-file -e "$books_commit^{commit}" 2>/dev/null || die "no commit $books_commit in $tree"
+  git diff --quiet "$books_commit" "$commit" -- "${roots[@]}" || die "the book folders of $tree are not those of $books_commit"
+fi
 
 echo "build-for-compare: $stage of $tree ($commit), target $target"
 if [[ "$stage" == bundles ]]; then
@@ -131,7 +142,7 @@ if [[ "$stage" == bundles ]]; then
     fi
   }
   failed=0 running=0
-  while read -r book group; do
+  while read -r book group _; do
     if (( running >= jobs )); then wait -n || failed=1; running=$((running - 1)); fi
     export_one "$book" "$group" < /dev/null &
     running=$((running + 1))
@@ -143,7 +154,6 @@ if [[ "$stage" == bundles ]]; then
   [[ "$(LC_ALL=C ls site/content)" == "$(printf '%s\n' "${books[@]}" | LC_ALL=C sort)" ]] || die "site/content does not hold exactly the site books"
   content_digest="$(py digest site/content)"
   py runs "$work/runs.json" "$work" "${books[@]}"
-  books_commit="$commit"
   extra=("notebook_runs=@$work/runs.json")
   mkdir "$part"
   cp -a site/content "$part/content"
