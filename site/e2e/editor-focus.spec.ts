@@ -49,4 +49,8 @@ test('Tab enters the editor once; Escape, then Tab, leaves it', async ({ page })
   expect(await focused(item)).toBe(false);
   await page.keyboard.press('Tab');
   expect(await focused(item)).toBe(true);
+  // The same forwards: one Tab entered, and after Escape the next Tab is outside.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  expect(await focused(item)).toBe(false);
 });

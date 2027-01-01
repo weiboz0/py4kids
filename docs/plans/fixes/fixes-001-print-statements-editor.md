@@ -126,4 +126,15 @@ New lessons, exercises, units, projects or checkpoints; the PDF release and the 
 
 ## Content Review
 
+**Content gate closed:** [codex] APPROVE WITH NITS, [opus] APPROVE WITH NITS; no `[OPEN]` items. Both approvals came before the browser tests ran; the report gives those results.
+
+### Review 1 — [codex] gpt-6.1-terra (2027-01-01, 97a8f4ff)
+- **Verdict**: APPROVE WITH NITS. Blind solve: all 34 fixtures of the eight tree exercises and all four acsl answers match.
+1. `[FIXED]` Unit 01's erratum covers one exercise but says "these questions". Nice to Have. → Response: "this question".
+
+### Review 1 — [opus] Opus 5.6 (2027-01-01, 97a8f4ff)
+- **Verdict**: APPROVE WITH NITS. Blind solve: all 34 fixtures and all four acsl answers match. It rendered four books before and after: only the three notebooks that the plan names change.
+1. `[FIXED]` The same wording in Unit 01's erratum. Nice to Have.
+2. `[FIXED]` The keyboard test checks a single stop only backwards. Nice to Have. → Response: it now checks forwards too.
+
 ## Post-Execution Report
