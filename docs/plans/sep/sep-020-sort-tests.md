@@ -1,6 +1,7 @@
 # Plan sep-020 — The Python tests, sorted into shared code and books
 
-**v2** (2027-01-01) folds round 1 (both REJECT): the export fixture stays, rules of the registry stay shared, real sweeps are kept, every statement and the book files read are compared, the list for sep-021 comes from the code as well as from the run.
+**v3** (2027-01-01) folds round 2 ([codex] REJECT, [opus] APPROVE WITH NITS): replaced inputs in the comparison of book files, the registry's order stays guarded in the shared tests.
+**v2** (2027-01-01) folded round 1 (both REJECT): the export fixture stays, rules of the registry stay shared, real sweeps are kept, every statement and the book files read are compared, the list for sep-021 comes from the code as well as from the run.
 **v1** (2027-01-01) was the first draft.
 
 **Design:** design 020 of weiboz0/py4aio, step 2 and section 5 (Tests).
@@ -42,12 +43,12 @@ The table for each function is [`sep-020-sort/python.md`](sep-020-sort/python.md
 | `test_real_usaco_bronze_profile_remove_never_emits_list_append` | borrowed: a short concept list |
 | the six real statements of `test_site_classify.py`; `test_real_sample_after_prose`; the tests of `test_site_answer_model` that may repeat a demo test | sep-021; none is dropped as a duplicate |
 | "operators of the unit" in `test_variants_netlists`, `_operators`, `_programs` | shared on the copied lexicon, and again in `tests/books/` on the real one |
-| `test_books.py`: `test_registry_ids_order_and_dependencies`, `test_registry_ids_are_roots_and_unique`, `test_registry_titles_and_subtitles`, `test_registry_feature_flags_are_booleans`, `test_site_flag_books`, `test_registry_content_model_and_aio_round` | book: lists of real ids, titles and flags |
+| `test_books.py`: `test_registry_ids_order_and_dependencies`, `test_registry_ids_are_roots_and_unique`, `test_registry_titles_and_subtitles`, `test_registry_feature_flags_are_booleans`, `test_site_flag_books`, `test_registry_content_model_and_aio_round` | book: lists of real ids, titles and flags. `books_with_flag` and `books_with_content_model` promise the registry's order, and only these tests would notice another one; so the made-up registry of `test_content_model_helpers_default_and_malformed` gets two matching books in reverse alphabetical order, and a shared test asserts the order of both functions |
 | `test_dependency_group_is_a_string_not_a_flag`, `test_qualified_concept_ids_use_registry_owners` | split: the made-up registry stays, the real one is book |
 | `test_aio_books_are_not_py4kids_concept_owners_or_publications`, `test_py4kids_build_book_refuses_an_aio_publication_book_before_rendering` | shared rules. They stay and go on the list for sep-021, which gives them a demo registry |
 | `test_registry_documents_every_flag` | shared; stays and goes on the list, because the header of `books.yaml` needs a place in the base |
 | `test_ci_local_reads_books_from_registry`, `test_ci_local_runs_teaching_check_for_flagged_books` | split: what `ci-local.sh` does stays; the real ids and the flag of `python-concepts` are book |
-| `test_acsl_check_is_a_noop_for_other_books` | borrowed: the registry that the file itself writes |
+| `test_acsl_check_is_a_noop_for_other_books` | borrowed: a registry with the same three books, `python-concepts` included, which the one that the file writes does not have |
 | `test_repository_list_names_the_moved_books` | book |
 | `test_py4kids_bundles_emit_no_aio_fields` | book for the four real bundles; on the list for sep-021 for a demo bundle, or the base would lose the rule |
 | `test_site_confirmed::test_missing_file_finding_from_a_real_sandbox_run` | shared; it writes its own folder. The rest of the file is book |
@@ -85,16 +86,21 @@ A script in `docs/plans/sep/sep-020-sort/` compares the tree before and after. I
 
 1. **Cases:** every old `file::function[case]` has its new id, and every new id an old one or a reason (split, runs twice, new).
 2. **Statements:** every top-level statement of each moved or split file and helper module, decorators, constants, marks and plain helpers included, stands unchanged in at least one new file. Each difference is listed with its reason.
-3. **Book files read:** each test file runs alone in a process of its own, before and after, and the book files that it opens are recorded, with the number of asserts reached. The halves together open at least what the old file opened, and no assert count falls. This finds a sweep that became empty or works on the copy. Where a test starts another process, whose reads are not seen, the record says so.
-4. **Outcomes** of each way in which the tests are started: the full run, `tests/books/` alone, and the line in `build-release.sh`. No case that passed is skipped.
+3. **Book files read:** each test file runs alone in a process of its own, before and after, and the book files that it opens are recorded, with the number of asserts reached. The halves together open at least what the old file opened, and no assert count falls. This finds a sweep that became empty or works on the copy.
+   - **Replaced inputs are the one exception.** Each is listed: test, old file, new input, and the proof that the new one is the old one's text. Only these files may be missing from the new record, and only if no book test read them too (the starters of units 01 and 04 in `test_case_norm`, for example).
+   - **The lexicon** is checked for each test and not for each file, because another test of the same file may have read the real one: the record says which lexicon object, from which path, each test got.
+   - `build/site-check/` is deleted before each recording, in both trees; else a cached result hides the reads.
+   - Asserts are counted in the test files and, registered for it in the recording run, in the helper modules.
+   - Where a test starts another process, whose reads are not seen, the record says so.
+4. **Outcomes** of each way in which the tests are started: the full run with and without `PY4KIDS_CI=1` (which `ci-local.sh` sets and which skips the real book's notebooks), `tests/books/` alone in a fresh process, and the line in `build-release.sh`. No case that passed is skipped.
 5. **Without books:** `pytest tests --ignore tests/books` in a shallow clone, once without the book folders and once also with the small `books.yaml`: only functions of the list fail, and all cases of these files are collected.
 6. **With one book missing**, each of the four in turn: every file in `tests/books/` that reads this book fails, nothing new is skipped, and the cases that still pass are listed with a reason.
 
-**Faults put in on purpose**, each of which has to be found: a function left out; a function renamed; a parameter list cut short; an assert taken out of a test, and one out of a helper; an expected value changed under an explicit case name; a file that skips at import; an emptied glob; a book test on the copied lexicon; a fixture of the same name that returns something else.
+**Faults put in on purpose**, each of which has to be found: a function left out; a function renamed; a parameter list cut short; an assert taken out of a test, and one out of a helper; an expected value changed under an explicit case name; a file that skips at import; an emptied glob; a book test on the copied lexicon beside one on the real one; a fixture of the same name that returns something else; `books_with_flag` sorted by the alphabet (the shared tests have to fail).
 
 ## Order and way back
 
-Starts after the gate; it does not wait for step 1. `sep-002` A changes `test_retired_roots.py`, which this plan splits: whichever merges second takes the other's text and runs its checks again. `sep-003` B renames the AI tools' folder in `test_book_ids.py` and perhaps in other files that are split here; git does not carry such an edit into a new file. So the second to merge searches `tests/books/` for `tools/aio` and `tools.aio`. Other branches that touch moved files are asked about before the merge.
+Starts after the gate; it does not wait for step 1. `sep-002` A changes `test_retired_roots.py`, which this plan splits: whichever merges second takes the other's text and runs its checks again. `sep-003` B renames the AI tools' folder in `test_book_ids.py` and perhaps in other files that are split here; git does not carry such an edit into a new file. So the second to merge searches `tests/books/` for `tools/aio` and `tools.aio`, and for the two words built from parts. Other branches that touch moved files are asked about before the merge.
 One PR, two commits that can be read apart: the moves (phase A), then the inputs (phase B). Way back: revert the PR.
 
 ## Verification
@@ -114,3 +120,9 @@ One PR, two commits that can be read apart: the moves (phase A), then the inputs
 - `[codex]` gpt-6.3-astra, REJECT: `[FIXED]` 1 the export fixture; 2 the `lines` corpus; 3 shared rules given to the books; 4 test ids, helper bindings and empty sweeps; 5 the list for sep-021 and the ACSL tooling cases. Nit `[FIXED]` 6 overlap with sep-003.
 - `[opus]` Opus 5.6, REJECT: `[FIXED]` 1 the export fixture; 2 registry rules; 3 the `lines` corpus; 4 statements outside test functions; 5 the missing-book check; 6 what the real `books.yaml` hides. Nits `[FIXED]` 7 UNSURE rows, 8 `test_book_ids`, 9 sep-003, 10 paths, 11 names in several files.
 - Both found independently: the fixture, the corpus, the registry rules, the weak comparison and the incomplete list.
+
+### Round 2 (be40fd2e, v2)
+
+- `[codex]` gpt-6.3-astra, REJECT: `[FIXED]` 1 replaced inputs would fail check 3, and the lexicon has to be checked for each test; 2 the registry's order lost its guard. Nit `[FIXED]` 3 the third book of the ACSL registry.
+- `[opus]` Opus 5.6, APPROVE WITH NITS, all 11 findings of round 1 closed. Nits `[FIXED]`: the `site-check` cache, what counts as an assert, `PY4KIDS_CI`, the third book.
+- The py4aio session on v2: no conflict, agrees with its rows; its nit on names built from parts `[FIXED]`.
