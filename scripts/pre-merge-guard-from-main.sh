@@ -14,9 +14,19 @@
 # commit, as older branches call it, the script notes main itself.
 # Merge only what was judged: `gh pr merge --squash --match-head-commit <head>`, one at a time, and
 # only while origin/main is still <base>.
+#
+# Whose word counts: what the branch and main's other files say does not. The operator's own git
+# configuration (~/.gitconfig, this clone's .git/config) and programs (git, uv, ssh) are trusted.
 set -euo pipefail
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
+
+# A git hook sets GIT_DIR and the like, which would show another repository than the one here; a
+# replacement (`git replace`) shows another commit than the remote has.
+variables=$(git rev-parse --local-env-vars) || fail "git does not answer"
+# shellcheck disable=SC2086 # a list of names
+unset $variables
+export GIT_NO_REPLACE_OBJECTS=1
 
 repo=$(git rev-parse --show-toplevel) || fail "not in a git checkout"
 in_repo() { git -C "$repo" "$@"; }
@@ -44,6 +54,7 @@ trap 'exit 130' INT TERM HUP
 # Two files run, and nothing else can be imported: they are written from main's commit into an empty
 # folder and run there. In a checkout of main, a yaml.py or a tools/guard/ would take their place.
 mkdir -p "$tmp/guard/tools"
+: > "$tmp/guard/tools/__init__.py"
 for name in guard.py retired_roots.py; do
   in_repo cat-file blob "$base:tools/$name" > "$tmp/guard/tools/$name" || fail "main has no tools/$name"
 done
@@ -51,7 +62,7 @@ done
 # The interpreter is a throwaway uv environment holding only PyYAML (the guard's one dependency),
 # never a project's environment.
 run_guard() {
-  (cd "$tmp/guard" && env -u PYTHONPATH -u PYTHONHOME \
+  (cd "$tmp/guard" && env -u PYTHONPATH -u PYTHONHOME -u PYTHONSAFEPATH \
     uv run --isolated --no-project --python 3.12 --with 'pyyaml>=6' python -m tools.guard "$@")
 }
 
