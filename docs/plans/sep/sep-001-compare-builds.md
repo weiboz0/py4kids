@@ -1,91 +1,108 @@
 # Plan sep-001 — A comparison of two builds
 
-**v1** (2026-12-31), first draft.
+**v2** (2026-12-31) folds plan-review round 1 (both REJECT): two stages, a rule for the search index, derived values checked and not listed, protected data, no mapping of names, more faults. It also follows the author's answer "One site".
+**v1** (2026-12-31) was the first draft.
 
-**Origin:** the author, 2026-12-31: full separation of the AI Olympiad books, confirmed in both sessions.
-**Design:** design 020 of weiboz0/py4aio (v6, gate closed), step 0 and "Same bundles and site".
+**Origin:** the author, 2026-12-31: full separation of the AI Olympiad books, with one website at learn.futurespark.cc built from the shared repository.
+**Design:** design 020 of weiboz0/py4aio, step 0 and "Same bundles and site". It is being revised to one website; this step stays in it.
 **Autopilot** per AGENTS.md.
 
 ## Goal
 
-A program that says whether two builds of this repository carry the same books, check data and website, and names every difference.
-Steps 1, 4 and 9 of design 020 move or reconfigure the shared code; each must leave the four Python and contest books as they are.
+A program that says whether two versions of the shared code make the same books, check data and website from the same book sources, and names every difference.
+Each step of the separation that moves or reconfigures shared code must leave the books as they are.
 The session that moves the code does not write this check.
 
-## What is compared
+## Two stages
 
-A **build** is a folder with `content/` (the exported bundles), `site/` and `runner/` (the two dists) and `ids/` (the id ledgers).
-Both builds come from the same commit of the books, the same release tag, target and book list, and the same cached AI lesson outputs.
-The program refuses to compare when the release tag or the book list differ.
+**Stage 1, the exporter.** Old and new code each export the books from the same commit. The two `content/` folders and the id ledgers are compared.
+**Stage 2, the website.** Old and new code each build site and runner from **one and the same** `content/` folder, the old one's. The two dists are compared.
+So nothing that varies in the export can reach pages, the search index or a hash in stage 2, and no list of exceptions for it is needed there.
 
-| Part | Rule |
+Release tag, target and book list are the same on both sides; the program refuses anything else.
+
+## Each build is checked on its own first
+
+By its own code, not the builders', the program computes again and compares with what the build says:
+
+| Value | Made by |
 |---|---|
-| `ids/` | byte for byte |
-| `content/` | same files, byte for byte, but for the listed noise |
-| `site/`, `runner/` | same files, byte for byte, but for `release.json`, the listed noise and the intended differences |
-| `release.json` | equal after the release id is taken out |
+| each bundle's `content_hash` | `tools/export/bundle.py` |
+| the content-hashed names of the root assets, the name of the search index folder | `site/scripts/fingerprint.ts` |
+| each offline manifest: every `url` and `bytes`, `count`, total, `packages`, `content_hash`, its file name | `site/scripts/offline-manifest.ts` |
+| all of both `release.json`: shell lists and sizes, book summaries, Pyodide and package sets with sizes, the release id | `deploy/release.mjs` |
 
-**Hashes are computed again, never skipped.**
-For each build on its own the program computes, by its own code and not by importing the builders': each bundle's `content_hash`, each offline manifest's file list sizes and `content_hash` with the name of the manifest, the Pagefind folder's name, the ten-digit names of the root assets, and the release id.
-A build whose own hashes do not agree with its files is refused.
+It also checks that each book page's `data-content-hash` is that of its bundle in `content/`.
+Which files a manifest must list is not derived again from the pages: the lists of both builds are compared instead.
+A build that fails here is refused (exit 2).
 
-**Generated names.** With `--map-names` only (step 4, if a moved source path changes Astro's names), a file under `_astro/` that exists on one side only is paired with one of the same stem and extension on the other.
-A pair counts only when the two files are equal after every paired name in them is replaced; a file left without a partner, or with two possible ones, is a difference.
-The names that follow from contents (manifests, Pagefind, root assets, release id) are paired in the same way, after the computation above.
-Every pair is printed.
+## Then the two are compared
 
-**Listed noise and intended differences** are two files in YAML, given by path.
-A noise entry names one file, one place in it and a pattern that both values must match in full.
-An intended entry names one file and the SHA-256 of its content on each side, or its absence on one side.
-An entry that matches nothing is an error, so no list can grow stale.
-There is no wildcard for files.
+**Stage 1**
+
+- `ids/` and `content/`: same files, byte for byte.
+- **Noise** may be listed for one thing only: the stored output of a code block in an AI lesson, given by file, JSON pointer and a pattern that both values must match in full. Known candidates are wall-clock lines in aio-ml 01 and 04 and aio-dl B2-024. With noise in a book, its `content_hash` differs; the program says so and has already checked both.
+- The program itself refuses a noise entry for any other field, so checks, answers, revisions, keys and ids cannot be excused by a list. The four Python and contest books can have no noise at all.
+
+**Stage 2**
+
+- Every file outside the search index, `_offline/` and `release.json`: same files, byte for byte. In `search/index.html` the verified name of the index folder is replaced first, in its `data-pagefind` attribute only.
+- **The search index.** Pagefind 1.5.2 orders its filters differently on each run, so filter and meta files and their names change between two right builds. Therefore: fragments and index chunks have the same names and bytes; loader, worker and WebAssembly too; each filter is unpacked and decoded, and has the same values with the same sets of pages; `pagefind-entry.json` and the meta file are equal after the names of filter and meta are replaced by what they stand for.
+- **Manifests and `release.json`**: the lists of `url` and `bytes`, as sets, without the entries of the index's filter and meta files and of intended files. Totals and hashes follow from files that are compared already, and were checked above.
+- **Intended differences:** a list gives a file and the SHA-256 of its content on each side, or its absence on one side, written before the run. It may name only pages and files outside the book folders, never a book's file, a check, `mastery.json` or a runner file. Each use is printed.
+
+An entry of either list that is not used is an error. There are no wildcards.
+
+**Generated names are not mapped.** If a step changes Astro's names under `_astro/`, the comparison fails, and that step's plan either keeps the names or extends this program with tests of its own.
 
 ## Phase A — The program and its tests
 
-`tools/compare_builds.py`, standard library and PyYAML only; `python -m tools.compare_builds OLD NEW [--noise F] [--intended F] [--map-names]`.
-Exit 0: the same; 1: differences, each on one line with its file and place; 2: refused.
-The last line counts the files compared in each part, so an empty comparison cannot look like a good one; zero files in any part is a refusal.
+`tools/compare_builds.py`, standard library and PyYAML only, with a small decoder for the filter format.
+`python -m tools.compare_builds bundles OLD NEW [--noise F]` and `… sites OLD NEW --content C [--intended F]`.
+Exit 0: the same. 1: differences, each with its file and place. 2: refused.
+The last lines count the files compared in each part; a part without files is a refusal.
+The comparison always runs from a fixed commit of this program, never from the tree under test.
 
-`tests/test_compare_builds.py` builds two small folders and checks that the program:
-1. passes on equal builds, and counts every file;
-2. names a changed check file, a missing file, an added file, and a changed item revision (the three faults of the design, and one more);
-3. refuses a wrong `content_hash`, manifest, Pagefind name and release id, each alone;
-4. accepts noise only where listed and only in the listed form; refuses a list entry that matches nothing;
-5. accepts an intended file with exactly the given content, and no other;
-6. maps a renamed `_astro` file with its importers, and refuses a renamed file whose content changed too, and an ambiguous pair;
-7. refuses another tag, another book list, an empty part, and a symbolic link.
+`tests/test_compare_builds.py` uses small folders, and an index made by the pinned Pagefind and committed as a fixture (two runs on the same pages). It checks that the program:
+1. passes on equal builds, and on the two index runs;
+2. finds, with dependent hashes made again and the exact file and place named: a changed check file, a deleted page, an added page, a changed page, a changed item revision in `mastery.json`, a changed `data-revision` in a page alone, a changed runner file, a file missing from one manifest;
+3. finds a page moved to another book in the index, and a changed fragment;
+4. refuses each wrong derived value alone;
+5. accepts listed noise, finds a second change in the same file, and refuses noise for a check, a revision, a hash, a key or a book that is not an AI book;
+6. accepts an intended page with exactly the given content and its changed size in `release.json`; refuses one for a protected file;
+7. refuses a stale entry, another tag or book list, an empty part, and a symbolic link.
 
 ## Phase B — Two builds of today's code
 
-1. In one worktree, at this branch's base commit, build twice from nothing: `scripts/build-release.sh`'s production build of all six books (`build-site.sh --release pdfs-2026-12-10`, `PY4KIDS_TARGET=production`). `content/`, both dists and `site/ids/` are copied away after each. The AI outputs cache is copied in from the main checkout before the first and is the same for both.
-2. Compare. Each difference is looked at and explained; the known ones come from wall-clock times. What cannot be explained is a defect of its own, not noise.
-3. **Faults put in on purpose**, each in a copy of the second build: a changed check file, a deleted page, a changed item revision in `mastery.json`, with the dependent hashes computed again, so that the comparison and not the self-check must find them.
-4. The second build is compared with the live site's release: the same release id, or a list of why not.
-5. **File counts** of both dists against the host's limit of 20,000 files and 25 MiB a file.
+1. Two worktrees at this branch's base commit, in folders of different names, each set up from nothing: no `site/.astro`, `node_modules/.astro` or `node_modules/.vite`. Both get the git-ignored AI `reference/cache` folders, `build/aio-outputs` and `build/pyodide-packages` from the main checkout.
+2. **Stage 1:** both export all six books with the release tag. For every AI notebook the run records whether its output came from the cache, was stored, or cannot be cached (`site_outputs.RUNS`). Every difference is explained before it is listed.
+3. **Stage 2:** both build site and runner for production from the first one's `content/`, by the commands of `build-site.sh` after its export, with the guards of `build-release.sh`: no test hooks, no origin overrides.
+4. **Faults put in on purpose**, in copies of the second build, with the dependent values made again by `writeBookManifests` and `deploy/release.mjs`: those of test 2. The program must answer 1 and name the changed file, not only what follows from it.
+5. **File counts** of both dists against the host's 20,000 files and 25 MiB a file.
 
-The builds run only when the py4aio session has said that its release build is over.
-Nothing is deployed.
+The builds wait until the py4aio session has said that its release build is over. Nothing is deployed.
 
 ## Phase C — Use
 
-`docs/plans/sep/compare-builds.md` says in one page how steps 1, 4 and 9 make the two builds and run the comparison.
+`docs/plans/sep/compare-builds.md`: in one page, how a later step makes the folders and runs both stages.
+It says too that a change of `uv.lock` or of a notebook's path makes the AI notebooks run again, and that a change of the code that runs them needs one export with an empty outputs cache.
 The noise list is committed beside it.
 
 ## Verification
 
-- `uv run pytest tests/test_compare_builds.py`; Phase B's comparison, faults and counts, recorded in this file.
+- `uv run pytest tests/test_compare_builds.py`; Phase B's comparisons, faults and counts, recorded in this file.
 - `scripts/ci-local.sh --all-books` before the PR.
 
 ## Out of scope
 
 - Any change of the exporter, site, runner or books. This plan ships tooling only: no unit, project or checkpoint, so no notebook verification phase is needed.
-- Saved books from an old build and runner message versions 2 to 5: the offline suite has them (`site/e2e-pwa/update.spec.ts`); step 4's plan runs it.
-- A demo book, the contract suite and the sorting of tests (step 2).
+- A fixed order in the search index, which would also stop needless downloads of saved books: a small change of the site with its own plan.
+- Saved books from an old build and runner message versions 2 to 5: the offline suite has them; the plan of the step that needs them runs it.
 
 ## Risks
 
-- **The program repeats rules of the builders** (how a hash is made). A change of such a rule makes it refuse, which is the safe side.
-- **A noise list can hide a fault.** Hence one place, one pattern, no wildcard, and an error for a stale entry.
+- **The program repeats rules of the builders.** A change of such a rule makes it refuse, which is the safe side.
+- **A new Pagefind may change its format.** The decoder then refuses.
 
 ## Plan Review
 
@@ -93,13 +110,13 @@ The noise list is committed beside it.
 - **[codex] gpt-6.3-astra: REJECT.** Four must-fix, two nits.
 - **[opus] Opus 5.6: REJECT.** Seven must-fix, five nits.
 
-All `[OPEN]` until v2. v2 waits for the author's answer whether there is one website or two, since that decides which later steps the comparison serves.
+All `[FIXED]` in v2.
 
-1. `[OPEN]` [opus, by experiment] Pagefind 1.5.2 writes another filter and meta file on every run from equal pages, so the folder name, every offline manifest and the release id differ between two right builds. → A rule of its own for the index: fragments and index chunks byte for byte, filters decoded and compared as sets.
-2. `[OPEN]` [both] Derived names and values (bundle hash, index folder, manifests, sizes, release description) → always checked in each build on its own, then compared as derived; a listed intended change may move only what follows from it.
-3. `[OPEN]` [opus] Simpler: two stages. First the exported bundles; then both websites built from **the same** bundle folder (`PY4KIDS_SITE_CONTENT`), so that no noise of the content reaches pages, index or hashes.
-4. `[OPEN]` [both] A copied cache does not make the AI lesson outputs equal: some notebooks are never cached and the key holds `uv.lock`. → Record hits and misses; frozen outputs; one cold run for a change of the executor.
-5. `[OPEN]` [codex] Exceptions must never reach checks, progress maps, revisions or ids, whatever a list says.
-6. `[OPEN]` [both] Mapping of generated names: one simultaneous one-to-one mapping, only in recognised references, chunks that import each other and equal stems included; or no mapping until a step needs it.
-7. `[OPEN]` [both] More faults put in on purpose, each found by the comparison with its exact place, not by the self-check.
-8. `[OPEN]` Nits: two build folders; clean caches; `reference/cache` and `build/pyodide-packages` in the setup; release guards of the build; pages tied to their bundle; no comparison of release ids with live; the program runs from a fixed commit.
+1. `[FIXED]` [opus, by experiment] Pagefind 1.5.2 writes another filter and meta file on every run from equal pages, so the folder name, every offline manifest and the release id differ between two right builds. → A rule of its own for the index: fragments and index chunks byte for byte, filters decoded and compared as sets.
+2. `[FIXED]` [both] Derived names and values (bundle hash, index folder, manifests, sizes, release description) → always checked in each build on its own, then compared as derived; a listed intended change may move only what follows from it.
+3. `[FIXED]` [opus] Simpler: two stages. First the exported bundles; then both websites built from **the same** bundle folder (`PY4KIDS_SITE_CONTENT`), so that no noise of the content reaches pages, index or hashes.
+4. `[FIXED]` [both] A copied cache does not make the AI lesson outputs equal: some notebooks are never cached and the key holds `uv.lock`. → Record hits and misses; frozen outputs; one cold run for a change of the executor.
+5. `[FIXED]` [codex] Exceptions must never reach checks, progress maps, revisions or ids, whatever a list says.
+6. `[FIXED]` [both] Mapping of generated names: one simultaneous one-to-one mapping, only in recognised references, chunks that import each other and equal stems included; or no mapping until a step needs it. v2: no mapping.
+7. `[FIXED]` [both] More faults put in on purpose, each found by the comparison with its exact place, not by the self-check.
+8. `[FIXED]` Nits: two build folders; clean caches; `reference/cache` and `build/pyodide-packages` in the setup; release guards of the build; pages tied to their bundle; no comparison of release ids with live; the program runs from a fixed commit.
