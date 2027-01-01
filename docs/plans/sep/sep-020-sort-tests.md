@@ -51,7 +51,7 @@ At the end of this plan, the list of functions in `tests/` that still need a boo
 
 ## Phase A — Book tests move
 
-- 24 files move whole, 31 are split. The book half of a split file is named `test_<name>_books.py`, because two test files may not have the same name.
+- 23 files move whole, 32 are split (the table counts 24 and 33 with the two AI cases that are left alone). The book half of a split file is named `test_<name>_books.py`, because two test files may not have the same name.
 - The helper modules move or split as section 5 of the table says. `tests/books/conftest.py` is the one place that says where the shared helpers are, so that step 4 changes one line.
 - The publish baselines, their lists of allowed differences and `python-concepts-case-hashes.json` move to `tests/books/data/`.
 - Shared files stop reading books at import: they read a byte copy of `acsl/variants/lexicon.yaml` and the unit names in `tests/fixtures/variants/`.
