@@ -69,7 +69,7 @@ echo "registry: $(cut -d' ' -f1 <<< "$books" | paste -sd' ')"
 # Variant sources only in a book with `answer_variants` (design 018 D7). It covers every registered
 # book here, because the per-book loop below skips aio books and unflagged checks.
 uv run python -m tools.variants.check
-uv run ruff check tools/ tests/ scripts/ runner/py
+uv run ruff check tools/ aio_tools/ tests/ scripts/ runner/py
 
 # `dependency_group` is a routing VALUE (design 011 §7), read as a SEPARATE line from the boolean
 # feature flags above: "<id> <group-or-empty>". A book with a group runs its heavy notebook/exec
@@ -252,7 +252,7 @@ done 3<<< "$books"
 step "5/7 PDF build"
 # Handouts and the syllabus for every py4kids-model book, judge books included (design 010 D5); build-pdf.sh
 # fails on a missing glyph. A publication book's editions render only when the change touches the
-# book, or anything under tools/ or scripts/, or books.yaml (design 010 D7, tools/ci_scope.py), or
+# book, or anything under tools/, aio_tools/ or scripts/, or books.yaml (design 010 D7, tools/ci_scope.py), or
 # with --all-books. publish-audit needs the render, so it is skipped with it; never silently.
 # An aio book's PDFs and editions are built and audited in py4aio (plan ci-003).
 rendered=()
@@ -281,7 +281,7 @@ step "6/7 site"
 # book and builds site/ with Astro, then the site's vitest suite and its browser tests run (plan 103
 # Phase F: `pnpm -C site e2e`, Playwright on Chromium). It needs Node >= 22.12
 # (.nvmrc; activated through nvm when the shell's default is older), pnpm and a Chromium. The
-# build is scoped like the editions (design 010 D7): it runs when the change touches site/, tools/,
+# build is scoped like the editions (design 010 D7): it runs when the change touches site/, tools/, aio_tools/,
 # runner/, scripts/, books.yaml, .nvmrc or a site book (tools/ci_scope.py --site), or with --all-books.
 # A site change with a missing tool fails; an out-of-scope change skips, printed, never silent.
 . scripts/site-env.sh

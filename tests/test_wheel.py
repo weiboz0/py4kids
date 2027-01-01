@@ -27,6 +27,7 @@ def test_a_wheel_outside_the_checkout_grades_a_program(tmp_path):
         names = archive.namelist()
         archive.extractall(unpacked)
     assert [name for name in names if "/tests/" in name] == []
+    assert {name.split("/")[0] for name in names if ".dist-info/" not in name} == {"tools", "aio_tools", "runner"}
     assert [name for name in names if name.startswith("runner/")] == ["runner/py/case_program.py"]
     done = subprocess.run([sys.executable, "-I", "-c", GRADE, str(unpacked)], cwd=tmp_path,
                           capture_output=True, text=True, check=True)

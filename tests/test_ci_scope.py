@@ -16,6 +16,7 @@ REPO = Path(__file__).resolve().parents[1]
     (['python-concepts/units/unit-01-x/lesson.ipynb'], True, 'book changed'),
     (['python-concepts/publication.yaml'], True, 'book changed'),
     (['tools/publish.py'], True, 'shared input changed'),
+    (['aio_tools/publish.py'], True, 'shared input changed'),
     (['tools/pdf_templates/pandoc.latex'], True, 'shared input changed'),
     (['scripts/build-book.sh'], True, 'shared input changed'),
     (['books.yaml'], True, 'shared input changed'),
@@ -156,7 +157,7 @@ def test_decide_site_all_books_and_reason():
     assert ci_scope.decide_site(SITE_ROOTS, [], all_books=True) == (True, '--all-books')
     render, reason = ci_scope.decide_site(SITE_ROOTS, ['docs/a.md'])
     assert not render
-    assert reason == ('no change under site/, runner/, tools/, scripts/, books.yaml, .nvmrc, pyproject.toml, '
+    assert reason == ('no change under site/, runner/, tools/, aio_tools/, scripts/, books.yaml, .nvmrc, pyproject.toml, '
                       'uv.lock or a site book (python-projects/, acsl/) since origin/main')
 
 
@@ -242,9 +243,10 @@ def test_browser_runs_scope_is_the_aio_books_their_tools_and_the_runner(repo, ca
 # and by the AI scope tool, the AI books' editions and their notebooks.
 STAGES = {
     'runner/py/case_program.py': (True, True, True, 'full', 'full'),
-    'aio_tools/case_program.py': (True, True, True, 'full', 'full'),  # its place before, now the loading file
+    'aio_tools/case_program.py': (True, True, True, 'full', 'full'),  # the loading file
     'aio_tools/parity_audit.py': (True, True, True, 'full', 'full'),
     'aio_tools/browser_runs.json': (True, True, True, 'full', 'full'),
+    'aio_tools/tests/test_x.py': (True, True, True, 'none', 'full'),
     'runner/py/harness.py': (False, True, True, 'full', 'full'),
     'runner/src/worker.ts': (False, True, True, 'none', 'none'),
     'docs/d.md': (False, False, False, 'none', 'none'),
@@ -294,19 +296,26 @@ def test_one_changed_file_asks_for_its_stages(staged_repo, path, how):
     assert stages(staged_repo) == STAGES[path]
 
 
-@pytest.mark.parametrize('module, name, line, stage', [
-    (ci_scope, 'SHARED_FILES', 'runner/py/case_program.py', 0),
-    (ci_scope, 'SITE_DIRS', 'runner/', 1),
-    (ci_scope, 'BROWSER_DIRS', 'runner/', 2),
-    (aio_scope, 'GLOBAL_PREFIXES', 'runner/py/', 3),
-    (aio_scope, 'EXEC_GLOBAL_PREFIXES', 'runner/py/', 4),
-], ids=['editions', 'site', 'browser runs', 'aio editions', 'aio notebooks'])
-def test_without_its_line_the_graders_stage_is_missed(staged_repo, monkeypatch, module, name, line, stage):
+@pytest.mark.parametrize('path, module, name, line, stage', [
+    (path, module, name, line, stage)
+    for path, lines in (
+        ('runner/py/case_program.py', ((ci_scope, 'SHARED_FILES', 'runner/py/case_program.py'),
+                                       (ci_scope, 'SITE_DIRS', 'runner/'), (ci_scope, 'BROWSER_DIRS', 'runner/'),
+                                       (aio_scope, 'GLOBAL_PREFIXES', 'runner/py/'),
+                                       (aio_scope, 'EXEC_GLOBAL_PREFIXES', 'runner/py/'))),
+        *((path, ((ci_scope, 'SHARED_DIRS', 'aio_tools/'), (ci_scope, 'SITE_DIRS', 'aio_tools/'),
+                  (ci_scope, 'BROWSER_DIRS', 'aio_tools/'), (aio_scope, 'GLOBAL_PREFIXES', 'aio_tools/'),
+                  (aio_scope, 'EXEC_GLOBAL_PREFIXES', 'aio_tools/')))
+          for path in ('aio_tools/parity_audit.py', 'aio_tools/browser_runs.json')))
+    for stage, (module, name, line) in enumerate(lines)
+], ids=[f'{path}-{stage}' for path in ('grader', 'aio tool', 'browser records')
+        for stage in ('editions', 'site', 'browser runs', 'aio editions', 'aio notebooks')])
+def test_without_its_line_a_stage_is_missed(staged_repo, monkeypatch, path, module, name, line, stage):
     """Each line is what routes its stage: the table above fails at that place without it."""
-    change(staged_repo, 'runner/py/case_program.py', 'committed')
+    change(staged_repo, path, 'committed')
     lines = getattr(module, name)
     assert line in lines
     monkeypatch.setattr(module, name, tuple(one for one in lines if one != line))
     wrong = [number for number, (found, wanted) in enumerate(
-        zip(stages(staged_repo), STAGES['runner/py/case_program.py'], strict=True)) if found != wanted]
+        zip(stages(staged_repo), STAGES[path], strict=True)) if found != wanted]
     assert wrong == [stage]

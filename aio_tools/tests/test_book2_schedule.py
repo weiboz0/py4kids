@@ -20,7 +20,7 @@ from aio_tools.model import load_syllabus
 
 BOOK1_ROOT = ROOT / "aio-ml"
 BOOK2_ROOT = ROOT / "aio-dl"
-FIXTURE_ROOT = ROOT / "tools" / "aio" / "tests" / "fixtures" / "two-books-valid"
+FIXTURE_ROOT = ROOT / "aio_tools" / "tests" / "fixtures" / "two-books-valid"
 BOOK1_SCHEDULE_SHA256 = "d40c894764dbdb49939ddf55412afc3b736b3a8f10f46847caf3be4c34caf8a7"
 BOOK1_STRUCTURE_SHA256 = "5a90e25f643c6b889356149f6567e2dc478380d287593e658fe9434bc04be41c"
 BOOK2_SCHEDULE_SHA256 = "fef51a85cbd652de279d60429c0a5559ba2e6a6ac6e767f2dd5293c22bf65e56"

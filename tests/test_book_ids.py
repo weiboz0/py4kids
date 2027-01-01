@@ -38,7 +38,7 @@ TRANSITION_FILE = "tools/guard.py"
 TRANSITION_LINE = ('TRANSITION = {"book1b": "python-concepts", "book1": "python-projects", '
                    '"book2": "usaco-bronze"}  # plan-091-transition')
 HISTORICAL_PREFIXES = ("docs/plans/", "docs/designs/", "docs/reviews/", "docs/architecture/")
-LIVE_DIRS = ("tools/", "tests/", "scripts/")
+LIVE_DIRS = ("tools/", "aio_tools/", "tests/", "scripts/")
 LIVE_FILES = ("books.yaml", ".gitignore", "output/README.md", "README.md", "TODO.md")
 # Rules that do not apply under an aio root or the aio tooling dirs (design 014 D1).
 AIO_EXEMPT_RULES = frozenset({"book name"})
