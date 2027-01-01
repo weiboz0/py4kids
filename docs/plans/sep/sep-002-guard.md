@@ -1,6 +1,6 @@
 # sep-002 — The merge guard, ready for a shared base
 
-**Status:** plan gate, v3.
+**Status:** plan gate, v4.
 **Design:** 020 v11 (weiboz0/py4aio, `docs/designs/020-full-separation.md`), step 1, first part. It binds here; this plan does not repeat it.
 **Repositories:** py4kids (phases A and B), py4aio (phase C, its own branch and pull request, same plan).
 **Kind:** tooling only. No unit, test paper or book content; no change of what is built.
@@ -31,7 +31,8 @@ Merges go one at a time, with `--match-head-commit` and a last look that main is
 - **A registered book stays what it is.** Each book of main's `books.yaml` is in the merged tree's with the same id, root and content model, unless its root is in the merged retired list. That covers deletion, renaming and a change of model, in one pull request or several, and the collision rules too. A real rename or change of model is then a deliberate change of the guard first.
 - `books.yaml` is read strictly: known models, one plain folder name as root, no id or root twice, no key twice. What cannot be read is refused.
 - **Path rules** look at the head and at the merged tree, list names with `-z`, compare without regard to case, and refuse `reference` if it is anything but a folder, and any symbolic link or submodule at or below an AI book's root.
-- **The merged tree can run the next guard.** It holds, as ordinary files: the trusted script, `tools/guard.py` and `tools/retired_roots.py` (or a pin, phase B), at least one retired list, even an empty one, **at a place that the merged `retired_roots.py` names** (read as text, never run), and a readable `books.yaml`. Else the pull request is refused, because every later one would be.
+- **The merged tree can run the next guard.** It holds, as ordinary files: the trusted script, `tools/guard.py` and `tools/retired_roots.py` (or a pin, phase B), at least one retired list, even an empty one, and a readable `books.yaml`.
+  **Every name that main retires stands, in the merged tree, at a place that the merged `retired_roots.py` reads.** The places are the whole string constants of that file, found with `ast` without running it, docstrings left out. With a pin, the file is the base's at the merged pin. Else the pull request is refused, because every later one would be.
 - The lists of allowed and ignored files stay in the guard's code, where main's copy alone decides. A new allowed file needs two pull requests: the permission, then the file. The message says so. `aio_tracked_path_failures` keeps its name and form; `tools/aio` uses it.
 - The map of old book names and `book1/` stay as they are: removing them closes no hole and would need its own rules.
 
@@ -44,7 +45,7 @@ Merges go one at a time, with `--match-head-commit` and a last look that main is
   3. **main has a pin:** checks out that commit of the base and runs its guard. The commit must only exist; a tag that moved later does not stop the repository. No fallback;
   4. **The pin of the merged tree differs from main's** (never the head's: a branch cut earlier has none, and is no way back): the commit exists in the base repository, carries a tag `vX.Y.Z`, and lies on its main branch or on `release/*`. An rc is refused with its own message. A pin that moves backward prints that two reviewers are needed;
   5. **`base` is absent or a submodule entry;** a file, folder or link of that name is refused. `.gitmodules`, read with `git config --blob`, has exactly one section, `base`, with `path = base`, one `url` with the expected relative address, and nothing else; no other submodule in the tree; no pin without the file and no file without a pin. Head and merged tree both;
-  6. **the way back** (the merged tree has no pin, main has one): `tools/guard.py`, `tools/retired_roots.py` and the script equal, all three, those of main's last commit before the pin, and the script runs exactly this restored guard once on the merged tree as if it were main. If that fails, for example because the list lies where the old guard does not look, it is refused.
+  6. **the way back** (the merged tree has no pin, main has one): `tools/guard.py`, `tools/retired_roots.py` and the script equal, all three, those of the newest commit without a pin on main's first-parent line, and the script runs exactly this restored guard once on the merged tree as if it were main (wrapped in a temporary commit with main and the head as parents). If that fails, for example because the list lies where the old guard does not look, it is refused.
 - All fetches with `--no-recurse-submodules`.
 - **The fallback to the branch's own guard is deleted.**
 - There is no switch for tests in the script. Tests point git itself elsewhere (`GIT_CONFIG_GLOBAL` with `url.<dummy>.insteadOf`).
@@ -74,7 +75,7 @@ py4aio's `docs/development-workflow.md` says nothing of the command that counts,
 - **design 020's step 4 as a whole:** `tools/` gone and the pin added, judged by main's own guard: passes;
 - **its step 9 as a whole:** two entries gone from `books.yaml`, both folders deleted, both names and `aio_tools` retired, in one pull request: passes; the twin that forgets the retirement is refused;
 - the way back with the right guard, with one from an older commit, with a forged one, with the list only at the new place; after a pin move (newest pin first, each step judged by the guard then in force);
-- the revert of B, then of A; A's revert while B stands is refused with the order in its message.
+- the revert of B, then of A; A's revert while B stands is refused with the order in its message; **A's revert with the list split over both places is refused,** and its passing twin is followed by a pull request with a file under each retired name, each refused.
 
 **Old against new,** comparing each line of output, not only verdicts: py4kids' pull requests since main has a retired list (14 commits), py4aio's five own ones with an empty list supplied; heads from `refs/pull/N/head`, the missing ones counted. `tests/test_guard_retired.py`'s test of the fallback becomes its opposite.
 `scripts/ci-local.sh` in each repository (plain run). Trials after each merge run on a throwaway clone with a local remote, never as a pull request in public.
@@ -99,3 +100,7 @@ Creating the base, the submodule itself, scope and caches, paths inside the pack
 - **[codex] gpt-6.3-astra: REJECT.** Six of nine closed; the way back, phase C's revert and a plain `base` entry `[FIXED]` in v3.
 - **[opus] Opus 5.6: REJECT,** with trials. Round 1 closed but for the revert of A; two new must-fix (files that take the guard's place; phase C's revert), four should-fix, three small: all `[FIXED]` in v3. The registered-book rule held, and refuses none of the last merged commits of either repository.
 - The py4kids session: no objection; its two tests are in v3.
+
+### Round 3 (cee2151c, v3)
+- **[codex] gpt-6.3-astra: REJECT** for one new escape, `[FIXED]` in v4: a list split over two places before A's revert. Round 2 closed.
+- **[opus] Opus 5.6: APPROVE WITH NITS.** All closed; three notes for the implementation, in v4.
