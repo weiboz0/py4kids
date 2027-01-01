@@ -655,7 +655,10 @@ def check_index(build: Build) -> Index:
                 raise Refused(f"{name}/{path}: a value stands twice")
             read_filters[filter_name] = (path, read)
 
+        # Pagefind sorts the words through all chunks, however it numbers the pages. The order of a
+        # word's variants does follow the page numbers, so variants are compared by name only.
         words_read: dict[str, tuple[str, dict, dict]] = {}
+        before = ""
         for first, last, file in chunks:
             path = need(f"{folder}/index/{file}.pf_index", meta_path)
             derived.add(path)
@@ -667,6 +670,10 @@ def check_index(build: Build) -> Index:
                                   f"{last!r} of the meta file")
                 if word in words_read:
                     raise Refused(f"{name}/{path}: word {word!r} stands twice in the index")
+                if word < before:
+                    raise Refused(f"{name}/{path}: word {word!r} stands after {before!r}: the words "
+                                  "are not sorted")
+                before = word
                 read = {v: hits(h, path, f"word {word!r}, variant {v!r}") for v, h in variants}
                 if len(read) != len(variants):
                     raise Refused(f"{name}/{path}: word {word!r}: a variant stands twice")
@@ -681,6 +688,45 @@ def check_index(build: Build) -> Index:
         raise Refused(*(f"{name}/{p}: in the index folder, but no index file names it"
                         for p in unnamed))
     return Index(folder, plain, derived, entry_path, entry, out, urls)
+
+
+def swapped_pages(one: Language, two: Language) -> tuple[str, str] | None:
+    """Two pages whose exchange in `two` would make all its filters, sort keys and words equal."""
+    pairs = [(values, two.filters[key][1]) for key, (_path, values) in one.filters.items()
+             if key in two.filters]
+    pairs += [({key: pages}, {key: two.sorts[key]}) for key, pages in one.sorts.items()
+              if key in two.sorts]
+    for word, (_path, hits, variants) in one.words.items():
+        if word in two.words:
+            pairs.append(({"": hits, **variants}, {"": two.words[word][1], **two.words[word][2]}))
+    changed = [(a, b) for a, b in pairs if a != b]
+    touched: set[str] = set()
+    for a, b in changed:
+        if a.keys() != b.keys():
+            return None
+        for key, pages in a.items():
+            if isinstance(pages, list):
+                touched |= {f for x in zip(pages, b[key], strict=False) if x[0] != x[1] for f in x}
+            elif isinstance(pages, set):
+                touched |= pages ^ b[key]
+            else:
+                touched |= {f for f in pages.keys() | b[key].keys()
+                            if pages.get(f) != b[key].get(f)}
+        if len(touched) > 2:
+            return None
+    if len(touched) != 2:
+        return None
+    first, second = sorted(touched)
+    other = {first: second, second: first}
+
+    def exchanged(pages):
+        if isinstance(pages, dict):
+            return {other.get(f, f): hit for f, hit in pages.items()}
+        return type(pages)(other.get(f, f) for f in pages)
+
+    if all(a == {key: exchanged(pages) for key, pages in b.items()} for a, b in changed):
+        return first, second
+    return None
 
 
 def compare_index(report: Report, old: Build, new: Build) -> int:
@@ -739,6 +785,9 @@ def compare_index(report: Report, old: Build, new: Build) -> int:
                 report.diff(meta, f"{page(fragment)} only in {side}")
             elif counts[0] != counts[1]:
                 report.diff(meta, f"{page(fragment)}: word count old {counts[0]}, new {counts[1]}")
+        if swapped := swapped_pages(one, two):
+            report.diff(meta, f"{page(swapped[0])} and {page(swapped[1])} have changed places: with "
+                              "the two exchanged, all filters and words are equal")
         for what, x, y in (("chunk ranges", one.ranges, two.ranges),
                            ("meta fields", one.fields, two.fields)):
             for place, message in json_differences(json.loads(json.dumps(x)),

@@ -94,6 +94,8 @@ The 119 were equal because both trees had the same copied results, so this does 
 
 `sep-001-faults/make_faults.py` puts faults in on purpose, and `sep-001-faults/results.txt` holds what the program said.
 
-- It does not see another order of the words inside one chunk of the search index.
-- If two pages change places in the index's page list, it reports many words and filter values, but not the page list itself.
+- The words of the search index must be sorted, or the build is refused.
+  The order of a word's accented variants is not compared, because it changes with the page numbers between two right builds.
+- If two pages change places in the index's page list, one line names the two pages, and many lines about words and filter values follow from it.
+  If more than two pages change places, only those many lines appear.
 - If an id is lost from a ledger, every later line of the ledger is reported too: read the line with the lowest number.

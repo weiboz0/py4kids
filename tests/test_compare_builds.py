@@ -691,6 +691,31 @@ def test_refuses_two_swapped_chunk_names(made, build, compare):
     refused(compare(made["a"], new), "index/", "outside the range")
 
 
+def test_refuses_words_in_another_order(made, build, compare):
+    """Each word still has its pages, so a comparison by name would call this the same."""
+    new = build("b")
+    file = edit_index(new, "index/*", lambda v: v[0].reverse(), chunk_with(new, "tensor"))
+    finish(new)
+    refused(compare(made["a"], new), f"new: {in_index(new, file)}", "not sorted")
+    refused(compare(new, new), f"old: {in_index(new, file)}", "not sorted")
+
+
+@pytest.mark.parametrize("old", "ac")
+def test_names_two_pages_that_changed_places(made, build, compare, old):
+    new = build("b")
+
+    def swap(meta):
+        meta[1][0], meta[1][2] = meta[1][2], meta[1][0]
+
+    file = edit_index(new, "*.pf_meta", swap)
+    finish(new)
+    result = compare(made[old], new)
+    assert in_index(new, file) in differing(result)
+    first = next(line for line in result[1] if line.startswith("DIFF"))
+    assert first.startswith(f"DIFF {in_index(new, file)}: page ")
+    assert "have changed places" in first
+
+
 @pytest.mark.parametrize(("pattern", "change", "message"), [
     ("filter/*", lambda v: v[1][0][1].append(4), "page number 4 of 4"),
     ("index/*", lambda v: v[0][0][1].append([9, [-25, 1], []]), "of 4"),

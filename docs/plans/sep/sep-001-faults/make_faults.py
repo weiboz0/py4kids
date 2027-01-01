@@ -392,12 +392,12 @@ def item_key(c: Copy) -> str:
 def word_order(c: Copy) -> str:
     """12e. The words of one index chunk stand in reverse order; nothing else differs.
 
-    Whether a search depends on that order was not tested."""
+    Pagefind always sorts them, so the check of the build itself refuses this."""
     path = sorted((c.index / "index").iterdir())[30]
     (words,) = read_index(path)
     write_index(path, [words[::-1]])
     c.remake()
-    return rf"^DIFF site/pagefind/\w+/index/{path.name}: "
+    return rf"^REFUSED new: site/pagefind/\w+/index/{path.name}: .*not sorted"
 
 
 def wrong_release_id(c: Copy) -> str:
@@ -448,10 +448,9 @@ FAULTS = {f.make.__name__: f for f in [
                                      mastery_revision, page_revision, runner_script, manifest_asset,
                                      filter_page, chunk_page)),
     *(Fault(f, "bundles", 1) for f in (bundle_answer, bundle_variant, bundle_id)),
-    *(Fault(f, "sites", 1) for f in (swapped_pages, saved_books_worker, manifest_fragment, item_key,
-                                     word_order)),
-    *(Fault(f, "sites", 2) for f in (wrong_release_id, wrong_manifest_hash, stale_record,
-                                     dangling_meta)),
+    *(Fault(f, "sites", 1) for f in (swapped_pages, saved_books_worker, manifest_fragment, item_key)),
+    *(Fault(f, "sites", 2) for f in (word_order, wrong_release_id, wrong_manifest_hash,
+                                     stale_record, dangling_meta)),
 ]}
 
 
