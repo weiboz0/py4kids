@@ -154,5 +154,10 @@ The tests are in `tests/test_guard_base.py`.
 - `[FIXED]` [opus nit] The script's header says that each book repository tests its script against the guard at its pin. That test runs here already, on main's own guard: `test_this_repositorys_script_fits_the_guard_in_force` in `tests/test_guard_base.py`.
 - `[FIXED]` [opus nit] The header says that a version of the base may add arguments of the guard and never renames or drops one. Words only; the same test holds this repository's side.
 - The trials of steps 4 and 9 and the comparison with py4kids' merged pull requests were run again on the result.
+### Rounds 3 to 5, phases A and B: CONSENSUS
+- **[codex] gpt-6.1-terra:** round 3 REJECT (the old-form reader in a test had no working `load`, `[FIXED]`), round 4 REJECT (that example would fail a test of the real repository, `[WONTFIX]`: it is a proposal in a throwaway repository, and the repository's tests are `ci-local.sh`'s business), round 5 **APPROVE** for A and for B.
+- **[opus] Opus 5.6: APPROVE WITH NITS** in round 2 for both; its points are in.
+- The py4kids session: **APPROVE** for both.
+- Found while running the tests in the project's own environment: three tests of a checkout's own guard ran the installed package instead. The checkouts in them now hold `tools/__init__.py`, `[FIXED]`.
 
 ## Post-Execution Report
