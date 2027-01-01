@@ -85,6 +85,7 @@ from sep020_recorder import IMPORT, dump, function_id, is_text
 BOOKS = ("python-projects", "python-concepts", "usaco-bronze", "acsl")
 AIO = ("aio-ml", "aio-dl")
 LEXICON = "acsl/variants/lexicon.yaml"
+GO_ON = "--continue-on-collection-errors"  # else one broken file would stop all the others
 # How pytest.importorskip speaks of the packages that only the aio group installs.
 NO_PACKAGE = re.compile(r"could not import '(numpy|sklearn|pandas|torch|scipy)")
 WAYS = ("full", "ci", "books", "release")
@@ -372,9 +373,9 @@ def pytest_run(tree: Path, target: Path, mode: str, args: list[str], *, out: Pat
     if mode == "record":
         command += ["-o", "enable_assertion_pass_hook=true"]
     log = target.with_suffix(".log")
-    began = time.monotonic()
     with (out / "one-pytest.lock").open("w") as lock, log.open("w") as stream:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        began = time.monotonic()
         done = subprocess.run(command, cwd=tree, env=environment(**more), stdout=stream,
                               stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
     if not target.exists():
@@ -446,7 +447,7 @@ def record(tree: Tree, store: Store, only: list[str]) -> int:
         bad += bool(ends["failed"] or ends["error"] or data["collect_errors"])
         print(f"[{number}/{len(files)}] {rel}: {dict(ends)}"
               f"{' NOT COLLECTED: ' + few(problems) if problems else ''}, "
-              f"{sum(data['asserts'].values())} asserts, {data['seconds']} s"
+              f"{sum(n for k, n in data['asserts'].items() if k in data['cases'])} asserts, {data['seconds']} s"
               f"{' (kept)' if kept else ''}", flush=True)
     print(f"{len(files)} files, {total / 60:.1f} minutes of pytest, {bad} with failures; "
           f"results in {store.folder}")
@@ -741,8 +742,12 @@ def check_statements(old: Store, new: Store, sort: Map, only: list[str], report:
                             "a new import that is not the old name from its new place")
     check_other_files(was, now, sort, only, report)
     if not only:
-        unused(report, only, "files", set(sort.files) - used_files)
-        unused(report, only, "new_files", set(sort.new_files) - used_new_files)
+        unused(report, only, "files", {f for f in set(sort.files) - used_files
+                                        if f.endswith(".py") or f not in was.files
+                                        or sort.homes(f) == [f]})
+        unused(report, only, "new_files", {f for f in set(sort.new_files) - used_new_files
+                                            if f.endswith(".py") or f not in now.files
+                                            or f in was.files})
         unused(report, only, "copies", set(sort.copies) - used_copies)
         unused(report, only, "statements", [f"{e.get('old')} -> {e.get('new')}"
                                             for e in sort.statements if id(e) not in needed])
@@ -777,7 +782,7 @@ def check_other_files(was: Tree, now: Tree, sort: Map, only, report: Report) -> 
         else:
             if any(was.files[o] == now.files[rel] for o in sort.origins(rel) if o in was.files):
                 continue
-            if rel in inputs:
+            if rel in inputs or rel in sort.new_files:
                 continue
             text = "new"
         if rel in getattr(sort, section):
@@ -1116,7 +1121,7 @@ def check_nobooks(old: Store, new: Store, sort: Map, only: list[str], report: Re
             place = make_copy(new.tree, new.out / "copies" / key, (*BOOKS, *AIO), registry,
                               groups=())  # a fresh environment: the dev group alone
             data = pytest_run(place, new.folder / f"{key}.json", "outcomes",
-                              ["tests", "--ignore", "tests/books"], out=new.out)
+                              ["tests", "--ignore", "tests/books", GO_ON], out=new.out)
             data["state"] = new.tree.state
             (new.folder / f"{key}.json").write_text(json.dumps(data, indent=0, sort_keys=True))
             shutil.rmtree(place)
@@ -1174,7 +1179,7 @@ def check_missing(old: Store, new: Store, sort: Map, only: list[str], report: Re
             away = place.parent / "away"
             (place / book).rename(away)
             try:
-                data = pytest_run(place, new.folder / f"{key}.json", "record", ["tests/books"],
+                data = pytest_run(place, new.folder / f"{key}.json", "record", ["tests/books", GO_ON],
                                   out=new.out)
             finally:
                 if (place / book).exists():  # something that a test left there
@@ -1197,7 +1202,7 @@ def check_missing(old: Store, new: Store, sort: Map, only: list[str], report: Re
                             f"without it: {dict(ends)}")
         for ident, cases in sorted(normal_cases.items()):
             rel = ident.partition("::")[0]
-            if rel in broken:
+            if rel in broken or rel in data["collect_skips"]:
                 continue
             ends = Counter(data["outcomes"].get(i, "not collected") for i in cases.values()
                            if normal["outcomes"].get(i) == "passed")
