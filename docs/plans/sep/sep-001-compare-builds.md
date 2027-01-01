@@ -88,3 +88,18 @@ The noise list is committed beside it.
 - **A noise list can hide a fault.** Hence one place, one pattern, no wildcard, and an error for a stale entry.
 
 ## Plan Review
+
+### Round 1 (5dd1bbc0, v1)
+- **[codex] gpt-6.3-astra: REJECT.** Four must-fix, two nits.
+- **[opus] Opus 5.6: REJECT.** Seven must-fix, five nits.
+
+All `[OPEN]` until v2. v2 waits for the author's answer whether there is one website or two, since that decides which later steps the comparison serves.
+
+1. `[OPEN]` [opus, by experiment] Pagefind 1.5.2 writes another filter and meta file on every run from equal pages, so the folder name, every offline manifest and the release id differ between two right builds. → A rule of its own for the index: fragments and index chunks byte for byte, filters decoded and compared as sets.
+2. `[OPEN]` [both] Derived names and values (bundle hash, index folder, manifests, sizes, release description) → always checked in each build on its own, then compared as derived; a listed intended change may move only what follows from it.
+3. `[OPEN]` [opus] Simpler: two stages. First the exported bundles; then both websites built from **the same** bundle folder (`PY4KIDS_SITE_CONTENT`), so that no noise of the content reaches pages, index or hashes.
+4. `[OPEN]` [both] A copied cache does not make the AI lesson outputs equal: some notebooks are never cached and the key holds `uv.lock`. → Record hits and misses; frozen outputs; one cold run for a change of the executor.
+5. `[OPEN]` [codex] Exceptions must never reach checks, progress maps, revisions or ids, whatever a list says.
+6. `[OPEN]` [both] Mapping of generated names: one simultaneous one-to-one mapping, only in recognised references, chunks that import each other and equal stems included; or no mapping until a step needs it.
+7. `[OPEN]` [both] More faults put in on purpose, each found by the comparison with its exact place, not by the self-check.
+8. `[OPEN]` Nits: two build folders; clean caches; `reference/cache` and `build/pyodide-packages` in the setup; release guards of the build; pages tied to their bundle; no comparison of release ids with live; the program runs from a fixed commit.
