@@ -157,4 +157,22 @@ No file under `runner/` changed in these repairs.
 ### Round 2 and 3, [opus] (b6792f92 and c4ea0ed6): CONSENSUS
 - **[opus] Opus 5.6: APPROVE WITH NITS.** `[FIXED]` The five modules from which the reading of imports starts are compared with what the exporter and `browser-runs.sh` name. `[WONTFIX]` If the harness fails to load the grader, the error is caught, and the same process then imports `tools.aio.case_program`, it gets the half module; no export and no test run does that.
 
+### The comparison of phase A (0769661c against faa16361, same books)
+Both sessions ran it and read it. Bundles: exit 0, the same, 1,558 files. Sites: exit 1, 5,048 files compared, and this fixed list, hashes included:
+
+```
+DIFF runner/release.json: /shell/bytes: old 250065, new 249846
+DIFF runner/release.json: /shell/files/0/url: old "/assets/main-45a7c6f93bc4.js", new "/assets/main-6e20f0c8f465.js"
+DIFF runner/release.json: /shell/files/1/bytes: old 223773, new 223554
+DIFF runner/release.json: /shell/files/1/url: old "/assets/worker-59adbac8962e.js", new "/assets/worker-9f87c797d413.js"
+DIFF runner/assets/main-45a7c6f93bc4.js: only in old
+DIFF runner/assets/main-6e20f0c8f465.js: only in new
+DIFF runner/assets/worker-59adbac8962e.js: only in old
+DIFF runner/assets/worker-9f87c797d413.js: only in new
+DIFF runner/index.html: line 8, byte 271: the address of main, old and new
+```
+
+Two more values change and are not printed, because the program computes them for each build from that build's own files: `release_id` in both `release.json`, and `runner.bytes` in the site's (14116099, now 14115880: 219 bytes less, as in `/shell/bytes`).
+Inside the files, `tools.compare_runner_move` (630e57fc): exit 0, the five named files, no other difference in the runner. Its first version also compared the search index by bytes, which differs on each build, also of the same code; the site is `compare_builds`' part.
+
 ## Post-Execution Report
