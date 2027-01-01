@@ -424,6 +424,8 @@ def cached_runs(root: Path, monkeypatch, changed: str, how: str, *, model: str =
     from tools.export import check
 
     monkeypatch.setattr(check, "content_model", lambda *_args: model)
+    with (root / "books.yaml").open("a") as registry:
+        registry.write('content_models: {aio: {exporter: "aio_tools.site_export:export_aio", cli: "aio_tools.cli:main"}}\n')
     (root / ".gitignore").write_text("build/\n")
     for name in ("runner/py/case_norm.py", "runner/packages.json", "runner/package.json",
                  "aio_tools/cases.py", "uv.lock", *([changed] if how != "untracked" else [])):

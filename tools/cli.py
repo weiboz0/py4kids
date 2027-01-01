@@ -6,7 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from tools.books import PublicationConfigError
+from tools.books import ContentModelError, PublicationConfigError, model_code
 from tools.checks import CHECKS, UNIT_ONLY_CHECKS
 from tools.notebooks import fill_outputs_findings, lesson_outputs_findings, project_dirs
 
@@ -70,10 +70,14 @@ def main(argv=None):
     if argv[:1] == ["aio"]:
         # Design 014 D4 / plan aio-001 Phase D: `py4kids-tools aio …` delegates, before the
         # py4kids parser (which requires --book), to the ported usaaio CLI with its own
-        # --book/--all grammar. Imported lazily: the group-free run never loads aio_tools.
-        # Exit codes pass through unchanged (3 = SKIP).
-        from aio_tools.cli import main as aio_main
-
+        # --book/--all grammar. The registry of the folder it runs in says where that CLI lies
+        # (plan sep-004); `--root` is the CLI's own argument. Imported lazily: the group-free run
+        # never loads it. Exit codes pass through unchanged (3 = SKIP).
+        try:
+            aio_main = model_code(Path.cwd(), "aio", "cli")
+        except ContentModelError as error:
+            print(error, file=sys.stderr)
+            return 2
         return aio_main(list(argv[1:]))
     try:
         arguments = _parser().parse_args(argv)

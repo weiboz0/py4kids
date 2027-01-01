@@ -1,7 +1,7 @@
 """The aio site export: an aio book's bundle entries and book fields (design 014 D7; plan aio-003 D).
 
-`tools/export/bundle.py` `export_book` branches here for a `content_model: aio` book, right after
-its `site` gate, and shares only the tail (schema validation, duplicate keys, content hash, write,
+`tools/export/bundle.py` `export_book` branches here for a `content_model: aio` book (`books.yaml`
+`content_models` names `export_aio`), right after its `site` gate, and shares only the tail (schema validation, duplicate keys, content hash, write,
 report). No py4kids-only reader (`book_registry`, `tools.publish.entries`, `publication_config`)
 is called for an aio book.
 
@@ -80,6 +80,7 @@ from aio_tools.publish import (
     practice_title,
     title_text,
 )
+from tools.export import SCHEMA_VERSION, ExportError
 from tools.export.cards import concept_cards
 from tools.export.ids import item_key, missing_id_findings, panel_key
 from tools.export.lesson import panel_statement, tryit_panel
@@ -144,17 +145,16 @@ BANNED_KEYS = frozenset({"answer_key", "answer_tolerance", "spec"})
 IMAGE = "image/png"
 
 
-class AioExportError(ValueError):
-    """An aio export failure; `findings` are `FAIL:` lines."""
+class AioExportError(ExportError):
+    """An aio export failure; `findings` are `FAIL:` lines.
 
-    def __init__(self, findings: list[str]):
-        self.findings = list(findings)
-        super().__init__("\n".join(self.findings))
+    It has no `__init__`: one that joins the lines, above `ExportError`'s, would leave `findings` a
+    list of single letters, of which none begins with `FAIL:`."""
 
 
 @dataclass
 class AioExport:
-    """What `export_book` needs from the adapter: documents, files, keys, report and the guard."""
+    """What the exporter returns: a `tools.export.bundle.BookExport`."""
 
     book_doc: dict  # book.json without `release`
     documents: dict[str, dict]  # `entries/<id>.json` -> document
@@ -1696,8 +1696,6 @@ class AioSiteExporter:
         self.guard.ship("back-matter/notation.md", notation)
 
         keys: list[str] = []
-        from tools.export import SCHEMA_VERSION
-
         for entry_id in order:
             entry = entry_docs[entry_id]
             listed = [path for part in (entry["lesson"] or {}).get("parts", [])
@@ -1724,7 +1722,7 @@ class AioSiteExporter:
                 counts["unconfirmed"].append(item["key"])
         if self.report["concept_findings"]:
             raise AioExportError(self.report["concept_findings"])
-        from tools.export.bundle import tryit_panel_findings  # it imports this module
+        from tools.export.bundle import tryit_panel_findings  # it reads files that the wheel lacks
 
         unmatched = [finding for entry_id in units
                      for finding in tryit_panel_findings(entry_id, documents[f"entries/{entry_id}.json"])]
@@ -1769,5 +1767,5 @@ def entry_keys(entry: dict) -> list[str]:
 
 
 def export_aio(repo_root: Path, book_id: str) -> AioExport:
-    """The aio adapter's entry point (`tools/export/bundle.py` `export_book`)."""
+    """The aio adapter's entry point, which `books.yaml` names (`tools/export/bundle.py` `export_book`)."""
     return AioSiteExporter(repo_root, book_id).export()

@@ -71,7 +71,7 @@ def test_what_is_left_of_the_old_folder_is_never_imported(tmp_path, kind):
     for path in (REPO / "tools").iterdir():
         if path.name not in ("aio", "__pycache__"):
             (tmp_path / "tools" / path.name).symlink_to(path)
-    for name in ("aio_tools", "runner"):
+    for name in ("aio_tools", "runner", "books.yaml"):
         (tmp_path / name).symlink_to(REPO / name)
     leave_old_files(tmp_path / "tools/aio", kind)
     script = """
@@ -85,7 +85,7 @@ for name in found:
     importlib.import_module(name)
 from tools import cli
 try:
-    cli.main(["aio", "--version"])
+    sys.exit(f"the command line returned {cli.main(['aio', '--version'])}")
 except SystemExit as done:
     assert not done.code, done.code
 assert [name for name in sys.modules if name == "tools.aio" or name.startswith("tools.aio.")] == []

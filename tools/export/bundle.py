@@ -31,9 +31,10 @@ formats, fixture notes, one-token numeric `expected-output` outputs to confirm
 (`single_token_outputs`), distractor fallbacks, the statement-tie `FAIL:`s (`metadata_findings`)) goes to `build/site-report/<book>.json`, never into
 the bundle; `site-check` turns it into findings.
 
-A `content_model: aio` book branches right after the `site` gate to `aio_tools/site_export.py`
-(design 014 D7; plan aio-003 D), before any py4kids-only reader, and shares only the tail
-(`_finish`): the content hash, schema validation, duplicate keys, the D.10 leak guard, the write.
+A book of another content model branches right after the `site` gate to the exporter that
+`books.yaml` names for its model (`content_models`; design 014 D7, plan sep-004), before any
+py4kids-only reader, and shares only the tail (`_finish`): the content hash, schema validation,
+duplicate keys, the exporter's own guard, the write. `BookExport` is what such an exporter returns.
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ import shutil
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
+from typing import Protocol
 
 import nbformat
 from jsonschema import Draft202012Validator
@@ -55,6 +57,7 @@ from tools.books import (
     book_subtitle,
     book_title,
     content_model,
+    model_code,
     output_pdf_name,
     publication_config,
 )
@@ -66,7 +69,7 @@ from tools.publish import (
 )
 from tools.variants.build import ItemVariants, book_variants
 
-from . import SCHEMA_VERSION
+from . import SCHEMA_VERSION, ExportError
 from .answers import SINGLE_TOKEN_NOTE, format_hash, statement_tie_findings
 from .cards import concept_cards, glossary_records, predict_cards
 from .classify import tag_findings
@@ -105,12 +108,30 @@ class Assembly:
     report: dict
 
 
-class ExportError(ValueError):
-    """The export failed on schema errors or missing/duplicate ids; `findings` are `FAIL:` lines."""
+class ExportGuard(Protocol):
+    """Reads everything that would ship."""
 
-    def __init__(self, findings: list[str]):
-        self.findings = list(findings)
-        super().__init__("\n".join(self.findings))
+    def check(self, contents: dict[str, bytes]) -> None:
+        """Raise `ExportError` unless the bundle's files (path -> bytes) may be written."""
+
+
+class BookExport(Protocol):
+    """What the exporter of a content model returns from `exporter(root, book)`.
+
+    An exporter fails with `ExportError`. A subclass of it has no `__init__` of its own: `findings`
+    must stay a list of whole `FAIL:` lines, by which `site-check` and the command line know a failure."""
+
+    book_doc: dict  # book.json without `release`
+    documents: dict[str, dict]  # `entries/<id>.json` -> entry
+    files: dict[str, bytes]  # `files/...` -> content
+    keys: list[str]  # every block, side-block, item and card key, in bundle order
+    report: dict  # with every one of REPORT_KEYS
+    guard: ExportGuard
+
+
+# What `site-check` reads of a report (`check.py` `_compute`).
+REPORT_KEYS = ("tag_findings", "metadata_findings", "concept_findings", "classification", "probes",
+               "over_budget", "unmatched_samples", "browser_runs")
 
 
 def dumps(data) -> str:
@@ -299,8 +320,9 @@ def export_book(root: Path, book: str, out_dir: Path, release: str = UNRELEASED,
     root, out_dir = Path(root), Path(out_dir)
     if not book_flag(root, book, "site"):
         raise ValueError(f"{book} is not a site book (books.yaml site: true)")
-    if content_model(root, book) == "aio":
-        return _export_aio(root, book, out_dir, release)
+    model = content_model(root, book)
+    if model != "py4kids":
+        return _export_packaged(root, book, model, out_dir, release)
     variants, findings = book_variants(root, book)
     if findings:
         raise ExportError(findings)
@@ -360,6 +382,7 @@ def assemble_book(root: Path, book: str, release: str, timings: TimingCache,
         "self_check": {}, "derived_formats": [], "unmatched_samples": [], "single_token_outputs": [],
         "over_budget": {},
         "notes": {}, "distractor_fallbacks": {}, "tryits": {},
+        "browser_runs": [],  # every block of a Python book runs: there is nothing to verify
     }
     classification = {"total": 0, "confirmed": 0, "by_kind": {}, "unconfirmed": []}
     documents: dict[str, dict] = {}
@@ -502,24 +525,24 @@ def assemble_book(root: Path, book: str, release: str, timings: TimingCache,
     return Assembly(book_doc, documents, files, keys, report)
 
 
-def _export_aio(root: Path, book: str, out_dir: Path, release: str) -> ExportResult:
-    """An aio book (design 014 D7; plan aio-003 D): `aio_tools/site_export.py` builds the entries and
-    book fields; the tail is shared. The D.10 leak guard runs on the final contents before the write."""
-    from aio_tools.site_export import AioExportError, export_aio
+def export_findings(book: str, made: BookExport) -> list[str]:
+    """`FAIL:` for each part of `BookExport` that an exporter left out."""
+    missing = [name for name in BookExport.__annotations__ if not hasattr(made, name)]
+    if "guard" not in missing and not callable(getattr(made.guard, "check", None)):
+        missing.append("guard.check")
+    if "report" not in missing:
+        missing += [f"report[{key!r}]" for key in REPORT_KEYS if key not in made.report]
+    return [f"FAIL: {book}: its exporter returns no {name}" for name in missing]
 
-    try:
-        made = export_aio(root, book)
-    except AioExportError as error:
-        raise ExportError(error.findings) from error
 
-    def guard(contents: dict[str, bytes]) -> None:
-        try:
-            made.guard.check(contents)
-        except AioExportError as error:
-            raise ExportError(error.findings) from error
-
+def _export_packaged(root: Path, book: str, model: str, out_dir: Path, release: str) -> ExportResult:
+    """A book whose model has its own exporter: that builds the entries and book fields, and its guard
+    runs on the final contents before the write; the tail is shared."""
+    made: BookExport = model_code(root, model, "exporter")(root, book)
+    if problems := export_findings(book, made):
+        raise ExportError(problems)
     return _finish(root, book, out_dir, release, made.book_doc, made.documents, made.files,
-                   made.keys, made.report, before_write=guard)
+                   made.keys, made.report, before_write=made.guard.check)
 
 
 def _finish(root: Path, book: str, out_dir: Path, release: str, book_doc: dict,

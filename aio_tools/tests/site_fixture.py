@@ -24,6 +24,8 @@ SET_A_SOLUTION = "def visible_solver(x):\n    return x + 1"
 RUBRIC_LINE = "Award full credit only when the student shows the telescoping argument clearly."
 MARKER_LINE = "- r1-001-p01-1: answer: C"
 NUMERIC_KEY = "31415"
+# Where the exporter lies, as in the real registry (plan sep-004).
+MODELS = {"aio": {"exporter": "aio_tools.site_export:export_aio", "cli": "aio_tools.cli:main"}}
 MOCK_HIDDEN_CODE = "def mock_hidden(v):\n    return v ** 2 - 271828"
 
 
@@ -65,7 +67,7 @@ def site_book(tmp_path: Path) -> Path:
     """Write the synthetic repo; return its root."""
     repo = tmp_path / "repo"
     book = repo / "aio-ml"
-    write_yaml(repo / "books.yaml", {"books_version": 2, "books": [{
+    write_yaml(repo / "books.yaml", {"books_version": 2, "content_models": MODELS, "books": [{
         "id": "aio-ml", "number": 4, "root": "aio-ml", "title": "Fixture ML",
         "subtitle": "Round 1: Fixtures", "depends_on": [], "content_model": "aio", "aio_round": 1,
         "dependency_group": "aio", "publication": True, "site": True}]})

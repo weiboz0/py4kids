@@ -18,3 +18,14 @@ The bundle schema lives in `schema/bundle.schema.json`; its `$id` ends in SCHEMA
 # 2.1.0: entry.concepts, a lesson block's teaches (plan site-ux-001 C);
 # 2.0.0: aio books (plan aio-003 C); 1.1.0: check.cpu_ms, answer_figures (plan 104 C).
 SCHEMA_VERSION = "3.6.0"
+
+
+class ExportError(ValueError):
+    """The export failed on schema errors or missing/duplicate ids; `findings` are `FAIL:` lines.
+
+    Here and not in `bundle.py`: an exporter's own error is a subclass, and importing that module reads
+    the runner's files, which the wheel does not have."""
+
+    def __init__(self, findings: list[str]):
+        self.findings = list(findings)
+        super().__init__("\n".join(self.findings))

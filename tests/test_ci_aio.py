@@ -147,7 +147,11 @@ def test_the_exporter_and_the_browser_runs_start_from_the_named_modules():
     shared = [*(REPO / "tools/export").glob("*.py"), REPO / "scripts/browser-runs.sh"]
     named = {name for path in shared
              for name in re.findall(r"aio_tools(?:\.| import )(\w+)", path.read_text(encoding="utf-8"))}
-    assert named and named <= set(USED_BY_THE_WEBSITE)
+    # The exporter is named in the registry only (plan sep-004).
+    registry = yaml.safe_load((REPO / "books.yaml").read_text(encoding="utf-8"))
+    package, module = registry["content_models"]["aio"]["exporter"].split(":")[0].split(".", 1)
+    assert package == "aio_tools" and named
+    assert named | {module} <= set(USED_BY_THE_WEBSITE)
 
 
 def test_the_packages_of_the_ai_tools_import_nothing_by_themselves():

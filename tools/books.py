@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import fnmatch
+import importlib
+import importlib.util
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import yaml
 
@@ -277,6 +280,107 @@ def content_model(root: Path, book: str) -> str:
     return configured if configured in CONTENT_MODELS else "py4kids"
 
 
+# --- where the code of a content model lies (plan sep-004) --------------------------------------
+
+# The models whose code is a package of its own, which these tools never import by name. The list is
+# closed: a row in books.yaml says where such a model's code lies, and makes no new model.
+PACKAGED_MODELS = ("aio",)
+MODEL_USES = ("exporter", "cli")
+_MODEL_CODE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+:[A-Za-z_]\w*")
+
+
+class ContentModelError(ValueError):
+    """The code of a content model is not named as it must be, or not found where it must lie."""
+
+
+def _registry_data(root: Path) -> dict:
+    path = Path(root).resolve() / "books.yaml"
+    if not path.is_file():
+        raise ContentModelError(f"FAIL: {path}: no book registry here")
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as error:
+        raise ContentModelError(f"FAIL: {path}: invalid YAML: {error}") from error
+    return data if isinstance(data, dict) else {}
+
+
+def content_models_errors(data: dict) -> list[str]:
+    """What is wrong with the shape of a registry's `content_models`; a registry without it is well formed."""
+    if "content_models" not in data:
+        return []
+    where = "FAIL: books.yaml: content_models"
+    rows = data["content_models"]
+    if not isinstance(rows, dict):
+        return [f"{where}: must be a mapping"]
+    errors = []
+    for model, row in rows.items():
+        if model not in PACKAGED_MODELS:
+            errors.append(f"{where}: no row is allowed for {model!r}, only for: {', '.join(PACKAGED_MODELS)}")
+        elif not isinstance(row, dict) or set(row) != set(MODEL_USES):
+            errors.append(f"{where}: {model}: must have exactly the keys {', '.join(MODEL_USES)}")
+        else:
+            errors += [f"{where}: {model}: {use}: must be package.module:name, not {row[use]!r}" for use in MODEL_USES
+                       if not isinstance(row[use], str) or not _MODEL_CODE.fullmatch(row[use])]
+    return errors
+
+
+def content_model_findings(root: Path) -> list[str]:
+    """`content_models_errors` of `root`'s registry, and each book whose model needs a row and has none."""
+    data = _registry_data(root)
+    errors = content_models_errors(data)
+    rows = data.get("content_models")
+    for book in [] if errors else book_entries(root):
+        model = content_model(root, book)
+        if model in PACKAGED_MODELS and model not in (rows or {}):
+            errors.append(f"FAIL: books.yaml: book {book!r}: content_models has no row for its content_model {model}")
+    return errors
+
+
+def _model_row(root: Path, model: str) -> dict[str, str]:
+    data = _registry_data(root)
+    if errors := content_models_errors(data):
+        raise ContentModelError("\n".join(errors))
+    rows = data.get("content_models", {})
+    if model not in rows:
+        raise ContentModelError(f"FAIL: {Path(root).resolve() / 'books.yaml'}: content_models has no row for {model}")
+    return rows[model]
+
+
+def model_package(root: Path, model: str) -> str:
+    """The top folder of the package that exports the books of `model`."""
+    return _model_row(root, model)["exporter"].split(".", 1)[0]
+
+
+def model_code(root: Path, model: str, use: Literal["exporter", "cli"]) -> Callable[..., Any]:
+    """What `root`'s registry names for `use`, imported only now.
+
+    Its package must lie directly in `root` or in the repository that these tools come from: a fixture
+    repository has a registry and no code. One that is only installed, or that an earlier call has
+    imported from another checkout, would run other code than the one that is being checked."""
+    name = _model_row(root, model)[use]
+    where = f"FAIL: books.yaml: content_models: {model}: {use}: {name}"
+    module_name, _, attribute = name.partition(":")
+    package = module_name.split(".", 1)[0]
+    homes = list(dict.fromkeys(home / package for home in (Path(root).resolve(), Path(__file__).resolve().parents[1])))
+    spec = importlib.util.find_spec(package)
+    folders = [Path(folder).resolve() for folder in (spec.submodule_search_locations or [])] if spec else []
+    if not folders:
+        raise ContentModelError(f"{where}: no package {package} is found")
+    if len(folders) > 1 or folders[0] not in homes:
+        raise ContentModelError(f"{where}: the package comes from {', '.join(map(str, folders))}, and may come "
+                                f"only from {' or '.join(map(str, homes))}")
+    try:
+        module = importlib.import_module(module_name)
+    except ModuleNotFoundError as error:
+        if error.name is None or not f"{module_name}.".startswith(f"{error.name}."):
+            raise  # the module is there, and lacks a package itself
+        raise ContentModelError(f"{where}: no module {module_name}") from error
+    found = getattr(module, attribute, None)
+    if not callable(found):
+        raise ContentModelError(f"{where}: {module_name} has no function {attribute}")
+    return found
+
+
 def aio_round(root: Path, book: str) -> int | None:
     """Return an ``aio`` book's olympiad round (design 014 D1); ``None`` when absent or malformed."""
     configured = book_entry(root, book).get("aio_round")
@@ -459,7 +563,7 @@ def _parse_publication_config(root: Path, book: str) -> tuple[PublicationConfig 
     path = base / PUBLICATION_CONFIG
     where = f"{book}/{PUBLICATION_CONFIG}"
     if content_model(root, book) != "py4kids":
-        # An aio book's publication.yaml is usaaio's schema, published by aio_tools (design 014).
+        # An aio book's publication.yaml is usaaio's schema, which its own package publishes (design 014).
         model = content_model(root, book)
         return None, [f"{where}: a content_model {model} book is not py4kids-published (design 014)"]
     if not path.is_file():

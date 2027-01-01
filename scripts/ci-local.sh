@@ -34,6 +34,8 @@ from pathlib import Path
 
 import yaml
 
+from tools.books import content_model_findings
+
 catalog = yaml.safe_load(open("books.yaml", encoding="utf-8"))
 if catalog.get("books_version") != 2:
     sys.exit("FAIL: books.yaml books_version must be 2")
@@ -63,6 +65,10 @@ for book in catalog["books"]:
             sys.exit(f"FAIL: book {book['id']!r}: try_its_complete requires test_cases and teaching_markers")
     flags = [flag for flag in ("publication", "judge", "patterns", "acsl", "site", "labs", "teaching_markers", "test_cases", "try_its_complete", "answer_variants") if book.get(flag) is True]
     print(book["id"], *flags)
+# content_models (plan sep-004): where the code of a model that is a package of its own lies. It adds
+# no model to the two above.
+if problems := content_model_findings(Path(".")):
+    sys.exit("\n".join(problems))
 PY
 )"
 echo "registry: $(cut -d' ' -f1 <<< "$books" | paste -sd' ')"

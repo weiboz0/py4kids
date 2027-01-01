@@ -174,7 +174,7 @@ TIES = {
                      "deterministic qualification, and a block's `teaches` equals its source "
                      "cell's `metadata.teaches` (on the cell's first block only)",
     "aio runs": "the settings of code with packages belong to aio books, whose exporter computes "
-                "and checks them (aio_tools/site_runnable.py): none here",
+                "and checks them: none here",
 }
 FIELD_TIES = {
     "key": "keys", "block": "keys", "prelude": "keys",

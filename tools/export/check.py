@@ -13,8 +13,8 @@ this order:
    a malformed or blockless `metadata.teaches` marker, schema 2.1.0);
 6. the answer-model findings (`answer_model_findings`, plan 101 Phase F; check 8, a converted
    `stdin-cases` item's check, timing and structural leak, plan acsl-cases-001; check 9, the
-   variants and the variant-free projection, plan sav-001); skipped for an aio
-   book, whose export runs the D.10 leak guard instead (plan aio-003 H.5);
+   variants and the variant-free projection, plan sav-001); run for
+   the `py4kids` books only: another model's exporter brings its own leak guard (plan aio-003 H.5);
 7. classification coverage: with `classification: confirmed`, a `FAIL:` per item without a
    `check-*` tag; then one `INFO:` line with the confirmed/total count and the kinds (Try-its stay
    out of it: their kind is `cases.yaml`'s, `report["tryits"]`);
@@ -22,7 +22,8 @@ this order:
 9. `WARN:` per over-budget fixture item, per unmatched sample, per probe `mismatch`.
 
 Only `FAIL:` lines fail. The findings are cached in `build/site-check/<book>/findings.json`, keyed
-by the committed git tree hashes of `<book>/`, `tools/`, for an aio book `aio_tools/`, `runner/py/` (the case module
+by the committed git tree hashes of `<book>/`, `tools/`, for an aio book its exporter's package (`books.yaml`
+`content_models`), `runner/py/` (the case module
 `case_norm.py` and `fake_turtle.py`, which the case observations run), `books.yaml`,
 `uv.lock` and `site/ids/<book>*`; the cache is read and written only when `git status --porcelain`
 shows those paths clean.
@@ -34,7 +35,13 @@ import json
 import subprocess
 from pathlib import Path
 
-from tools.books import content_model, site_config, site_config_errors
+from tools.books import (
+    ContentModelError,
+    content_model,
+    model_package,
+    site_config,
+    site_config_errors,
+)
 
 from .bundle import ExportError, dumps, export_book
 from .ids import continuity_findings
@@ -67,9 +74,14 @@ def _git(root: Path, *args: str) -> str | None:
 
 def cache_key(root: Path, book: str) -> str | None:
     """The committed tree hashes the findings depend on, or None when a path is dirty (or no git)."""
-    # An aio book's runnable code depends on the runner's packages too (plan aio-005 Phase D),
-    # and its exporter is a package of its own (plan sep-003).
-    aio = ["aio_tools", "runner/packages.json", "runner/package.json"] if content_model(root, book) == "aio" else []
+    aio: list[str] = []
+    if (model := content_model(root, book)) != "py4kids":
+        # Its runnable code depends on the runner's packages too (plan aio-005 Phase D), and its
+        # exporter is a package of its own (plan sep-003).
+        try:
+            aio = [model_package(root, model), "runner/packages.json", "runner/package.json"]
+        except ContentModelError:
+            return None
     paths = [book, "tools", "runner/py", "books.yaml", "uv.lock", *aio, "site/ids"]
     status = _git(root, "status", "--porcelain", "--untracked-files=all", "--", *paths)
     if status is None:
@@ -125,10 +137,10 @@ def _compute(root: Path, book: str, out_dir: Path) -> list[str]:
     findings += report["tag_findings"]
     findings += report["metadata_findings"]
     findings += report["concept_findings"]
-    findings += report.get("browser_runs", [])  # aio (plan aio-005 Phase D)
-    if content_model(root, book) != "aio":
-        # An aio book: the adapter's structural answer rule and its D.10 leak scan take this role
-        # (plan aio-003 H.5); answer_model's `entries()` path is py4kids-only.
+    findings += report["browser_runs"]  # of an aio book (plan aio-005 Phase D)
+    if content_model(root, book) == "py4kids":
+        # Its `entries()` path reads only these. An aio book's exporter has its structural answer
+        # rule and its D.10 leak scan for this role (plan aio-003 H.5).
         findings += answer_model_findings(root, book, out_dir)
     findings += _classification_findings(book, site_config(root, book).classification, report)
     for key, probe in sorted(report["probes"].items()):

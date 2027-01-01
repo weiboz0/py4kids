@@ -11,6 +11,7 @@ from typing import Any
 import yaml
 
 from aio_tools.model import load_syllabus_contract
+from tools.books import content_models_errors
 
 # Catalog adapter (py4kids plan aio-001 Phase D, design 014 D1). The registry is the py4kids
 # `books.yaml` (books_version 2), shared with the py4kids-model books; this catalog keeps only the
@@ -23,9 +24,10 @@ _AIO_CONTENT_MODEL = "aio"
 _BOOK_KEYS = frozenset({"id", "number", "root", "depends_on", "content_model", "aio_round"})
 # Optional keys of an aio record. A `publication: true` book must carry a title and a subtitle;
 # tools key on the `publication` flag, never on book ids. `test_cases` (design 019 D3),
-# `teaching_markers` and `try_its_complete` (D7, D8) are read with `tools.books.book_flag`. `dependency_group`, `site` and `lesson_budget` are py4kids registry keys
-# the aio tools do not read.
-_BOOK_FLAGS = ("test_cases", "teaching_markers", "try_its_complete")
+# `teaching_markers` and `try_its_complete` (D7, D8), and `runs_code` (plan sep-004) are read with
+# `tools.books.book_flag`. `dependency_group`, `site` and `lesson_budget` are py4kids registry keys the
+# aio tools do not read.
+_BOOK_FLAGS = ("test_cases", "teaching_markers", "try_its_complete", "runs_code")
 _BOOK_OPTIONAL_KEYS = frozenset(
     {"title", "subtitle", "publication", "dependency_group", "site", "lesson_budget", *_BOOK_FLAGS}
 )
@@ -279,8 +281,12 @@ def load_book_catalog(repo_root: str | Path) -> BookCatalog:
     root = Path(repo_root).resolve()
     registry_path = root / "books.yaml"
     raw = _load_yaml_mapping(registry_path, label="book registry")
-    # The registry's top level stays exact (py4kids books.yaml has only these two keys).
-    _require_exact_keys(raw, _REGISTRY_REQUIRED_KEYS, label=f"{registry_path}: book registry")
+    # The registry's top level stays exact, but for `content_models` (plan sep-004), which these tools
+    # read only for its shape: it names them.
+    _require_exact_keys({key: value for key, value in raw.items() if key != "content_models"},
+                        _REGISTRY_REQUIRED_KEYS, label=f"{registry_path}: book registry")
+    if model_errors := content_models_errors(raw):
+        raise ValueError(f"{registry_path}: {'; '.join(error.removeprefix('FAIL: ') for error in model_errors)}")
     if type(raw["books_version"]) is not int or raw["books_version"] != _REGISTRY_VERSION:
         raise ValueError(f"{registry_path}: books_version must be integer {_REGISTRY_VERSION}")
     records = raw["books"]

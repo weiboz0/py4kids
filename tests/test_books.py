@@ -219,11 +219,16 @@ def test_qualified_concept_ids_use_registry_owners(tmp_path):
 # --- the `site` flag and per-book site.yaml (design 012 D1, plan 101 A) ----------------------
 
 
-def make_registry(tmp_path: Path, books: list[dict]) -> Path:
-    """Write a minimal `books.yaml` (books_version 2) and one folder per book under tmp_path."""
+AIO_ROW = {"exporter": "aio_tools.site_export:export_aio", "cli": "aio_tools.cli:main"}
+
+
+def make_registry(tmp_path: Path, books: list[dict], models: object = None) -> Path:
+    """Write a minimal `books.yaml` (books_version 2) and one folder per book under tmp_path; `models` is
+    its `content_models`."""
     entries = [{"root": book["id"], "depends_on": [], **book} for book in books]
+    top = {} if models is None else {"content_models": models}
     (tmp_path / "books.yaml").write_text(
-        yaml.safe_dump({"books_version": 2, "books": entries}, sort_keys=False), encoding="utf-8"
+        yaml.safe_dump({"books_version": 2, **top, "books": entries}, sort_keys=False), encoding="utf-8"
     )
     for book in books:
         (tmp_path / book["id"]).mkdir(exist_ok=True)
@@ -454,11 +459,11 @@ def _step1_registry_script() -> str:
     return text[start:text.index("\nPY\n", start)]
 
 
-def _run_step1(tmp_path: Path, books: list[dict]):
+def _run_step1(tmp_path: Path, books: list[dict], models: object = {"aio": AIO_ROW}):
     import subprocess
     import sys
 
-    make_registry(tmp_path, books)
+    make_registry(tmp_path, books, models)
     script = tmp_path / "step1.py"
     script.write_text(_step1_registry_script(), encoding="utf-8")
     return subprocess.run(
@@ -510,6 +515,36 @@ def test_ci_local_step1_rejects_bad_aio_entries(tmp_path, entry, message):
     result = _run_step1(tmp_path, [{"id": "ok"}, {"id": "bad", **entry}])
     assert result.returncode != 0
     assert "FAIL: book 'bad':" in result.stderr and message in result.stderr
+
+
+ROWS = [
+    (None, "book 'c': content_models has no row for its content_model aio"),
+    ({}, "book 'c': content_models has no row for its content_model aio"),
+    ([], "content_models: must be a mapping"),
+    ({"aio": AIO_ROW, "py4kids": AIO_ROW}, "content_models: no row is allowed for 'py4kids', only for: aio"),
+    ({"aio": AIO_ROW, "third": AIO_ROW}, "content_models: no row is allowed for 'third', only for: aio"),
+    ({"aio": "aio_tools.cli:main"}, "content_models: aio: must have exactly the keys exporter, cli"),
+    ({"aio": {"exporter": AIO_ROW["exporter"]}}, "content_models: aio: must have exactly the keys exporter, cli"),
+    ({"aio": {**AIO_ROW, "more": "a.b:c"}}, "content_models: aio: must have exactly the keys exporter, cli"),
+    *(({"aio": {**AIO_ROW, "exporter": value}}, f"content_models: aio: exporter: must be package.module:name, not {value!r}")
+      for value in ("aio_tools.site_export", "aio_tools:export_aio", "aio_tools/site_export.py:export_aio", 3)),
+]
+
+
+@pytest.mark.parametrize(("models", "message"), ROWS)
+def test_ci_local_step1_rejects_a_wrong_or_missing_row(tmp_path, models, message):
+    """Plan sep-004: the row says where the code of an aio book lies, and makes no new model."""
+    books = [{"id": "a"}, {"id": "c", "content_model": "aio", "aio_round": 1}]
+    result = _run_step1(tmp_path, books, models)
+    assert result.returncode == 1 and result.stderr == f"FAIL: books.yaml: {message}\n"
+    assert _run_step1(tmp_path, books).returncode == 0
+
+
+def test_a_row_makes_no_new_content_model(tmp_path):
+    root = make_registry(tmp_path, [{"id": "c", "content_model": "third"}], {"third": AIO_ROW})
+    assert content_model(root, "c") == "py4kids"  # as for any unknown value
+    result = _run_step1(tmp_path, [{"id": "c", "content_model": "third"}], {"third": AIO_ROW})
+    assert result.returncode == 1 and "content_model must be 'py4kids' or 'aio', got 'third'" in result.stderr
 
 
 @pytest.mark.parametrize(

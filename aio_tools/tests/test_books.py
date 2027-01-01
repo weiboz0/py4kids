@@ -483,3 +483,27 @@ def test_book_selection_parser_helper_requires_exactly_one_selection() -> None:
         parser.parse_args([])
     with pytest.raises(SystemExit):
         parser.parse_args(["--book", "aio-ml", "--all"])
+
+
+AIO_ROW = {"exporter": "aio_tools.site_export:export_aio", "cli": "aio_tools.cli:main"}
+
+
+def test_the_catalog_takes_the_two_keys_of_sep_004_and_no_other(tmp_path: Path) -> None:
+    write_two_book_repo(tmp_path)
+    path = tmp_path / "books.yaml"
+    plain = yaml.safe_load(path.read_text(encoding="utf-8"))
+
+    def load(top: dict, flags: dict) -> list[str]:
+        books = [{**book, **flags} for book in plain["books"]]
+        _write_yaml(path, {**plain, **top, "books": books})
+        return [book.id for book in _books_module().load_book_catalog(tmp_path).books]
+
+    assert load({"content_models": {"aio": AIO_ROW}}, {"runs_code": True}) == ["aio-ml", "aio-dl"]
+    for top, flags, message in (
+            ({"content_models": {"third": AIO_ROW}}, {}, "no row is allowed for 'third'"),
+            ({"content_models": {"aio": {"cli": AIO_ROW["cli"]}}}, {}, "exactly the keys exporter, cli"),
+            ({"content_model": {"aio": AIO_ROW}}, {}, "unexpected=.*content_model"),
+            ({}, {"runs_code": "true"}, "runs_code must be a boolean"),
+            ({}, {"run_code": True}, "unexpected=.*run_code")):
+        with pytest.raises(ValueError, match=message):
+            load(top, flags)
