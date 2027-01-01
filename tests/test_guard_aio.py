@@ -105,7 +105,7 @@ def test_guard_failures_key_aio_rules_on_content_model(tmp_path, monkeypatch):
     }
     tracked = ["olymp/reference/r1-2026/paper.pdf", "plain/reference/r1-2026/paper.pdf"]
     monkeypatch.setattr(guard, "_paths", lambda _root, ref: paths[ref])
-    monkeypatch.setattr(guard, "_git_lines", lambda _root, *args: tracked)
+    monkeypatch.setattr(guard, "_git_names", lambda _root, *args: tracked)
     monkeypatch.setattr(
         guard, "_git", lambda _root, *args: subprocess.CompletedProcess(args, 1, "", "")
     )

@@ -105,9 +105,9 @@ def test_pr_main_fetches_fresh_ref_and_checks_deduplicated_union(monkeypatch, ca
 
     monkeypatch.setattr(guard, "_git", fake_git)
     monkeypatch.setattr(guard, "_paths", fake_paths)
-    monkeypatch.setattr(guard, "_git_lines", lambda _root, *args: [])
+    monkeypatch.setattr(guard, "_git_names", lambda _root, *args: [])
     # The merge-tree check runs on real repositories in tests/test_guard_retired.py.
-    monkeypatch.setattr(guard, "merge_tree_failures", lambda *_args, **_kw: [])
+    monkeypatch.setattr(guard, "merge_failures", lambda *_args: [])
 
     assert guard.main(["--pr"]) == 1
     assert git_calls[0] == (
