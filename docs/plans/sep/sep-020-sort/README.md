@@ -36,6 +36,8 @@ $PY docs/plans/sep/sep-020-sort/plant_faults.py OLD NEW --out $OUT --map map.yam
 ```
 
 - A result is kept with the content of the whole tree (without `docs/plans/sep/`), the installed packages and the recorder. If one of them changes, it is made again; if nothing changed, a stopped `record` goes on where it was.
+- Recording all 101 old files took just under two hours on a machine that two other CI runs used; four site files take most of it.
+- Not to be listed in the map, because the program sees it itself: a path made from `__file__` one folder deeper, a module docstring, an import that is gone. Such an entry is reported as unused.
 - `--only tests/test_x.py` limits a check to old files, for work in between. Unused entries of the map are then not reported.
 - `cases` and `statements` need no recording and take seconds. Begin with them.
 - Only one pytest runs at a time for one `--out`.
