@@ -154,4 +154,7 @@ No file under `runner/` changed in these repairs.
 ### Round 3 (8e878924)
 - **[codex] gpt-6.1-terra: APPROVE WITH NITS.** Both `[WONTFIX]` confirmed by its own search. `[FIXED]` `from importlib import … as …` is refused too.
 
+### Round 2 and 3, [opus] (b6792f92 and c4ea0ed6): CONSENSUS
+- **[opus] Opus 5.6: APPROVE WITH NITS.** `[FIXED]` The five modules from which the reading of imports starts are compared with what the exporter and `browser-runs.sh` name. `[WONTFIX]` If the harness fails to load the grader, the error is caught, and the same process then imports `tools.aio.case_program`, it gets the half module; no export and no test run does that.
+
 ## Post-Execution Report

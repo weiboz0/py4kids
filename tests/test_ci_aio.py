@@ -116,6 +116,13 @@ def untested(step_2: str) -> set[str]:
             if f"{AIO_TESTS}/test_{module.rsplit('.', 1)[-1]}.py" not in run_by(step_2)}
 
 
+def test_the_exporter_and_the_browser_runs_start_from_the_named_modules():
+    shared = [*(REPO / "tools/export").glob("*.py"), REPO / "scripts/browser-runs.sh"]
+    named = {name for path in shared
+             for name in re.findall(r"tools\.aio(?:\.| import )(\w+)", path.read_text(encoding="utf-8"))}
+    assert named and named <= set(USED_BY_THE_WEBSITE)
+
+
 def test_the_packages_of_the_ai_tools_import_nothing_by_themselves():
     """`imports` reads modules, not the `__init__.py` of their packages."""
     for path in (REPO / "tools/aio").rglob("__init__.py"):
