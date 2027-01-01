@@ -126,4 +126,15 @@ Every test named here is in `tests/test_guard_command.py`; each was seen to fail
 - `[FIXED]` [opus] A retirement excused a book that stayed under its id with another root. `test_a_retirement_does_not_excuse_a_book_that_moves`.
 - `[FIXED]` [opus nits] The next run's files must parse (`test_what_the_next_run_needs_can_be_parsed`); an empty `tools/__init__.py` in the temporary folder (no test: nothing else there could take its place today); `PYTHONSAFEPATH` (`test_pythonsafepath_does_not_stop_the_guard`); a name that is not UTF-8 is named (`test_a_name_that_is_not_utf_8_is_named`).
 
+### Phase B, round 1 (5d4c30d5)
+- The py4kids session: APPROVE.
+- **[opus] Opus 5.6: REJECT** for one finding; phase A's findings hold here too.
+- **[codex] gpt-6.1-terra: REJECT,** for phase A's findings and the missing whole-tree trials.
+
+The tests are in `tests/test_guard_base.py`.
+- `[FIXED]` [opus must-fix] A final version whose guard cannot run here could be pinned, and then stopped every later pull request. A new pin's guard now runs once on the merged tree as if it were main. `test_a_new_pins_guard_is_tried_before_it_is_in_force`, `test_a_pinned_version_without_a_guard`, `test_a_pinned_version_whose_reader_looks_elsewhere`.
+- `[FIXED]` [opus nit] On the way back two empty answers of git counted as equal files. `test_the_way_back_when_git_does_not_answer`.
+- `[FIXED]` [opus nit] The fetch of a commit by its id has a test since 5d4c30d5: `test_the_tag_of_mains_pin_does_not_stop_the_repository`, case "gone from every branch".
+- `[FIXED]` [codex P2] Steps 4 and 9 were only tried on small trees. Both were made as real commits on a throwaway clone of py4kids, with a dummy base that holds the real shared code, and judged by the command: both pass, and the twin of step 9 that forgets a retirement is refused. py4aio's five own pull requests are compared in phase C.
+
 ## Post-Execution Report
