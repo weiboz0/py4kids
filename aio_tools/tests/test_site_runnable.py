@@ -37,8 +37,15 @@ UNIT = "units/01-F1-alpha"
 LESSON = f"{UNIT}/lessons/01-first.ipynb"
 
 
+def runs_code(repo: Path, flag: object = True) -> None:
+    books = yaml.safe_load((repo / "books.yaml").read_text(encoding="utf-8"))
+    books["books"][0]["runs_code"] = flag
+    write_yaml(repo / "books.yaml", books)
+
+
 def runner_files(repo: Path) -> None:
-    """The runner's package list and pin, and a git index: what decides which code runs."""
+    """The book's flag, the runner's package list and pin, and a git index: what decides which code runs."""
+    runs_code(repo)
     (repo / "runner").mkdir(exist_ok=True)
     for name in ("packages.json", "package.json"):
         shutil.copy(ROOT / "runner" / name, repo / "runner" / name)
@@ -60,6 +67,8 @@ def repo(tmp_path, monkeypatch):
                 "units": [{"unit": "F1-alpha"}]})
     runner_files(repo)
     monkeypatch.setattr(site_runnable, "RUNS", tmp_path / "runs.json")
+    # The made-up books are called `aio-ml` too: never the real one's record.
+    monkeypatch.setattr(site_runnable, "COUNTS", tmp_path / "counts")
     return repo
 
 
@@ -88,6 +97,11 @@ def verify(repo: Path, failing: dict[str, str] | None = None) -> None:
     rows = {job.key: {"digest": job.digest, "result": (failing or {}).get(job.key, "ok")}
             for job in jobs}
     site_runnable.RUNS.write_text(json.dumps({"rows": rows}), encoding="utf-8")
+
+
+def record(repo: Path) -> None:
+    """Write the record of how much runs, as `runnable-counts --write` does."""
+    site_runnable.write_counts(BOOK, exporter(repo).export().documents)
 
 
 def unit_entry(repo: Path) -> tuple[AioSiteExporter, dict]:
@@ -210,6 +224,7 @@ def test_only_a_current_ok_row_is_runnable_and_site_check_names_the_rest(repo, t
 
     keys = [b["key"] for b in part_blocks(entry)]
     verify(repo, failing={keys[1]: "TypeError"})
+    record(repo)
     made, entry = unit_entry(repo)
     assert [b["runnable"] for b in part_blocks(entry)] == [True, False, True]
     # The page leaves a failing block out of the replay.
@@ -228,7 +243,7 @@ def test_only_a_current_ok_row_is_runnable_and_site_check_names_the_rest(repo, t
 
 
 def test_the_digest_covers_code_packages_files_and_folder(repo):
-    runnable = Runnable(repo, repo / BOOK)
+    runnable = Runnable(repo, BOOK)
     names = [f"{UNIT}/data/rows.csv"]
     base = runnable.digest(["a"], ["numpy"], names, "units/x")
     assert base == runnable.digest(["a"], ["numpy"], names, "units/x")
@@ -334,13 +349,6 @@ def test_only_the_opener_and_the_guard_read_an_unselected_solution(repo, monkeyp
     monkeypatch.setattr(Path, "read_text", spy)
     exporter(repo).export()
     assert opened and all("solution_facts\n" in stack or "_hide_sources\n" in stack for stack in opened)
-
-
-def test_a_repository_without_the_runner_exports_everything_read_only(repo):
-    (repo / "runner" / "packages.json").unlink()
-    made, entry = unit_entry(repo)
-    assert not any(b.get("runnable") for part in entry["lesson"]["parts"] for b in part["blocks"])
-    assert made.report["browser_runs"] == [] and "packages" not in entry
 
 
 # --- maths --------------------------------------------------------------------------------------

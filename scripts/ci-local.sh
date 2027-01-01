@@ -63,7 +63,13 @@ for book in catalog["books"]:
         if book["try_its_complete"] and not (book.get("test_cases") is True
                                              and book.get("teaching_markers") is True):
             sys.exit(f"FAIL: book {book['id']!r}: try_its_complete requires test_cases and teaching_markers")
-    flags = [flag for flag in ("publication", "judge", "patterns", "acsl", "site", "labs", "teaching_markers", "test_cases", "try_its_complete", "answer_variants") if book.get(flag) is True]
+    # runs_code (plan sep-004): a quoted "true" would silently make every page read-only.
+    if "runs_code" in book:
+        if not isinstance(book["runs_code"], bool):
+            sys.exit(f"FAIL: book {book['id']!r}: runs_code must be a boolean")
+        if model != "aio":
+            sys.exit(f"FAIL: book {book['id']!r}: runs_code is allowed only on a content_model: aio book")
+    flags = [flag for flag in ("publication", "judge", "patterns", "acsl", "site", "runs_code", "labs", "teaching_markers", "test_cases", "try_its_complete", "answer_variants") if book.get(flag) is True]
     print(book["id"], *flags)
 # content_models (plan sep-004): where the code of a model that is a package of its own lies. It adds
 # no model to the two above.
@@ -179,7 +185,7 @@ uv run --group aio pytest -q aio_tools/tests/test_site_export.py aio_tools/tests
   aio_tools/tests/test_site_cases.py aio_tools/tests/test_site_runnable.py aio_tools/tests/test_ci_scope.py \
   aio_tools/tests/test_site_tryits.py aio_tools/tests/test_tryits.py aio_tools/tests/test_parity_audit.py \
   aio_tools/tests/test_books.py aio_tools/tests/test_model.py aio_tools/tests/test_answerkey.py \
-  aio_tools/tests/test_publish.py
+  aio_tools/tests/test_publish.py aio_tools/tests/test_runs_code.py
 # By themselves: two conftest.py in one run would take each other's place. The second file runs in the
 # plain run too, where one of its tests skips without scikit-learn.
 uv run --group aio pytest -q tests/test_aio_cases_fixture.py tests/test_runner_programs.py

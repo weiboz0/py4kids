@@ -19,6 +19,10 @@ books_version: 2
 #                curriculum/season.yaml and the acsl-check.
 #   site:        the learning-website export (design 012): export, classify and site-check.
 #                An `aio` book is exported by the exporter in `content_models` (design 014 D7).
+#   runs_code:   the code of an `aio` book runs on its pages (plan sep-004). Its export then fails
+#                without the runner (runner/packages.json, runner/package.json), and how much runs
+#                is on record (aio_tools/runnable_counts/<id>.json). Without the flag its pages are
+#                read-only. Only for an `aio` book: a Python book's code runs without it.
 #   labs:        real-simulator labs (design 013 §7.2): the `lab:` manifest key, a unit's
 #                labs/real-sim.ipynb, curriculum/labs.yaml and the lab-check.
 #   teaching_markers: lesson.ipynb `teaches: [concept-id, ...]` cell markers (design 015 D4):
@@ -144,6 +148,7 @@ books:
   dependency_group: aio
   publication: true
   site: true
+  runs_code: true
   test_cases: true
 - id: aio-dl
   number: 4
@@ -157,4 +162,5 @@ books:
   dependency_group: aio
   publication: true
   site: true
+  runs_code: true
   test_cases: true

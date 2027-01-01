@@ -256,6 +256,8 @@ def book_flag(root: Path, book: str, flag: str) -> bool:
     ``try_its_complete`` (book-wide Try-it completeness: every unit's every introduced concept has
     its Try-it, whatever a unit's ``try-its-complete`` key says; needs ``test_cases`` and
     ``teaching_markers``; plan tryit-004 Phase 0).
+    ``runs_code`` (an ``aio`` book whose code runs on the site; its export fails without the runner;
+    plan sep-004).
     ``answer_variants`` (generated variants of short answers: a unit's ``variants.yaml``, the
     book's ``variants/`` generators and variants-check; design 018).
     """

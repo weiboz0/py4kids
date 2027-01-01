@@ -27,7 +27,8 @@ PERMITTED = [
      "aio_tools/tests/test_ci_scope.py aio_tools/tests/test_site_tryits.py "
      "aio_tools/tests/test_tryits.py aio_tools/tests/test_parity_audit.py "
      "aio_tools/tests/test_books.py aio_tools/tests/test_model.py "
-     "aio_tools/tests/test_answerkey.py aio_tools/tests/test_publish.py"),
+     "aio_tools/tests/test_answerkey.py aio_tools/tests/test_publish.py "
+     "aio_tools/tests/test_runs_code.py"),
     "uv run --group aio pytest -q tests/test_aio_cases_fixture.py tests/test_runner_programs.py",
 ]
 LINT = "uv run ruff check tools/ aio_tools/ tests/ scripts/ runner/py"  # reads that code, and does not run it
@@ -37,7 +38,7 @@ LINT = "uv run ruff check tools/ aio_tools/ tests/ scripts/ runner/py"  # reads 
 AIO_TESTS = "aio_tools/tests"
 NEEDED = ["test_site_export", "test_site_outputs", "test_case_program", "test_case_runs", "test_cases",
           "test_site_cases", "test_site_runnable", "test_ci_scope", "test_site_tryits", "test_tryits",
-          "test_parity_audit"]
+          "test_parity_audit", "test_runs_code"]
 # A list by hand forgets. So each module that these import, directly or not, has its test file
 # (`checks/answerkey.py`: test_answerkey.py) in step 2 as well, or a reason here.
 USED_BY_THE_WEBSITE = ["site_export", "site_outputs", "site_cases", "site_runnable", "case_runs"]

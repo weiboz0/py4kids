@@ -11,7 +11,7 @@ The bundle boundary is the aio Student Edition (`aio_tools/publish.py`, edition 
   `lessons/NN-*.ipynb`), the `review.ipynb` page, and one `practice` item per manifest row.
   In-lesson and review answer units (`<details>`, ANSWER_HEADING sections, ANSWER_PARAGRAPH
   paragraphs, found with the publisher's own parsers) become collapsed `answer-reveal` blocks.
-- **What runs** (plan aio-005 Phase D): a lesson block or `code` item is `runnable` when
+- **What runs** (plan aio-005 Phase D): in a book with `runs_code: true`, a lesson block or `code` item is `runnable` when
   `aio_tools/site_runnable.py`'s computed rule and its browser run both say so. It then names the
   runner's `packages` it needs, and its part (a lesson part) or itself (an item) the folder it runs
   in (`cwd`) and, for a part, its `session`; every file the shipping inventory lists for the unit is
@@ -803,7 +803,7 @@ class AioSiteExporter:
         self._cased: dict[str, site_cases.Cased] | None = None
         self._digests: dict[str, list[str] | None] = {}
         self._scored: list[str] = []  # the items that ship their cases
-        self.runnable = site_runnable.Runnable(self.repo_root, self.root, runs)
+        self.runnable = site_runnable.Runnable(self.repo_root, book_id, runs)
         self._sources: dict[str, int] = {}  # code block key -> its cell's index in its notebook
         self._parts: list[site_runnable.Part] = []
         self._jobs: list[tuple] = []  # the items to run, for `browser_jobs`
@@ -1732,7 +1732,8 @@ class AioSiteExporter:
         if leaks := [*self._case_leaks(), *(leak for entry_id, unit in units.items() for leak in
                                             self._tryit_leaks(unit, documents[f"entries/{entry_id}.json"]))]:
             raise AioExportError(leaks)
-        self.report["browser_runs"] = [*self.runnable.findings, *self.runnable.leftover(self.book_id)]
+        self.report["browser_runs"] = [*self.runnable.findings, *self.runnable.leftover(),
+                                       *self.runnable.count_findings(documents)]
 
         book_doc = _dollars({
             "schema_version": SCHEMA_VERSION,

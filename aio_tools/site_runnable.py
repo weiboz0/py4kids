@@ -13,6 +13,15 @@ digest is runnable. A missing or stale row is a `site-check` failure; the rows a
 
 which has this module write each book's jobs and runs every one under Node with the runner's own Pyodide, packages and harness. An item's row
 never says more than `ok` or `failed`: the job file holds solutions, so it stays in the book's `build/`.
+
+**Whether anything runs** is the book's flag `runs_code` in books.yaml (plan sep-004), and not whether the
+runner is there: a book with the flag fails without it, and a book without the flag has read-only pages.
+
+**How much runs** is a record, `runnable_counts/<book>.json`: a fault that turned half of the blocks off would
+break no rule above. It is counted from the exported documents, by the site's own rule. Whoever changes a book
+writes it in the same commit, and the pull request shows the numbers:
+
+    py4kids-tools aio --book aio-ml runnable-counts --write
 """
 
 from __future__ import annotations
@@ -30,6 +39,7 @@ from pathlib import Path
 import yaml
 
 from aio_tools.books import load_book_catalog
+from aio_tools.model import Report
 from aio_tools.parity_audit import (
     AuditError,
     Cell,
@@ -40,12 +50,18 @@ from aio_tools.parity_audit import (
     parse_code,
     read_cells,
 )
+from tools.books import book_flag, book_path
+from tools.export import ExportError
 
 RUNS = Path(__file__).with_name("browser_runs.json")
+COUNTS = Path(__file__).with_name("runnable_counts")
+#: The block types that the site offers to run (site/src/lib/checks.ts `RUNNABLE`).
+RUNNABLE_TYPES = frozenset({"code", "tryit", "error-demo", "hang-demo", "turtle-figure", "program"})
 #: What the key of an item's test cases ends with in it (runner/scripts/rows.ts).
 CASES = "#cases"
 FORMAT = "browser-runs/1"
 RUNNER = Path("runner")
+RUNNER_FILES = ("packages.json", "package.json")
 Pair = tuple[list[Cell], list[Cell]]  # a Try-it's statement and solution
 
 
@@ -156,10 +172,14 @@ class Part:
 class Runnable:
     """The rule for one book."""
 
-    def __init__(self, repo_root: Path, book_root: Path, runs: Path | None = None):
-        self.repo_root, self.book_root = Path(repo_root).resolve(), Path(book_root).resolve()
-        # A repository without the runner (py4aio) serves no page: nothing there is runnable.
-        self.enabled = (self.repo_root / RUNNER / "packages.json").is_file()
+    def __init__(self, repo_root: Path, book: str, runs: Path | None = None):
+        self.repo_root, self.book = Path(repo_root).resolve(), book
+        self.book_root = book_path(self.repo_root, book)
+        self.enabled = book_flag(self.repo_root, book, "runs_code")
+        lacking = [str(RUNNER / name) for name in RUNNER_FILES if not (self.repo_root / RUNNER / name).is_file()]
+        if self.enabled and lacking:  # else every page would silently be read-only
+            raise ExportError([(f"FAIL: {book}: runs_code is true in books.yaml, and the runner is missing: no "
+                               f"{' and no '.join(lacking)}")])
         self.provided = _packages(self.repo_root) if self.enabled else {}
         self.inventory = shipping_inventory(self.book_root) if self.enabled else []
         self.tree = _Prefixes(self.book_root) if self.enabled else None
@@ -251,12 +271,84 @@ class Runnable:
             self.findings.append(f"FAIL: {key}: {state} its test cases in aio_tools/browser_runs.json; "
                                  "run scripts/browser-runs.sh --write, and read the report")
 
-    def leftover(self, book: str) -> list[str]:
-        """Rows of `book` that name no candidate any more."""
+    def leftover(self) -> list[str]:
+        """Rows of the book that name no candidate any more; without the flag, each of its rows, unless there
+        is no runner: py4aio has the rows and serves no page."""
+        rows = [key for key in sorted(self.rows) if key.startswith(self.book + "/")]
+        if self.enabled:
+            return [f"FAIL: {key}: a row in aio_tools/browser_runs.json for nothing that could run"
+                    for key in rows if key not in self.seen]
+        if not (self.repo_root / RUNNER / "packages.json").is_file():
+            return []
+        return [f"FAIL: {key}: a row in aio_tools/browser_runs.json, and {self.book} has no `runs_code: true` in "
+                "books.yaml" for key in rows]
+
+    def count_findings(self, documents: dict[str, dict]) -> list[str]:
+        """What `documents` offer to run, compared with the book's record."""
         if not self.enabled:
             return []
-        return [f"FAIL: {key}: a row in aio_tools/browser_runs.json for nothing that could run"
-                for key in sorted(self.rows) if key.startswith(book + "/") and key not in self.seen]
+        name = f"aio_tools/runnable_counts/{self.book}.json"
+        command = f"`py4kids-tools aio --book {self.book} runnable-counts --write`"
+        path = COUNTS / f"{self.book}.json"
+        if not path.is_file():
+            return [f"FAIL: {self.book}: no record of how much runs, {name}: run {command}"]
+        found, record = counted(documents), json.loads(path.read_text(encoding="utf-8"))
+        return [f"FAIL: {self.book}: {what}: {found.get(what)} in the export, {record.get(what)} in {name}; if the "
+                f"change is meant, run {command}"
+                for what in sorted(found.keys() | record.keys()) if found.get(what) != record.get(what)]
+
+
+# --- how much runs ------------------------------------------------------------------------------
+
+
+def _runs(block: dict) -> bool:
+    """site/src/lib/checks.ts `isRunnable`."""
+    return (block.get("runnable") is not False and block["type"] in RUNNABLE_TYPES
+            and bool((block.get("code") or "").strip()))
+
+
+def counted(documents: dict[str, dict]) -> dict[str, int]:
+    """What the exported entries offer. Read from them and not from the exporter's counters, which would
+    still be right when the documents are not."""
+    blocks = [block for entry in documents.values() for part in (entry["lesson"] or {}).get("parts", [])
+              for block in part["blocks"]]
+    items = [item for entry in documents.values() for item in entry["items"]]
+    return {"runnable_blocks": sum(map(_runs, blocks)),
+            "runnable_items": sum(item.get("runnable") is not False for item in items),
+            "scored_items": sum(bool(item.get("cases")) for item in items),
+            "cases": sum(len(item.get("cases") or []) for item in items),
+            "try_its": sum(item["kind"] == "try-it" for item in items)}
+
+
+def write_counts(book: str, documents: dict[str, dict]) -> dict[str, int]:
+    found = counted(documents)
+    COUNTS.mkdir(exist_ok=True)
+    (COUNTS / f"{book}.json").write_text(json.dumps(found, indent=1) + "\n", encoding="utf-8")
+    return found
+
+
+def check_runnable_counts(repo_root: Path, book: str, write: bool = False) -> Report:
+    """`py4kids-tools aio --book <id> runnable-counts [--write]`: exports the book, and compares or writes."""
+    from aio_tools.site_export import AioSiteExporter
+
+    exporter = AioSiteExporter(repo_root, book)
+    report = Report("runnable-counts", ok=False)
+    if not exporter.runnable.enabled:
+        report.errors.append(f"{book} has no `runs_code: true` in books.yaml: nothing of it runs")
+        return report
+    documents = exporter.export().documents
+    # With a stale row, what it is of counts as read-only: such numbers are no record.
+    wrong = [*exporter.runnable.findings, *exporter.runnable.leftover()]
+    if write and not wrong:
+        write_counts(book, documents)
+    elif write:
+        wrong.append(f"{book}: nothing is written while the browser runs are not in order")
+    else:
+        wrong += exporter.runnable.count_findings(documents)
+    report.errors += [line.removeprefix("FAIL: ") for line in wrong]
+    report.notes += [f"{book}: {what}: {number}" for what, number in counted(documents).items()]
+    report.ok = not report.errors
+    return report
 
 
 # --- the jobs of the two-runtime run ------------------------------------------------------------

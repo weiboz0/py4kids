@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run every lesson block and practice solution of the aio books that the site offers to run, under
+# Run every lesson block and practice solution of the `runs_code` books (books.yaml) that the site offers to run, under
 # Node with the runner's own Pyodide, packages and harness (plan aio-005; aio_tools/site_runnable.py
 # decides what runs, runner/scripts/browser-runs.ts runs it), and the test cases of its items (plan
 # aio-006; aio_tools/case_runs.py, runner/scripts/case-runs.ts).
@@ -30,10 +30,11 @@ books="$(uv run python - <<'PY'
 import yaml
 
 for book in yaml.safe_load(open("books.yaml", encoding="utf-8"))["books"]:
-    if book.get("site") is True and book.get("content_model") == "aio":
+    if book.get("site") is True and book.get("runs_code") is True:
         print(book["id"], book.get("root", book["id"]))
 PY
 )"
+[[ -n "$books" ]] || { echo "FAIL: browser-runs: no book in books.yaml has site: true and runs_code: true" >&2; exit 1; }
 status=0
 while read -r book root; do
   jobs="$root/build/browser-runs/$book.jobs.json"

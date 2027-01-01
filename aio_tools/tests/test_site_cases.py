@@ -63,6 +63,7 @@ class Book:
     def __init__(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(site_outputs, "notebook_outputs", empty_outputs)
         monkeypatch.setattr(site_runnable, "RUNS", tmp_path / "runs.json")
+        monkeypatch.setattr(site_runnable, "COUNTS", tmp_path / "counts")
         self.tmp = tmp_path
         self.repo = site_book(tmp_path)
         self.unit = self.repo / BOOK / UNIT
@@ -116,6 +117,7 @@ class Book:
 
     def export(self) -> tuple[AioSiteExporter, dict[str, dict]]:
         self.write()
+        site_runnable.write_counts(BOOK, self.exporter().export().documents)
         made = self.exporter()
         document = made.export().documents["entries/01-F1-alpha.json"]
         return made, {item["label"]: item for item in document["items"]}

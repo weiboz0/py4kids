@@ -19,7 +19,7 @@ from tools.books import (
 )
 
 REPO = Path(__file__).resolve().parents[1]
-FLAGS = ("publication", "judge", "patterns", "acsl", "site", "labs", "teaching_markers",
+FLAGS = ("publication", "judge", "patterns", "acsl", "site", "runs_code", "labs", "teaching_markers",
          "test_cases", "try_its_complete", "answer_variants")
 
 
@@ -117,6 +117,7 @@ def test_registry_feature_flags_are_booleans():
         "patterns": ["python-projects"],
         "acsl": ["acsl"],
         "site": ["python-projects", "python-concepts", "usaco-bronze", "acsl", "aio-ml", "aio-dl"],
+        "runs_code": ["aio-ml", "aio-dl"],
         "labs": [],  # roar, the only labs book, moved to weiboz0/py4roar (design 016)
         "teaching_markers": ["python-concepts", "acsl"],
         "test_cases": ["python-concepts", "acsl", "aio-ml", "aio-dl"],
@@ -135,7 +136,7 @@ def test_registry_documents_every_flag():
 
 def test_ci_local_reads_every_flag():
     text = (REPO / "scripts/ci-local.sh").read_text(encoding="utf-8")
-    assert ('for flag in ("publication", "judge", "patterns", "acsl", "site", "labs", '
+    assert ('for flag in ("publication", "judge", "patterns", "acsl", "site", "runs_code", "labs", '
             '"teaching_markers", "test_cases", "try_its_complete", "answer_variants")') in text
     assert 'has_flag acsl "$flags"' in text and "acsl-check" in text
     assert 'has_flag labs "$flags"' in text and "lab-check" in text
@@ -480,8 +481,8 @@ def test_ci_local_step1_accepts_the_real_registry():
         cwd=REPO, capture_output=True, text=True, check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert "aio-ml publication site test_cases\n" in result.stdout
-    assert "aio-dl publication site test_cases\n" in result.stdout
+    assert "aio-ml publication site runs_code test_cases\n" in result.stdout
+    assert "aio-dl publication site runs_code test_cases\n" in result.stdout
 
 
 def test_ci_local_step1_accepts_valid_models(tmp_path):
@@ -509,6 +510,8 @@ def test_ci_local_step1_accepts_valid_models(tmp_path):
         ({"content_model": "aio", "aio_round": 1, "labs": True}, "not allowed on an aio book: labs"),
         ({"content_model": "aio", "aio_round": 1, "answer_variants": True},
          "not allowed on an aio book: answer_variants"),
+        ({"content_model": "aio", "aio_round": 1, "runs_code": "true"}, "runs_code must be a boolean"),
+        ({"runs_code": True}, "runs_code is allowed only on a content_model: aio book"),
     ],
 )
 def test_ci_local_step1_rejects_bad_aio_entries(tmp_path, entry, message):

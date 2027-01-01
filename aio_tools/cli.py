@@ -22,6 +22,7 @@ from aio_tools.checks.tolerance import check_tolerance
 from aio_tools.checks.unit_order import check_unit_order
 from aio_tools.model import Report
 from aio_tools.parity_audit import check_parity_audit
+from aio_tools.site_runnable import check_runnable_counts
 from aio_tools.teaching import check_teaching
 
 CheckFn = Callable[..., Report]
@@ -62,6 +63,10 @@ SUBCOMMANDS: dict[str, tuple[str, CheckFn | None]] = {
     "teaching-check": (
         "check the teaching markers and the in-class Try-its of every lesson (plan aio-007)",
         check_teaching,
+    ),
+    "runnable-counts": (
+        "export a book and compare how much of it runs with its record (plan sep-004)",
+        check_runnable_counts,
     ),
     "new-mocktest": ("scaffold a mock test from the blueprint", None),
 }
@@ -135,6 +140,8 @@ def main(argv: list[str] | None = None) -> int:
                 "--write-markers", action="store_true",
                 help="put the markers where the audit table says, and change nothing else",
             )
+        if name == "runnable-counts":
+            command_parser.add_argument("--write", action="store_true", help="rewrite the record")
         if name == "cases-check":
             command_parser.add_argument("--unit", metavar="UNIT", help="check one unit (`F1`)")
             command_parser.add_argument("--item", metavar="ITEM", help="check one item (`F1-p03`), or a Try-it by its id")
@@ -241,6 +248,8 @@ def main(argv: list[str] | None = None) -> int:
                 report = check(book.root, unit=args.unit, write=args.write_markers)
             elif args.command == "cases-check":
                 report = check(book.root, unit=args.unit, item=args.item, every_unit=args.every_unit)
+            elif args.command == "runnable-counts":
+                report = check(catalog.repo_root, book.id, write=args.write)
             elif args.command == "answerkey-check":
                 report = check(book.root, book_number=book.number)
             elif args.command in {"schedule-check", "unit-order-check"}:

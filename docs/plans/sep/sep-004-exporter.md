@@ -116,6 +116,22 @@ All `[FIXED]` in v3.
 
 ## Rulings during implementation
 
+**Phase A**
+1. `ExportError` stands in `tools/export/__init__.py`, and `bundle.py` hands it on. As a base class it is needed when `aio_tools/site_export.py` is imported, and `bundle.py` reads the runner's `case_norm.py` then, which the wheel does not have (`tests/test_wheel.py` failed).
+2. `ci-local.sh` step 1 takes the check of the rows from `tools/books.py` (`content_model_findings`), so that the form is written once. Its own list of models stays.
+3. `make_aio_cases.py` needs no change: its repository links the real `books.yaml`, so it has the row and the flag.
+4. The code is never looked for by adding a folder to Python's path. A package that lies in the exported repository must be importable already.
+
+**Phase B**
+5. `Runnable` takes the book's id instead of its folder, since the flag is the book's.
+6. `runnable-counts` without `--write` compares. With it, it writes nothing while a browser run is missing or stale: such a block counts as read-only, and the numbers would be too low.
+7. `scripts/browser-runs.sh` fails when no book has the flag; before, it would have run with an empty name.
+8. The tests are a file of their own, `aio_tools/tests/test_runs_code.py`, in step 2 of `ci-local.sh`. They bring small runner files, so they run without `runner/`.
+
+**Phase C**
+9. Other books are followed through all three relations, also from book to book: `acsl` has `usaco-bronze` and `python-projects` in its key. That is a little more than is read, and never less.
+10. A file that may be absent, is not in HEAD and stands there all the same is one that git ignores. Nothing would show its changes, so there is no key then.
+
 ## Content Review
 
 ## Post-Execution Report
