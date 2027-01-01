@@ -11,6 +11,6 @@ Milestones (design 000 §First milestones):
 ## Python by Projects remaining content (each its own plan)
 - [x] Unit 05 Function Factory + Checkpoint 02 (Loops & Functions) (shipped 2026-09-06)
 - [x] Project 01 Arcade Night (milestone) (shipped 2026-09-06) — Term 2 complete
-- [ ] Units 06–08 (Secret Codes, High-Score Hall, Word Wizard) + Checkpoint 03
-- [ ] Units 09–10 (Save Point, Pet Simulator) + Checkpoint 04
-- [ ] Project 02 Grand Adventure (capstone)
+- [x] Units 06–08 (Secret Codes, High-Score Hall, Word Wizard) + Checkpoint 03 (shipped 2026-09-06 and 2026-09-07)
+- [x] Units 09–10 (Save Point, Pet Simulator) + Checkpoint 04 (shipped 2026-09-07)
+- [x] Project 02 Grand Adventure (capstone) (shipped 2026-09-07)

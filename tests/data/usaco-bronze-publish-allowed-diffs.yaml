@@ -11,6 +11,9 @@
 # an empty `{pub-label=""}`, and the-index.qmd gains `\pubchapterlabel{}` before `\printindex`, so no
 # back-matter chapter opens under the last main-matter chapter's kicker (ACSL's "Checkpoint 4").
 # Verified: reverting exactly those lines reproduces every baseline digest.
+#
+# Plan fixes-001 (an erratum, not a D2/D3 rule): eight Unit 12 statements say what the lines of their
+# input hold.
 allowed_diffs:
 - edition: student-print
   file: glossary.qmd
@@ -42,3 +45,12 @@ allowed_diffs:
 - edition: teacher
   file: the-index.qmd
   reason: D2 back-matter kicker reset (plan 100 A2) — \pubchapterlabel{} is emitted before \printindex; nothing else changes.
+- edition: student
+  file: unit-12-binary-trees.qmd
+  reason: erratum fixes-001 — Exercises 1-5 and 7-9 state the format of their input; nothing else changes.
+- edition: student-print
+  file: unit-12-binary-trees.qmd
+  reason: erratum fixes-001 — Exercises 1-5 and 7-9 state the format of their input; nothing else changes.
+- edition: teacher
+  file: unit-12-binary-trees.qmd
+  reason: erratum fixes-001 — Exercises 1-5 and 7-9 state the format of their input; nothing else changes.

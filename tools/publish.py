@@ -910,7 +910,7 @@ def _item_body(group, kind: str, edition: str, entry: Path, unit: str, lesson_he
             text = re.sub(r'(?m)^## Milestone ', '### Milestone ', text)
         # Real-version lines become a distinct note; keep the rest of the cell.
         parts = []
-        for paragraph in re.split(r'\n\s*\n', text.strip()):
+        for paragraph in fenced_paragraphs(text.strip()):  # never split inside a code fence
             if PLACEHOLDER.match(paragraph):
                 continue  # judge books: no answer lines (design 007); students work elsewhere
             if re.match(r'^\*\*(?:Real version|No real version):\*\*', paragraph):
@@ -925,7 +925,7 @@ def _item_body(group, kind: str, edition: str, entry: Path, unit: str, lesson_he
                     paragraph = paragraph[0].upper() + paragraph[1:]
                 parts.append(panel('realprog', paragraph))
             else:
-                parts.append(markdown_blocks(paragraph, lesson_heading=lesson_heading))
+                parts.append(markdown_blocks(paragraph, lesson_heading=lesson_heading, keep_fences=True))
         out.extend(parts)
         assets, records = asset_blocks(text, entry, edition, seen_assets, unit)
         if assets:

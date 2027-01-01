@@ -1,6 +1,7 @@
 """Plan 097/099/100 regression contract: python-concepts', python-projects' and usaco-bronze's
 generated Quarto projects equal their immutable pre-change baselines, except for files listed (with a
-D2/D3 reason, or a design 012 D4 reason citing `plan 102 rule 2`) in each book's allowed-diffs list."""
+D2/D3 reason, a design 012 D4 reason citing `plan 102 rule 2`, or `erratum fixes-001`) in each book's
+allowed-diffs list."""
 from __future__ import annotations
 
 import hashlib
@@ -59,8 +60,11 @@ def digest(project: Path) -> dict[str, str]:
 
 def reason_ok(reason: str) -> bool:
     """An allowed-diffs reason names a design 010 D2/D3 rule, or design 012 D4 together with the
-    literal `plan 102 rule 2` (a statement edit plan 102 allows), so an unrelated D4 cannot pass."""
+    literal `plan 102 rule 2` (a statement edit plan 102 allows), so an unrelated D4 cannot pass, or the
+    literal `erratum fixes-001` (that plan's corrections to printed listings and statements)."""
     if re.search(r'\bD[23]\b', reason):
+        return True
+    if 'erratum fixes-001' in reason:
         return True
     return bool(re.search(r'\bD4\b', reason)) and 'plan 102 rule 2' in reason
 
@@ -72,7 +76,8 @@ def allowed_diffs(book: str) -> dict[tuple[str, str], str]:
         assert set(entry) == {'edition', 'file', 'reason'}, entry
         assert entry['edition'] in EDITIONS, entry
         assert reason_ok(entry['reason']), (
-            f'reason must name a design 010 D2/D3 rule, or design 012 D4 with "plan 102 rule 2": {entry}')
+            f'reason must name a design 010 D2/D3 rule, design 012 D4 with "plan 102 rule 2", or '
+            f'"erratum fixes-001": {entry}')
         allowed[(entry['edition'], entry['file'])] = entry['reason']
     return allowed
 
@@ -84,6 +89,9 @@ def allowed_diffs(book: str) -> dict[tuple[str, str], str]:
     ('design 012 D4: backtick `total` in Exercise 3', False),
     ('plan 102 rule 2 without the design rule', False),
     ('design 012 D44 (plan 102 rule 2)', False),
+    ('erratum fixes-001: a listing keeps its indentation', True),
+    ('an erratum without its plan', False),
+    ('fixes-001 without the word', False),
     ('an unrelated change', False),
 ])
 def test_allowed_diff_reason_rule(reason, ok):

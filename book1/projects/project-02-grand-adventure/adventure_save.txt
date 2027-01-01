@@ -1,4 +1,0 @@
-Ada
-17
-sword
-shield

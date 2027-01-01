@@ -1,7 +1,9 @@
 """Plan 090 Phase D: the four python-concepts editions, edition blocks, the print Starter rule,
 the Answer Key boundary, the audit's per-edition rules, output/ ownership and the CLI."""
 
+import ast
 import json
+import re
 from pathlib import Path
 
 import nbformat
@@ -169,6 +171,43 @@ def test_real_unit1_exercise20_broken_program_stays_in_print():
     assert python_concepts_config().print_required_starters <= set(kinds)
     assert 'print("Room: + room_name)' in body
     assert list(kinds.values()).count('starter-omitted') > 20
+
+
+# --- code fences in statements (plan fixes-001) -----------------------------------------------
+
+PRINTED_STATEMENTS = ('student', 'student-print', 'teacher')
+FENCE = re.compile(r'(?ms)^```python\n(.*?)^```$')
+
+
+@pytest.mark.parametrize('edition', PRINTED_STATEMENTS)
+def test_statement_fence_keeps_indentation_after_a_blank_line(tmp_path, edition):
+    entry = tmp_path / 'units' / 'unit-01-fixture'
+    entry.mkdir(parents=True)
+    fence = ('```python\nclass Box:\n    def __init__(self, side):\n        self.side = side\n\n'
+             '    def area(self):\n        return self.side * self.side\n```')
+    nbformat.write(nbformat.v4.new_notebook(cells=[
+        md('# Practice'), md('## Exercise 1'), md(f'### A Box\n\nStudy it.\n\n{fence}\n\nThen fix it.')]),
+        entry / 'exercises.ipynb')
+    body, _, _ = render_items(entry / 'exercises.ipynb', 'unit', edition, entry, entry.name)
+    assert fence in body
+    assert 'Study it.\n' in body and 'Then fix it.\n' in body
+
+
+@pytest.mark.parametrize('edition', PRINTED_STATEMENTS)
+def test_real_unit13_statement_listings_print_as_written(edition):
+    """A method displaced to column 0 still compiles, so compare the text and the class bodies."""
+    entry = REPO / 'python-concepts' / 'units' / 'unit-13-objects'
+    body, _, _ = render_items(entry / 'exercises.ipynb', 'unit', edition, entry, entry.name)
+    printed = FENCE.findall(body)
+    cells = {c.id: c.source for c in nbformat.read(entry / 'exercises.ipynb', as_version=4).cells}
+    for cell_id, owner, method in (('u13e061', 'Rect', 'area'), ('u13e064', 'Crate', 'volume'),
+                                   ('u13e067', 'Counter', 'increment')):
+        written = FENCE.findall(cells[cell_id])
+        assert len(written) == 1, cell_id
+        assert written[0] in printed, f'{cell_id}: the printed listing differs from the notebook'
+        listing = ast.parse(printed[printed.index(written[0])])
+        body_of = {node.name: node.body for node in listing.body if isinstance(node, ast.ClassDef)}
+        assert method in [n.name for n in body_of[owner] if isinstance(n, ast.FunctionDef)]
 
 
 # --- whole-edition builds -------------------------------------------------------------------
