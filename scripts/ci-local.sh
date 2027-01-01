@@ -127,8 +127,9 @@ book_run() {
 step "2/7 unit tests"
 # The global suite stays GROUP-FREE: it must not require any book's dependency group (design 011
 # §7). A routed book's own tests live OUTSIDE tests/ (under its <root>/**/tests/) precisely so this
-# run does not import that book's heavy stack.
-uv run pytest -q
+# run does not import that book's heavy stack. One test there exports an aio book: it is left out by
+# name and runs with the aio suite below.
+uv run pytest -q --ignore=tests/test_aio_cases_fixture.py
 
 # Routed per-book suites: a book with a dependency_group runs its own tests under that group. For a
 # book that ships a data/ generator substrate (design 011 §6/§9), CI first REGENERATES the seeded
@@ -162,12 +163,19 @@ done 3<<< "$groups"
 
 # The website's side of the aio books: that their export is right and leaks no answer, against this
 # repository's exporter; and the code that grades students' programs, builds their test cases and
-# decides what runs, which no comparison ties to py4aio's any more (plan sep-003). py4aio runs the
-# rest of tools/aio/tests, from its own copy.
+# decides what runs. No comparison ties these tools to py4aio's any more (plan sep-003), and py4aio
+# has no runner: test_case_runs, test_site_cases, test_site_runnable and test_site_tryits skip there
+# and run only here. tests/test_ci_aio.py says which files must stand in these commands, and why any
+# other module that the website uses has none.
 echo "routed suite: aio site export and grading"
 uv run --group aio pytest -q tools/aio/tests/test_site_export.py tools/aio/tests/test_site_outputs.py \
   tools/aio/tests/test_case_program.py tools/aio/tests/test_case_runs.py tools/aio/tests/test_cases.py \
-  tools/aio/tests/test_site_cases.py tools/aio/tests/test_site_runnable.py tools/aio/tests/test_ci_scope.py
+  tools/aio/tests/test_site_cases.py tools/aio/tests/test_site_runnable.py tools/aio/tests/test_ci_scope.py \
+  tools/aio/tests/test_site_tryits.py tools/aio/tests/test_tryits.py tools/aio/tests/test_parity_audit.py \
+  tools/aio/tests/test_books.py tools/aio/tests/test_model.py tools/aio/tests/test_answerkey.py \
+  tools/aio/tests/test_publish.py
+# By itself: two conftest.py in one run would take each other's place.
+uv run --group aio pytest -q tests/test_aio_cases_fixture.py
 
 step "3/7 notebook structure + execution"
 while read -r book flags <&3; do

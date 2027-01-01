@@ -3,9 +3,10 @@
     python -m tools.compare_runner_move OLD NEW
 
 This script belongs to that one plan (docs/plans/sep/sep-003-aio-tools.md, phase A) and can go when
-the plan is done. Phase A moves the grader to `runner/py/`. The runner's worker and page then get
-new names, and `tools.compare_builds` shows a renamed file only as "only in old" and "only in new".
-This script compares those files in full.
+phase A is done: phase B deletes it with its test, tests/test_compare_runner_move.py. Phase A moves
+the grader to `runner/py/`. The runner's worker and page then get new names, and
+`tools.compare_builds` shows a renamed file only as "only in old" and "only in new". This script
+compares those files in full.
 
 OLD and NEW are two builds of stage "sites" (`scripts/build-for-compare.sh`): the code before phase
 A and the code of phase A, from the same content. Of each, only `site/` and `runner/` are read.

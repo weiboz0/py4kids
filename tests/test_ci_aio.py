@@ -1,6 +1,7 @@
 """The AI Olympiad books left this repository's CI (plan ci-003): what ci-local.sh still runs for
 them, and that the check of their copy can stop it."""
 
+import ast
 import os
 import re
 import subprocess
@@ -22,13 +23,28 @@ PERMITTED = [
      "tools/aio/tests/test_site_outputs.py tools/aio/tests/test_case_program.py "
      "tools/aio/tests/test_case_runs.py tools/aio/tests/test_cases.py "
      "tools/aio/tests/test_site_cases.py tools/aio/tests/test_site_runnable.py "
-     "tools/aio/tests/test_ci_scope.py"),
+     "tools/aio/tests/test_ci_scope.py tools/aio/tests/test_site_tryits.py "
+     "tools/aio/tests/test_tryits.py tools/aio/tests/test_parity_audit.py "
+     "tools/aio/tests/test_books.py tools/aio/tests/test_model.py "
+     "tools/aio/tests/test_answerkey.py tools/aio/tests/test_publish.py"),
+    "uv run --group aio pytest -q tests/test_aio_cases_fixture.py",
 ]
 # What step 2 must run of tools/aio/tests, by itself and not read from the command above: the website's
-# export, and the code that grades students and builds their bundles (plan sep-003). py4aio's gate
-# tests its own copy of these, and nothing compares the two copies.
+# export, and the code that grades students and builds their bundles (plan sep-003). Nothing compares
+# these tools with py4aio's.
+AIO_TESTS = "tools/aio/tests"
 NEEDED = ["test_site_export", "test_site_outputs", "test_case_program", "test_case_runs", "test_cases",
-          "test_site_cases", "test_site_runnable", "test_ci_scope"]
+          "test_site_cases", "test_site_runnable", "test_ci_scope", "test_site_tryits", "test_tryits",
+          "test_parity_audit"]
+# A list by hand forgets. So each module that these import, directly or not, has its test file
+# (`checks/answerkey.py`: test_answerkey.py) in step 2 as well, or a reason here.
+USED_BY_THE_WEBSITE = ["site_export", "site_outputs", "site_cases", "site_runnable", "case_runs"]
+EXCUSED = {
+    "audit_curriculum": "parity_audit takes its small text and record helpers, which test_parity_audit "
+                        "runs; its own test reads py4aio's gate and fails here",
+    "checks.schedule": "only audit_curriculum's inventory calls it, and the website does not",
+}
+FIXTURE_TEST = "tests/test_aio_cases_fixture.py"
 
 
 def step(number: int) -> str:
@@ -45,27 +61,86 @@ def test_only_the_permitted_aio_commands_are_left():
     assert found == []
 
 
+def run_by(step_2: str) -> set[str]:
+    """The test files that the pytest commands under the aio group name."""
+    return {name for command in re.findall(r"^uv run --group aio pytest -q (.*)$", step_2, re.MULTILINE)
+            for name in command.split()}
+
+
 def missing(step_2: str) -> list[str]:
-    """The needed test files that no pytest command under the aio group names."""
-    run = {name for command in re.findall(r"^uv run --group aio pytest -q (.*)$", step_2, re.MULTILINE)
-           for name in command.split()}
-    return [name for name in NEEDED if f"tools/aio/tests/{name}.py" not in run]
+    return [name for name in NEEDED if f"{AIO_TESTS}/{name}.py" not in run_by(step_2)]
 
 
 def test_step_2_runs_the_tests_of_the_export_and_of_the_grading():
     assert missing(step(2)) == []
-    assert [name for name in NEEDED if not (REPO / f"tools/aio/tests/{name}.py").is_file()] == []
+    assert [name for name in run_by(step(2)) if not (REPO / name).is_file()] == []
 
 
 @pytest.mark.parametrize("name", NEEDED)
 def test_a_file_taken_out_of_step_2_is_missed(name):
-    file = f" tools/aio/tests/{name}.py"
+    file = f" {AIO_TESTS}/{name}.py"
     assert step(2).count(file) == 1
     assert missing(step(2).replace(file, "")) == [name]
 
 
+def imports(module: str) -> set[str]:
+    """The modules of tools/aio that one of them imports, also inside a function."""
+    path = REPO / "tools/aio" / f"{module.replace('.', '/')}.py"
+    names = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            assert node.level == 0, f"{path}: a relative import, which this reading does not follow"
+            names |= {node.module, *(f"{node.module}.{alias.name}" for alias in node.names)}
+    found = {name.removeprefix("tools.aio.") for name in names if name.startswith("tools.aio.")}
+    return {name for name in found if (REPO / "tools/aio" / f"{name.replace('.', '/')}.py").is_file()}
+
+
+def used() -> set[str]:
+    found, left = set(), list(USED_BY_THE_WEBSITE)
+    while left:
+        if (module := left.pop()) not in found:
+            found.add(module)
+            left += imports(module)
+    return found
+
+
+def untested(step_2: str) -> set[str]:
+    """The modules behind the website that have no test file in step 2."""
+    return {module for module in used()
+            if f"{AIO_TESTS}/test_{module.rsplit('.', 1)[-1]}.py" not in run_by(step_2)}
+
+
+def test_every_module_behind_the_website_has_its_tests_in_step_2_or_an_excuse():
+    assert {"tryits", "parity_audit", "cases", "case_program", "checks.answerkey"} <= used()
+    assert untested(step(2)) == set(EXCUSED)  # no module without tests, and no excuse that is not needed
+
+
+@pytest.mark.parametrize("module", ["tryits", "parity_audit", "checks.answerkey"])
+def test_a_module_whose_tests_are_taken_out_is_missed(module):
+    less = step(2).replace(f" {AIO_TESTS}/test_{module.rsplit('.', 1)[-1]}.py", "")
+    assert untested(less) == {*EXCUSED, module}
+
+
+def test_what_skips_in_py4aio_runs_here():
+    """py4aio has no runner, so these tests run in no other gate."""
+    skipping = {path.relative_to(REPO).as_posix() for path in (REPO / AIO_TESTS).glob("test_*.py")
+                if "this repository has no runner (py4aio)" in path.read_text(encoding="utf-8")}
+    assert {Path(name).stem for name in skipping} == {
+        "test_case_runs", "test_site_cases", "test_site_runnable", "test_site_tryits"}
+    assert skipping <= run_by(step(2))
+
+
+def test_the_test_that_needs_the_aio_group_runs_with_it_and_not_in_the_plain_run():
+    """Without the group it fails, unless an earlier command left the group's packages behind."""
+    plain, = re.findall(r"^uv run pytest .*$", CODE, re.MULTILINE)
+    assert plain == f"uv run pytest -q --ignore={FIXTURE_TEST}"
+    assert FIXTURE_TEST in run_by(step(2))
+
+
 def test_the_site_tests_run_in_step_2_and_the_site_check_in_step_4():
-    assert PERMITTED[0] in step(2)
+    assert all(command in step(2) for command in PERMITTED)
     assert re.search(r'if is_aio "\$book"; then\s+if has_flag site "\$flags"; then\s+'
                      r'book_run "\$book" site-check\s+fi\s+continue', step(4))
 

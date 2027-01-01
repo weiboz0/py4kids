@@ -121,6 +121,15 @@ def test_an_added_and_a_lost_file_are_found(tmp_path, old, capsys):
     assert "DIFF runner/more.js: only in new" in out and "DIFF runner/sw.js: only in old" in out
 
 
+@pytest.mark.parametrize("part", ["site", "runner"])
+def test_an_old_release_json_in_another_form_is_refused(tmp_path, old, capsys, part):
+    """The new one is computed from it, in the form that the build writes."""
+    path = old / part / "release.json"
+    path.write_text(json.dumps(json.loads(path.read_text())) + "\n")  # the same values, with spaces
+    code, out = said(capsys, old, build(tmp_path / "new", edited(WORKER)))
+    assert code == 2 and f"old: {part}/release.json: not in the form that the build writes" in out
+
+
 def test_builds_that_are_not_these_two_are_refused(tmp_path, old, capsys):
     new = build(tmp_path / "new", edited(WORKER))
     assert said(capsys, new, old)[0] == 2  # the wrong way round: no old text to edit

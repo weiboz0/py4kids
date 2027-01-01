@@ -1,5 +1,6 @@
 """The wheel holds the grader where tools/aio/case_program.py looks for it, and no aio test (plan
-sep-003). Built here, unpacked outside the checkout and used from there."""
+sep-003). Built here, unpacked outside the checkout and used from there. `uv build` takes hatchling,
+the build's own tool, from uv's cache or else from the network."""
 
 import subprocess
 import sys

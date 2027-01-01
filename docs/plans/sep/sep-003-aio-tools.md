@@ -50,6 +50,8 @@ One file of them, `case_program.py`, is part of the code runner: the page's Pyth
 | `pyproject.toml` | both packages | works by accident in an editable install |
 | the first line of both books' `parity-audit.yaml` | keeps the old path for now: the books are mirrored | the books would differ |
 
+B deletes phase A's script `tools/compare_runner_move.py` and its test `tests/test_compare_runner_move.py`: they belong to A alone.
+
 No file that is built into the runner changes in B. Three scripts under `runner/scripts/` (`browser-runs.ts`, `case-runs.ts`, `rows.ts`) name files of the old folder that are right until B; they change in B and are in no build.
 
 ## Phases C and D (two pull requests, py4aio) — the same there
@@ -116,12 +118,31 @@ Phase A, 2027-01-01: where the plan was wrong or silent, and what was decided.
    Its test for the grader, with a twin, came with the routing. Accepted.
 4. **The grader's own tests were in no gate here.** py4kids' `ci-local.sh` ran two files of `tools/aio/tests`; the other tools were held by the mirror check, which tied them to the copy that py4aio tests.
    The narrowed check no longer does, so a fault in the code that grades students would have passed.
-   Decided: step 2 also runs `test_case_program`, `test_case_runs`, `test_cases`, `test_site_cases`, `test_site_runnable` and `test_ci_scope`, with the same group as the two before. No file was left out, because none of them reads py4aio's gate.
-   `tests/test_ci_aio.py` fails when one of the eight is taken out again.
+   Decided: step 2 also runs the tests of the code that grades students and builds their bundles, with the same group as the two before.
+   The first list, made by hand, had six files and missed those of the in-class Try-its (round 1 below).
+   Step 2 now runs fifteen files of `tools/aio/tests`: `test_site_export`, `test_site_outputs`, `test_case_program`, `test_case_runs`, `test_cases`, `test_site_cases`, `test_site_runnable`, `test_ci_scope`, `test_site_tryits`, `test_tryits`, `test_parity_audit`, `test_books`, `test_model`, `test_answerkey`, `test_publish`.
+   It was wrong that py4aio runs the rest: it has no runner, so `test_case_runs`, `test_site_cases`, `test_site_runnable` and `test_site_tryits` skip there. All four run here.
+   `tests/test_ci_aio.py` follows the imports of the website's modules inside `tools/aio`, and wants for each module its test file in step 2 or an excuse with a reason.
+   Two are excused: `audit_curriculum`, whose test reads py4aio's own gate and fails here, and `checks.schedule`, which the website does not call.
 5. **The script that looks inside renamed files** refuses (exit 2) an old build without the named edits, and a file whose name does not fit its content.
    In its lines, `old` is the old text after the named changes.
    Whoever changes those lines of `harness.py` or `program_runs.py` again in A also changes the script's list. Accepted.
 
 ## Content Review
+
+### Round 1 (c4cea584)
+- **[codex] gpt-6.1-terra: REJECT.** Two findings.
+- **[opus] Opus 5.6: APPROVE WITH NITS.**
+- The py4kids session: one must-fix, two small.
+
+- `[FIXED]` [codex must] With `runner/py` on `sys.path`, `import case_program` and then `tools.aio.case_program` gave two modules and two `Case` classes. The loading file takes the loaded module when it comes from the same file. `test_it_is_one_module_in_either_order_with_the_runner_on_the_path`, each order in a fresh process.
+- `[FIXED]` [codex, opus should] After a failed load a half module stayed under the plain name, and the next import succeeded. Only a whole module gets that name, so what was there stays. `test_a_failed_load_leaves_nothing_and_can_be_tried_again`.
+- `[FIXED]` [py4kids must, opus] The tests of the in-class Try-its ran in no gate: with `_tryit_leaks` returning `[]`, all eight files stayed green. `test_site_tryits`, `test_tryits` and `test_parity_audit` are in step 2, and ruling 4 is corrected. `test_what_skips_in_py4aio_runs_here`.
+- `[FIXED]` [the author] The list by hand forgot them, so a test computes what the website uses (ruling 4). It asked for four more small files: `test_books`, `test_model`, `test_answerkey`, `test_publish`. `test_every_module_behind_the_website_has_its_tests_in_step_2_or_an_excuse`.
+- `[FIXED]` [a CI run] `tests/test_aio_cases_fixture.py` needs the `aio` group but ran in the plain run, where it passed only if an earlier command had left the group's packages behind. The plain run leaves it out by name, and step 2 runs it with the group, as a command of its own, because the two folders' `conftest.py` exclude each other. `test_the_test_that_needs_the_aio_group_runs_with_it_and_not_in_the_plain_run`.
+- `[FIXED]` [opus small] `cases.supervise` and the forkserver test share the list `PRELOAD`. An old `release.json` in another form is refused: `test_an_old_release_json_in_another_form_is_refused`.
+- `[FIXED]` [py4kids small] `tests/test_wheel.py` says where hatchling comes from. The script of phase A and the plan say that B deletes it.
+
+No file under `runner/` changed in these repairs.
 
 ## Post-Execution Report
