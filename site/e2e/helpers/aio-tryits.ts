@@ -13,15 +13,16 @@ export const aioTryits = (): Found[] => allItems({ aio: true, tryits: true }).fi
 export const tryitId = (f: Found): string => f.item.key.split('/').at(-1)!;
 export const readingPage = (f: Found): string => `/${f.book}/${f.entry}/`;
 
-/** A right program as a student types it, below the given code. */
+/** A right program as a student types it, below the given code: of a Try-it by its id, of a practice item by its label. */
 export function program(f: Found): string {
+  const id = f.item.kind === 'try-it' ? tryitId(f) : f.item.label;
   const script = [
     'import glob, json, runpy, sys',
     "found = [runpy.run_path(p)['SOLUTIONS'] for p in glob.glob('tools/aio/tests/independent/*.py')]",
     'print(json.dumps(next(one[sys.argv[1]][0][1] for one in found if sys.argv[1] in one)))',
   ].join('\n');
-  const done = spawnSync('uv', ['run', '--quiet', 'python', '-c', script, tryitId(f)], { cwd: REPO, encoding: 'utf-8' });
-  if (done.status !== 0) throw new Error(`no independent solution of ${tryitId(f)}: ${done.stderr}`);
+  const done = spawnSync('uv', ['run', '--quiet', 'python', '-c', script, id], { cwd: REPO, encoding: 'utf-8' });
+  if (done.status !== 0) throw new Error(`no independent solution of ${id}: ${done.stderr}`);
   return JSON.parse(done.stdout) as string;
 }
 
