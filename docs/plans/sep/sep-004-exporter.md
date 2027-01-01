@@ -135,8 +135,8 @@ All `[FIXED]` in v3.
 ## Content Review
 
 ### Round 1 (4b48e03e)
-- **[codex] gpt-6.1-terra: REJECT,** one must-fix, one should-fix, nits.
-- **[opus] Opus 5.6: APPROVE WITH NITS,** one should-fix, nits.
+- **[codex] gpt-6.1-terra: REJECT,** one must-fix, one should-fix.
+- **[opus] Opus 5.6: APPROVE WITH NITS,** one should-fix, six nits; the should-fix is taken as asked.
 - **The py4kids session: APPROVE WITH NITS,** with an audit hook that showed every committed file read by its four books under the key.
 
 Findings; the tests are in `tests/test_content_models.py` where no file is named:
@@ -150,5 +150,8 @@ Findings; the tests are in `tests/test_content_models.py` where no file is named
    - the key takes a book's folder from the registry: `test_a_book_is_looked_for_in_its_registered_folder` in `tests/test_site_check_memory.py`;
    - the reason given for `--no-renames`, and the comment in `ci-local.sh` on what is stored: words only, no test.
 5. `[FIXED]` [py4kids session], nit: ruling 9 says what `acsl` costs. Words only.
+
+### Round 2 (d5c7c882): CONSENSUS
+- **[codex] gpt-6.1-terra: APPROVE;** the `[WONTFIX]` is accepted.
 
 ## Post-Execution Report
