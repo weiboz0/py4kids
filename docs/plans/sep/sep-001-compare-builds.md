@@ -163,3 +163,53 @@ All `[FIXED]` in v2.
 - **[opus] Opus 5.6: APPROVE WITH NITS** on v3; its nits are folded in v4.
 
 **Plan gate closed.**
+
+## Content Review
+
+The gate of a tooling plan: both reviewers read the code; the second one also tried changes on copies of the real builds.
+
+### Round 1 (9eddb95c)
+- **[codex] gpt-6.1-terra: REJECT.** One must-fix.
+- **[opus] Opus 5.6: REJECT.** 24 trials; two must-fix, five nits.
+
+1. `[FIXED]` [codex; opus nit] The wrapper took a main checkout and could replace its built site, which a deploy uploads → refused before anything is touched.
+2. `[FIXED]` [opus] A word moved to a neighbouring chunk passed, and the real client found fewer pages → each word's chunk is compared.
+3. `[FIXED]` [opus] Falling page numbers passed, and the real client failed → refused.
+4. `[FIXED]` [opus] Nits: untracked files whatever git's settings; one folder given twice; tests for two guards; less code for swapped pages; one name for the local target.
+
+### Round 2 (35b3193f): CONSENSUS
+- **[codex] gpt-6.1-terra: APPROVE.** All closed, nothing new.
+- **[opus] Opus 5.6: APPROVE WITH NITS.** All closed by 12 trials and 5 of the wrapper.
+
+5. `[FIXED]` [opus] Nit: an exported `GIT_DIR` got past the refusal of a main checkout → git's own variables are unset; test.
+
+**Content gate closed.** No `[OPEN]` items.
+
+## Post-Execution Report
+
+### What shipped
+- `tools/compare_builds.py`, `scripts/build-for-compare.sh` with `build_for_compare.py`, their tests, the guide `compare-builds.md` and the record's description `build-record.md`. No exporter, site, runner or book file changed, and nothing was deployed.
+
+### Phase B: two builds of `0769661c`, in two worktrees
+- **Bundles:** the same, 1,558 files with the ids, without any noise entry. There is therefore no noise list yet.
+- **Sites:** the same, 5,046 files. By plain `diff` they differ in the order of the search filter's values and in what follows from it, as the plan said.
+- **AI notebooks:** 119 outputs from the cache and 18 that cannot be cached, in both. The cached ones are equal by construction: this pair does not show what an export with an empty cache gives.
+- **Faults put in on purpose** (`sep-001-faults/results.txt`): 27 of 27 as expected.
+- **Sizes:** the site has 5,015 files, the largest 0.7 MB; the runner 31, the largest 13.5 MB. The host's limits are 20,000 files and 25 MiB.
+- **Times:** bundles 6 minutes, sites 41 seconds, comparison under 10 seconds.
+
+### Verification
+- 228 tests of the program and the wrapper.
+- `scripts/ci-local.sh --all-books`: _pending_.
+
+### Deviations from the plan
+1. The record has `books_commit` by an option: two code commits of one repository have to name the same book commit, and each tree's book folders are checked against it.
+2. Rules that the plan did not have: words sorted through all chunks, each word in the same chunk, rising page numbers.
+3. Output blocks in AI `review` notebooks cannot be excused as noise, only those of lessons.
+
+### Limits
+- Names inside the index carry a hash of Pagefind's own, which the program does not compute.
+- A comparison that ends in "the same" for two different code commits has not been run yet: the first pull request of design 020's step 1 is that case.
+
+### Follow-ups
+- Pagefind's order changes on each build, so readers load saved books again for nothing: design 020 gives this a plan of its own.

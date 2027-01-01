@@ -78,6 +78,9 @@ for name in PY4KIDS_TEST_HOOKS PY4KIDS_SITE_ORIGIN PY4KIDS_RUNNER_ORIGIN PY4KIDS
   unset "$name"
 done
 unset PYTHONPATH VIRTUAL_ENV
+# A git hook exports GIT_DIR and the like: git would then answer for another repository than TREE.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
 export PY4KIDS_TARGET ASTRO_TELEMETRY_DISABLED=1
 
 [[ -d "$1" ]] || refuse "no tree $1"

@@ -161,6 +161,13 @@ def test_a_main_checkout_is_refused_and_keeps_its_files(main_checkout, tmp_path)
     assert not (tmp_path / "new").exists()
 
 
+def test_an_exported_git_folder_does_not_hide_a_main_checkout(main_checkout, tree, tmp_path):
+    """A git hook exports GIT_DIR: git would then answer for the other worktree."""
+    other = git(tree, "rev-parse", "--path-format=absolute", "--git-dir").strip()
+    code, message = build(*BUNDLES, main_checkout, tmp_path / "out", GIT_DIR=other)
+    assert code == 2 and "git worktree add" in message
+
+
 @pytest.fixture
 def tools(tmp_path) -> dict[str, str]:
     """`uv run` as this test's own Python, and stand-ins for the version checks of node and pnpm."""
