@@ -1,6 +1,6 @@
 # sep-002 — The merge guard, ready for a shared base
 
-**Status:** plan gate, v4.
+**Status:** plan gate, v5.
 **Design:** 020 v11 (weiboz0/py4aio, `docs/designs/020-full-separation.md`), step 1, first part. It binds here; this plan does not repeat it.
 **Repositories:** py4kids (phases A and B), py4aio (phase C, its own branch and pull request, same plan).
 **Kind:** tooling only. No unit, test paper or book content; no change of what is built.
@@ -32,7 +32,7 @@ Merges go one at a time, with `--match-head-commit` and a last look that main is
 - `books.yaml` is read strictly: known models, one plain folder name as root, no id or root twice, no key twice. What cannot be read is refused.
 - **Path rules** look at the head and at the merged tree, list names with `-z`, compare without regard to case, and refuse `reference` if it is anything but a folder, and any symbolic link or submodule at or below an AI book's root.
 - **The merged tree can run the next guard.** It holds, as ordinary files: the trusted script, `tools/guard.py` and `tools/retired_roots.py` (or a pin, phase B), at least one retired list, even an empty one, and a readable `books.yaml`.
-  **Every name that main retires stands, in the merged tree, at a place that the merged `retired_roots.py` reads.** The places are the whole string constants of that file, found with `ast` without running it, docstrings left out. With a pin, the file is the base's at the merged pin. Else the pull request is refused, because every later one would be.
+  **Every retired name, main's and those that the pull request adds, stands in the merged tree at a place that the merged `retired_roots.py` reads.** A book is excused from the registry only by such a name. The places are the whole string constants of that file, found with `ast` without running it, docstrings left out. With a pin, the file is the base's at the merged pin. Else the pull request is refused, because every later one would be.
 - The lists of allowed and ignored files stay in the guard's code, where main's copy alone decides. A new allowed file needs two pull requests: the permission, then the file. The message says so. `aio_tracked_path_failures` keeps its name and form; `tools/aio` uses it.
 - The map of old book names and `book1/` stay as they are: removing them closes no hole and would need its own rules.
 
@@ -75,7 +75,7 @@ py4aio's `docs/development-workflow.md` says nothing of the command that counts,
 - **design 020's step 4 as a whole:** `tools/` gone and the pin added, judged by main's own guard: passes;
 - **its step 9 as a whole:** two entries gone from `books.yaml`, both folders deleted, both names and `aio_tools` retired, in one pull request: passes; the twin that forgets the retirement is refused;
 - the way back with the right guard, with one from an older commit, with a forged one, with the list only at the new place; after a pin move (newest pin first, each step judged by the guard then in force);
-- the revert of B, then of A; A's revert while B stands is refused with the order in its message; **A's revert with the list split over both places is refused,** and its passing twin is followed by a pull request with a file under each retired name, each refused.
+- the revert of B, then of A; A's revert while B stands is refused with the order in its message; **A's revert with the list split over both places is refused, and so is one that retires a book at the same time in the place that the old guard does not read,** and its passing twin is followed by a pull request with a file under each retired name, each refused.
 
 **Old against new,** comparing each line of output, not only verdicts: py4kids' pull requests since main has a retired list (14 commits), py4aio's five own ones with an empty list supplied; heads from `refs/pull/N/head`, the missing ones counted. `tests/test_guard_retired.py`'s test of the fallback becomes its opposite.
 `scripts/ci-local.sh` in each repository (plain run). Trials after each merge run on a throwaway clone with a local remote, never as a pull request in public.
@@ -104,3 +104,6 @@ Creating the base, the submodule itself, scope and caches, paths inside the pack
 ### Round 3 (cee2151c, v3)
 - **[codex] gpt-6.3-astra: REJECT** for one new escape, `[FIXED]` in v4: a list split over two places before A's revert. Round 2 closed.
 - **[opus] Opus 5.6: APPROVE WITH NITS.** All closed; three notes for the implementation, in v4.
+
+### Round 4 (987fd9fd, v4)
+- **[codex] gpt-6.3-astra: REJECT** for the same escape with a name that the pull request itself adds, `[FIXED]` in v5: the rule covers the merged union.
