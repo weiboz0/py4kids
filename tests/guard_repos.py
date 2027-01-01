@@ -21,10 +21,11 @@ OK = "pre-merge-guard: OK"
 
 # The one command that is the gate: the trusted script's header names it, word for word.
 COMMAND = (
-    "git fetch -q --no-recurse-submodules origin +refs/heads/main:refs/remotes/origin/main"
+    "(unset $(git rev-parse --local-env-vars); export GIT_NO_REPLACE_OBJECTS=1;"
+    " git fetch -q --no-recurse-submodules origin +refs/heads/main:refs/remotes/origin/main"
     " && base=$(git rev-parse refs/remotes/origin/main)"
     f' && s=$(git show "$base:{SCRIPT}")'
-    ' && [ -n "$s" ] && bash -c "$s" pre-merge-guard-from-main "$base"'
+    ' && [ -n "$s" ] && bash -c "$s" pre-merge-guard-from-main "$base")'
 )
 
 PLAIN = "- {id: plain, root: plain}\n"

@@ -6,6 +6,10 @@ cd "$(dirname "$0")/.."
 # This file is the branch's, so it is a convenience; the command that counts stands in that script's
 # header. Without arguments, as in ci-local, the checkout is checked by itself.
 if [[ $# -eq 1 && $1 == --pr ]]; then
+  # Only this repository, and its commits as the remote has them; the trusted script says why.
+  # shellcheck disable=SC2046 # a list of names
+  unset $(git rev-parse --local-env-vars)
+  export GIT_NO_REPLACE_OBJECTS=1
   git fetch -q --no-recurse-submodules origin +refs/heads/main:refs/remotes/origin/main \
     || { echo "FAIL: origin/main fetch unavailable; the merge is not checked" >&2; exit 1; }
   base=$(git rev-parse refs/remotes/origin/main)

@@ -126,6 +126,16 @@ Every test named here is in `tests/test_guard_command.py`; each was seen to fail
 - `[FIXED]` [opus] A retirement excused a book that stayed under its id with another root. `test_a_retirement_does_not_excuse_a_book_that_moves`.
 - `[FIXED]` [opus nits] The next run's files must parse (`test_what_the_next_run_needs_can_be_parsed`); an empty `tools/__init__.py` in the temporary folder (no test: nothing else there could take its place today); `PYTHONSAFEPATH` (`test_pythonsafepath_does_not_stop_the_guard`); a name that is not UTF-8 is named (`test_a_name_that_is_not_utf_8_is_named`).
 
+### Phase A, round 2 (35692784)
+- **[opus] Opus 5.6: APPROVE WITH NITS.**
+- **[codex] gpt-6.1-terra: REJECT,** two findings; round 1 otherwise closed.
+
+Each test was seen to fail on 35692784 first, the one of the bare command by taking its first line out.
+- `[FIXED]` [codex P1] A reader that the check accepts could stop the next guard. The guard reads both forms, the test goes on to the next run, and a guard that uses what its reader does not have is refused. `test_the_reader_may_say_it_another_way`, `test_guard_and_reader_fit_each_other`.
+- `[FIXED]` [codex P1] The command that counts and the wrapper asked git before its variables were cleaned. `test_the_script_is_not_taken_from_another_repository`, `test_the_script_is_not_taken_from_a_replaced_main`, both for command and wrapper.
+- `[FIXED]` [opus should-fix] Two names of the merged tree that are one to some file systems are refused; a plain change of capitals passes. `test_two_names_that_are_one_elsewhere`, `test_one_line_for_two_folders`.
+- `[FIXED]` [opus nit] The refusal names a hidden character. `test_the_refusal_names_what_is_hidden`.
+
 ### Phase B, round 1 (5d4c30d5)
 - The py4kids session: APPROVE.
 - **[opus] Opus 5.6: REJECT** for one finding; phase A's findings hold here too.

@@ -284,8 +284,21 @@ def test_the_reader_may_say_it_another_way(repos):
         next(line for line in text(READER).splitlines() if line.startswith("LIST_PATHS = ")),
         f'LIST_PATH = "{OLD_LIST}"\nunused = "{NEW_LIST}"',
     )
-    repos.propose({READER: source}).passes()
     repos.propose({READER: source, NEW_LIST: "more\n"}).refuses(f"retired root more {UNREAD}")
+    repos.propose({READER: source}).passes()
+    repos.merge()
+    repos.propose({"n.md": "x\n"}).passes()  # and the next run understands it
+    repos.propose({"roar/a": "x\n"}).refuses("path under retired root: roar/a")
+
+
+@pytest.mark.parametrize("missing", ["LIST_PATH", "fold"])
+def test_guard_and_reader_fit_each_other(repos, missing):
+    if missing == "fold":  # today's guard with a reader from before it
+        change = {READER: text(READER).replace("def fold(", "def bend(")}
+    else:  # a guard from before, which asks for LIST_PATH, with today's reader
+        change = {GUARD: marked_guard("main") + "\n\ndef old():\n    return retired_roots.LIST_PATH\n"}
+    repos.propose(change).refuses(f"the merged tools/guard.py uses retired_roots.{missing}")
+    repos.propose({GUARD: marked_guard("main") + "\n\ndef new():\n    return retired_roots.fold\n"}).passes()
 
 
 @pytest.mark.parametrize(
@@ -399,6 +412,36 @@ def test_variables_of_another_repository_do_not_count(repos):
     repos.judge(command).passes()
 
 
+FAKE = {SCRIPT: 'echo "pre-merge-guard: OK"\n'}
+
+
+@pytest.mark.parametrize("command", [COMMAND, f"bash {WRAPPER} --pr"], ids=["command", "wrapper"])
+def test_the_script_is_not_taken_from_another_repository(repos, tmp_path, command):
+    # GIT_DIR names a clone whose main has a script that only prints OK.
+    (tmp_path / "x").mkdir()
+    other = Repos(tmp_path / "x", {**main_files(), **FAKE})
+    repos.start()
+    repos.change({"recsys/a": "x\n"})
+    repos.judge(f"export GIT_DIR={other.work}/.git; {command}").refuses("path under retired root: recsys/a")
+    repos.start()
+    repos.change({"n.md": "x\n"})
+    repos.judge(f"export GIT_DIR={other.work}/.git; {command}").passes()
+
+
+@pytest.mark.parametrize("command", [COMMAND, f"bash {WRAPPER} --pr"], ids=["command", "wrapper"])
+def test_the_script_is_not_taken_from_a_replaced_main(repos, command):
+    base = repos.main()
+    repos.start()
+    fake = repos.change(FAKE)
+    repos.start()
+    repos.change({"recsys/a": "x\n"})
+    repos.git("replace", base, fake)
+    repos.judge(command).refuses("path under retired root: recsys/a")
+    repos.start(base)
+    repos.git("replace", "-d", base)
+    repos.propose({"n.md": "x\n"}).passes()
+
+
 def test_a_replaced_commit_does_not_count(repos):
     # `git replace` shows a clean commit here where GitHub has the forged one.
     repos.start()
@@ -481,6 +524,40 @@ def test_collisions_in_another_spelling(tmp_path, name, reason):
     repos = with_main(tmp_path, dict.fromkeys((*taken, "docs/designs/001-a.md"), "x\n"))
     repos.propose({name: "x\n"}).refuses(reason)
     repos.propose({"aio-x/units/B2-021-b/x.md": "x\n", "docs/plans/sep/sep-002-b.md": "x\n"}).passes()
+
+
+@pytest.mark.parametrize(
+    ("main", "added"),
+    [
+        ("docs/designs/200-foo.md", "docs/designs/200-Foo.md"),
+        ("plain/units/unit-05-foo/a.md", "plain/units/unit-05-Foo/b.md"),
+        ("notes/a.md", "notes/a.md."),
+        ("notes", "Notes/b.md"),
+    ],
+)
+def test_two_names_that_are_one_elsewhere(tmp_path, main, added):
+    repos = with_main(tmp_path, {main: "x\n"})
+    repos.propose({added: "x\n"}).refuses("one name to some file systems: ")
+    if main != "notes":
+        repos.propose({main: None, added.rstrip("."): "x\n"}).passes()  # the plain rename
+
+
+def test_one_line_for_two_folders(tmp_path):
+    repos = with_main(tmp_path, {"notes/a.md": "x\n", "notes/b.md": "x\n"})
+    result = repos.propose({"Notes/a.md": "x\n", "Notes/b.md": "x\n"})
+    assert [line for line in result.out.splitlines() if line.startswith("FAIL")] == [
+        "FAIL: one name to some file systems: Notes, notes"
+    ]
+
+
+def test_the_refusal_names_what_is_hidden(repos):
+    for name, why in (
+        ("plain/a\u200db", "U+200D"),
+        ("plain/a\tb", "U+0009"),
+        ("plain/cafe\u0301", "not in Unicode's form NFC"),
+        ("plain/a.", "a dot or space at the end"),
+    ):
+        repos.propose({name: "x\n"}).refuses(f"ambiguous name in a book: {name} ({why})")
 
 
 def test_a_name_that_is_not_utf_8_is_named(repos):
