@@ -113,4 +113,17 @@ Creating the base, the submodule itself, scope and caches, paths inside the pack
 
 ## Content Review
 
+### Phase A, round 1 (a503c625)
+- The py4kids session: APPROVE, one nit (git's variables, below).
+- **[opus] Opus 5.6: APPROVE WITH NITS.**
+- **[codex] gpt-6.1-terra: REJECT.**
+
+Every test named here is in `tests/test_guard_command.py`; each was seen to fail on a503c625 first.
+- `[FIXED]` [codex P1] Any string in `retired_roots.py` counted as a place that it reads. Only one plain assignment counts now, and a change of the guard's own files is announced. `test_the_reader_says_once_where_it_looks`, `test_the_reader_may_say_it_another_way`, `test_a_string_where_the_reader_wants_a_tuple`, `test_a_change_of_the_guard_itself_is_announced`.
+- `[FIXED]` [codex P1] Other spellings of a path got past the AI, retirement and collision rules. Names are compared folded, and ambiguous names in a book are refused. `test_a_name_that_some_file_system_reads_as_another`, `test_a_root_is_matched_by_its_folded_name`, `test_collisions_in_another_spelling`.
+- `[FIXED]` [codex P1, opus, py4kids] Git's variables and `git replace` could show another repository or commit. The script says that the operator's own git configuration is trusted. `test_variables_of_another_repository_do_not_count`, `test_a_replaced_commit_does_not_count`.
+- `[FIXED]` [codex P2] A YAML merge (`<<`) hid a second value. `test_a_registry_that_cannot_be_read_strictly_is_refused`.
+- `[FIXED]` [opus] A retirement excused a book that stayed under its id with another root. `test_a_retirement_does_not_excuse_a_book_that_moves`.
+- `[FIXED]` [opus nits] The next run's files must parse (`test_what_the_next_run_needs_can_be_parsed`); an empty `tools/__init__.py` in the temporary folder (no test: nothing else there could take its place today); `PYTHONSAFEPATH` (`test_pythonsafepath_does_not_stop_the_guard`); a name that is not UTF-8 is named (`test_a_name_that_is_not_utf_8_is_named`).
+
 ## Post-Execution Report
