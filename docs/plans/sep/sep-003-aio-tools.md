@@ -63,6 +63,9 @@ D comes after the last roll-out. A branch that is still open then is merged with
 
 `AGENTS.md` of both repositories names `tools/aio/`: in py4kids the sentence on the AI laws' checks, in py4aio the structure paragraph and the list of shared paths. The owner approved py4aio's change with design 020; the exact words are shown before D merges. py4kids' sentence is shown to the owner by the py4kids session. Until then a note in the plan says that the old name means the new folder.
 
+**The note:** since phase B, `tools/aio/` in `AGENTS.md`, in `docs/architecture/decisions.md` (D-006), in the designs and in older plans means the folder `aio_tools/`.
+The records of the past keep the old words.
+
 ## Tests
 
 - No code, test or script names `tools/aio` or `tools.aio` except the listed texts (a test with that list).
@@ -127,6 +130,13 @@ Phase A, 2027-01-01: where the plan was wrong or silent, and what was decided.
 5. **The script that looks inside renamed files** refuses (exit 2) an old build without the named edits, and a file whose name does not fit its content.
    In its lines, `old` is the old text after the named changes.
    Whoever changes those lines of `harness.py` or `program_runs.py` again in A also changes the script's list. Accepted.
+
+Phase B, 2027-01-01:
+
+6. **More places than the table has.** `aio_tools/checks/api_comments.py` lists the repository's own packages, which are no library to comment; the new name was missing there, silently. `tests/test_ci_aio.py` forbade the word `aio_tools` in `ci-local.sh`, because a shell function had that name once; it forbids the function now. `site/test/dist.test.ts` builds the path of the records from parts.
+7. **The first lines of the audit tables** stand in the code too, and `--write` would have changed both books. The code keeps the old line, and a test compares it with the books.
+8. **A Python book's cached pass** no longer depends on the AI tools, as the table says: its export does not import them. Its editions and the site are still built after such a change, as before.
+9. **What is left of an old folder.** Caches, a file of someone's or the whole old package in `tools/aio/` are never imported: no code names the old package, and a test tries all three.
 
 ## Content Review
 

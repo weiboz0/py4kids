@@ -40,7 +40,8 @@ uv run python -m tools.compare_builds sites CMP/a-sites CMP/b-sites --content CM
 Both websites are built from the old content, so a difference in stage 2 comes from the site or runner code.
 Builds of two different trees can run at the same time.
 On this machine, two at once took 6 minutes for the bundles and 42 seconds for the sites.
-If the module that holds `RUNS` has a new name, give it with `--runs-module`.
+The module that holds `RUNS` is `aio_tools.site_outputs`.
+A tree from before phase B of sep-003 has it under its old name: build that one with `--runs-module tools.aio.site_outputs`.
 
 Exit code 0 means the same, 1 means differences, and 2 means refused.
 If both builds are of the same code commit, a line says so: then the run shows only that builds repeat.
