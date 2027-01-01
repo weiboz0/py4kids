@@ -82,7 +82,7 @@ else
   PY4KIDS_TARGET=local bash scripts/build-site.sh --release "$tag"
   PY4KIDS_TARGET=local "${SITE_PNPM[@]}" -C site test
   "${SITE_PNPM[@]}" -C runner test
-  uv run pytest -q tests/test_site_*.py tests/test_runner_harness.py
+  uv run pytest -q tests/test_site_*.py tests/books/test_site_*.py tests/test_runner_harness.py
   if [[ "$e2e" == 1 ]]; then
     PY4KIDS_TARGET=local "${SITE_PNPM[@]}" -C site e2e
   fi

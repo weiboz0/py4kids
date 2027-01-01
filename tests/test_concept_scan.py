@@ -7,8 +7,6 @@ import yaml
 
 from tools.concept_scan import concept_scan_findings, detect, scanner_profile
 
-REPO = Path(__file__).resolve().parents[1]
-
 
 def test_class_body_method_is_not_def_function():
     used, _ = detect(ast.parse("class Pet:\n    def feed(self):\n        pass\n"))
@@ -35,10 +33,6 @@ def test_f_string_literal_text_is_string_literal():
 
     assert "f-string" in used
     assert "string-literal" in used
-
-
-def test_real_book_has_no_used_but_unlisted_concepts():
-    assert concept_scan_findings(REPO, "python-projects") == []
 
 
 def test_unlisted_concept_produces_one_finding(tmp_path):

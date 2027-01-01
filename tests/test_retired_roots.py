@@ -58,10 +58,6 @@ def test_load_without_the_file_has_no_roots(tmp_path):
     assert retired_roots.load(tmp_path) == []
 
 
-def test_repository_list_names_the_moved_books():
-    assert set(ROOTS) <= set(retired_roots.load(REPO))
-
-
 def test_no_tracked_path_is_under_a_retired_root():
     tracked = subprocess.run(
         ["git", "ls-files", "-z"], cwd=REPO, capture_output=True, text=True, check=True

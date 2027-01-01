@@ -4,17 +4,15 @@ Part 3)."""
 from pathlib import Path
 
 import pytest
-from variants_helpers import build, family, only
+from variants_helpers import build, copied_lexicon, family, only
 
 from tools.variants.build import short_answers
-from tools.variants.markdown import Slot, Statement
 from tools.variants.operators import OPERATORS, is_expression
-from tools.variants.spec import Lexicon, load_lexicon
+from tools.variants.spec import Lexicon
 
 ROOT = Path(__file__).resolve().parents[1]
 UNIT_08 = "unit-08-boolean-algebra"
-LEXICON = load_lexicon(ROOT / "acsl/variants", [
-    path.name for path in (ROOT / "acsl/units").iterdir()])[0].for_unit(UNIT_08)
+LEXICON = copied_lexicon().for_unit(UNIT_08)
 ALL = list(OPERATORS)
 # The result column of `l o r`, worked with Python's own operators. It never raises, so a wrong value
 # reaches the builder.
@@ -77,18 +75,6 @@ def test_a_boolean_expression(text):
     "A = 1", "A & B", "A - B", "a * b", "A * 1", "A AND B", "~", "(A) (B)", "A\n* B"])
 def test_no_boolean_expression(text):
     assert not is_expression(text)
-
-
-def test_every_expression_registered_in_unit_08_parses():
-    """The 19 items of plan sav-003: each statement holds one code span with an operator."""
-    items, _ids = short_answers(ROOT, "acsl", ROOT / "acsl/units" / UNIT_08)
-    exempt = {"e-002", "e-010", "e-016", "e-020", "e-034"}
-    assert exempt <= set(items) and len(items) == 24
-    for name in set(items) - exempt:
-        statement = Statement(items[name].statement_md)
-        spans = {statement.code_around(Slot("o", at, at + 1))
-                 for at, sign in enumerate(statement.source) if sign in OPERATORS}
-        assert len(spans) == 1 and is_expression(spans.pop()), name
 
 
 # --- the slots ---------------------------------------------------------------------------------------

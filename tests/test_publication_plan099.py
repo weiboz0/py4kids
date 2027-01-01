@@ -9,9 +9,7 @@ from pathlib import Path
 import nbformat
 import pytest
 from publication_helpers import (
-    REPO,
     fixture_config,
-    python_concepts_config,
     write_publication_config,
 )
 
@@ -214,16 +212,6 @@ def test_an_over_long_title_without_a_unit_header_is_a_publisher_error(tmp_path)
     short = _unit_with_title(tmp_path, 'unit-02-fixture', 'Unit 2 — ' + 'x' * 32)
     body, _, _, _ = render_chapter(short, 'unit', 'student', fixture_config())
     assert '\\chaptermark{Unit 2 — ' + 'x' * 32 + '}' in body
-
-
-def test_python_concepts_unit_08_pins_its_current_head():
-    config = python_concepts_config()
-    title = 'Randomness: Dice, Simulations, and a Wandering Turtle'
-    old_truncation = title[:33].rsplit(' ', 1)[0]  # the silent rule this plan removes
-    assert config.unit_headers == {'unit-08-randomness': old_truncation}
-    assert old_truncation == 'Randomness: Dice, Simulations,'
-    projects = publication_config(REPO, 'python-projects')
-    assert projects.unit_headers == {}
 
 
 def _book(tmp_path: Path) -> Path:

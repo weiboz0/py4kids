@@ -189,14 +189,8 @@ def test_an_unflagged_book_only_rejects_stray_markers(tmp_path):
     assert teaching_findings(build(tmp_path, cells, flagged=False), BOOK) == []
 
 
-def test_python_concepts_markers_pass():
-    assert fails(teaching_findings(REPO, "python-concepts")) == []
-
-
 def test_ci_local_runs_teaching_check_for_flagged_books():
     text = (REPO / "scripts/ci-local.sh").read_text(encoding="utf-8")
     step4 = text[text.index('step "4/7'):text.index('step "5/7')]
     guard = step4.index('if has_flag teaching_markers "$flags"; then')
     assert step4.index('book_run "$book" teaching-check', guard) > guard
-    books = {b["id"]: b for b in yaml.safe_load((REPO / "books.yaml").read_text())["books"]}
-    assert books["python-concepts"].get("teaching_markers") is True
