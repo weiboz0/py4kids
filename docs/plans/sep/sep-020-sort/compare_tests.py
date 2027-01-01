@@ -954,13 +954,20 @@ def check_reads(old: Store, new: Store, sort: Map, only: list[str], report: Repo
         if not rel.startswith("tests/books/") or only and rel not in checked:
             continue
         after = new.recorded(rel)
+        # Importing a helper from a shared test file runs that file, which reads its copy. What
+        # counts then is what each test itself reads and gets.
+        shared = {p for p in after["reads"].get(IMPORT, []) if p.startswith("tests/")
+                  and p.endswith(".py") and not p.startswith("tests/books/")}
         for where, paths in after["reads"].items():
             for path in set(paths) & set(copies):
+                if where == IMPORT and shared:
+                    report.read(f"{rel} imports {few(shared)}, and {path} is read on the way")
+                    continue
                 report.fail("books.reads-copy", where if "::" in where else f"{rel}::{where}",
                             f"reads {path}, the copy for the shared tests")
         for where, origins in after["lexicon"].items():
             for origin in origins:
-                if origin.startswith("tests/"):
+                if origin.startswith("tests/") and not (where == IMPORT and shared):
                     report.fail("lexicon.copied", where if "::" in where else f"{rel}::{where}",
                                 f"got {origin}; a test of a real book needs {LEXICON}")
     if not only:
