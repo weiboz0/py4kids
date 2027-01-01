@@ -17,7 +17,7 @@ FILES = {
     "olympiad/lesson.md": "lesson one\n",
     "olympiad/helper.py": "x = 1\n",
     "scripts/aio/build.sh": "echo build\n",
-    "tools/aio/model.py": "MODEL = 1\n",
+    "aio_tools/model.py": "MODEL = 1\n",
 }
 
 
@@ -135,9 +135,9 @@ def test_an_ignored_file_does_not_count_on_either_side(repos, monkeypatch):
 def test_the_tools_are_not_compared(repos, monkeypatch):
     """Each repository has its own (plan sep-003), also beside a changed book."""
     kids, aio = repos
-    tools = {"tools/aio/model.py": "MODEL = 2\n", "tools/aio/new.py": "NEW = 1\n", "scripts/aio/build.sh": "x\n"}
+    tools = {"aio_tools/model.py": "MODEL = 2\n", "aio_tools/new.py": "NEW = 1\n", "scripts/aio/build.sh": "x\n"}
     commit(kids, tools)
-    write(kids, {"tools/aio/model.py": "MODEL = 3\n"})
+    write(kids, {"aio_tools/model.py": "MODEL = 3\n"})
     assert aio_mirror.check(kids).startswith("no mirrored file changed")
     change = {"olympiad/lesson.md": "lesson two\n"}
     monkeypatch.setenv("AIO_VERIFIED_IN", commit(aio, change))

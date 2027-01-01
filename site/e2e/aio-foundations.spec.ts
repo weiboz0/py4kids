@@ -2,7 +2,7 @@
  * The units F2 to F5 of aio-ml in the browser with the real runner (plan aio-008 Phase D): for each unit its first
  * program Try-it in the reading view and one scored item on its practice page, wrong and then right; one unit at
  * phone width, axe on one lesson, and the time of the slowest item's Check. The programs are those of
- * `tools/aio/tests/independent/`. A build without these units' test cases skips.
+ * `aio_tools/tests/independent/`. A build without these units' test cases skips.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';

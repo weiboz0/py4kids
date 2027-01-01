@@ -19,7 +19,7 @@
 #                     the books and the books' commit, and must fit the folder
 #   --target T        production (default) or local: the pair of origins in deploy/origins.json
 #   --jobs N          bundles: books exported at once (default 3; each one starts up to 8 processes)
-#   --runs-module M   bundles: the module that holds RUNS (default tools.aio.site_outputs)
+#   --runs-module M   bundles: the module that holds RUNS (default aio_tools.site_outputs)
 #
 # TREE is a linked worktree (git worktree add), never a main checkout: a release may wait in the
 # dists of that one for its deploy. TREE is set up: `uv sync` with the books' dependency groups,
@@ -37,7 +37,7 @@ usage() { sed -n '5,6s/^# *//p' "$here/build-for-compare.sh" >&2; exit 2; }
 refuse() { echo "FAIL: build-for-compare: $*" >&2; exit 2; }
 die() { echo "FAIL: build-for-compare: $*" >&2; exit 1; }
 
-stage="" tag="" content="" target=production jobs=3 books_commit="" runs_module=tools.aio.site_outputs
+stage="" tag="" content="" target=production jobs=3 books_commit="" runs_module=aio_tools.site_outputs
 while [[ $# -gt 0 && "$1" == --* ]]; do
   [[ $# -ge 2 ]] || usage
   case "$1" in

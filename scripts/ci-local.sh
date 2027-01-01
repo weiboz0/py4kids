@@ -168,12 +168,12 @@ done 3<<< "$groups"
 # and run only here. tests/test_ci_aio.py says which files must stand in these commands, and why any
 # other module that the website uses has none.
 echo "routed suite: aio site export and grading"
-uv run --group aio pytest -q tools/aio/tests/test_site_export.py tools/aio/tests/test_site_outputs.py \
-  tools/aio/tests/test_case_program.py tools/aio/tests/test_case_runs.py tools/aio/tests/test_cases.py \
-  tools/aio/tests/test_site_cases.py tools/aio/tests/test_site_runnable.py tools/aio/tests/test_ci_scope.py \
-  tools/aio/tests/test_site_tryits.py tools/aio/tests/test_tryits.py tools/aio/tests/test_parity_audit.py \
-  tools/aio/tests/test_books.py tools/aio/tests/test_model.py tools/aio/tests/test_answerkey.py \
-  tools/aio/tests/test_publish.py
+uv run --group aio pytest -q aio_tools/tests/test_site_export.py aio_tools/tests/test_site_outputs.py \
+  aio_tools/tests/test_case_program.py aio_tools/tests/test_case_runs.py aio_tools/tests/test_cases.py \
+  aio_tools/tests/test_site_cases.py aio_tools/tests/test_site_runnable.py aio_tools/tests/test_ci_scope.py \
+  aio_tools/tests/test_site_tryits.py aio_tools/tests/test_tryits.py aio_tools/tests/test_parity_audit.py \
+  aio_tools/tests/test_books.py aio_tools/tests/test_model.py aio_tools/tests/test_answerkey.py \
+  aio_tools/tests/test_publish.py
 # By themselves: two conftest.py in one run would take each other's place. The second file runs in the
 # plain run too, where one of its tests skips without scikit-learn.
 uv run --group aio pytest -q tests/test_aio_cases_fixture.py tests/test_runner_programs.py

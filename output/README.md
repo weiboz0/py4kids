@@ -6,7 +6,7 @@ Rebuild them with the scripts below; `scripts/ci-local.sh` runs `scripts/build-p
 `build-pdf.sh` runs for every book but the `aio` ones on every CI run.
 A book's editions (`build-book.sh`, then `publish-audit`) render only when the change touches that book, `tools/`, `scripts/`, `books.yaml`, `pyproject.toml`, `uv.lock` or `runner/py/case_program.py`; otherwise CI prints `SKIP` for them.
 The `aio` books' PDFs are not built here by CI: `weiboz0/py4aio` builds and audits them (plan ci-003).
-By hand, `scripts/aio/build-pdf.sh` and `scripts/aio/build-book.sh`, then `python -m tools.aio.publish_audit`, still make them, all under `uv run --group aio`.
+By hand, `scripts/aio/build-pdf.sh` and `scripts/aio/build-book.sh`, then `python -m aio_tools.publish_audit`, still make them, all under `uv run --group aio`.
 `scripts/ci-local.sh --all-books` renders every other book's editions.
 
 Each script owns its own files and replaces only those, so running one never deletes the other's PDFs.

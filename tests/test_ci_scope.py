@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from aio_tools import ci_scope as aio_scope
 from tools import ci_scope
-from tools.aio import ci_scope as aio_scope
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -229,11 +229,11 @@ def test_browser_runs_scope_is_the_aio_books_their_tools_and_the_runner(repo, ca
     assert ci_scope.browser_runs_scope(repo, all_books=True) == (True, '--all-books')
     for path in ('alpha/a.md', 'site/x.ts', 'tools/other.py', 'scripts/other.sh'):
         assert ci_scope.decide_browser_runs(['beta'], [path])[0] is False, path
-    for path in ('beta/units/x.ipynb', 'tools/aio/site_export.py', 'runner/packages.json',
+    for path in ('beta/units/x.ipynb', 'aio_tools/site_export.py', 'runner/packages.json',
                  'runner/py/harness.py', 'deploy/package-sets.mjs', 'scripts/browser-runs.sh', 'books.yaml'):
         assert ci_scope.decide_browser_runs(['beta'], [path])[0] is True, path
     assert ci_scope.main(['--browser-runs', '--repo', str(repo)]) == 0
-    assert capsys.readouterr().out.startswith('skip: no change under tools/aio/, runner/, deploy/, beta/')
+    assert capsys.readouterr().out.startswith('skip: no change under aio_tools/, runner/, deploy/, beta/')
 
 
 # --- plan sep-003: the grader moved to runner/py/ and keeps its routing ------------------------
@@ -242,9 +242,9 @@ def test_browser_runs_scope_is_the_aio_books_their_tools_and_the_runner(repo, ca
 # and by the AI scope tool, the AI books' editions and their notebooks.
 STAGES = {
     'runner/py/case_program.py': (True, True, True, 'full', 'full'),
-    'tools/aio/case_program.py': (True, True, True, 'full', 'full'),  # its place before, now the loading file
-    'tools/aio/parity_audit.py': (True, True, True, 'full', 'full'),
-    'tools/aio/browser_runs.json': (True, True, True, 'full', 'full'),
+    'aio_tools/case_program.py': (True, True, True, 'full', 'full'),  # its place before, now the loading file
+    'aio_tools/parity_audit.py': (True, True, True, 'full', 'full'),
+    'aio_tools/browser_runs.json': (True, True, True, 'full', 'full'),
     'runner/py/harness.py': (False, True, True, 'full', 'full'),
     'runner/src/worker.ts': (False, True, True, 'none', 'none'),
     'docs/d.md': (False, False, False, 'none', 'none'),

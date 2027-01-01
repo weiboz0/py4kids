@@ -1,6 +1,6 @@
 /**
  * The aio books' in-class Try-its for the browser tests (plan aio-007 Phase F). A program is one that another
- * hand wrote below the given code (`tools/aio/tests/independent/`), and a short answer is the worked one of
+ * hand wrote below the given code (`aio_tools/tests/independent/`), and a short answer is the worked one of
  * `lesson-solutions.ipynb`: the test is their only reader, never the page.
  */
 import { spawnSync } from 'node:child_process';
@@ -18,7 +18,7 @@ export function program(f: Found): string {
   const id = f.item.kind === 'try-it' ? tryitId(f) : f.item.label;
   const script = [
     'import glob, json, runpy, sys',
-    "found = [runpy.run_path(p)['SOLUTIONS'] for p in glob.glob('tools/aio/tests/independent/*.py')]",
+    "found = [runpy.run_path(p)['SOLUTIONS'] for p in glob.glob('aio_tools/tests/independent/*.py')]",
     'print(json.dumps(next(one[sys.argv[1]][0][1] for one in found if sys.argv[1] in one)))',
   ].join('\n');
   const done = spawnSync('uv', ['run', '--quiet', 'python', '-c', script, id], { cwd: REPO, encoding: 'utf-8' });

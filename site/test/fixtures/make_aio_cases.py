@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
-from tools.aio import site_outputs
+from aio_tools import site_outputs
 from tools.export.bundle import export_book
 
 BOOK = "aio-ml"

@@ -6,7 +6,7 @@ Historical records (docs/plans, docs/designs, docs/reviews, docs/architecture, E
 old ids and are never scanned.
 
 Design 014 (plan aio-001 Phase C): the imported olympiad books (`content_model: aio` roots) and their
-tooling (`tools/aio/`, `scripts/aio/`) say "Book 1"/"Book 2" in prose on purpose (their own two
+tooling (`aio_tools/`, `scripts/aio/`) say "Book 1"/"Book 2" in prose on purpose (their own two
 books), so the "book name" rule exempts them; every id, path, CLI and output-name rule still applies.
 """
 from __future__ import annotations
@@ -42,7 +42,7 @@ LIVE_DIRS = ("tools/", "tests/", "scripts/")
 LIVE_FILES = ("books.yaml", ".gitignore", "output/README.md", "README.md", "TODO.md")
 # Rules that do not apply under an aio root or the aio tooling dirs (design 014 D1).
 AIO_EXEMPT_RULES = frozenset({"book name"})
-AIO_TOOL_DIRS = ("tools/aio/", "scripts/aio/")
+AIO_TOOL_DIRS = ("aio_tools/", "scripts/aio/")
 
 
 def _book_roots() -> tuple[str, ...]:
@@ -137,7 +137,7 @@ def test_live_file_set_covers_every_scope():
 
 def test_aio_paths_exempt_only_the_book_name_rule():
     roots = ("aio-ml/", "aio-dl/")
-    for label in ("aio-ml/syllabus.md", "aio-dl/units/x.md", "tools/aio/model.py", "scripts/aio/b.sh"):
+    for label in ("aio-ml/syllabus.md", "aio-dl/units/x.md", "aio_tools/model.py", "scripts/aio/b.sh"):
         assert findings_for(label, "the Book 2 syllabus", roots) == [], label
         for sample in ("cd book1/units", "--book book2 x", "'book1'", "book2:topic", "book1-student.pdf"):
             assert findings_for(label, sample, roots), (label, sample)

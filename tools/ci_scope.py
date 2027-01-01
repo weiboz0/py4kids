@@ -8,7 +8,7 @@ when the change touches it:
   toolchain's dependencies), renders every publication book
   (the publisher imports `tools/books.py`, the turtle modules and other tools);
   `runner/py/case_program.py`, the grader of program answers, keeps the routing that it had under
-  `tools/aio/` (plan sep-003);
+  `aio_tools/` (plan sep-003);
 - `--all-books` renders every publication book (required before a release);
 - when the change set cannot be computed (no `origin/main`, not a git checkout), every book renders.
 
@@ -18,7 +18,7 @@ or the root of any book whose `books.yaml` entry has `site: true` (the site keys
 on a book id).
 
 `--browser-runs` (plan aio-005) scopes the two-runtime run of the aio books' code
-(`scripts/browser-runs.sh --check`): it runs when the change touches `tools/aio/`, `runner/` (its
+(`scripts/browser-runs.sh --check`): it runs when the change touches `aio_tools/`, `runner/` (its
 packages and harness included), `deploy/` (which package files a set needs), the run's own script, `books.yaml` or the root of an `aio` book with
 `site: true`.
 
@@ -38,7 +38,7 @@ BASE = 'origin/main'
 SHARED_DIRS = ('tools/', 'scripts/')
 SHARED_FILES = ('books.yaml', 'pyproject.toml', 'uv.lock', 'runner/py/case_program.py')
 SITE_DIRS = ('site/', 'runner/', *SHARED_DIRS)
-BROWSER_DIRS = ('tools/aio/', 'runner/', 'deploy/')
+BROWSER_DIRS = ('aio_tools/', 'runner/', 'deploy/')
 BROWSER_FILES = ('books.yaml', 'scripts/browser-runs.sh')
 SITE_FILES = ('books.yaml', '.nvmrc', 'pyproject.toml', 'uv.lock')
 

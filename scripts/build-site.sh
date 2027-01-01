@@ -2,7 +2,7 @@
 # Build the learning website (design 012 part B; plan 103):
 #   1. export every `site: true` book (books.yaml flags; no id is pinned) to site/content/<book>/,
 #      each under `uv run --group <dependency_group>` when books.yaml gives the book one (design
-#      014 D7; plan aio-003 E.5): an aio book's export executes its lessons (tools/aio/site_outputs.py,
+#      014 D7; plan aio-003 E.5): an aio book's export executes its lessons (aio_tools/site_outputs.py,
 #      cached in build/aio-outputs/), so a site build needs the `aio` group and the provisioned
 #      reference cache (scripts/aio/aio-provision-cache.sh; scripts/aio/fetch-reference.sh is not needed)
 #   2. install the site's pinned dependencies (frozen lockfile) and run `astro build` to site/dist/,
