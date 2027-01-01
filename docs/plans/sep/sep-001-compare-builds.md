@@ -200,7 +200,11 @@ The gate of a tooling plan: both reviewers read the code; the second one also tr
 
 ### Verification
 - 228 tests of the program and the wrapper.
-- `scripts/ci-local.sh --all-books`: _pending_.
+- `scripts/ci-local.sh --all-books` at 952f08e4, 2026-12-31 20:52 to 23:56: ALL GREEN.
+  Python tests 7,733 passed (2 skipped) and 85 passed; site and runner unit tests 1,017 and 144 passed;
+  browser tests 528 passed (2 skipped), 40 passed (9 skipped), 10 passed and 5 passed;
+  solver parity 1,682 cases, 0 mismatches.
+  Only this entry changed after that run.
 
 ### Deviations from the plan
 1. The record has `books_commit` by an option: two code commits of one repository have to name the same book commit, and each tree's book folders are checked against it.
