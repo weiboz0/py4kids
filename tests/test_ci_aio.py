@@ -27,7 +27,7 @@ PERMITTED = [
      "tools/aio/tests/test_tryits.py tools/aio/tests/test_parity_audit.py "
      "tools/aio/tests/test_books.py tools/aio/tests/test_model.py "
      "tools/aio/tests/test_answerkey.py tools/aio/tests/test_publish.py"),
-    "uv run --group aio pytest -q tests/test_aio_cases_fixture.py",
+    "uv run --group aio pytest -q tests/test_aio_cases_fixture.py tests/test_runner_programs.py",
 ]
 # What step 2 must run of tools/aio/tests, by itself and not read from the command above: the website's
 # export, and the code that grades students and builds their bundles (plan sep-003). Nothing compares

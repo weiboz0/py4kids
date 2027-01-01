@@ -142,6 +142,7 @@ Phase A, 2027-01-01: where the plan was wrong or silent, and what was decided.
 - `[FIXED]` [a CI run] `tests/test_aio_cases_fixture.py` needs the `aio` group but ran in the plain run, where it passed only if an earlier command had left the group's packages behind. The plain run leaves it out by name, and step 2 runs it with the group, as a command of its own, because the two folders' `conftest.py` exclude each other. `test_the_test_that_needs_the_aio_group_runs_with_it_and_not_in_the_plain_run`.
 - `[FIXED]` [opus small] `cases.supervise` and the forkserver test share the list `PRELOAD`. An old `release.json` in another form is refused: `test_an_old_release_json_in_another_form_is_refused`.
 - `[FIXED]` [py4kids small] `tests/test_wheel.py` says where hatchling comes from. The script of phase A and the plan say that B deletes it.
+- `[FIXED]` [the author] One test of `tests/test_runner_programs.py` skips without scikit-learn, so a fresh worktree never ran it. Step 2 runs that file with the `aio` group too.
 
 No file under `runner/` changed in these repairs.
 

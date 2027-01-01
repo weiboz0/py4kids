@@ -174,8 +174,9 @@ uv run --group aio pytest -q tools/aio/tests/test_site_export.py tools/aio/tests
   tools/aio/tests/test_site_tryits.py tools/aio/tests/test_tryits.py tools/aio/tests/test_parity_audit.py \
   tools/aio/tests/test_books.py tools/aio/tests/test_model.py tools/aio/tests/test_answerkey.py \
   tools/aio/tests/test_publish.py
-# By itself: two conftest.py in one run would take each other's place.
-uv run --group aio pytest -q tests/test_aio_cases_fixture.py
+# By themselves: two conftest.py in one run would take each other's place. The second file runs in the
+# plain run too, where one of its tests skips without scikit-learn.
+uv run --group aio pytest -q tests/test_aio_cases_fixture.py tests/test_runner_programs.py
 
 step "3/7 notebook structure + execution"
 while read -r book flags <&3; do
