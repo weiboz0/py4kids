@@ -1,6 +1,6 @@
 # sep-004 — The exporter finds a book's own code through the registry
 
-**Status:** draft v2.
+**Status:** draft v3.
 Part of design 020 (py4aio `docs/designs/020-full-separation.md`), step 1. Starts when sep-003 B is in py4kids' main; its py4aio part when sep-003 D is in py4aio's main. Tooling only; no unit or mock test changes.
 
 ## Goal
@@ -28,7 +28,7 @@ content_models:
 - **The list of models stays closed:** `py4kids` and `aio`, fixed in `tools/books.py`, in `ci-local.sh` step 1 and in the merge guard, as today. The row only says where the code of `aio` lies. So no book of an unknown model can slip past the guard's rules for AI books, and `content_model()` keeps its meaning. A row for any other name, `py4kids` included, is refused.
 - **No row for a model that needs one** is an error when the exporter is looked up, and in `ci-local.sh` step 1. It never leads to the Python path.
 - **`aio_tools/books.py`** refuses unknown keys today. Its catalog accepts exactly these two new ones: top level `content_models` (checked by shape), per book `runs_code` (in `_BOOK_FLAGS`, so a quoted `"true"` is refused). All other unknown keys stay refused.
-- **Which code is run.** `tools/books.py` gets one function that turns a row into a callable, with `importlib`, only when it is used. The form is `package.module:name`. The loaded module's file must lie in the repository whose book is exported or in the one that `tools/` comes from; a package that merely is installed, or has been imported from another checkout, is refused with both paths. Two roots, because a fixture repository has the registry and this checkout has the code.
+- **Which code is run.** `tools/books.py` gets one function that turns a row into a callable, with `importlib`, only when it is used. The form is `package.module:name`. The package's folder must be exactly `<root>/<package>`, where the root is the repository whose book is exported or the one that `tools/` comes from (`.venv/` lies inside a checkout, so "somewhere below" is not enough); a package that merely is installed, or has been imported from another checkout, is refused with both paths. Two roots, because a fixture repository has the registry and this checkout has the code.
 - `py4kids-tools aio ...` takes the row from the `books.yaml` of the folder it runs in. `--root` goes on to the AI command line as it does now. No registry or no row: a message and exit 2.
 
 **The contract of an exporter** is written in `tools/export/bundle.py` as a `Protocol` named `BookExport` (`Assembly` exists already and has no guard): `book_doc`, `documents`, `files`, `keys`, `report`, `guard.check(contents)`. The report's keys that `check.py` reads are part of it, by name: `tag_findings`, `metadata_findings`, `concept_findings`, `classification`, `probes`, `over_budget`, `unmatched_samples`, `browser_runs`. A missing field or key is an error with its name; `report.get("browser_runs", [])` becomes a plain read, and the Python path gets the key.
@@ -40,21 +40,22 @@ content_models:
 - names of the package outside `tools/`: `scripts/browser-runs.sh`, `scripts/build-for-compare.sh`, `runner/scripts/{rows,case-runs,browser-runs}.ts` (comments and messages), `site/test/dist.test.ts`, `site/test/fixtures/make_aio_cases.py`. They move with the browser runs in design step 2; the message in `tools/export/answer_model.py:177` loses the path;
 - `tools/ci_scope.py`: scope has its own plan (STEP1, part 9).
 
-**Fixtures.** `site_fixture.site_book()` and `make_aio_cases.py` write the row. Registries in other tests that only ask for a book's kind need none.
+**Fixtures.** `site_fixture.site_book()` and `make_aio_cases.py` write the row. Registries on which a test runs `ci-local.sh` step 1 with an AI book need it too (`tests/test_books.py`); those that only ask for a book's kind do not.
 
 ## Phase B — `runs_code`
 
 - New flag `runs_code: true` on `aio-ml` and `aio-dl`; a real boolean, checked in `ci-local.sh` step 1 too, allowed only on an `aio` book. `Runnable.enabled` is this flag. Python books run without it, as today; `books.yaml` says so.
 - **Flag set, `runner/packages.json` or `runner/package.json` missing:** one clear `FAIL`, raised when `Runnable` is made, before any item is read.
 - **Flag not set:** read-only pages. If `runner/packages.json` is there all the same and `browser_runs.json` has rows of the book, each is a finding. Without that file nothing is said: py4aio has the folder `runner/py/` and committed rows, and no runner.
-- The runner's two files join the key of `site-check` only for a book with the flag; asked for in a repository that lacks them, the key would always be empty and nothing would ever be stored.
+- The runner's two files are in the key of `site-check` for every aio book, flag or not, and an absent one is in it as absent: without the flag their mere presence makes findings, and a key that needs them would never exist in py4aio.
 - `scripts/browser-runs.sh` chooses its books by the flag.
 - **Fixtures:** the flag is set where the runner's files are copied (`runner_files()` in `test_site_runnable.py` and the places that use it), not in `site_book()`. `test_a_repository_without_the_runner_exports_everything_read_only` becomes two tests: no flag, read-only; flag, `FAIL`. They run without the runner's packages, so the module's skip does not take them along.
 
 **Counts as a record.** A fault that turns off half of the blocks breaks no test today.
 - `aio_tools/runnable_counts/<book>.json`, one file for each book with the flag: runnable blocks, runnable items, scored items, cases, Try-its.
 - They are counted **from the exported documents,** by the site's own rule (`site/src/lib/checks.ts`, `isRunnable`), not from the report's counters. The comparison happens in the exporter, and a difference is a finding among `browser_runs`; so every gate has it, and a stored pass has it too, because `aio_tools/` is in the key.
-- `py4kids-tools aio runnable-counts --write` rewrites a file. Whoever changes a book's content does it in the same commit, and the numbers stand in the pull request.
+- With the flag set, a missing file is a finding. Tests put their own folder in its place, as they do with `RUNS`: the made-up books are called `aio-ml` too and must not be compared with the real one.
+- `py4kids-tools aio --book aio-ml runnable-counts --write` rewrites a book's file. Whoever changes a book's content does it in the same commit, and the numbers stand in the pull request.
 - No conflict between sessions: py4kids takes no new AI content, so its two files stand still; py4aio, which has no runner, gets its files in design step 5.
 
 ## Phase C — `site-check`'s memory
@@ -65,11 +66,11 @@ content_models:
 2. **The key covers what is read.** Added:
    - `pyproject.toml` and `.python-version`; a file that is absent is in the key as absent;
    - the folders of other books that the export reads: `depends_on`, transitively, `variant_of`, `peers`, and for an aio book the round 1 aio book (`site_outputs.py` reads its `curriculum/artifacts.yaml`). Today a changed concept list of `python-projects` leaves the key of `acsl` as it was;
-   - for a book with an exporter of its own, the names in the repository's top folder, as they lie on the disk: the AI catalog refuses undeclared roots, and a stored pass would skip that.
+   - for a book with an exporter of its own, what stands in the repository's top folder, each name with its kind (folder, file, link), as far as git tracks it or shows it as untracked: the AI catalog refuses undeclared roots, and a stored pass would skip that. What git ignores is left out; otherwise `build/`, which `site-check` itself makes, would change the key.
 3. **Renames.** The state is asked with `--no-renames`, so that both names are seen. Today a ledger renamed away is not noticed, because only the new name is read.
 4. `CACHE_VERSION` 13.
 
-**The store of notebook outputs beneath it** (`build/aio-outputs/`) leaves out two inputs of its own: the Python version, and the code that runs a notebook (`site_outputs.py`, and `lesson_starters` in `tryits.py`). Both join its key, and its `FORMAT` is raised. Otherwise `site-check` would compute again and read old outputs.
+**The store of notebook outputs beneath it** (`build/aio-outputs/`) leaves out inputs of its own: the Python version, the code that runs a notebook (`site_outputs.py`), and which cells it leaves out as starters. All three join its key. For the starters that is the result, the list of cell numbers, because several functions in two packages decide it. Its `FORMAT` is raised, so the first export in each checkout runs all stored notebooks again (about 10 minutes when aio-003 measured it). Otherwise `site-check` would compute again and read old outputs.
 
 **What a stored pass does not promise,** written into the docstring: outputs of runs that the recorder calls uncacheable, and reads from places that it allows without a hash (`~/.cache`, the temporary folder, matplotlib's settings, site-packages). In aio-ml 18 of its notebooks are uncacheable on every run, all because they read the system's time zone file; refusing to store them would run them again each time for nothing. They are run afresh in every real export, which does not read `findings.json` (a test holds that). Declared files under `reference/cache/` are compared with their committed SHA-256 before use.
 
@@ -79,7 +80,7 @@ content_models:
 - **Tests run and skipped,** parametrised ones included, before and after, for each command of `ci-local.sh`.
 - **Phase A:** no row; a row for `py4kids` or for an unknown model; wrong form, module or name; a package that is only installed; two roots one after the other in one process; an exporter that leaves out each field and each report key in turn; a failure while assembling and one in the last guard, each through `site-check`: whole messages, exit 1, nothing stored. `py4kids-tools aio` with its exit codes, 3 included, and with `--root`. A scan that no Python file under `tools/` imports `aio_tools`.
 - **Phase B:** flag without runner, without `package.json` only, runner without flag, quoted flag, flag on a Python book; one block's `runnable` turned off in the exported documents while the counters stay: noticed.
-- **Phase C:** a failure from a missing ignored file passes once the file is there, nothing deleted. For a Python book with and without `depends_on` and for both aio books: first a stored pass that is really read again, then each input of the key changed alone, committed, uncommitted and untracked, and the list is refused. An undeclared `aio-extra/` and a ledger renamed away, each on a warm store. The output store: another Python version and a changed `lesson_starters` give a new key.
+- **Phase C:** a failure from a missing ignored file passes once the file is there, nothing deleted. For a Python book with and without `depends_on` and for both aio books: first a stored pass that is really read again, then each input of the key changed alone, committed, uncommitted and untracked, and the list is refused. An undeclared `aio-extra/`, a file `aio-extra` that becomes a folder, `runner/packages.json` added for a book without the flag, and a ledger renamed away, each on a warm store. The output store: another Python version, and a changed `is_tryit_cell` in `tools/tryits.py` that turns a starter into an ordinary cell, give new outputs and not only a new key.
 - `scripts/browser-runs.sh --check`; `scripts/ci-local.sh --all-books`.
 
 ## py4aio
@@ -90,7 +91,7 @@ Verification: its bundles of both books before and after are the same; `ci-local
 
 ## Way back
 
-Revert the pull request, and set `CACHE_VERSION` to 14 in the revert: back at 12, a failure stored before this plan would be believed again. In py4aio a plain revert; the output store's old entries are still right for the old key.
+Revert the pull request, and set `CACHE_VERSION` to 14 in the revert: back at 12, a failure stored before this plan would be believed again. The two assertions on the number in `tests/test_site_bundle.py` follow, and a fresh check and then a read of its stored pass are tried. In py4aio a plain revert; the output store's old entries are still right for the old key.
 
 ## Out of scope
 
@@ -103,3 +104,9 @@ The scope table and its silent gaps (own plan), separate roots for code and book
 - **[opus] Opus 5.6: REJECT,** five must-fix, eight should-fix, three nits, with trials on a copy.
 
 All `[FIXED]` in v2. Found by both: the strict catalog of `aio_tools/books.py`; the error class that would turn failures into passes; fixtures without row and flag; the rule on uncacheable runs, which aio-ml breaks 18 times on every run (dropped); counts with no place to run and no owner; py4aio needs sep-003 D first. Changed on their advice: the list of models stays closed (a missing row would have made an AI book a Python book); counts come from the documents; the output store gets its two missing inputs; renames and the top folder's names in the key; the revert gets a new version number.
+
+### Round 2 (2cfe220b, v2)
+- **[codex] gpt-6.3-astra: REJECT:** two kinds of stored pass that could still be wrong (names without their kind; the runner's file for a book without the flag), the starters' key, and three smaller points.
+- **[opus] Opus 5.6: APPROVE WITH NITS:** the top folder's names would change by `build/`; counts against fixtures; installed packages inside `.venv/`; the starters' key; two nits.
+
+All `[FIXED]` in v3.
