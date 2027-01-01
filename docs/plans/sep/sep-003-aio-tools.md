@@ -195,5 +195,6 @@ Inside the files, `tools.compare_runner_move` (630e57fc): exit 0, the five named
 
 ### Phase B, round 2 (1035f874)
 - **[codex] gpt-6.1-terra: APPROVE,** no findings; its blocker of round 1 is closed. Opus approved in round 1, and the repair is what its two nits asked for.
+- **The py4kids session: APPROVE,** the code by reading. It ran `site-check` of the four Python books in a copy of 27b53e6d without `aio_tools/` and `scripts/aio/` and with the import blocked: no FAIL in any, and the package was never loaded (ruling 8). CONSENSUS.
 
 ## Post-Execution Report
