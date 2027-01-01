@@ -3,13 +3,35 @@
 from __future__ import annotations
 
 import ast
+import json
 import re
 from pathlib import Path
 
 import pytest
-from test_case_norm import UNITS, _code_cells, _run, _starter, cn
+from test_case_norm import _run, cn
 
 ROOT = Path(__file__).resolve().parents[2]
+UNITS = ROOT / "python-concepts" / "units"
+
+
+def _code_cells(path: Path) -> dict[int, list[str]]:
+    """Each `## Exercise N`'s code cells (non-empty), in order."""
+    cells: dict[int, list[str]] = {}
+    current = None
+    for cell in json.loads(path.read_text(encoding="utf-8"))["cells"]:
+        source = "".join(cell["source"])
+        if cell["cell_type"] == "markdown":
+            match = re.match(r"## Exercise (\d+)", source)
+            if match:
+                current = int(match.group(1))
+                cells[current] = []
+        elif current is not None and source.strip():
+            cells[current].append(source)
+    return cells
+
+
+def _starter(unit: str, n: int) -> str:
+    return _code_cells(UNITS / unit / "exercises.ipynb")[n][0]
 
 
 def _solution(unit: str, n: int) -> str:

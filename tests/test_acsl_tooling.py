@@ -28,8 +28,8 @@ from tools.notebooks import (
 )
 from tools.source_policy import source_policy_findings
 
-REPO = Path(__file__).resolve().parents[1]
-SEASON = REPO / "acsl/curriculum/season.yaml"
+# A byte copy of `acsl/curriculum/season.yaml` (plan sep-020).
+SEASON = Path(__file__).resolve().parent / "fixtures/season.yaml"
 
 
 def _write_yaml(path: Path, data) -> None:
@@ -255,9 +255,12 @@ def _shipped_contest_one(root):
 # ---------------------------------------------------------------- D3 manifest-check + acsl-check
 
 
-def test_acsl_check_is_a_noop_for_other_books():
+def test_acsl_check_is_a_noop_for_other_books(tmp_path):
+    books = [{"id": book, "root": book, "depends_on": []}
+             for book in ("python-projects", "python-concepts", "usaco-bronze")]
+    _write_yaml(tmp_path / "books.yaml", {"books_version": 2, "books": books})
     for book in ("python-projects", "python-concepts", "usaco-bronze"):
-        assert acsl_findings(REPO, book) == [], book
+        assert acsl_findings(tmp_path, book) == [], book
 
 
 def test_acsl_check_passes_a_valid_season(tmp_path):

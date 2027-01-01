@@ -1,15 +1,11 @@
 """Slots and the visible text of a statement (design 018 D3.1; plan sav-001 Part 1.4)."""
 
 import re
-from pathlib import Path
 
 import pytest
 
-from tools.variants.build import short_answers
 from tools.variants.markdown import MarkdownError, Statement, bind_slots
 from tools.variants.spec import Binding
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def place(source: str, *bindings: tuple, language: str | None = None):
@@ -181,8 +177,13 @@ def test_a_value_that_splits_a_cell_fails(value):
 
 def test_the_matrix_of_unit_12_varies_cell_by_cell():
     """Unit 12 e-026: the `1` of the rule text is kept, and each row's cells are told apart."""
-    unit = ROOT / "acsl/units/unit-12-graph-theory"
-    source = short_answers(ROOT, "acsl", unit)[0]["e-026"].statement_md
+    source = (
+        "A **directed** graph has this adjacency matrix, where the entry in row `i` and column `j` "
+        "is 1 when there is an edge from `i` to `j`:\n\n"
+        "| M | A | B | C | D |\n|---|---|---|---|---|\n| **A** | 0 | 1 | 0 | 1 |\n"
+        "| **B** | 0 | 0 | 1 | 0 |\n| **C** | 1 | 0 | 0 | 1 |\n| **D** | 0 | 1 | 0 | 0 |\n\n"
+        "How many paths of length 3 go from `C` back to `C`?\nA path follows the direction of the "
+        "edges and may repeat vertices, as the entries of `M³` count them.\n")
     zero, one = ([m.start() for m in re.finditer(digit, source)] for digit in "01")
     assert (len(zero), len(one)) == (10, 7)
     cells = sorted([(at, "0", n) for n, at in enumerate(zero, 1)]

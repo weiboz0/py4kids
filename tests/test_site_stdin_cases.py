@@ -53,6 +53,7 @@ def _load(name: str):
 
 
 stdin_book = _load("stdin_cases_book")
+lines_texts = _load("lines_texts")
 case_norm = load_case_norm()
 BOOK = "demo"
 UNIT = "unit-05-stdin"
@@ -891,6 +892,7 @@ def test_short_answer_default_needs_the_test_cases_flag_and_a_unit(book, tmp_pat
 
 
 # --- the lines mode is the judge (the equivalence corpus) ---------------------------------------
+# `tests/books/test_site_stdin_cases_books.py` runs the same comparison on every real ACSL output.
 
 
 def _mutations(text: str) -> list[str]:
@@ -910,7 +912,7 @@ def _mutations(text: str) -> list[str]:
 
 
 def _equivalence_corpus() -> list[str]:
-    texts = [p.read_text(encoding="utf-8") for p in sorted(ROOT.glob("acsl/*/*/assets/*/*.out"))]
+    texts = lines_texts.texts()
     texts += [stdin_book.sum_output(t) for t in stdin_book.SUM_INPUTS]
     texts += [stdin_book.echo_output(t) for t in stdin_book.ECHO_INPUTS]
     return texts

@@ -1,16 +1,13 @@
 """Operator slots of a Boolean expression, and a family's `key` (design 018 D2 v15; plan sav-003
 Part 3)."""
 
-from pathlib import Path
 
 import pytest
 from variants_helpers import build, copied_lexicon, family, only
 
-from tools.variants.build import short_answers
 from tools.variants.operators import OPERATORS, is_expression
 from tools.variants.spec import Lexicon
 
-ROOT = Path(__file__).resolve().parents[1]
 UNIT_08 = "unit-08-boolean-algebra"
 LEXICON = copied_lexicon().for_unit(UNIT_08)
 ALL = list(OPERATORS)
@@ -101,8 +98,8 @@ def test_the_other_operators_stay_in_their_places(tmp_path):
 
 def test_a_real_statement_with_every_operator_as_a_slot(tmp_path):
     """Unit 08 e-042: seven operators, brackets and NOT signs, and `(A,B,C,D)` in the prose."""
-    items, _ids = short_answers(ROOT, "acsl", ROOT / "acsl/units" / UNIT_08)
-    source = items["e-042"].statement_md
+    source = ("How many ordered quadruples `(A,B,C,D)` make "
+              "`(A ⊕ B) * (C + ~D) + ~(A + C) * B * D` TRUE?\n")
     signs = [sign for sign in source if sign in OPERATORS]
     assert signs == ["⊕", "*", "+", "+", "+", "*", "*"]
     # Each slot is one occurrence of its sign, and the sign's other slots account for the rest.

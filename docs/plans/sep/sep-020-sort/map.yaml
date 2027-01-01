@@ -1,0 +1,967 @@
+# sep-020: where every test of the old tree went. Made by a script from both trees and a table of reasons.
+# Old = 2942239d (the tests of 3089254d), new = this branch.
+# - A test file that is named nowhere here has not changed.
+# - `whole_moves`: every test id keeps its function and cases; only the file changes.
+# - `tests`: the other ids that changed, file::function; the cases in [...] stay the same. A reason stands
+#   where one old id has more than one new id.
+# - `statements`: top-level statements that stand unchanged in no new file, or are new. `new: null` = gone, or an
+#   import that is written anew under another module or list.
+whole_moves:
+- old: tests/acsl_second_method.py
+  new: tests/books/acsl_second_method.py
+- old: tests/acsl_second_method_assembly.py
+  new: tests/books/acsl_second_method_assembly.py
+- old: tests/acsl_second_method_lisp.py
+  new: tests/books/acsl_second_method_lisp.py
+- old: tests/acsl_second_method_logic.py
+  new: tests/books/acsl_second_method_logic.py
+- old: tests/acsl_second_method_recursion.py
+  new: tests/books/acsl_second_method_recursion.py
+- old: tests/acsl_second_method_wdtpd.py
+  new: tests/books/acsl_second_method_wdtpd.py
+- old: tests/acsl_wdtpd_items.py
+  new: tests/books/acsl_wdtpd_items.py
+- old: tests/test_acsl_eval_asm.py
+  new: tests/books/test_acsl_eval_asm.py
+- old: tests/test_acsl_eval_bool.py
+  new: tests/books/test_acsl_eval_bool.py
+- old: tests/test_acsl_eval_bsf.py
+  new: tests/books/test_acsl_eval_bsf.py
+- old: tests/test_acsl_eval_circuit.py
+  new: tests/books/test_acsl_eval_circuit.py
+- old: tests/test_acsl_eval_ds.py
+  new: tests/books/test_acsl_eval_ds.py
+- old: tests/test_acsl_eval_fsa.py
+  new: tests/books/test_acsl_eval_fsa.py
+- old: tests/test_acsl_eval_graph.py
+  new: tests/books/test_acsl_eval_graph.py
+- old: tests/test_acsl_eval_lisp.py
+  new: tests/books/test_acsl_eval_lisp.py
+- old: tests/test_acsl_eval_pip.py
+  new: tests/books/test_acsl_eval_pip.py
+- old: tests/test_acsl_heading_splits.py
+  new: tests/books/test_acsl_heading_splits.py
+- old: tests/test_acsl_short_answer_concepts.py
+  new: tests/books/test_acsl_short_answer_concepts.py
+- old: tests/test_publication_regression.py
+  new: tests/books/test_publication_regression.py
+- old: tests/test_python_projects_curriculum.py
+  new: tests/books/test_python_projects_curriculum.py
+- old: tests/test_python_projects_units.py
+  new: tests/books/test_python_projects_units.py
+- old: tests/test_variants_acsl.py
+  new: tests/books/test_variants_acsl.py
+- old: tests/test_variants_acsl_assembly.py
+  new: tests/books/test_variants_acsl_assembly.py
+- old: tests/test_variants_acsl_lisp.py
+  new: tests/books/test_variants_acsl_lisp.py
+- old: tests/test_variants_acsl_logic.py
+  new: tests/books/test_variants_acsl_logic.py
+- old: tests/test_variants_acsl_recursion.py
+  new: tests/books/test_variants_acsl_recursion.py
+- old: tests/test_variants_acsl_units.py
+  new: tests/books/test_variants_acsl_units.py
+- old: tests/test_variants_acsl_wdtpd.py
+  new: tests/books/test_variants_acsl_wdtpd.py
+- old: tests/test_variants_acsl_wdtpd_texts.py
+  new: tests/books/test_variants_acsl_wdtpd_texts.py
+data_moves:
+- old: tests/data/python-concepts-case-hashes.json
+  new: tests/books/data/python-concepts-case-hashes.json
+- old: tests/data/python-concepts-publish-allowed-diffs.yaml
+  new: tests/books/data/python-concepts-publish-allowed-diffs.yaml
+- old: tests/data/python-concepts-publish-baseline.json
+  new: tests/books/data/python-concepts-publish-baseline.json
+- old: tests/data/python-projects-publish-allowed-diffs.yaml
+  new: tests/books/data/python-projects-publish-allowed-diffs.yaml
+- old: tests/data/python-projects-publish-baseline.json
+  new: tests/books/data/python-projects-publish-baseline.json
+- old: tests/data/usaco-bronze-publish-allowed-diffs.yaml
+  new: tests/books/data/usaco-bronze-publish-allowed-diffs.yaml
+- old: tests/data/usaco-bronze-publish-baseline.json
+  new: tests/books/data/usaco-bronze-publish-baseline.json
+new_files:
+- new: tests/books/conftest.py
+  reason: says where the shared helpers are
+- new: tests/fixtures/variants/lexicon.yaml, units.txt
+  reason: the copied lexicon
+- new: tests/fixtures/season.yaml
+  reason: the copied season
+- new: tests/fixtures/site/lines_texts.py
+  reason: the seeded texts of the lines mode
+- new: tests/fixtures/variants/verify/bsf_eval.py
+  reason: the module that a generator may not import
+tests:
+  tests/test_acsl_tooling.py::test_real_registry_peers_and_contest_books_close_separately:
+    new:
+    - tests/books/test_acsl_tooling_books.py::test_real_registry_peers_and_contest_books_close_separately
+  tests/test_acsl_tooling.py::test_real_usaco_bronze_solutions_have_no_live_cells:
+    new:
+    - tests/books/test_acsl_tooling_books.py::test_real_usaco_bronze_solutions_have_no_live_cells
+  tests/test_acsl_tooling.py::test_usaco_bronze_registry_does_not_allow_math_floor_or_sqrt:
+    new:
+    - tests/books/test_acsl_tooling_books.py::test_usaco_bronze_registry_does_not_allow_math_floor_or_sqrt
+  tests/test_book_ids.py::test_no_old_book_ids_or_names_in_live_files:
+    new:
+    - tests/test_book_ids.py::test_no_old_book_ids_or_names_in_live_files
+    - tests/books/test_book_ids_books.py::test_no_old_book_ids_or_names_in_live_files
+    reason: 'split: the shared folders in tests/, the book folders in tests/books/; together they scan what was scanned'
+  tests/test_book_ids.py::test_live_file_set_covers_every_scope:
+    new:
+    - tests/test_book_ids.py::test_live_file_set_covers_every_scope
+    - tests/books/test_book_ids_books.py::test_live_file_set_covers_every_scope
+    reason: 'split: the shared folders in tests/, the book folders in tests/books/; together they scan what was scanned'
+  tests/test_books.py::test_registry_ids_order_and_dependencies:
+    new:
+    - tests/books/test_books_books.py::test_registry_ids_order_and_dependencies
+  tests/test_books.py::test_dependency_group_is_a_string_not_a_flag:
+    new:
+    - tests/test_books.py::test_dependency_group_is_a_string_not_a_flag
+    - tests/books/test_books_books.py::test_dependency_group_is_a_string_not_a_flag
+    reason: 'split: unchanged for the real registry in tests/books/; in tests/ the two lines about FLAGS and the documented header (no made-up registry
+      was in this test)'
+  tests/test_books.py::test_registry_ids_are_roots_and_unique:
+    new:
+    - tests/books/test_books_books.py::test_registry_ids_are_roots_and_unique
+  tests/test_books.py::test_registry_titles_and_subtitles:
+    new:
+    - tests/books/test_books_books.py::test_registry_titles_and_subtitles
+  tests/test_books.py::test_registry_feature_flags_are_booleans:
+    new:
+    - tests/books/test_books_books.py::test_registry_feature_flags_are_booleans
+  tests/test_books.py::test_acsl_is_covered_by_the_id_guards:
+    new:
+    - tests/books/test_books_books.py::test_acsl_is_covered_by_the_id_guards
+  tests/test_books.py::test_acsl_season_map_records_source_and_contests:
+    new:
+    - tests/books/test_books_books.py::test_acsl_season_map_records_source_and_contests
+  tests/test_books.py::test_book_roots_have_required_layout:
+    new:
+    - tests/books/test_books_books.py::test_book_roots_have_required_layout
+  tests/test_books.py::test_qualified_concept_ids_use_registry_owners:
+    new:
+    - tests/test_books.py::test_qualified_concept_ids_use_registry_owners
+    - tests/books/test_books_books.py::test_qualified_concept_ids_use_registry_owners
+    reason: 'split: the made-up registry in tests/, the real one in tests/books/'
+  tests/test_books.py::test_site_flag_books:
+    new:
+    - tests/books/test_books_books.py::test_site_flag_books
+  tests/test_books.py::test_site_config_real_books:
+    new:
+    - tests/books/test_books_books.py::test_site_config_real_books
+  tests/test_books.py::test_real_slide_allow_lists:
+    new:
+    - tests/books/test_books_books.py::test_real_slide_allow_lists
+  tests/test_books.py::test_slide_tags_only_on_lesson_cells:
+    new:
+    - tests/books/test_books_books.py::test_slide_tags_only_on_lesson_cells
+  tests/test_books.py::test_registry_content_model_and_aio_round:
+    new:
+    - tests/books/test_books_books.py::test_registry_content_model_and_aio_round
+  tests/test_books.py::test_ci_local_step1_accepts_the_real_registry:
+    new:
+    - tests/books/test_books_books.py::test_ci_local_step1_accepts_the_real_registry
+  tests/test_case_norm.py::test_unit_03_has_21_single_cell_solutions:
+    new:
+    - tests/books/test_case_norm_books.py::test_unit_03_has_21_single_cell_solutions
+  tests/test_case_norm.py::test_unit_03_solution_through_replace_given_and_strip:
+    new:
+    - tests/books/test_case_norm_books.py::test_unit_03_solution_through_replace_given_and_strip
+  tests/test_concept_scan.py::test_real_book_has_no_used_but_unlisted_concepts:
+    new:
+    - tests/books/test_concept_scan_books.py::test_real_book_has_no_used_but_unlisted_concepts
+  tests/test_judge_policy.py::test_source_policy_full_current_usaco_bronze_clean:
+    new:
+    - tests/books/test_judge_policy_books.py::test_source_policy_full_current_usaco_bronze_clean
+  tests/test_patterns.py::test_real_book_pattern_checks_pass_on_real_book:
+    new:
+    - tests/books/test_patterns_books.py::test_real_book_pattern_checks_pass_on_real_book
+  tests/test_publication_editions.py::test_real_how_to_use_filters_for_every_edition:
+    new:
+    - tests/books/test_publication_editions_books.py::test_real_how_to_use_filters_for_every_edition
+  tests/test_publication_editions.py::test_real_unit1_exercise20_broken_program_stays_in_print:
+    new:
+    - tests/books/test_publication_editions_books.py::test_real_unit1_exercise20_broken_program_stays_in_print
+  tests/test_publication_every_book.py::test_python_concepts_config_holds_the_moved_constants:
+    new:
+    - tests/books/test_publication_every_book_books.py::test_python_concepts_config_holds_the_moved_constants
+    - tests/test_publication_every_book.py::test_the_publisher_holds_no_book_constants
+    reason: 'split: the last four asserts, about the publisher, stay in tests/'
+  tests/test_publication_plan099.py::test_python_concepts_unit_08_pins_its_current_head:
+    new:
+    - tests/books/test_publication_plan099_books.py::test_python_concepts_unit_08_pins_its_current_head
+  tests/test_publication_polish.py::test_real_problem_11_check_precedes_output_file_read:
+    new:
+    - tests/books/test_publication_polish_books.py::test_real_problem_11_check_precedes_output_file_read
+  tests/test_publication_polish.py::test_real_u06_exercise_one_asset_does_not_include_exercise_ten:
+    new:
+    - tests/books/test_publication_polish_books.py::test_real_u06_exercise_one_asset_does_not_include_exercise_ten
+  tests/test_publication_polish.py::test_python_concepts_glossary_keys_are_precise_and_every_term_has_a_unit:
+    new:
+    - tests/books/test_publication_polish_books.py::test_python_concepts_glossary_keys_are_precise_and_every_term_has_a_unit
+  tests/test_publication_polish.py::test_python_concepts_python_names_wait_for_their_teaching_unit:
+    new:
+    - tests/books/test_publication_polish_books.py::test_python_concepts_python_names_wait_for_their_teaching_unit
+  tests/test_retired_roots.py::test_repository_list_names_the_moved_books:
+    new:
+    - tests/books/test_retired_roots_books.py::test_repository_list_names_the_moved_books
+  tests/test_site_answer_model.py::test_every_real_string_field_is_counted_or_tied:
+    new:
+    - tests/books/test_site_answer_model_books.py::test_every_real_string_field_is_counted_or_tied
+  tests/test_site_answer_model.py::test_real_books_have_no_answer_model_fail:
+    new:
+    - tests/books/test_site_answer_model_books.py::test_real_books_have_no_answer_model_fail
+  tests/test_site_answer_model.py::test_real_acsl_variants_are_audited:
+    new:
+    - tests/books/test_site_answer_model_books.py::test_real_acsl_variants_are_audited
+  tests/test_site_answers.py::test_odd_answer_equals_appendix:
+    new:
+    - tests/books/test_site_answers_books.py::test_odd_answer_equals_appendix
+  tests/test_site_bundle.py::test_site_check_real_books:
+    new:
+    - tests/books/test_site_bundle_books.py::test_site_check_real_books
+  tests/test_site_cards.py::test_glossary_records_real_books:
+    new:
+    - tests/books/test_site_cards_books.py::test_glossary_records_real_books
+  tests/test_site_cards.py::test_concept_cards_real_books:
+    new:
+    - tests/books/test_site_cards_books.py::test_concept_cards_real_books
+  tests/test_site_cards.py::test_keys_unique_across_kinds:
+    new:
+    - tests/test_site_cards.py::test_keys_unique_across_kinds
+    - tests/books/test_site_cards_books.py::test_keys_unique_across_kinds
+    reason: 'split: the fixture lesson in tests/, the loop over the real books in tests/books/'
+  tests/test_site_confirmed.py::test_site_books_are_the_four:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_site_books_are_the_four
+  tests/test_site_confirmed.py::test_every_item_has_exactly_one_check_tag:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_every_item_has_exactly_one_check_tag
+  tests/test_site_confirmed.py::test_every_site_book_is_confirmed:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_every_site_book_is_confirmed
+  tests/test_site_confirmed.py::test_tag_count_catches_missing_and_double_tags:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_tag_count_catches_missing_and_double_tags
+  tests/test_site_confirmed.py::test_classification_catches_proposed:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_classification_catches_proposed
+  tests/test_site_confirmed.py::test_single_token_expected_output_is_in_statement_body:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_single_token_expected_output_is_in_statement_body
+  tests/test_site_confirmed.py::test_single_token_ignores_the_heading_line:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_single_token_ignores_the_heading_line
+  tests/test_site_confirmed.py::test_multi_token_answers_have_authored_hint:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_multi_token_answers_have_authored_hint
+  tests/test_site_confirmed.py::test_answer_format_catches_missing_and_empty_hint:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_answer_format_catches_missing_and_empty_hint
+  tests/test_site_confirmed.py::test_phase_log_has_one_line_per_item:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_phase_log_has_one_line_per_item
+  tests/test_site_confirmed.py::test_phase_log_catches_missing_duplicate_and_unknown_lines:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_phase_log_catches_missing_duplicate_and_unknown_lines
+  tests/test_site_confirmed.py::test_checked_solutions_have_no_hidden_file_setup:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_checked_solutions_have_no_hidden_file_setup
+  tests/test_site_confirmed.py::test_hidden_setup_detector:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_hidden_setup_detector
+  tests/test_site_confirmed.py::test_checked_solutions_run_with_tracked_files_only:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_checked_solutions_run_with_tracked_files_only
+  tests/test_site_confirmed.py::test_cross_item_dependent_items_are_self_check:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_cross_item_dependent_items_are_self_check
+  tests/test_site_confirmed.py::test_kind_findings_catch_a_reverted_retag:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_kind_findings_catch_a_reverted_retag
+  tests/test_site_confirmed.py::test_review1_retags_are_self_check:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_review1_retags_are_self_check
+  tests/test_site_confirmed.py::test_review1_items_list_their_required_method:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_review1_items_list_their_required_method
+  tests/test_site_confirmed.py::test_exact_whitespace_items_do_not_alias_a_tab:
+    new:
+    - tests/books/test_site_confirmed_books.py::test_exact_whitespace_items_do_not_alias_a_tab
+  tests/test_site_consumer.py::test_renders_every_real_entry:
+    new:
+    - tests/books/test_site_consumer_books.py::test_renders_every_real_entry
+  tests/test_site_consumer.py::test_real_bundle_reads_only_declared_keys:
+    new:
+    - tests/books/test_site_consumer_books.py::test_real_bundle_reads_only_declared_keys
+  tests/test_site_consumer.py::test_py4kids_bundles_emit_no_aio_fields:
+    new:
+    - tests/books/test_site_consumer_books.py::test_py4kids_bundles_emit_no_aio_fields
+  tests/test_site_entry_concepts.py::test_real_contest_books_qualify_their_python_ids:
+    new:
+    - tests/books/test_site_entry_concepts_books.py::test_real_contest_books_qualify_their_python_ids
+  tests/test_site_items.py::test_every_statement_cell_exported:
+    new:
+    - tests/books/test_site_items_books.py::test_every_statement_cell_exported
+  tests/test_site_items.py::test_project_partition_real:
+    new:
+    - tests/books/test_site_items_books.py::test_project_partition_real
+  tests/test_site_items.py::test_real_items_validate:
+    new:
+    - tests/books/test_site_items_books.py::test_real_items_validate
+  tests/test_site_items.py::test_real_statement_keeps_method_indentation:
+    new:
+    - tests/books/test_site_items_books.py::test_real_statement_keeps_method_indentation
+  tests/test_site_lesson.py::test_lesson_dirs_real:
+    new:
+    - tests/books/test_site_lesson_books.py::test_lesson_dirs_real
+  tests/test_site_lesson.py::test_real_lessons_probed_validate:
+    new:
+    - tests/books/test_site_lesson_books.py::test_real_lessons_probed_validate
+  tests/test_site_stdin_cases.py::test_python_concepts_has_no_short_answer_for_the_default_to_touch:
+    new:
+    - tests/books/test_site_stdin_cases_books.py::test_python_concepts_has_no_short_answer_for_the_default_to_touch
+  tests/test_site_stdin_cases.py::test_lines_mode_agrees_with_the_judge_on_every_fixture_and_its_near_misses:
+    new:
+    - tests/test_site_stdin_cases.py::test_lines_mode_agrees_with_the_judge_on_every_fixture_and_its_near_misses
+    - tests/books/test_site_stdin_cases_books.py::test_lines_mode_agrees_with_the_judge_on_every_fixture_and_its_near_misses
+    reason: 'runs twice: on every real ACSL output in tests/books/, on seeded texts in tests/'
+  tests/test_site_stdin_cases.py::test_python_concepts_case_hashes_and_cases_check_are_unchanged:
+    new:
+    - tests/books/test_site_stdin_cases_books.py::test_python_concepts_case_hashes_and_cases_check_are_unchanged
+  tests/test_site_timing.py::test_real_timing_cache_matches_the_fixtures_items:
+    new:
+    - tests/books/test_site_timing_books.py::test_real_timing_cache_matches_the_fixtures_items
+  tests/test_site_timing.py::test_real_books_without_fixtures_need_no_cache:
+    new:
+    - tests/books/test_site_timing_books.py::test_real_books_without_fixtures_need_no_cache
+  tests/test_teaching.py::test_python_concepts_markers_pass:
+    new:
+    - tests/books/test_teaching_books.py::test_python_concepts_markers_pass
+  tests/test_teaching.py::test_ci_local_runs_teaching_check_for_flagged_books:
+    new:
+    - tests/test_teaching.py::test_ci_local_runs_teaching_check_for_flagged_books
+    - tests/books/test_teaching_books.py::test_python_concepts_has_the_teaching_markers_flag
+    reason: 'split: the flag of python-concepts is in tests/books/'
+  tests/test_tools.py::test_real_book_passes_each_check:
+    new:
+    - tests/books/test_tools_books.py::test_real_book_passes_each_check
+  tests/test_tools.py::test_ci_mode_skips_only_real_book_execution:
+    new:
+    - tests/books/test_tools_books.py::test_ci_mode_skips_only_real_book_execution
+  tests/test_tools.py::test_ci_local_reads_books_from_registry:
+    new:
+    - tests/test_tools.py::test_ci_local_reads_books_from_registry
+    - tests/books/test_tools_books.py::test_ci_local_names_no_registered_book
+    reason: 'split: the loop over the real ids, and the text that it searches, are in tests/books/'
+  tests/test_turtle_real_programs.py::test_python_concepts_21_rows:
+    new:
+    - tests/books/test_turtle_real_programs_books.py::test_python_concepts_21_rows
+  tests/test_variants_export.py::test_two_acsl_exports_are_byte_identical:
+    new:
+    - tests/books/test_variants_export_books.py::test_two_acsl_exports_are_byte_identical
+  tests/test_variants_markdown.py::test_every_statement_of_the_units_with_variants_is_supported:
+    new:
+    - tests/books/test_variants_markdown_books.py::test_every_statement_of_the_units_with_variants_is_supported
+  tests/test_variants_markdown.py::test_every_fence_of_unit_09_holds_commands_alone:
+    new:
+    - tests/books/test_variants_markdown_books.py::test_every_fence_of_unit_09_holds_commands_alone
+  tests/test_variants_netlists.py::test_every_registered_fence_of_unit_13_is_a_netlist:
+    new:
+    - tests/books/test_variants_netlists_books.py::test_every_registered_fence_of_unit_13_is_a_netlist
+  tests/test_variants_netlists.py::test_a_gate_name_is_an_operator_of_the_unit:
+    new:
+    - tests/test_variants_netlists.py::test_a_gate_name_is_an_operator_of_the_unit
+    - tests/books/test_variants_netlists_books.py::test_a_gate_name_is_an_operator_of_the_unit
+    reason: 'runs twice: on the copied lexicon in tests/, on the real one in tests/books/'
+  tests/test_variants_operators.py::test_every_expression_registered_in_unit_08_parses:
+    new:
+    - tests/books/test_variants_operators_books.py::test_every_expression_registered_in_unit_08_parses
+  tests/test_variants_operators.py::test_an_undeclared_slot_over_an_operator_fails:
+    new:
+    - tests/test_variants_operators.py::test_an_undeclared_slot_over_an_operator_fails
+    - tests/books/test_variants_operators_books.py::test_an_undeclared_slot_over_an_operator_fails
+    reason: 'runs twice: on the copied lexicon in tests/, on the real one in tests/books/'
+  tests/test_variants_programs.py::test_all_14_programs_of_unit_15_parse:
+    new:
+    - tests/books/test_variants_programs_books.py::test_all_14_programs_of_unit_15_parse
+  tests/test_variants_programs.py::test_an_opcode_and_the_prose_sign_are_operators_of_the_unit:
+    new:
+    - tests/test_variants_programs.py::test_an_opcode_and_the_prose_sign_are_operators_of_the_unit
+    - tests/books/test_variants_programs_books.py::test_an_opcode_and_the_prose_sign_are_operators_of_the_unit
+    reason: 'runs twice: on the copied lexicon in tests/, on the real one in tests/books/'
+  tests/test_variants_programs.py::test_all_10_definitions_of_unit_02_parse:
+    new:
+    - tests/books/test_variants_programs_books.py::test_all_10_definitions_of_unit_02_parse
+  tests/test_variants_programs.py::test_the_definitions_of_the_lesson_parse:
+    new:
+    - tests/books/test_variants_programs_books.py::test_the_definitions_of_the_lesson_parse
+  tests/test_variants_programs.py::test_the_words_and_signs_of_a_definition_are_operators_of_the_unit:
+    new:
+    - tests/test_variants_programs.py::test_the_words_and_signs_of_a_definition_are_operators_of_the_unit
+    - tests/books/test_variants_programs_books.py::test_the_words_and_signs_of_a_definition_are_operators_of_the_unit
+    reason: 'runs twice: on the copied lexicon in tests/, on the real one in tests/books/'
+  tests/test_variants_programs.py::test_all_18_programs_of_unit_07_parse:
+    new:
+    - tests/books/test_variants_programs_books.py::test_all_18_programs_of_unit_07_parse
+  tests/test_variants_programs.py::test_the_programs_of_the_lesson_parse:
+    new:
+    - tests/books/test_variants_programs_books.py::test_the_programs_of_the_lesson_parse
+  tests/test_variants_programs.py::test_the_functions_quotes_and_brackets_are_operators_of_the_unit:
+    new:
+    - tests/test_variants_programs.py::test_the_functions_quotes_and_brackets_are_operators_of_the_unit
+    - tests/books/test_variants_programs_books.py::test_the_functions_quotes_and_brackets_are_operators_of_the_unit
+    reason: 'runs twice: on the copied lexicon in tests/, on the real one in tests/books/'
+  tests/test_variants_programs_wdtpd.py::test_all_67_programs_parse_with_their_inputs:
+    new:
+    - tests/books/test_variants_programs_wdtpd_books.py::test_all_67_programs_parse_with_their_inputs
+  tests/test_variants_programs_wdtpd.py::test_the_five_programs_of_unit_00_parse_with_their_inputs:
+    new:
+    - tests/books/test_variants_programs_wdtpd_books.py::test_the_five_programs_of_unit_00_parse_with_their_inputs
+  tests/test_variants_programs_wdtpd.py::test_units_03_and_14_have_more_words_and_signs:
+    new:
+    - tests/books/test_variants_programs_wdtpd_books.py::test_units_03_and_14_have_more_words_and_signs
+  tests/test_variants_programs_wdtpd.py::test_the_words_and_signs_are_operators_of_the_unit:
+    new:
+    - tests/books/test_variants_programs_wdtpd_books.py::test_the_words_and_signs_are_operators_of_the_unit
+  tests/test_variants_spec.py::test_every_acsl_unit_with_short_answers_is_complete:
+    new:
+    - tests/books/test_variants_spec_books.py::test_every_acsl_unit_with_short_answers_is_complete
+  tests/test_variants_spec.py::test_the_books_lexicon_has_entries_for_twelve_units:
+    new:
+    - tests/books/test_variants_spec_books.py::test_the_books_lexicon_has_entries_for_twelve_units
+new_tests:
+- new: tests/test_publication_every_book.py::test_the_publisher_holds_no_book_constants
+  reason: split off test_python_concepts_config_holds_the_moved_constants
+- new: tests/books/test_teaching_books.py::test_python_concepts_has_the_teaching_markers_flag
+  reason: split off test_ci_local_runs_teaching_check_for_flagged_books
+- new: tests/books/test_tools_books.py::test_ci_local_names_no_registered_book
+  reason: split off test_ci_local_reads_books_from_registry
+statements:
+- old: tests/acsl_wdtpd_items.py:30 ROOT
+  new:
+  - tests/books/acsl_wdtpd_items.py:30 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/publication_helpers.py:10 REPO
+  new:
+  - tests/books/publication_books.py:8 REPO
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_acsl_eval_asm.py:1 docstring
+  new:
+  - tests/books/test_acsl_eval_asm.py:1 docstring
+  reason: its last sentence says what happens without the module
+- old: tests/test_acsl_eval_asm.py:67 VERIFY_DIR
+  new:
+  - tests/books/test_acsl_eval_asm.py:67 VERIFY_DIR
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_acsl_eval_asm.py:71 asm_eval
+  new:
+  - tests/books/test_acsl_eval_asm.py:71 import asm_eval
+  reason: 'a missing unit is a failure now: a plain import instead of `pytest.importorskip`'
+- old: tests/test_acsl_eval_bool.py:1 docstring
+  new:
+  - tests/books/test_acsl_eval_bool.py:1 docstring
+  reason: its last sentence says what happens without the module
+- old: tests/test_acsl_eval_bool.py:68 VERIFY_DIR
+  new:
+  - tests/books/test_acsl_eval_bool.py:68 VERIFY_DIR
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_acsl_eval_bool.py:72 bool_eval
+  new:
+  - tests/books/test_acsl_eval_bool.py:72 import bool_eval
+  reason: 'a missing unit is a failure now: a plain import instead of `pytest.importorskip`'
+- old: tests/test_acsl_eval_bsf.py:1 docstring
+  new:
+  - tests/books/test_acsl_eval_bsf.py:1 docstring
+  reason: its last sentence says what happens without the module
+- old: tests/test_acsl_eval_bsf.py:32 VERIFY_DIR
+  new:
+  - tests/books/test_acsl_eval_bsf.py:32 VERIFY_DIR
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_acsl_eval_bsf.py:36 bsf_eval
+  new:
+  - tests/books/test_acsl_eval_bsf.py:36 import bsf_eval
+  reason: 'a missing unit is a failure now: a plain import instead of `pytest.importorskip`'
+- old: tests/test_acsl_eval_circuit.py:1 docstring
+  new:
+  - tests/books/test_acsl_eval_circuit.py:1 docstring
+  reason: its last sentence says what happens without the module
+- old: tests/test_acsl_eval_circuit.py:70 ACSL_UNITS
+  new:
+  - tests/books/test_acsl_eval_circuit.py:70 ACSL_UNITS
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_acsl_eval_circuit.py:73 circuit_eval
+  new:
+  - tests/books/test_acsl_eval_circuit.py:74 import circuit_eval
+  reason: 'a missing unit is a failure now: a plain import instead of `pytest.importorskip`'
+- old: tests/test_acsl_eval_circuit.py:74 bool_eval
+  new:
+  - tests/books/test_acsl_eval_circuit.py:73 import bool_eval
+  reason: 'a missing unit is a failure now: a plain import instead of `pytest.importorskip`'
+- old: tests/test_acsl_eval_ds.py:1 docstring
+  new:
+  - tests/books/test_acsl_eval_ds.py:1 docstring
+  reason: its last sentence says what happens without the module
+- old: tests/test_acsl_eval_ds.py:64 VERIFY_DIR
+  new:
+  - tests/books/test_acsl_eval_ds.py:64 VERIFY_DIR
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_acsl_eval_ds.py:68 ds_eval
+  new:
+  - tests/books/test_acsl_eval_ds.py:68 import ds_eval
+  reason: 'a missing unit is a failure now: a plain import instead of `pytest.importorskip`'
+- old: tests/test_acsl_eval_fsa.py:1 docstring
+  new:
+  - tests/books/test_acsl_eval_fsa.py:1 docstring
+  reason: its last sentence says what happens without the module
+- old: tests/test_acsl_eval_fsa.py:46 VERIFY_DIR
+  new:
+  - tests/books/test_acsl_eval_fsa.py:46 VERIFY_DIR
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_acsl_eval_fsa.py:51 fsa_eval
+  new:
+  - tests/books/test_acsl_eval_fsa.py:51 import fsa_eval
+  reason: 'a missing unit is a failure now: a plain import instead of `pytest.importorskip`'
+- old: tests/test_acsl_eval_graph.py:1 docstring
+  new:
+  - tests/books/test_acsl_eval_graph.py:1 docstring
+  reason: its last sentence says what happens without the module
+- old: tests/test_acsl_eval_graph.py:97 VERIFY_DIR
+  new:
+  - tests/books/test_acsl_eval_graph.py:97 VERIFY_DIR
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_acsl_eval_graph.py:99 graph_eval
+  new:
+  - tests/books/test_acsl_eval_graph.py:99 import graph_eval
+  reason: 'a missing unit is a failure now: a plain import instead of `pytest.importorskip`'
+- old: tests/test_acsl_eval_lisp.py:1 docstring
+  new:
+  - tests/books/test_acsl_eval_lisp.py:1 docstring
+  reason: its last sentence says what happens without the module
+- old: tests/test_acsl_eval_lisp.py:38 VERIFY_DIR
+  new:
+  - tests/books/test_acsl_eval_lisp.py:38 VERIFY_DIR
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_acsl_eval_lisp.py:40 lisp_eval
+  new:
+  - tests/books/test_acsl_eval_lisp.py:40 import lisp_eval
+  reason: 'a missing unit is a failure now: a plain import instead of `pytest.importorskip`'
+- old: tests/test_acsl_eval_pip.py:1 docstring
+  new:
+  - tests/books/test_acsl_eval_pip.py:1 docstring
+  reason: its last sentence says what happens without the module
+- old: tests/test_acsl_eval_pip.py:34 VERIFY_DIR
+  new:
+  - tests/books/test_acsl_eval_pip.py:34 VERIFY_DIR
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_acsl_eval_pip.py:39 pip_eval
+  new:
+  - tests/books/test_acsl_eval_pip.py:39 import pip_eval
+  reason: 'a missing unit is a failure now: a plain import instead of `pytest.importorskip`'
+- old: tests/test_acsl_heading_splits.py:20 REPO
+  new:
+  - tests/books/test_acsl_heading_splits.py:20 REPO
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_acsl_short_answer_concepts.py:18 REPO
+  new:
+  - tests/books/test_acsl_short_answer_concepts.py:18 REPO
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_acsl_short_answer_concepts.py:79 test_acsl_pseudocode_only_where_the_student_reads_it
+  new:
+  - tests/books/test_acsl_short_answer_concepts.py:79 test_acsl_pseudocode_only_where_the_student_reads_it
+  reason: an assert that the glob found files comes first
+- old: tests/test_acsl_tooling.py:31 REPO
+  new:
+  - tests/books/test_acsl_tooling_books.py:12 REPO
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_acsl_tooling.py:32 SEASON
+  new:
+  - tests/test_acsl_tooling.py:32 SEASON
+  reason: 'replaced input: a byte copy of season.yaml'
+- old: tests/test_acsl_tooling.py:275 test_acsl_check_is_a_noop_for_other_books
+  new:
+  - tests/test_acsl_tooling.py:258 test_acsl_check_is_a_noop_for_other_books
+  reason: 'replaced input: a registry with the same three books'
+- old: tests/test_acsl_tooling.py:712 test_real_usaco_bronze_solutions_have_no_live_cells
+  new:
+  - tests/books/test_acsl_tooling_books.py:32 test_real_usaco_bronze_solutions_have_no_live_cells
+  reason: an assert that the glob found files comes first
+- old: tests/test_book_ids.py:53 _aio_roots
+  new:
+  - tests/test_book_ids.py:48 _aio_roots
+  reason: 'takes the repository as an argument (default: its own)'
+- old: tests/test_book_ids.py:60 _repo_files
+  new:
+  - tests/test_book_ids.py:55 _repo_files
+  reason: 'takes the repository as an argument (default: its own)'
+- old: tests/test_book_ids.py:68 live_files
+  new:
+  - tests/test_book_ids.py:63 live_files
+  reason: 'split: takes the folders, the single files and the repository as arguments, so that each half scans its own part'
+- old: tests/test_book_ids.py:81 _text
+  new:
+  - tests/test_book_ids.py:78 _text
+  reason: 'takes the repository as an argument (default: its own)'
+- old: tests/test_book_ids.py:111 test_no_old_book_ids_or_names_in_live_files
+  new:
+  - tests/test_book_ids.py:108 test_no_old_book_ids_or_names_in_live_files
+  - tests/books/test_book_ids_books.py:18 test_no_old_book_ids_or_names_in_live_files
+  reason: 'split: the shared folders in tests/, the book folders in tests/books/; together they scan what was scanned'
+- old: tests/test_book_ids.py:122 test_live_file_set_covers_every_scope
+  new:
+  - tests/test_book_ids.py:119 test_live_file_set_covers_every_scope
+  - tests/books/test_book_ids_books.py:28 test_live_file_set_covers_every_scope
+  reason: 'split: the shared folders in tests/, the book folders in tests/books/; together they scan what was scanned'
+- old: tests/test_books.py:148 test_acsl_is_covered_by_the_id_guards
+  new:
+  - tests/books/test_books_books.py:116 test_acsl_is_covered_by_the_id_guards
+  reason: imports from the book half of test_book_ids, where `_book_roots` is, and passes the folders
+- old: tests/test_books.py:202 test_qualified_concept_ids_use_registry_owners
+  new:
+  - tests/test_books.py:62 test_qualified_concept_ids_use_registry_owners
+  - tests/books/test_books_books.py:170 test_qualified_concept_ids_use_registry_owners
+  reason: 'split: the made-up registry in tests/, the real one in tests/books/'
+- old: tests/test_books.py:407 test_content_model_helpers_default_and_malformed
+  new:
+  - tests/test_books.py:185 test_content_model_helpers_default_and_malformed
+  reason: two matching books in reverse alphabetical order; `books_with_flag` is asserted too
+- old: tests/test_case_norm.py:1 docstring
+  new:
+  - tests/test_case_norm.py:1 docstring
+  reason: says which part is in tests/books/
+- old: tests/test_case_norm.py:139 test_the_five_unparsable_debug_starters_split
+  new:
+  - tests/test_case_norm.py:129 test_the_five_unparsable_debug_starters_split
+  reason: 'replaced input: the five starters as literals'
+- old: null
+  new:
+  - tests/test_case_norm.py:90 STARTERS
+  reason: 'replaced input: the five starters as literals'
+- old: tests/test_concept_scan.py:10 REPO
+  new:
+  - tests/books/test_concept_scan_books.py:7 REPO
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_concept_scan.py:291 test_real_usaco_bronze_profile_remove_never_emits_list_append
+  new:
+  - tests/test_concept_scan.py:285 test_real_usaco_bronze_profile_remove_never_emits_list_append
+  reason: 'replaced input: four entries of the real concept list'
+- old: tests/test_judge_policy.py:13 REPO
+  new:
+  - tests/books/test_judge_policy_books.py:7 REPO
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_patterns.py:11 REPO
+  new:
+  - tests/books/test_patterns_books.py:8 REPO
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_publication_editions.py:9 import publication_helpers
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: tests/test_publication_every_book.py:649 test_python_concepts_config_holds_the_moved_constants
+  new:
+  - tests/books/test_publication_every_book_books.py:10 test_python_concepts_config_holds_the_moved_constants
+  reason: 'split: the last four asserts, about the publisher, stay in tests/'
+- old: tests/test_publication_plan099.py:11 import publication_helpers
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: tests/test_publication_polish.py:6 import publication_helpers
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: tests/test_publication_polish.py:347 test_python_concepts_glossary_keys_are_precise_and_every_term_has_a_unit
+  new:
+  - tests/books/test_publication_polish_books.py:25 test_python_concepts_glossary_keys_are_precise_and_every_term_has_a_unit
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_publication_polish.py:395 test_python_concepts_python_names_wait_for_their_teaching_unit
+  new:
+  - tests/books/test_publication_polish_books.py:39 test_python_concepts_python_names_wait_for_their_teaching_unit
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_publication_regression.py:17 REPO
+  new:
+  - tests/books/test_publication_regression.py:17 REPO
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_publication_regression.py:18 DATA
+  new:
+  - tests/books/test_publication_regression.py:18 DATA
+  reason: the data files moved to tests/books/data
+- old: tests/test_python_projects_curriculum.py:15 REPO
+  new:
+  - tests/books/test_python_projects_curriculum.py:15 REPO
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_python_projects_units.py:18 REPO
+  new:
+  - tests/books/test_python_projects_units.py:18 REPO
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: 'tests/test_python_projects_units.py:22 if not UNIT_DIRS:'
+  new:
+  - tests/books/test_python_projects_units.py:22 assert UNIT_DIRS, f'no unit directories in {UNITS_ROOT}'
+  reason: 'no units: an assert that fails instead of a module-level skip'
+- old: null
+  new:
+  - tests/books/test_python_projects_units.py:22 assert UNIT_DIRS, f'no unit directories in {UNITS_ROOT}'
+  reason: 'no units: an assert that fails instead of a module-level skip'
+- old: tests/test_site_cards.py:148 test_keys_unique_across_kinds
+  new:
+  - tests/test_site_cards.py:116 test_keys_unique_across_kinds
+  - tests/books/test_site_cards_books.py:48 test_keys_unique_across_kinds
+  reason: 'split: the fixture lesson in tests/, the loop over the real books in tests/books/'
+- old: tests/test_site_confirmed.py:29 ROOT
+  new:
+  - tests/books/test_site_confirmed_books.py:30 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_site_entry_concepts.py:24 ROOT
+  new:
+  - tests/books/test_site_entry_concepts_books.py:9 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_site_items.py:13 import tools.export.items
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: tests/test_site_lesson.py:15 import tools.books
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: tests/test_site_lesson.py:20 import tools.export.lesson
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: tests/test_site_stdin_cases.py:39 import tools.export.items
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: tests/test_site_stdin_cases.py:893 test_python_concepts_has_no_short_answer_for_the_default_to_touch
+  new:
+  - tests/books/test_site_stdin_cases_books.py:22 test_python_concepts_has_no_short_answer_for_the_default_to_touch
+  reason: an assert that the glob found files comes first
+- old: tests/test_site_stdin_cases.py:988 test_python_concepts_case_hashes_and_cases_check_are_unchanged
+  new:
+  - tests/books/test_site_stdin_cases_books.py:58 test_python_concepts_case_hashes_and_cases_check_are_unchanged
+  reason: the data files moved to tests/books/data
+- old: null
+  new:
+  - tests/test_site_stdin_cases.py:56 lines_texts
+  reason: 'new: loads the seeded texts'
+- old: tests/test_site_timing.py:22 ROOT
+  new:
+  - tests/books/test_site_timing_books.py:14 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_teaching.py:196 test_ci_local_runs_teaching_check_for_flagged_books
+  new:
+  - tests/test_teaching.py:192 test_ci_local_runs_teaching_check_for_flagged_books
+  reason: 'split: the flag of python-concepts is in tests/books/'
+- old: tests/test_tools.py:1604 test_ci_local_reads_books_from_registry
+  new:
+  - tests/test_tools.py:1575 test_ci_local_reads_books_from_registry
+  reason: 'split: the loop over the real ids, and the text that it searches, are in tests/books/'
+- old: tests/test_turtle_real_programs.py:134 test_python_concepts_21_rows
+  new:
+  - tests/books/test_turtle_real_programs_books.py:8 test_python_concepts_21_rows
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_variants_acsl.py:12 ROOT
+  new:
+  - tests/books/test_variants_acsl.py:12 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_variants_acsl_assembly.py:34 ROOT
+  new:
+  - tests/books/test_variants_acsl_assembly.py:34 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_variants_acsl_lisp.py:36 ROOT
+  new:
+  - tests/books/test_variants_acsl_lisp.py:36 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_variants_acsl_logic.py:29 ROOT
+  new:
+  - tests/books/test_variants_acsl_logic.py:29 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_variants_acsl_recursion.py:1 docstring
+  new:
+  - tests/books/test_variants_acsl_recursion.py:1 docstring
+  reason: names a file that moved
+- old: tests/test_variants_acsl_recursion.py:33 ROOT
+  new:
+  - tests/books/test_variants_acsl_recursion.py:33 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_variants_acsl_units.py:26 ROOT
+  new:
+  - tests/books/test_variants_acsl_units.py:26 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_variants_confine.py:54 test_a_verifier_cannot_be_imported
+  new:
+  - tests/test_variants_confine.py:54 test_a_verifier_cannot_be_imported
+  reason: 'replaced input: a fixture folder with one module'
+- old: tests/test_variants_markdown.py:13 ROOT
+  new:
+  - tests/books/test_variants_markdown_books.py:9 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_variants_markdown.py:183 test_the_matrix_of_unit_12_varies_cell_by_cell
+  new:
+  - tests/test_variants_markdown.py:178 test_the_matrix_of_unit_12_varies_cell_by_cell
+  reason: 'replaced input: the statement as a literal'
+- old: tests/test_variants_netlists.py:6 import variants_helpers
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: tests/test_variants_netlists.py:11 import tools.variants.spec
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: tests/test_variants_netlists.py:13 ROOT
+  new:
+  - tests/books/test_variants_netlists_books.py:12 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_variants_operators.py:7 import variants_helpers
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: tests/test_variants_operators.py:12 import tools.variants.spec
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: tests/test_variants_operators.py:14 ROOT
+  new:
+  - tests/books/test_variants_operators_books.py:14 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_variants_operators.py:116 test_a_real_statement_with_every_operator_as_a_slot
+  new:
+  - tests/test_variants_operators.py:99 test_a_real_statement_with_every_operator_as_a_slot
+  reason: 'replaced input: the statement as a literal'
+- old: tests/test_variants_programs.py:8 import variants_helpers
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: tests/test_variants_programs.py:13 import tools.variants.spec
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: tests/test_variants_programs.py:15 ROOT
+  new:
+  - tests/books/test_variants_programs_books.py:23 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_variants_programs_wdtpd.py:8 import variants_helpers
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: tests/test_variants_programs_wdtpd.py:13 import tools.variants.spec
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: tests/test_variants_programs_wdtpd.py:15 ROOT
+  new:
+  - tests/books/test_variants_programs_wdtpd_books.py:14 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/test_variants_spec.py:13 ROOT
+  new:
+  - tests/books/test_variants_spec_books.py:9 ROOT
+  reason: 'path: one folder deeper (`parents[2]`)'
+- old: tests/variants_helpers.py:9 import tools.variants.spec
+  new: null
+  reason: 'imports: each half imports what it uses'
+- old: null
+  new:
+  - tests/variants_helpers.py:15 COPIED_LEXICON
+  reason: 'new: the copied lexicon and its unit names'
+- old: null
+  new:
+  - tests/variants_helpers.py:19 copied_lexicon
+  reason: 'new: the copied lexicon and its unit names'
+replaced_inputs:
+- tests:
+  - tests/test_variants_netlists.py::test_the_wiring_varies_and_nothing_else
+  - tests/test_variants_netlists.py::test_one_slot_may_be_both_inputs_of_a_gate
+  - tests/test_variants_netlists.py::test_a_netlist_fence_is_checked_before_any_draw
+  - tests/test_variants_netlists.py::test_a_netlist_fence_is_checked_again_with_its_values
+  - tests/test_variants_netlists.py::test_swapped_gate_inputs_are_one_circuit
+  - tests/test_variants_netlists.py::test_a_swap_of_the_authored_circuit_is_a_duplicate
+  - tests/test_variants_netlists.py::test_a_gate_name_is_an_operator_of_the_unit
+  - tests/test_variants_operators.py::test_an_operator_slot_takes_every_listed_operator
+  - tests/test_variants_operators.py::test_the_other_operators_stay_in_their_places
+  - tests/test_variants_operators.py::test_an_operator_slot_outside_an_expression_fails
+  - tests/test_variants_operators.py::test_an_undeclared_slot_over_an_operator_fails
+  - tests/test_variants_operators.py::test_an_undeclared_slot_may_not_take_an_operator
+  - tests/test_variants_operators.py::test_an_operator_slot_takes_no_other_value
+  - tests/test_variants_operators.py::test_the_expression_is_checked_again_with_its_values
+  - tests/test_variants_operators.py::test_swapped_operands_are_one_question
+  - tests/test_variants_operators.py::test_a_swap_of_the_authored_question_is_a_duplicate
+  - tests/test_variants_operators.py::test_a_family_without_a_key_builds_as_before
+  - tests/test_variants_operators.py::test_a_key_is_a_string
+  - tests/test_variants_operators.py::test_a_drawn_key_is_a_string
+  - tests/test_variants_operators.py::test_a_key_is_never_asked_where_an_invariant_fails
+  - tests/test_variants_operators.py::test_a_key_that_raises_fails
+  - tests/test_variants_operators.py::test_a_real_statement_with_every_operator_as_a_slot
+  - tests/test_variants_programs.py::test_the_numbers_vary_and_nothing_else
+  - tests/test_variants_programs.py::test_a_program_fence_is_checked_before_any_draw
+  - tests/test_variants_programs.py::test_a_program_fence_is_checked_again_with_its_values
+  - tests/test_variants_programs.py::test_the_numbers_of_a_definition_vary_and_nothing_else
+  - tests/test_variants_programs.py::test_a_definition_is_checked_before_any_draw
+  - tests/test_variants_programs.py::test_a_definition_is_checked_again_with_its_values
+  - tests/test_variants_programs.py::test_a_value_brings_no_angle_bracket_into_the_prose
+  - tests/test_variants_programs.py::test_the_literals_of_a_lisp_program_vary_and_nothing_else
+  - tests/test_variants_programs.py::test_a_lisp_program_is_checked_before_any_draw
+  - tests/test_variants_programs.py::test_a_lisp_program_is_checked_again_with_its_values
+  - tests/test_variants_programs.py::test_an_opcode_and_the_prose_sign_are_operators_of_the_unit
+  - tests/test_variants_programs.py::test_the_words_and_signs_of_a_definition_are_operators_of_the_unit
+  - tests/test_variants_programs.py::test_the_functions_quotes_and_brackets_are_operators_of_the_unit
+  - tests/test_variants_programs_wdtpd.py::test_the_numbers_of_a_program_and_its_input_vary
+  - tests/test_variants_programs_wdtpd.py::test_a_word_varies
+  - tests/test_variants_programs_wdtpd.py::test_a_keyword_in_a_text_stays
+  old: acsl/variants/lexicon.yaml and the folder names of acsl/units
+  new: tests/fixtures/variants/lexicon.yaml and units.txt, through variants_helpers.copied_lexicon()
+  proof: the files are equal byte for byte; units.txt is the sorted list of the folder names
+  phase: A
+- tests:
+  - tests/test_publication_polish.py::test_index_aliases_share_one_entry_and_restricted_names_use_code_only
+  - tests/test_publication_polish.py::test_index_code_keys_match_real_code_only_and_case_sensitively
+  - tests/test_publication_polish.py::test_python_name_units_prefer_glossary_keys_then_first_lesson_use
+  - tests/test_publication_polish.py::test_python_name_mentioned_before_it_is_taught_is_not_indexed
+  old: python-concepts/publication.yaml, index_names
+  new: NAMES, the 12 names as a literal
+  proof: the sets are equal
+  phase: A
+- tests:
+  - 'tests/test_acsl_tooling.py: every test that calls _acsl_root or reads SEASON'
+  old: acsl/curriculum/season.yaml
+  new: tests/fixtures/season.yaml
+  proof: the files are equal byte for byte
+  phase: B
+- tests:
+  - tests/test_acsl_tooling.py::test_acsl_check_is_a_noop_for_other_books
+  old: books.yaml
+  new: a registry in tmp_path with the same three books, none with the acsl flag
+  proof: the same three ids; the test needs only that the flag is not set
+  phase: B
+- tests:
+  - tests/test_case_norm.py::test_the_five_unparsable_debug_starters_split
+  old: exercises.ipynb of python-concepts unit-01 (exercises 6 and 20), unit-03 (6) and unit-04 (22 and 23)
+  new: STARTERS, five literals
+  proof: each literal equals the first code cell of its exercise
+  phase: B
+- tests:
+  - tests/test_variants_operators.py::test_a_real_statement_with_every_operator_as_a_slot
+  old: acsl/units/unit-08-boolean-algebra/exercises.ipynb, e-042 (short_answers reads the whole unit)
+  new: the statement as a literal
+  proof: equals statement_md
+  phase: B
+- tests:
+  - tests/test_variants_markdown.py::test_the_matrix_of_unit_12_varies_cell_by_cell
+  old: acsl/units/unit-12-graph-theory/exercises.ipynb, e-026 (short_answers reads the whole unit)
+  new: the statement as a literal
+  proof: equals statement_md
+  phase: B
+- tests:
+  - tests/test_concept_scan.py::test_real_usaco_bronze_profile_remove_never_emits_list_append
+  old: usaco-bronze/curriculum/concepts.yaml
+  new: 'a literal list of four entries: set-literal, set-ops, str-split, deque'
+  proof: each entry equals the real one; set-ops is in the list and string-methods is not, as in the real list
+  phase: B
+- tests:
+  - tests/test_variants_confine.py::test_a_verifier_cannot_be_imported
+  old: acsl/units/unit-05-bit-string-flicking/assets/verify/bsf_eval.py
+  new: tests/fixtures/variants/verify/bsf_eval.py, a docstring
+  proof: 'not the old text: the child is refused before it opens the folder, so the content is never read'
+  phase: B
+- tests:
+  - tests/test_site_stdin_cases.py::test_lines_mode_agrees_with_the_judge_on_every_fixture_and_its_near_misses
+  old: acsl/*/*/assets/*/*.out
+  new: tests/fixtures/site/lines_texts.py, seeded texts
+  proof: 'not the old texts: the sweep over all of those stays in tests/books/'
+  phase: B
+lines_mode:
+  tests/books (as before):
+    texts: 939
+    from .out files: 919
+    distinct: 666
+    comparisons: 10704
+  tests:
+    texts: 139
+    seeded: 119
+    distinct: 134
+    comparisons: 1589
+phase:
+  A: moves, splits, the copied lexicon, NAMES
+  B: the other replaced inputs; UNITS, _code_cells and _starter of test_case_norm.py move to its book half with them

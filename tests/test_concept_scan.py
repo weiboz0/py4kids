@@ -284,15 +284,20 @@ def test_python_projects_profile_set_remove_falls_back_to_list_append():
 
 def test_real_usaco_bronze_profile_remove_never_emits_list_append():
     """usaco-bronze's own catalog does not register string-methods, so the Python-book list-mutation
-    widening must not fire there — even though set-ops makes `remove` a taught method."""
+    widening must not fire there — even though set-ops makes `remove` a taught method. These are four
+    entries of that catalog."""
     import ast as _ast
-    from pathlib import Path as _Path
-
-    import yaml as _yaml
 
     from tools import concept_scan as _cs
-    root = _Path(__file__).resolve().parents[1]
-    concepts = _yaml.safe_load((root / "usaco-bronze/curriculum/concepts.yaml").read_text())["concepts"]
+    concepts = [
+        {"id": "set-literal", "name": "Set literals", "category": "data-structures",
+         "kind": "feature"},
+        {"id": "set-ops", "name": "Set operations (add/discard, union/intersection)",
+         "category": "data-structures", "kind": "feature"},
+        {"id": "str-split", "name": "Splitting strings", "category": "io", "kind": "feature"},
+        {"id": "deque", "name": "Double-ended queue (deque)", "category": "data-structures",
+         "kind": "feature"},
+    ]
     profile = _cs.scanner_profile(concepts)
     registered = {c["id"] for c in concepts}
     for source, want_set_ops in [
