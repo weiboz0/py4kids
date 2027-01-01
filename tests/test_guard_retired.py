@@ -15,7 +15,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = "scripts/pre-merge-guard-from-main.sh"
-GUARD_FILES = ("tools/__init__.py", "tools/guard.py", "tools/retired_roots.py")
+GUARD_FILES = ("tools/guard.py", "tools/retired_roots.py")
 OLD_GUARD = 'print("pre-merge-guard: OK")\n'
 
 
@@ -56,12 +56,15 @@ def commit(root, env, files, message="change"):
 
 
 def make_origin(tmp_path, env, files):
-    """A bare origin whose main holds `files`; return (origin, seed clone)."""
+    """A bare origin whose main holds what every guard run needs and `files` (None: left out);
+    return (origin, seed clone)."""
+    needed = {name: (REPO / name).read_text(encoding="utf-8") for name in (SCRIPT, *GUARD_FILES)}
     origin = tmp_path / "origin.git"
     git(tmp_path, env, "init", "-q", "--bare", str(origin))
     seed = tmp_path / "seed"
     git(tmp_path, env, "clone", "-q", str(origin), str(seed))
-    commit(seed, env, {"books.yaml": "books: []\n", **files}, "main")
+    files = {"books.yaml": "books: []\n", **needed, **files}
+    commit(seed, env, {name: text for name, text in files.items() if text is not None}, "main")
     git(seed, env, "push", "-q", "origin", "HEAD:main")
     return origin, seed
 
@@ -178,9 +181,9 @@ def test_branch_cannot_drop_a_retired_root_from_the_list(tmp_path, env, branch_l
         write(work, {"tools/retired_roots.txt": branch_list})
     git(work, env, "commit", "-q", "-am", "drop")
     lines = run_guard(work, env).stdout.splitlines()
-    assert "FAIL: retired root dropped from tools/retired_roots.txt: later" in lines
+    assert "FAIL: retired root dropped from the list: later" in lines
     if branch_list is None:
-        assert "FAIL: retired root dropped from tools/retired_roots.txt: recsys" in lines
+        assert "FAIL: retired root dropped from the list: recsys" in lines
 
 
 def test_branch_may_add_a_retired_root(tmp_path, env):
@@ -204,11 +207,12 @@ def test_bootstrap_main_without_a_list_uses_the_branch_list(tmp_path, env):
     assert "FAIL: path under retired root: recsys/x.md" in result.stdout.splitlines()
 
 
-def test_bootstrap_main_and_branch_without_a_list_pass(tmp_path, env):
+def test_main_and_branch_without_a_list_are_refused(tmp_path, env):
     origin, _ = make_origin(tmp_path, env, {"notes.md": "x\n"})
     work = branch(tmp_path, env, origin, {"recsys/x.md": "x\n"})
     result = run_branch_guard(work, env)
-    assert (result.returncode, result.stdout) == (0, "pre-merge-guard: OK\n"), result.stderr
+    assert result.returncode == 1
+    assert "origin/main has no retired-root list" in result.stdout
 
 
 def test_trusted_run_without_mains_list_fails(tmp_path, env):
@@ -216,7 +220,7 @@ def test_trusted_run_without_mains_list_fails(tmp_path, env):
     work = branch(tmp_path, env, origin, {**LIST, "notes2.md": "x\n"})
     result = run_guard(work, env)
     assert result.returncode == 1
-    assert "origin/main has no tools/retired_roots.txt" in result.stdout
+    assert "origin/main has no retired-root list" in result.stdout
 
 
 def test_malformed_main_list_fails_closed(tmp_path, env):
@@ -224,7 +228,7 @@ def test_malformed_main_list_fails_closed(tmp_path, env):
     work = branch(tmp_path, env, origin, {"notes.md": "x\n"})
     result = run_guard(work, env)
     assert result.returncode == 1
-    assert "FAIL: retired-root list unreadable:" in result.stdout
+    assert "FAIL: retired-root list of origin/main unreadable:" in result.stdout
 
 
 def test_conflicting_merge_fails(tmp_path, env):
@@ -285,8 +289,10 @@ MARKER = "TOOLS-PACKAGE-FROM "
 
 def trusted_main_files():
     files = {name: (REPO / name).read_text(encoding="utf-8") for name in GUARD_FILES}
-    # Report which `tools` package ran, to prove main's copy wins over the installed one.
-    files["tools/__init__.py"] += f"\nimport sys\nsys.stderr.write({MARKER!r} + __file__ + '\\n')\n"
+    # Report which guard ran, to prove that it is main's copy.
+    files["tools/guard.py"] = files["tools/guard.py"].replace(
+        "\nimport yaml\n", f"\nimport yaml\nsys.stderr.write({MARKER!r} + __file__ + '\\n')\n"
+    )
     for name in (SCRIPT, "scripts/pre-merge-guard.sh"):
         files[name] = (REPO / name).read_text(encoding="utf-8")
     return {**files, **LIST}
@@ -385,7 +391,7 @@ def test_new_wrapper_hands_pr_mode_to_mains_script(tmp_path, env):
 
 @pytestmark_uv
 def test_merge_step_fails_when_main_lacks_the_script(tmp_path, env):
-    origin, _ = make_origin(tmp_path, env, {"notes.md": "x\n"})
+    origin, _ = make_origin(tmp_path, env, {SCRIPT: None})
     work = pushed_branch(tmp_path, env, origin, {"notes2.md": "x\n"}, "origin/main")
     result = run_trusted(work, env, MAINS_SCRIPT)
     assert result.returncode != 0
@@ -397,7 +403,7 @@ def test_merge_step_fails_when_main_lacks_the_script(tmp_path, env):
 def test_wrapper_falls_back_to_the_branch_guard_while_main_lacks_the_script(tmp_path, env):
     # Bootstrap only (before split-002 merged): main has no trusted script, so the branch's own
     # wrapper runs the branch's guard, with a notice.
-    origin, _ = make_origin(tmp_path, env, {"notes.md": "x\n"})
+    origin, _ = make_origin(tmp_path, env, {SCRIPT: None})
     files = {name: (REPO / name).read_text(encoding="utf-8") for name in GUARD_FILES}
     files["scripts/pre-merge-guard.sh"] = (REPO / "scripts/pre-merge-guard.sh").read_text(encoding="utf-8")
     work = pushed_branch(tmp_path, env, origin, {**files, **LIST, "recsys/x.md": "x\n"}, "origin/main")
@@ -448,7 +454,7 @@ def test_trusted_run_requires_mains_list(tmp_path, env):
     git(work, env, "push", "-q", "origin", "HEAD:feature")
     result = run_trusted(work, env, MAINS_SCRIPT)
     assert result.returncode == 1
-    assert "origin/main has no tools/retired_roots.txt" in result.stdout
+    assert "origin/main has no retired-root list" in result.stdout
     assert_cleaned_up(work, env)
 
 

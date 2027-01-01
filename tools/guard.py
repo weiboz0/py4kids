@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import ast
 import re
 import subprocess
 import sys
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 import yaml
 
@@ -121,6 +123,8 @@ _AIO_MOCKTEST = r"^r[0-9]+-[0-9]{3}(?![0-9])"
 # The D3 ignore rules as tracked-path refusals (design 014 D3; the repo is PUBLIC): under an aio
 # root, `reference/*` other than `.gitkeep`/`analysis.md` (raw past papers, the download cache),
 # the two hidden sets and the five C11 grading artifacts, all book-root-relative.
+# Both lists stay in this file, where main's copy alone decides: a new allowed file needs two pull
+# requests, first the permission here, then the file.
 _AIO_REFERENCE_KEEP = frozenset({"reference/.gitkeep", "reference/analysis.md"})
 _AIO_IGNORED_FILES = frozenset({
     "units/18-C11-competition-craft/data/heldout.csv",
@@ -161,19 +165,78 @@ def aio_collision_failures(
 
 
 def aio_tracked_path_failures(tracked: Iterable[str], aio_roots: Iterable[str]) -> list[str]:
-    """Refuse tracked files the D3 ignore rules keep local-only under an aio root."""
+    """Refuse tracked files the D3 ignore rules keep local-only under an aio root.
+
+    Capitals make no difference, except that the two allowed files have exactly their names.
+    `reference` itself among the files is a link, a submodule or a file where only a folder may be.
+    """
     failures: list[str] = []
     roots = list(aio_roots)
+    ignored = {name.casefold() for name in _AIO_IGNORED_FILES}
     for path in sorted(tracked):
         for root in roots:
-            if not path.startswith(root + "/"):
+            if not path.casefold().startswith(root.casefold() + "/"):
                 continue
             relative = path[len(root) + 1 :]
-            if relative.startswith("reference/") and relative not in _AIO_REFERENCE_KEEP:
+            folded = relative.casefold()
+            if folded.split("/")[0] == "reference" and relative not in _AIO_REFERENCE_KEEP:
                 failures.append(f"tracked local-only aio reference file: {path}")
-            elif relative in _AIO_IGNORED_FILES:
+            elif folded in ignored:
                 failures.append(f"tracked local-only aio grading file: {path}")
     return failures
+
+
+CONTENT_MODELS = ("py4kids", "aio")
+_PLAIN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+class Book(NamedTuple):
+    """What the guard's rules hang on; the rest of a registry entry is free to change."""
+
+    id: str
+    root: str
+    model: str
+
+
+class Unreadable(ValueError):
+    """A `books.yaml` that is not plain."""
+
+
+class _StrictLoader(yaml.SafeLoader):
+    """Safe YAML that refuses the same key twice; PyYAML alone would keep the last one."""
+
+    def construct_mapping(self, node, deep=False):
+        keys = [str(key.value) for key, _ in node.value]
+        if len(keys) != len(set(keys)):
+            raise Unreadable(f"the same key twice in one mapping, line {node.start_mark.line + 1}")
+        return super().construct_mapping(node, deep)
+
+
+def read_registry(text: str) -> list[Book]:
+    """The books of a `books.yaml`; what is not plain is refused (Unreadable), never guessed."""
+    try:
+        registry = yaml.load(text, Loader=_StrictLoader)
+    except yaml.YAMLError as error:
+        raise Unreadable(f"not YAML: {' '.join(str(error).split())}") from error
+    if not isinstance(registry, dict) or not isinstance(registry.get("books"), list):
+        raise Unreadable("no list `books`")
+    books = []
+    for entry in registry["books"]:
+        if not isinstance(entry, dict):
+            raise Unreadable(f"not a book: {entry!r}")
+        book_id = entry.get("id")
+        book = Book(book_id, entry.get("root", book_id), entry.get("content_model", "py4kids"))
+        for name in (book.id, book.root):
+            if not isinstance(name, str) or not _PLAIN_NAME.fullmatch(name):
+                raise Unreadable(f"id or root is not one plain folder name: {name!r}")
+        if book.model not in CONTENT_MODELS:
+            raise Unreadable(f"unknown content_model of {book.id}: {book.model!r}")
+        books.append(book)
+    for names in ([book.id for book in books], [book.root for book in books]):
+        twice = [name for name, count in Counter(map(str.casefold, names)).items() if count > 1]
+        if twice:
+            raise Unreadable(f"id or root twice: {' '.join(twice)}")
+    return books
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -182,11 +245,12 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _git_lines(root: Path, *args: str) -> list[str]:
+def _git_names(root: Path, *args: str) -> list[str]:
+    """What a git command lists, NUL-separated (`-z`), so that no name arrives quoted."""
     proc = _git(root, *args)
     if proc.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed: {proc.stderr.strip()}")
-    return proc.stdout.splitlines()
+    return [name for name in proc.stdout.split("\0") if name]
 
 
 def _paths(root: Path, ref: str) -> set[str]:
@@ -198,7 +262,13 @@ def _paths(root: Path, ref: str) -> set[str]:
             and ".git" not in path.relative_to(root).parts
             and ".venv" not in path.relative_to(root).parts
         }
-    return set(_git_lines(root, "ls-tree", "-r", "--name-only", ref))
+    return set(_tree(root, ref))
+
+
+def _tree(root: Path, ref: str) -> dict[str, str]:
+    """Every path of a commit or tree with its git mode; a link or submodule is a path like a file."""
+    listed = (line.split("\t", 1) for line in _git_names(root, "ls-tree", "-r", "-z", ref))
+    return {path: meta.split()[0] for meta, path in listed}
 
 
 def _show(root: Path, ref: str, path: str) -> str:
@@ -208,116 +278,175 @@ def _show(root: Path, ref: str, path: str) -> str:
     return shown.stdout
 
 
-def guard_failures(root: Path, refs: Sequence[str], head: str | None = None) -> list[str]:
-    """All checks except the merge tree. With `head` (the trusted run), every input is read from
-    that pinned commit, never from the checkout, which may change while the guard runs."""
-    path_sets = {ref: _paths(root, ref) for ref in refs}
-    if head is None:
-        registry = yaml.safe_load((root / "books.yaml").read_text(encoding="utf-8"))
-    else:
-        registry = yaml.safe_load(_show(root, head, "books.yaml"))
+def _name_failures(
+    path_sets: Mapping[str, Iterable[str]], tracked: Iterable[str], books: Sequence[Book]
+) -> list[str]:
+    """The rules on names: collisions between the path sets, and files that are never tracked."""
     # The unit-/project-/checkpoint-NN rules are py4kids layout (design 014 D1); aio roots get
     # their own id rules (aio_collision_failures, keyed on content_model: aio).
-    book_roots = [
-        book.get("root", book["id"])
-        for book in registry["books"]
-        if book.get("content_model", "py4kids") == "py4kids"
-    ]
+    book_roots = [book.root for book in books if book.model == "py4kids"]
+    aio_roots = [book.root for book in books if book.model == "aio"]
     failures = collision_failures(path_sets, book_roots)
-    aio_roots = [
-        book.get("root", book["id"])
-        for book in registry["books"]
-        if book.get("content_model", "py4kids") == "aio"
-    ]
     failures.extend(aio_collision_failures(path_sets, aio_roots))
 
-    if head is None:
-        tracked = _git_lines(root, "ls-files")
-    else:
-        listing = _git(root, "ls-tree", "-r", "-z", "--name-only", head)
-        if listing.returncode != 0:
-            raise RuntimeError(f"git ls-tree {head} failed: {listing.stderr.strip()}")
-        tracked = [path for path in listing.stdout.split("\0") if path]
+    tracked = sorted(tracked)
     failures.extend(aio_tracked_path_failures(tracked, aio_roots))
-    for path in sorted(tracked):
-        name = path.rsplit("/", 1)[-1].lower()
+    for path in tracked:
+        folded = path.casefold()
+        name = folded.rsplit("/", 1)[-1]
         if name == ".gh-token" or name.startswith(".env") or name.endswith((".pem", ".key")):
             failures.append(f"tracked secret-like file: {path}")
-        if any(segment in ("student-data", "rosters", "grades") for segment in path.split("/")):
+        if any(segment in ("student-data", "rosters", "grades") for segment in folded.split("/")):
             failures.append(f"tracked student-data path: {path}")
-
-    conflicts = _git(
-        root,
-        "grep",
-        "-nE",
-        r"^(<{7}|={7}|>{7})( |$)",
-        *([] if head is None else [head]),
-        "--",
-        ":!scripts/pre-merge-guard.sh",
-    )
-    if conflicts.returncode == 0:
-        failures.append("conflict markers found")
-    elif conflicts.returncode != 1:
-        raise RuntimeError(f"git grep failed: {conflicts.stderr.strip()}")
     return failures
 
 
-def _retired_roots_at(root: Path, ref: str, *, required: bool = False) -> list[str]:
-    """The retired-root list as commit `ref` has it.
-
-    Main without the file has none: that is only the bootstrap state before split-002 merged, so the
-    trusted-base run (`required`, for main) refuses it.
-    """
-    listed = _git_lines(root, "ls-tree", "--name-only", ref, "--", retired_roots.LIST_PATH)
-    if not listed:
-        if required:
-            raise ValueError(f"origin/main has no {retired_roots.LIST_PATH}")
-        return []
-    return retired_roots.parse(_show(root, ref, retired_roots.LIST_PATH))
+def _conflict_marker_failures(root: Path, *ref: str) -> list[str]:
+    pattern = r"^(<{7}|={7}|>{7})( |$)"
+    conflicts = _git(root, "grep", "-nE", pattern, *ref, "--", ":!scripts/pre-merge-guard.sh")
+    if conflicts.returncode not in (0, 1):
+        raise RuntimeError(f"git grep failed: {conflicts.stderr.strip()}")
+    return ["conflict markers found"] if conflicts.returncode == 0 else []
 
 
-def merge_tree_failures(
-    root: Path, base: str = "origin/main", head: str = "HEAD", *, trusted: bool = False
-) -> list[str]:
-    """Refuse a proposed merge of `head` into `base` that puts any path under a retired root.
-
-    Design 016 D6: the list is read from main (`base`), so a branch cannot shrink it; the branch's
-    own list is united with it, which can only make the check stricter. The tree checked is the one
-    `git merge-tree --write-tree <base> <head>` writes, i.e. what the merge would land.
-    """
-    failures: list[str] = []
+def guard_failures(root: Path, refs: Sequence[str]) -> list[str]:
+    """The checkout by itself: the plain run in ci-local, and half of an untrusted `--pr`."""
     try:
-        base_roots = _retired_roots_at(root, base, required=trusted)
-        roots = sorted(set(base_roots) | set(_retired_roots_at(root, head)))
+        books = read_registry((root / "books.yaml").read_text(encoding="utf-8"))
     except ValueError as error:
-        return [f"retired-root list unreadable: {error}"]
+        return [f"books.yaml is unreadable: {error}"]
+    path_sets = {ref: _paths(root, ref) for ref in refs}
+    failures = _name_failures(path_sets, _git_names(root, "ls-files", "-z"), books)
+    return failures + _conflict_marker_failures(root)
 
+
+# --- the trusted run ----------------------------------------------------------------------------
+
+SCRIPT = "scripts/pre-merge-guard-from-main.sh"
+READER = "tools/retired_roots.py"
+NEXT_RUN = (SCRIPT, "tools/guard.py", READER)
+_FILE_MODES = ("100644", "100755")
+
+
+def _places_read(source: str) -> list[str]:
+    """Where a `retired_roots.py` looks for the list: the places of `retired_roots.LIST_PATHS` that
+    are whole string constants in it. It is only parsed, never run: it is the branch's text. A
+    string that stands alone as a statement, such as a docstring, does nothing and does not count."""
+    nodes = list(ast.walk(ast.parse(source)))
+    alone = {id(node.value) for node in nodes if isinstance(node, ast.Expr)}
+    constants = [node.value for node in nodes if isinstance(node, ast.Constant) and id(node) not in alone]
+    return [place for place in retired_roots.LIST_PATHS if place in constants]
+
+
+class Snapshot(NamedTuple):
+    """One commit or tree, as git has it."""
+
+    name: str
+    root: Path
+    ref: str
+    files: dict[str, str]  # path -> git mode
+
+    @classmethod
+    def of(cls, name: str, root: Path, ref: str) -> Snapshot:
+        return cls(name, root, ref, _tree(root, ref))
+
+    def is_file(self, path: str) -> bool:
+        return self.files.get(path) in _FILE_MODES
+
+    def text(self, path: str) -> str:
+        """The text of an ordinary file; git would show a link's target in place of a text."""
+        if not self.is_file(path):
+            raise ValueError(f"{path} is not an ordinary file")
+        return _show(self.root, self.ref, path)
+
+    def books(self, failures: list[str]) -> list[Book]:
+        try:
+            return read_registry(self.text("books.yaml"))
+        except ValueError as error:
+            failures.append(f"books.yaml of {self.name} is unreadable: {error}")
+            return []
+
+    def retired(self, places: Iterable[str], failures: list[str]) -> list[str]:
+        """The retired roots that stand in the lists at `places`, united."""
+        try:
+            texts = [self.text(place) for place in places if place in self.files]
+            return list(dict.fromkeys(name for text in texts for name in retired_roots.parse(text)))
+        except ValueError as error:
+            failures.append(f"retired-root list of {self.name} unreadable: {error}")
+            return []
+
+
+def merge_failures(root: Path, base: str, head: str) -> list[str]:
+    """Judge the merge of `head` into main at `base`. Everything is read from these two commits and
+    from the tree that the merge would write, never from the checkout.
+
+    No branch can drop a rule that main has: books and retired roots are main's and the merged
+    tree's together, and the merged tree must keep main's.
+    """
     merge = _git(root, "merge-tree", "--write-tree", base, head)
     tree = merge.stdout.split("\n", 1)[0].strip()
     if merge.returncode not in (0, 1) or not _OID.fullmatch(tree):
         raise RuntimeError(f"git merge-tree --write-tree {base} {head} failed: {merge.stderr.strip()}")
+    main = Snapshot.of("origin/main", root, base)
+    branch = Snapshot.of("the branch", root, head)
+    merged = Snapshot.of("the merged tree", root, tree)
+
+    failures: list[str] = []
+    main_books, merged_books = main.books(failures), merged.books(failures)
+    books = list(dict.fromkeys(main_books + merged_books))
+    # The branch's own tree as well as the merged one: its files are public before any merge.
+    tracked = set(branch.files) | set(merged.files)
+    failures += _name_failures({"head": branch.files, "main": main.files}, tracked, books)
+    links = {path for side in (branch, merged) for path in side.files if not side.is_file(path)}
+    aio_roots = [book.root for book in books if book.model == "aio"]
+    failures += [
+        f"link or submodule in an aio book: {path}"
+        for path in retired_roots.retired_paths(links, aio_roots)
+    ]
+    failures += _conflict_marker_failures(root, head)
     if merge.returncode == 1:
         failures.append("proposed merge with origin/main has conflicts")
 
-    listing = _git(root, "ls-tree", "-r", "-z", "--name-only", tree)
-    if listing.returncode != 0:
-        raise RuntimeError(f"git ls-tree {tree} failed: {listing.stderr.strip()}")
-    paths = [path for path in listing.stdout.split("\0") if path]
-    failures.extend(
-        f"path under retired root: {path}" for path in retired_roots.retired_paths(paths, roots)
-    )
+    # Retired roots (design 016 D6): nothing may land under one, and a retirement is permanent.
+    if not any(place in main.files for place in retired_roots.LIST_PATHS):
+        failures.append(f"origin/main has no retired-root list ({' or '.join(retired_roots.LIST_PATHS)})")
+    main_retired = main.retired(retired_roots.LIST_PATHS, failures)
+    merged_retired = merged.retired(retired_roots.LIST_PATHS, failures)
+    under = retired_roots.retired_paths(merged.files, main_retired + merged_retired)
+    failures += [f"path under retired root: {path}" for path in under]
+    dropped = [name for name in main_retired if name not in merged_retired]
+    failures += [f"retired root dropped from the list: {name}" for name in dropped]
 
-    # A retirement is permanent: the merged list must keep every root main's list has.
-    try:
-        merged_roots = _retired_roots_at(root, tree)
-    except ValueError as error:
-        failures.append(f"merged retired-root list unreadable: {error}")
-    else:
-        failures.extend(
-            f"retired root dropped from {retired_roots.LIST_PATH}: {name}"
-            for name in base_roots
-            if name not in merged_roots
-        )
+    # The merged tree is the next main: its guard must run, and must see every retired root.
+    failures += [
+        f"the merged tree has no ordinary file {path}: no later pull request could be checked"
+        for path in NEXT_RUN
+        if not merged.is_file(path)
+    ]
+    places: list[str] = []
+    if merged.is_file(READER):
+        try:
+            places = _places_read(merged.text(READER))
+        except (SyntaxError, ValueError) as error:
+            failures.append(f"the merged {READER} is not Python: {error}")
+    if not any(merged.is_file(place) for place in places):
+        failures.append(f"the merged tree has no retired-root list where its {READER} looks")
+    seen = merged.retired(places, [])  # an unreadable list is reported above
+    failures += [
+        f"retired root {name} stands where the merged {READER} does not look; list it at"
+        f" {' or '.join(places)} (to undo both: take back the move of the list first, then the"
+        " change of the guard)"
+        for name in merged_retired
+        if places and name not in seen
+    ]
+
+    # A registered book stays what it is. Only a retirement that the next guard sees excuses it.
+    failures += [
+        f"registered book {book.id} (root {book.root}, model {book.model}) is gone or changed in the"
+        " merged tree: retire its root, or change the guard first"
+        for book in main_books
+        if book not in merged_books and book.root not in seen
+    ]
     return failures
 
 
@@ -344,9 +473,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     if trusted is not None:
-        # Main's guard, run from a temporary checkout of the pinned main commit, gating a branch's
-        # checkout at its pinned pushed head (scripts/pre-merge-guard-from-main.sh; design 016 D6
-        # point 4). Both commits are pinned, so nothing is re-resolved or re-fetched here.
+        # Main's guard, run from a temporary folder that holds it and nothing else, judging a pushed
+        # head (scripts/pre-merge-guard-from-main.sh). Both commits are fixed there, so nothing is
+        # resolved or fetched again here.
         root = Path(trusted["repo"])
         if not root.is_dir():
             print(f"{USAGE}   (no such directory: {trusted['repo']})", file=sys.stderr)
@@ -357,7 +486,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             if not _OID.fullmatch(sha) or _git(root, "cat-file", "-e", f"{sha}^{{commit}}").returncode:
                 print(f"{USAGE}   (not a commit id: {sha})", file=sys.stderr)
                 return 2
-        refs = [head, base]
     else:
         root = Path(__file__).resolve().parents[1]
         base, head = "origin/main", "HEAD"
@@ -376,15 +504,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             refs.append("origin/main")
 
     try:
-        failures = guard_failures(root, refs, head if trusted is not None else None)
+        failures = [] if trusted is not None else guard_failures(root, refs)
         if args[:1] == ["--pr"]:
-            failures.extend(merge_tree_failures(root, base, head, trusted=trusted is not None))
+            failures.extend(merge_failures(root, base, head))
     except RuntimeError as error:
         print(f"FAIL: {error}", file=sys.stderr)
         return 1
 
-    for failure in failures:
+    for failure in dict.fromkeys(failures):
         print(f"FAIL: {failure}")
+    if any("local-only aio reference file" in failure for failure in failures):
+        print(
+            "note: a new allowed file under reference/ needs two pull requests: first the permission"
+            " in tools/guard.py, then the file"
+        )
     if not failures:
         print("pre-merge-guard: OK")
     return int(bool(failures))
