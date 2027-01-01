@@ -376,6 +376,21 @@ def test_what_only_the_merge_brings_is_seen(repos):
     repos.propose({"new/a.md": "x\n"}, at=old).passes()
 
 
+def test_head_and_merged_tree_are_both_looked_at(tmp_path):
+    paper = "new/reference/paper.txt"
+    registered = {"books.yaml": BOOKS + "- {id: new, content_model: aio}\n"}
+    repos = with_main(tmp_path, {"new/a.md": "x\n"})
+    old = repos.main()
+    repos.land({paper: "x\n"})
+    # Only the merged tree has both the paper and the book that forbids it.
+    repos.propose(registered, at=old).refuses(f"aio reference file: {paper}")
+    with_paper = repos.main()
+    repos.land({paper: None, **registered})
+    # Main took the paper away; only the branch still shows it.
+    repos.propose({"n.md": "x\n"}, at=with_paper).refuses(f"aio reference file: {paper}")
+    repos.propose({"n.md": "x\n"}).passes()
+
+
 def test_a_new_allowed_file_needs_the_permission_first(repos):
     result = repos.propose({"aio-x/reference/notes.md": "x\n"})
     result.refuses("tracked local-only aio reference file: aio-x/reference/notes.md")

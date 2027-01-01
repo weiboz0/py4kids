@@ -182,7 +182,8 @@ MODULES = '[submodule "base"]\n\tpath = base\n\turl = ../py4base.git\n'
 
 class Base:
     """A dummy of the shared base: each version's guard leaves a mark of its own. Git is told to go
-    here when the trusted script asks for the base's real address."""
+    here when the trusted script asks for the base's real address: by `file://`, because a clone of a
+    plain path copies what no branch or tag holds any more."""
 
     def __init__(self, repos: Repos):
         self.repos = repos
@@ -190,7 +191,7 @@ class Base:
         address = re.search(r"^base_url=(\S+)$", text(SCRIPT), re.MULTILINE)
         address = address[1] if address else "git@github-weiboz0:weiboz0/py4base.git"
         with repos.config.open("a", encoding="utf-8") as config:
-            config.write(f'[url "{self.origin}"]\n\tinsteadOf = {address}\n')
+            config.write(f'[url "file://{self.origin}"]\n\tinsteadOf = {address}\n')
         repos.git("init", "-q", "--bare", str(self.origin), cwd=repos.path)
         repos.git("clone", "-q", str(self.origin), str(self.work), cwd=repos.path)
 
