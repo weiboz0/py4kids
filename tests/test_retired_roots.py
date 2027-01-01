@@ -54,6 +54,18 @@ def test_parse_refuses_a_malformed_entry(entry):
         retired_roots.parse(f"recsys\n{entry}\n")
 
 
+def test_capitals_make_no_difference():
+    assert retired_roots.is_retired("Recsys/x.md", ROOTS)
+    assert retired_roots.is_retired("roar/x.md", ["ROAR"])
+
+
+def test_load_unites_both_places(tmp_path):
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "retired_roots.txt").write_text("recsys\n", encoding="utf-8")
+    (tmp_path / "tools" / "retired_roots.txt").write_text("roar\n", encoding="utf-8")
+    assert retired_roots.load(tmp_path) == ROOTS
+
+
 def test_load_without_the_file_has_no_roots(tmp_path):
     assert retired_roots.load(tmp_path) == []
 
