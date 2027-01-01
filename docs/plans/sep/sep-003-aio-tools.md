@@ -151,4 +151,7 @@ No file under `runner/` changed in these repairs.
 - `[WONTFIX]` Two threads that import the two names at the same moment, and `importlib.reload` of the grader. Searched: no code reloads it; the shared code imports it at the top of its modules, before any thread starts, and under the package's name only; the plain name is used by the page and by child programs, which have one thread and no loading file. A lock or a guard against reload would be code for a case that does not exist.
 - `[FIXED]` The reading of imports follows no import by name and no package's `__init__.py`: it refuses the first, and a test holds that the second import nothing.
 
+### Round 3 (8e878924)
+- **[codex] gpt-6.1-terra: APPROVE WITH NITS.** Both `[WONTFIX]` confirmed by its own search. `[FIXED]` `from importlib import … as …` is refused too.
+
 ## Post-Execution Report
