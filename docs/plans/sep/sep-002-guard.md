@@ -136,4 +136,10 @@ Each test was seen to fail on 35692784 first, the one of the bare command by tak
 - `[FIXED]` [opus should-fix] Two names of the merged tree that are one to some file systems are refused; a plain change of capitals passes. `test_two_names_that_are_one_elsewhere`, `test_one_line_for_two_folders`.
 - `[FIXED]` [opus nit] The refusal names a hidden character. `test_the_refusal_names_what_is_hidden`.
 
+### Rounds 3 to 5, phases A and B: CONSENSUS
+- **[codex] gpt-6.1-terra:** round 3 REJECT (the old-form reader in a test had no working `load`, `[FIXED]`), round 4 REJECT (that example would fail a test of the real repository, `[WONTFIX]`: it is a proposal in a throwaway repository, and the repository's tests are `ci-local.sh`'s business), round 5 **APPROVE** for A and for B.
+- **[opus] Opus 5.6: APPROVE WITH NITS** in round 2 for both; its points are in.
+- The py4kids session: **APPROVE** for both.
+- Found while running the tests in the project's own environment: three tests of a checkout's own guard ran the installed package instead. The checkouts in them now hold `tools/__init__.py`, `[FIXED]`.
+
 ## Post-Execution Report
