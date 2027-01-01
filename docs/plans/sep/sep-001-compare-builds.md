@@ -1,6 +1,7 @@
 # Plan sep-001 — A comparison of two builds
 
-**v3** (2026-12-31) folds round 2 (both REJECT, details only): the index folder's name in manifests, complete search downloads, a closed list for intended files, a build record, how stage 2 gets its content.
+**v4** (2026-12-31) folds round 3 ([codex] REJECT, [opus] APPROVE WITH NITS): the index's own references are resolved, records of the seeded faults, noise by exact spans.
+**v3** (2026-12-31) folded round 2 (both REJECT, details only): the index folder's name in manifests, complete search downloads, a closed list for intended files, a build record, how stage 2 gets its content.
 **v2** (2026-12-31) folded plan-review round 1 (both REJECT): two stages, a rule for the search index, derived values checked and not listed, protected data, no mapping of names, more faults. It also follows the author's answer "One site".
 **v1** (2026-12-31) was the first draft.
 
@@ -39,6 +40,7 @@ By its own code, not the builders', the program computes again and compares with
 It also checks that each book page's `data-content-hash` is that of its bundle in `content/`.
 Every manifest must also list its whole book folder and every index file that is not a fragment (loader, worker, WebAssembly, entry, meta, filters, chunks), and no URL twice, or offline search would be broken in both builds alike.
 Which fragments and shared assets it lists is compared between the builds.
+**The search index must hold together** in each build, before anything is normalised: the page names an index folder that exists; `pagefind-entry.json` names a meta file that exists, and the loader, worker and WebAssembly it needs are there; the meta file names exactly the filter, chunk and fragment files that exist, no fragment twice; every page number is in range; every chunk's words lie in the range that the meta file gives for it.
 A build that fails here is refused (exit 2).
 
 ## Then the two are compared
@@ -46,7 +48,7 @@ A build that fails here is refused (exit 2).
 **Stage 1**
 
 - `ids/` and `content/`: same files, byte for byte.
-- **Noise** may be listed for one thing only: the stored output of a code block in an AI lesson, given by file, JSON pointer and a pattern that both values must match in full. Known candidates are wall-clock lines in aio-ml 01 and 04 and aio-dl B2-024. With noise in a book, its `content_hash` differs; the program says so and has already checked both.
+- **Noise** may be listed for one thing only: the stored output of a code block in an AI lesson, given by file, JSON pointer and a template: literal text with named places for a number. Both values must match it in full, so everything outside those places is equal and only the numbers may differ. Such a cell can print a result beside its time (aio-ml 01 prints `True`), and that stays compared. Known candidates are wall-clock lines in aio-ml 01 and 04 and aio-dl B2-024. With noise in a book, its `content_hash` differs; the program says so and has already checked both.
 - The program itself refuses a noise entry for any other field, so checks, answers, revisions, keys and ids cannot be excused by a list. The four Python and contest books can have no noise at all.
 
 **Stage 2**
@@ -54,11 +56,15 @@ A build that fails here is refused (exit 2).
 - Every file outside the search index, `_offline/` and `release.json`: same files, byte for byte. In `search/index.html` the verified name of the index folder is replaced first, in its `data-pagefind` attribute only.
 - **The search index.** Pagefind 1.5.2 orders the values of its filters differently on each run [tested], so the filter and meta files, their names and the folder's name change between two right builds. It also numbers the pages in the order in which the file system lists them [tested], which changes chunks too. Therefore the index is compared by what it says:
   - loader, worker, WebAssembly and fragments: same names and bytes (a fragment is one page's text);
-  - meta, filters and chunks are unpacked (gzip, `pagefind_dcd`, CBOR), and each page number is replaced by the page's fragment: same pages, same values with the same pages in each filter, same words with the same pages, positions and weights in the chunks;
+  - meta, filters and chunks are unpacked (gzip, `pagefind_dcd`, CBOR), and each page number is replaced by the page's fragment: equal are then
+    - in the meta file: version, pages with their word counts, chunk ranges, filters, sort keys and the names of the meta fields;
+    - in each filter: its name, and its values with the same sets of pages;
+    - in the chunks, read through the meta file's ranges: each word with its pages, positions (which carry the weights), meta positions, and its variants with theirs ("Café" stands under `cafe` only as a variant);
+    - page numbers are stored as differences in chunks and as they are in filters [both tested];
   - `pagefind-entry.json`: equal after the meta file's hash is replaced;
   - what the decoder does not know is a refusal.
 - **Manifests and `release.json`**: the lists of `url` and `bytes` are compared as sets, after the verified folder name is replaced in URLs that begin with `/pagefind/<name>/`. Filter, meta and chunk files are left out of this comparison, because each side was already found to list all of its own. Totals and hashes follow from files that are compared, and were checked above.
-- **Intended differences:** a list gives a file and the SHA-256 of its content on each side, or its absence on one side, written before the run. Only these may be named: HTML pages outside the book folders, `_headers` and `_redirects`. Never a worker, a script or style (`_astro/`, `sw.js`, root assets), a book's file, a derived file or a runner file. Each use is printed, and its size is taken out of the lists above.
+- **Intended differences:** a list gives a file and the SHA-256 of its content on each side, or its absence on one side, written before the run. Only these may be named: HTML pages outside the book folders but `search/index.html` (it holds the folder's name, which is not known before the run), `_headers` and `_redirects`. Never a worker, a script or style (`_astro/`, `sw.js`, root assets), a book's file, a derived file or a runner file. Each use is printed, and its size is taken out of the lists above.
 
 An entry of either list that is not used is an error. There are no wildcards.
 
@@ -66,19 +72,19 @@ An entry of either list that is not used is an error. There are no wildcards.
 
 ## Phase A — The program and its tests
 
-`tools/compare_builds.py`, standard library and PyYAML only, with a small decoder for the filter format.
+`tools/compare_builds.py`, standard library and PyYAML only, with a small decoder for the index files.
 `python -m tools.compare_builds bundles OLD NEW [--noise F]` and `… sites OLD NEW --content C [--intended F]`.
-`scripts/build-for-compare.sh` makes one build of either stage, with its record.
+`scripts/build-for-compare.sh TREE OUT` makes one build of either stage of the tree it is given, with its record.
 Exit 0: the same. 1: differences, each with its file and place. 2: refused.
 The last lines count the files compared in each part; a part without files is a refusal.
-The comparison always runs from a fixed commit of this program, never from the tree under test.
+Both run from a fixed commit of this plan's branch or its merge, never from the tree under test. The module that holds `RUNS` is a setting, because a later step renames it; if it is missing, the build fails.
 
 `tests/test_compare_builds.py` uses small folders, and indexes made by the pinned Pagefind and committed as fixtures: two runs on the same pages, and one on pages written in another order. It checks that the program:
 1. passes on equal builds, and on complete small dists (pages, manifests, `release.json`) around each of the three indexes;
 2. finds, with dependent hashes made again and the exact file and place named: a changed check file, a deleted page, an added page, a changed page, a changed item revision in `mastery.json`, a changed `data-revision` in a page alone, a changed runner file, a page's asset missing from one manifest;
-3. finds a page moved to another book in the index, a changed fragment, and a word that lost a page; refuses a manifest without a filter, without a chunk, or with a URL twice, the filter still being in the dist;
+3. finds a page moved to another book in the index, a changed fragment, a word that lost a page, and an accented word that lost one in its variant; refuses an entry file that names no existing meta file, a meta file that names a missing filter or chunk, and two swapped chunk names; refuses a manifest without a filter, without a chunk, or with a URL twice, the filter still being in the dist;
 4. refuses each wrong derived value alone;
-5. accepts listed noise, finds a second change in the same file, and refuses noise for a check, a revision, a hash, a key or a book that is not an AI book;
+5. accepts listed noise, finds a second change in the same file and a `True` that became `False` beside a listed time, and refuses noise for a check, a revision, a hash, a key or a book that is not an AI book;
 6. accepts an intended page with exactly the given content and its changed size in `release.json`; refuses one for `sw.js`, an `_astro/` script, a book's file, a derived file and a runner file;
 7. refuses a stale entry, another tag, target, origin, book list or book commit, a record that does not fit its build, an empty part, and a symbolic link.
 
@@ -87,7 +93,7 @@ The comparison always runs from a fixed commit of this program, never from the t
 1. Two worktrees at this branch's base commit, in folders of different names, each set up from nothing: no `site/.astro`, `node_modules/.astro` or `node_modules/.vite`. Both get the git-ignored AI `reference/cache` folders, `build/aio-outputs` and `build/pyodide-packages` from the main checkout.
 2. **Stage 1:** both export all six books with the release tag. The wrapper calls the exporter in one process per book and saves `site_outputs.RUNS` at its end: for every AI notebook that was asked for outputs, whether they came from the cache, were stored, or cannot be cached. Notebooks with stored outputs never ask; the export report lists them. Every difference is explained before it is listed.
 3. **Stage 2:** both build site and runner for production from the first one's `content/`, copied to their `site/content`, by the commands of `build-site.sh` after its export, with the guards of `build-release.sh`: no test hooks, no origin overrides.
-4. **Faults put in on purpose**, in copies of the second build, with the dependent values made again by `writeBookManifests(dist, content)` and `deploy/release.mjs`: those of test 2. The missing manifest entry has a helper of its own (remove it, redo count, bytes, hash and name, then the release), because `writeBookManifests` would put it back. The program must answer 1 and name the changed file, not only what follows from it.
+4. **Faults put in on purpose**, in copies of the second build, with the dependent values made again by `writeBookManifests(dist, content)` and `deploy/release.mjs`: those of test 2. The missing manifest entry has a helper of its own (remove it, redo count, bytes, hash and name, then the release), because `writeBookManifests` would put it back. The copy's record then gets the new release id and nothing else, so that the comparison answers and not the check of the record. The program must answer 1 and name the changed file, not only what follows from it.
 5. **File counts** of both dists against the host's 20,000 files and 25 MiB a file.
 
 The builds wait until the py4aio session has said that its release build is over. Nothing is deployed.
@@ -142,3 +148,12 @@ All `[FIXED]` in v2.
 5. `[FIXED]` [both] The manifest fault was repaired by its own procedure → own helper.
 6. `[FIXED]` [codex] No evidence of the target → build record tied to the build.
 7. `[FIXED]` Nits: `RUNS` is per process; page order follows the file system [opus, by experiment], so the index is compared by page; "frozen outputs" removed. The revised design's version is added here when it exists.
+
+### Round 3 (5cc25d77, v3)
+- **[codex] gpt-6.3-astra: REJECT.** Two must-fix, one nit. All of round 2 closed.
+- **[opus] Opus 5.6: APPROVE WITH NITS.** Five nits, no further round asked for. By experiment: equal pages have different fragments, and after the replacement four page orders gave equal indexes in every part.
+
+1. `[FIXED]` [codex] The faults' records were stale → the new release id is written into the copy's record.
+2. `[FIXED]` [codex] A dangling reference inside the index could be normalised away → the chain is resolved in each build first; tests. Includes [opus] nits 1 and 2 (variants, ranges, word counts, double fragments).
+3. `[FIXED]` [codex] Noise is a template with places for numbers.
+4. `[FIXED]` [opus] Nits: no intended entry for the search page; the wrapper runs from the fixed commit too; the decoder's description.
