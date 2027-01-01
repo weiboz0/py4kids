@@ -25,7 +25,7 @@ One file of them, `case_program.py`, is part of the code runner: the page's Pyth
 - **The wheel** holds the grader at a place that the loading file finds, in A already.
 
 **Intended difference, written down before the run.**
-*On disk:* `worker-<hash>.js` and `main-<hash>.js` of the runner under new names, its `index.html`, and both `release.json` (one release id for both origins; the site's also names the runner's size). Nothing else.
+*On disk:* `worker-<hash>.js` and `main-<hash>.js` of the runner under new names, its `index.html`, and both `release.json` (one release id for both origins; the site's also names the runner's size). Nothing else, apart from the names and bytes of the search index and of what lists it, which differ on every build.
 *What sep-001's program prints for it* is another list, because it reads the two `release.json` by themselves and prints a renamed file only as "only in old" and "only in new": that list is made from a run on a throwaway build of A, read by both sessions, and then fixed.
 *Inside the files,* which the program does not look at for renamed ones, a small script of this plan compares in full: the new worker equals the old one after the named edits to the Python text of `harness.py` and `program_runs.py`; `main` and `index.html` equal the old ones after the old addresses are replaced by the new; in `runner/release.json` only the release id, the sizes and the hashes that follow from these files differ, and every other file of `runner/` is equal. Of `site/` the script looks at `release.json` only, and there only at what names the runner. So its exit 0 is no verdict on the site: the rest of `site/`, whose search index has other bytes and names on every build, is compared by sep-001's program. It is tried with an extra changed character in each file, and must find it.
 
@@ -174,5 +174,8 @@ DIFF runner/index.html: line 8, byte 271: the address of main, old and new
 
 Two more values change and are not printed, because the program computes them for each build from that build's own files: `release_id` in both `release.json`, and `runner.bytes` in the site's (14116099, now 14115880: 219 bytes less, as in `/shell/bytes`).
 Inside the files, `tools.compare_runner_move` (630e57fc): exit 0, the five named files, no other difference in the runner. Its first version also compared the search index by bytes, which differs on each build, also of the same code; the site is `compare_builds`' part.
+
+### Round 4 (c74bd4a0), after compare_runner_move was narrowed
+- **[codex] gpt-6.1-terra: APPROVE WITH NITS;** the sentence on what changes on disk names the search index, `[FIXED]`.
 
 ## Post-Execution Report
