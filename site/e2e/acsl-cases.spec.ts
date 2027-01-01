@@ -120,9 +120,8 @@ test('an item with more than ten cases shows N/N and turns its jump-list glyph t
 
 /**
  * The first ten-case converted unit item whose cases 3, 6 and 9 have distinct, non-empty input.
- * A unit item, as before plan acsl-cases-005: a checkpoint solver's long lines scroll the editor
- * sideways, and axe's scrollable-region-focusable then flags CodeMirror's `.cm-scroller`
- * (tabindex -1) whatever the result rows hold; that editor finding is a follow-up of its own.
+ * A unit item, as before plan acsl-cases-005; a checkpoint solver, whose long lines scroll the
+ * editor sideways, has an axe test of its own below (plan fixes-001).
  */
 const target =
   converted.find(
@@ -254,6 +253,18 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test('a checkpoint solver, wider than the editor, passes WCAG 2.2 AA', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const f = converted.find(isCheckpoint)!;
+  const item = await open(page, f);
+  await setCode(page, item, solverOf(f));
+  await expect(item.locator('[data-editor="codemirror"]')).toBeAttached();
+  const scroller = item.locator('.cm-scroller');
+  expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  const results = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+});
 
 // ---------------------------------------------------------------------------------------------
 // usaco-bronze keeps the fixtures rows.

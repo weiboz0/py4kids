@@ -120,7 +120,9 @@ export async function mountEditor(field: HTMLTextAreaElement, label: string): Pr
           language.indentUnit.of('    '),
           // Tab indents; Escape, then Tab, leaves the editor (CodeMirror's own tab-focus rule).
           keymap.of([...commands.defaultKeymap, ...commands.historyKeymap, commands.indentWithTab]),
-          EditorView.contentAttributes.of({ 'aria-label': label }),
+          // The content takes focus without a tabindex (it is contenteditable), but axe does not count
+          // that, and would flag the scroller of a long program (scrollable-region-focusable).
+          EditorView.contentAttributes.of({ 'aria-label': label, tabindex: '0' }),
           theme,
         ],
       }),

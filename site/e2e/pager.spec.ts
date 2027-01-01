@@ -619,14 +619,8 @@ test.describe('without JavaScript', () => {
 for (const scheme of ['light', 'dark'] as const) {
   test(`axe on the pager (${scheme}): the list open and closed, wide and phone width`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    const check = async (what: string, phone = false) => {
-      // At phone width the code editor is excluded: CodeMirror's scroller (a line wider than the
-      // box, as at 360 px) trips scrollable-region-focusable on every practice page, with or without
-      // the pager (its contenteditable content is focusable, which axe does not count). It is not
-      // part of the pager; reported as a follow-up in plan 106's report.
-      let builder = new AxeBuilder({ page }).withTags([...WCAG_AA, 'best-practice']);
-      if (phone) builder = builder.exclude('.code-editor');
-      const results = await builder.analyze();
+    const check = async (what: string) => {
+      const results = await new AxeBuilder({ page }).withTags([...WCAG_AA, 'best-practice']).analyze();
       const blocking = results.violations.filter((v) => v.tags.some((t) => WCAG_AA.includes(t)));
       expect(blocking.map((v) => `${what}: ${v.id} ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
     };
@@ -636,10 +630,10 @@ for (const scheme of ['light', 'dark'] as const) {
     await check('wide, open');
     await page.setViewportSize({ width: 360, height: 740 });
     await expect(page.locator('details[data-pager-list]')).not.toHaveAttribute('open');
-    await check('phone, closed', true);
+    await check('phone, closed');
     await page.locator('details[data-pager-list] summary').click();
     await expect(page.locator('details[data-pager-list]')).toHaveAttribute('open');
-    await check('phone, open', true);
+    await check('phone, open');
   });
 }
 
