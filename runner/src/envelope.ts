@@ -34,7 +34,7 @@
  * `boot-failed`. A version-3 message has none of them.
  * Version 5 (plan aio-006, design 019 D3) adds program cases: a `run` with `program` (the Given code,
  * the starter's placeholders, the bans and the presence checks) has `ProgramCase`s in its `cases`,
- * each one input set with its parts, graded by `tools/aio/case_program.py` in the worker. Each part
+ * each one input set with its parts, graded by `runner/py/case_program.py` in the worker. Each part
  * is answered at once with a `part-result`; the set's `case-result` carries all its `outcomes`; the
  * `result` carries `presence`, or `problems` when nothing was run. A version-4 message has none of
  * them.

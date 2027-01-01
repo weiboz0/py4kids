@@ -22,7 +22,7 @@ from tools.aio import case_program as cp
 from tools.aio import parity_audit as pa
 
 VECTORS = json.loads(
-    (Path(__file__).parent / "fixtures/case_program_vectors.json").read_text(encoding="utf-8"))
+    (ROOT / "runner/test/fixtures/case_program_vectors.json").read_text(encoding="utf-8"))
 VALUES = {"np": np, "pd": pd, "Fraction": Fraction}
 
 
@@ -70,6 +70,30 @@ def test_the_module_needs_the_standard_library_only(tmp_path: Path) -> None:
         "print(list(cp.evaluate(cp.Submission('', 'x = [1, 2.0]'), [case]))[0][1].text)\n")
     done = subprocess.run([sys.executable, "-c", script], cwd=tmp_path, capture_output=True,
                           text=True, check=True, env={"PATH": os.environ["PATH"]})
+    assert done.stdout.strip() == "number[2] [1, 2]"
+
+
+def test_it_lies_in_the_runner_and_has_two_names() -> None:
+    """tools/aio/case_program.py only loads it (plan sep-003); whichever module is asked for first."""
+    assert Path(cp.__file__) == ROOT / "runner/py/case_program.py"
+    script = ("import sys\nimport {first}\nfrom tools.aio import case_program as cp, parity_audit\nimport case_program\n"
+              "assert case_program is cp is parity_audit.case_program is sys.modules['tools.aio.case_program']\n"
+              "assert cp.Submission.__module__ == cp.__name__ == 'tools.aio.case_program'\n")
+    for first in ("tools.aio.case_program", "tools.aio.cases"):
+        subprocess.run([sys.executable, "-c", script.format(first=first)], cwd=ROOT, check=True)
+
+
+def test_a_worker_process_has_it_from_the_preloaded_module() -> None:
+    """As `cases.supervise` starts one. A failed preload is silent in Python, and `exec` imports nothing
+    itself, so what the worker finds here came with the preload."""
+    work = ("import sys\ncp = sys.modules['case_program']\nassert cp is sys.modules['tools.aio.case_program']\n"
+            "case = {'set': 1, 'parts': [{'index': 0, 'observe': 'x'}]}\n"
+            "print(list(cp.evaluate(cp.Submission('', 'x = [1, 2.0]'), [case]))[0][1].text, flush=True)\n")
+    script = ("import multiprocessing, sys\ncontext = multiprocessing.get_context('forkserver')\n"
+              "context.set_forkserver_preload(['tools.aio.cases'])\n"
+              "worker = context.Process(target=exec, args=(sys.argv[1],))\nworker.start()\nworker.join()\n"
+              "sys.exit(worker.exitcode)\n")
+    done = subprocess.run([sys.executable, "-c", script, work], cwd=ROOT, capture_output=True, text=True, check=True)
     assert done.stdout.strip() == "number[2] [1, 2]"
 
 

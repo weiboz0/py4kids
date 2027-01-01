@@ -25,7 +25,7 @@ import FAKE_TURTLE from '../py/fake_turtle.py';
 import CASE_NORM from '../py/case_norm.py';
 import PROGRAM_RUNS from '../py/program_runs.py';
 import WIDE_INTS from '../py/wide_ints.py';
-import CASE_PROGRAM from '../../tools/aio/case_program.py';
+import CASE_PROGRAM from '../py/case_program.py';
 import type { Check, Observation, RunCase, RunFile } from './envelope';
 import { signalBuffer, type SignalBuffer } from './interrupt';
 
