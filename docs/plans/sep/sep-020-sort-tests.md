@@ -39,8 +39,8 @@ The table for each function is [`sep-020-sort/python.md`](sep-020-sort/python.md
 | Tests | Decision |
 |---|---|
 | `test_aio_cases_fixture.py`, `test_entry_ids_accept_aio_and_py4kids` in `test_site_schema.py`, the mirror test in `test_ci_aio.py` | not touched; the py4aio session decides, sep-003 or step 9 changes them. Named as its rows in the list for sep-021 |
-| `test_case_norm` debug starters | borrowed: literals |
-| `test_real_usaco_bronze_profile_remove_never_emits_list_append` | borrowed: a short concept list |
+| `test_case_norm` debug starters | shared on literals, and again in `tests/books/` on the real starters (code gate) |
+| `test_real_usaco_bronze_profile_remove_never_emits_list_append` | shared on a short concept list, and again in `tests/books/` on the real one (code gate: a change of the real list would not be noticed) |
 | the six real statements of `test_site_classify.py`; `test_real_sample_after_prose`; the tests of `test_site_answer_model` that may repeat a demo test | sep-021; none is dropped as a duplicate |
 | "operators of the unit" in `test_variants_netlists`, `_operators`, `_programs` | shared on the copied lexicon, and again in `tests/books/` on the real one |
 | `test_books.py`: `test_registry_ids_order_and_dependencies`, `test_registry_ids_are_roots_and_unique`, `test_registry_titles_and_subtitles`, `test_registry_feature_flags_are_booleans`, `test_site_flag_books`, `test_registry_content_model_and_aio_round` | book: lists of real ids, titles and flags. `books_with_flag` and `books_with_content_model` promise the registry's order, and only these tests would notice another one; so the made-up registry of `test_content_model_helpers_default_and_malformed` gets two matching books in reverse alphabetical order, and a shared test asserts the order of both functions |

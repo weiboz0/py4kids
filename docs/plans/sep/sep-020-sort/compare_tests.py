@@ -1046,7 +1046,9 @@ def check_outcomes(old: Store, new: Store, sort: Map, only: list[str], report: R
             continue
         now = new.need(way, f"run {new.tree.root} --way {way}")
         was = old.need("full" if way == "books" else way, f"run {old.tree.root} --way {way}")
-        now_cases = by_function(now["cases"])
+        # What the tree has, not what this way ran: else the half of a split test that it leaves out
+        # would not be missed.
+        now_cases = by_function(new.collected()["cases"])
         for rel in {**now["collect_errors"], **now["collect_skips"]}:
             report.fail("outcomes.file-not-collected", f"{way}: {rel}", "see its record")
         for ident, end in sorted(now["outcomes"].items()):

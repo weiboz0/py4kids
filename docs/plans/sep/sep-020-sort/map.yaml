@@ -210,6 +210,18 @@ tests:
   - tests/books/test_books_books.py::test_qualified_concept_ids_use_registry_owners
   kind: split
   reason: the made-up registry in tests/, the real one in tests/books/
+- old: tests/test_case_norm.py::test_the_five_unparsable_debug_starters_split
+  new:
+  - tests/test_case_norm.py::test_the_five_unparsable_debug_starters_split
+  - tests/books/test_case_norm_books.py::test_the_five_unparsable_debug_starters_split
+  kind: twice
+  reason: on literals in tests/, on the real starters, unchanged, in tests/books/
+- old: tests/test_concept_scan.py::test_real_usaco_bronze_profile_remove_never_emits_list_append
+  new:
+  - tests/test_concept_scan.py::test_real_usaco_bronze_profile_remove_never_emits_list_append
+  - tests/books/test_concept_scan_books.py::test_real_usaco_bronze_profile_remove_never_emits_list_append
+  kind: twice
+  reason: on four entries of the concept list in tests/, on the real list, unchanged, in tests/books/
 - old: tests/test_publication_every_book.py::test_python_concepts_config_holds_the_moved_constants
   new:
   - tests/books/test_publication_every_book_books.py::test_python_concepts_config_holds_the_moved_constants

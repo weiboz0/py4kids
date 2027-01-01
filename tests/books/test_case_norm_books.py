@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 import pytest
-from test_case_norm import _run, cn
+from test_case_norm import CaseError, _run, cn
 
 ROOT = Path(__file__).resolve().parents[2]
 UNITS = ROOT / "python-concepts" / "units"
@@ -82,3 +82,30 @@ def test_unit_03_solution_through_replace_given_and_strip(n):
     assert not any(isinstance(s, ast.Assert) for s in new_tree.body)
     assert _run(transformed) == _run(solution)
     assert cn.redefines(cn.split_given(solution, names)[1], names) == []
+
+
+# --- the five debug starters that do not parse -------------------------------------------------
+
+
+@pytest.mark.parametrize("unit, n, names, values", [
+    ("unit-01-output-and-variables", 6, [], {}),
+    ("unit-01-output-and-variables", 20, ["activity_name", "room_name"],
+     {"activity_name": "Puzzle Lab", "room_name": "Room B"}),
+    ("unit-03-decisions", 6, ["score"], {"score": 90}),
+    ("unit-04-loops-and-counting", 22, ["n"], {"n": 3}),
+    ("unit-04-loops-and-counting", 23, ["last"], {"last": 3}),
+])
+def test_the_five_unparsable_debug_starters_split(unit, n, names, values):
+    starter = _starter(unit, n)
+    with pytest.raises(SyntaxError):
+        ast.parse(starter)
+    block, body = cn.split_given(starter, names)
+    ast.parse(block)  # the Given block itself always parses
+    assert cn.given_values(starter, names) == values
+    assert body.strip() and body in starter
+    assert starter.startswith(block) or not names
+    with pytest.raises(SyntaxError):
+        ast.parse(body)  # the broken part is the student's to repair
+    if not names:
+        with pytest.raises(CaseError):
+            cn.split_given(starter, ["anything"])
