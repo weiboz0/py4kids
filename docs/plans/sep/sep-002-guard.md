@@ -161,3 +161,16 @@ The tests are in `tests/test_guard_base.py`.
 - Found while running the tests in the project's own environment: three tests of a checkout's own guard ran the installed package instead. The checkouts in them now hold `tools/__init__.py`, `[FIXED]`.
 
 ## Post-Execution Report
+
+### Phase A (2027-01-01)
+
+**Done:** the rules that no branch can drop, in `tools/guard.py`, `tools/retired_roots.py` and the two scripts, with their tests. Code gate closed: Codex, Opus and the py4kids session.
+
+- **Full gate:** `scripts/ci-local.sh` at `5d40bf7c`, **ALL GREEN** in 2 h 37 min: 7,858 and 85 tests, notebooks, editions, the site's 1,017 and the runner's 144 tests, 528 + 40 + 10 browser tests, and the 1,682 solver cases with no mismatch. Later commits change only this report.
+- **Four runs failed before it,** none on this phase's code:
+  1. `tests/test_aio_cases_fixture.py` needs the `aio` group, and a fresh environment did not have it (sep-003 A gives it its own command).
+  2. Ignored folders (the reference cache, runner packages) were not copied into the new worktree.
+  3. `site-check` repeated a failure that it had stored in run 2, although its cause was gone (repair: sep-004).
+  4. One solver case of 1,682 (acsl unit 13, ex10, case 1) ran into the browser's time limit of one second, while two full runs shared the machine. The next run, on a quieter machine, passed it; no limit was raised and no retry added. That load was the cause is likely, not proved.
+- **Old against new:** both guards judged py4kids' 14 pull requests since main has a retired list, and py4aio's 8 (the plan counted five; three came since) with the guard's files and an empty list supplied. Every head could still be had. The output is the same line for line, and all 22 pass.
+- **Not done here:** phase B, and phase C in py4aio, which waits for the owner's yes.
