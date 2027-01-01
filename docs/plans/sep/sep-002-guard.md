@@ -1,6 +1,6 @@
 # sep-002 — The merge guard, ready for a shared base
 
-**Status:** plan gate, v5.
+**Status:** plan gate CLOSED on v5 (2026-12-31).
 **Design:** 020 v11 (weiboz0/py4aio, `docs/designs/020-full-separation.md`), step 1, first part. It binds here; this plan does not repeat it.
 **Repositories:** py4kids (phases A and B), py4aio (phase C, its own branch and pull request, same plan).
 **Kind:** tooling only. No unit, test paper or book content; no change of what is built.
@@ -107,3 +107,10 @@ Creating the base, the submodule itself, scope and caches, paths inside the pack
 
 ### Round 4 (987fd9fd, v4)
 - **[codex] gpt-6.3-astra: REJECT** for the same escape with a name that the pull request itself adds, `[FIXED]` in v5: the rule covers the merged union.
+
+### Round 5 (1ad5dad7, v5): CONSENSUS
+- **[codex] gpt-6.3-astra: APPROVE.** No further escape found. [opus] Opus 5.6 had approved v3; v4 and v5 only tighten the rule on the retired list.
+
+## Content Review
+
+## Post-Execution Report
