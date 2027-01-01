@@ -1,6 +1,6 @@
 # sep-003 — The AI tools get their own package, and the grader its own place
 
-**Status:** plan gate, v3.
+**Status:** plan gate CLOSED on v3 (2026-12-31); starts when sep-001 is merged.
 **Design:** 020 v11 (weiboz0/py4aio), D4 and step 1; the inventory of step 1, PR 4 and PR 5.
 **Repositories:** py4kids (phases A and B), py4aio (phases C and D, its own branches and pull requests, same plan).
 **Kind:** moves and renames. No book content, no change of what a student sees.
@@ -101,3 +101,10 @@ The exporter chosen by content model and the declared runner (sep-004); roots of
 ### Round 2 (e3b2cf5c, v2)
 - **[codex] gpt-6.3-astra: REJECT.** Five of six closed; the verification of A `[FIXED]` in v3: what changes on disk, what the program prints, and a full comparison inside renamed files are three things.
 - **[opus] Opus 5.6: APPROVE WITH NITS,** with trials. Corrections must stack, three scripts change in B, the sentence on corrections: all in v3.
+
+### Round 3 (dcff0e6c, v3): CONSENSUS
+- **[codex] gpt-6.3-astra: APPROVE.** [opus] Opus 5.6 had approved v2; its nits are in v3.
+
+## Content Review
+
+## Post-Execution Report
