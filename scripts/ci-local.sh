@@ -160,7 +160,7 @@ while read -r book grp <&3; do
 done 3<<< "$groups"
 
 # The website's side of the aio books: that their export is right and leaks no answer, against this
-# repository's exporter. The rest of tools/aio/tests is a mirrored copy that py4aio runs.
+# repository's exporter. py4aio runs the rest of tools/aio/tests, from its own copy (plan sep-003).
 echo "routed suite: aio site export"
 uv run --group aio pytest -q tools/aio/tests/test_site_export.py tools/aio/tests/test_site_outputs.py
 

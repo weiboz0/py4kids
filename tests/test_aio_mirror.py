@@ -18,7 +18,6 @@ FILES = {
     "olympiad/helper.py": "x = 1\n",
     "scripts/aio/build.sh": "echo build\n",
     "tools/aio/model.py": "MODEL = 1\n",
-    "tools/aio/site_export.py": "SITE = 1\n",
 }
 
 
@@ -80,9 +79,9 @@ NEEDS = "AIO_VERIFIED_IN must be the full 40-digit SHA"
 
 
 @pytest.mark.parametrize("change", [
-    {"olympiad/lesson.md": "other\n"}, {"olympiad/new.md": "new\n"}, {"scripts/aio/build.sh": "x\n"},
-    {"tools/aio/model.py": "MODEL = 2\n"}, {"olympiad/r\u00e9sum\u00e9 \"1\".md": "quoted\n"},
-], ids=["changed", "added", "script", "tool", "quoted name"])
+    {"olympiad/lesson.md": "other\n"}, {"olympiad/new.md": "new\n"},
+    {"olympiad/r\u00e9sum\u00e9 \"1\".md": "quoted\n"},
+], ids=["changed", "added", "quoted name"])
 def test_a_committed_change_needs_a_verified_commit(repos, change):
     commit(repos[0], change)
     refused(repos[0], NEEDS)
@@ -130,24 +129,30 @@ def test_an_ignored_file_does_not_count_on_either_side(repos, monkeypatch):
     write(aio, {"olympiad/b.cache": "2"})
     assert aio_mirror.check(kids).startswith("no mirrored file changed")
     monkeypatch.setenv("AIO_VERIFIED_IN", git(aio, "rev-parse", "HEAD"))
-    assert "4 files equal py4aio" in aio_mirror.check(kids, everything=True)
+    assert "2 files equal py4aio" in aio_mirror.check(kids, everything=True)
 
 
-def test_this_repositorys_own_files_may_change_and_are_named(repos):
-    kids, _aio = repos
-    commit(kids, {name: "own\n" for name in aio_mirror.OWN})
-    said = aio_mirror.check(kids)
-    assert said.startswith("no mirrored file changed")
-    assert all(name in said for name in aio_mirror.OWN)
+def test_the_tools_are_not_compared(repos, monkeypatch):
+    """Each repository has its own (plan sep-003), also beside a changed book."""
+    kids, aio = repos
+    tools = {"tools/aio/model.py": "MODEL = 2\n", "tools/aio/new.py": "NEW = 1\n", "scripts/aio/build.sh": "x\n"}
+    commit(kids, tools)
+    write(kids, {"tools/aio/model.py": "MODEL = 3\n"})
+    assert aio_mirror.check(kids).startswith("no mirrored file changed")
+    change = {"olympiad/lesson.md": "lesson two\n"}
+    monkeypatch.setenv("AIO_VERIFIED_IN", commit(aio, change))
+    commit(kids, change)
+    assert "2 files equal py4aio" in aio_mirror.check(kids)
 
 
-def test_an_own_file_is_named_even_when_its_reversal_is_only_staged(repos):
-    kids, _aio = repos
-    name = "tools/aio/site_export.py"
-    commit(kids, {name: "own\n"})
-    write(kids, {name: FILES[name]})
-    git(kids, "add", "-A")
-    assert name in aio_mirror.check(kids)
+def test_each_registered_aio_book_is_compared(repos, monkeypatch):
+    kids, aio = repos
+    books = f"{REGISTRY}  - {{id: second, root: second, content_model: aio, aio_round: 2}}\n"
+    commit(kids, {"books.yaml": books, "second/lesson.md": "one\n"})
+    monkeypatch.setenv("AIO_VERIFIED_IN", commit(aio, {"second/lesson.md": "one\n"}))
+    assert "3 files equal py4aio" in aio_mirror.check(kids)
+    commit(kids, {"second/lesson.md": "two\n"})
+    refused(kids, "1 file(s) differ", "second/lesson.md")
 
 
 def test_gits_own_variables_cannot_hide_a_change(repos, monkeypatch):
@@ -180,7 +185,7 @@ def test_a_whole_verified_change_passes(repos, monkeypatch):
     change = {"olympiad/lesson.md": "lesson two\n", "olympiad/helper.py": "x = 2\n"}
     monkeypatch.setenv("AIO_VERIFIED_IN", commit(aio, change))
     commit(kids, change)
-    assert "4 files equal py4aio" in aio_mirror.check(kids)
+    assert "2 files equal py4aio" in aio_mirror.check(kids)
 
 
 def test_a_part_of_a_verified_change_is_refused(repos, monkeypatch):
@@ -200,10 +205,10 @@ def test_a_file_that_only_py4aio_has_is_refused(repos, monkeypatch):
 def test_a_changed_mode_is_refused(repos, monkeypatch):
     kids, aio = repos
     monkeypatch.setenv("AIO_VERIFIED_IN", git(aio, "rev-parse", "HEAD"))
-    git(kids, "update-index", "--chmod=+x", "scripts/aio/build.sh")
+    git(kids, "update-index", "--chmod=+x", "olympiad/helper.py")
     git(kids, "commit", "-qm", "mode")
     git(kids, "checkout", "-q", "--", ".")
-    refused(kids, "scripts/aio/build.sh")
+    refused(kids, "olympiad/helper.py")
 
 
 def test_a_branch_behind_main_is_refused(repos, monkeypatch):
@@ -250,7 +255,7 @@ def test_a_worktree_finds_the_checkout_beside_the_main_one(repos, monkeypatch, t
     tree = tmp_path / "elsewhere/tree"
     git(kids, "worktree", "add", "-q", str(tree), "-b", "other")
     monkeypatch.setenv("AIO_VERIFIED_IN", git(aio, "rev-parse", "HEAD"))
-    assert "4 files equal py4aio" in aio_mirror.check(tree, everything=True)
+    assert "2 files equal py4aio" in aio_mirror.check(tree, everything=True)
 
 
 def test_the_command_says_why_and_fails(repos, capsys):
@@ -259,9 +264,3 @@ def test_the_command_says_why_and_fails(repos, capsys):
     assert capsys.readouterr().out.startswith("aio-mirror: no mirrored file changed")
     assert aio_mirror.main(["--root", str(kids), "--all"]) == 1
     assert capsys.readouterr().err.startswith("FAIL: aio-mirror: AIO_VERIFIED_IN")
-
-
-def test_the_own_files_exist():
-    """A renamed file must not leave a silent hole in the list."""
-    root = Path(__file__).resolve().parents[1]
-    assert [name for name in aio_mirror.OWN if not (root / name).is_file()] == []
