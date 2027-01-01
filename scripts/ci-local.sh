@@ -9,7 +9,8 @@ export PY4KIDS_CI=1
 # touches it (design 010 D7).
 # The AI Olympiad books (content_model: aio) are verified in weiboz0/py4aio, not here (plan ci-003).
 # This gate checks that their copy here equals a verified one (tools/aio_mirror.py), and the
-# website's side of them: their export, their pages and that no answer leaks.
+# website's side of them: their export, their pages, that no answer leaks, and the code that grades
+# students' programs.
 usage="usage: scripts/ci-local.sh [--all-books]"
 scope_args=()
 while (($#)); do
@@ -160,9 +161,13 @@ while read -r book grp <&3; do
 done 3<<< "$groups"
 
 # The website's side of the aio books: that their export is right and leaks no answer, against this
-# repository's exporter. py4aio runs the rest of tools/aio/tests, from its own copy (plan sep-003).
-echo "routed suite: aio site export"
-uv run --group aio pytest -q tools/aio/tests/test_site_export.py tools/aio/tests/test_site_outputs.py
+# repository's exporter; and the code that grades students' programs, builds their test cases and
+# decides what runs, which no comparison ties to py4aio's any more (plan sep-003). py4aio runs the
+# rest of tools/aio/tests, from its own copy.
+echo "routed suite: aio site export and grading"
+uv run --group aio pytest -q tools/aio/tests/test_site_export.py tools/aio/tests/test_site_outputs.py \
+  tools/aio/tests/test_case_program.py tools/aio/tests/test_case_runs.py tools/aio/tests/test_cases.py \
+  tools/aio/tests/test_site_cases.py tools/aio/tests/test_site_runnable.py tools/aio/tests/test_ci_scope.py
 
 step "3/7 notebook structure + execution"
 while read -r book flags <&3; do

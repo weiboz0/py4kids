@@ -14,12 +14,21 @@ REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts/ci-local.sh"
 TEXT = SCRIPT.read_text(encoding="utf-8")
 CODE = "\n".join(line for line in TEXT.splitlines() if not line.lstrip().startswith("#"))
+CODE = re.sub(r" \\\n\s+", " ", CODE)  # a command over several lines is one
 
 # Every command of the gate that runs aio code. A plan that adds one names it here.
 PERMITTED = [
     ("uv run --group aio pytest -q tools/aio/tests/test_site_export.py "
-     "tools/aio/tests/test_site_outputs.py"),
+     "tools/aio/tests/test_site_outputs.py tools/aio/tests/test_case_program.py "
+     "tools/aio/tests/test_case_runs.py tools/aio/tests/test_cases.py "
+     "tools/aio/tests/test_site_cases.py tools/aio/tests/test_site_runnable.py "
+     "tools/aio/tests/test_ci_scope.py"),
 ]
+# What step 2 must run of tools/aio/tests, by itself and not read from the command above: the website's
+# export, and the code that grades students and builds their bundles (plan sep-003). py4aio's gate
+# tests its own copy of these, and nothing compares the two copies.
+NEEDED = ["test_site_export", "test_site_outputs", "test_case_program", "test_case_runs", "test_cases",
+          "test_site_cases", "test_site_runnable", "test_ci_scope"]
 
 
 def step(number: int) -> str:
@@ -34,6 +43,25 @@ def test_only_the_permitted_aio_commands_are_left():
         rest = rest.replace(command, "")
     found = re.findall(r"tools\.aio\b(?!_)|tools/aio/|scripts/aio|py4kids-tools aio|--group aio", rest)
     assert found == []
+
+
+def missing(step_2: str) -> list[str]:
+    """The needed test files that no pytest command under the aio group names."""
+    run = {name for command in re.findall(r"^uv run --group aio pytest -q (.*)$", step_2, re.MULTILINE)
+           for name in command.split()}
+    return [name for name in NEEDED if f"tools/aio/tests/{name}.py" not in run]
+
+
+def test_step_2_runs_the_tests_of_the_export_and_of_the_grading():
+    assert missing(step(2)) == []
+    assert [name for name in NEEDED if not (REPO / f"tools/aio/tests/{name}.py").is_file()] == []
+
+
+@pytest.mark.parametrize("name", NEEDED)
+def test_a_file_taken_out_of_step_2_is_missed(name):
+    file = f" tools/aio/tests/{name}.py"
+    assert step(2).count(file) == 1
+    assert missing(step(2).replace(file, "")) == [name]
 
 
 def test_the_site_tests_run_in_step_2_and_the_site_check_in_step_4():

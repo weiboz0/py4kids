@@ -105,6 +105,23 @@ The exporter chosen by content model and the declared runner (sep-004); roots of
 ### Round 3 (dcff0e6c, v3): CONSENSUS
 - **[codex] gpt-6.3-astra: APPROVE.** [opus] Opus 5.6 had approved v2; its nits are in v3.
 
+## Rulings during implementation
+
+Phase A, 2027-01-01: where the plan was wrong or silent, and what was decided.
+
+1. **Routing of the Python books.** Under `tools/` a change of the grader also rendered the Python books' editions.
+   So that the stages stay the same, `tools/ci_scope.py` names that one file, `runner/py/case_program.py`, and not its folder. Accepted.
+2. **The global prefix is wider than the grader.** With `runner/py/` among the global prefixes of the AI scope tool, a change of any file there, `harness.py` too, runs the AI books' editions and notebooks. Accepted.
+3. **The cached pass.** `tools/export/check.py` covered `runner/py` already and does not change.
+   Its test for the grader, with a twin, came with the routing. Accepted.
+4. **The grader's own tests were in no gate here.** py4kids' `ci-local.sh` ran two files of `tools/aio/tests`; the other tools were held by the mirror check, which tied them to the copy that py4aio tests.
+   The narrowed check no longer does, so a fault in the code that grades students would have passed.
+   Decided: step 2 also runs `test_case_program`, `test_case_runs`, `test_cases`, `test_site_cases`, `test_site_runnable` and `test_ci_scope`, with the same group as the two before. No file was left out, because none of them reads py4aio's gate.
+   `tests/test_ci_aio.py` fails when one of the eight is taken out again.
+5. **The script that looks inside renamed files** refuses (exit 2) an old build without the named edits, and a file whose name does not fit its content.
+   In its lines, `old` is the old text after the named changes.
+   Whoever changes those lines of `harness.py` or `program_runs.py` again in A also changes the script's list. Accepted.
+
 ## Content Review
 
 ## Post-Execution Report
