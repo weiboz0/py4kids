@@ -131,3 +131,19 @@ One PR, two commits that can be read apart: the moves (phase A), then the inputs
 
 - `[codex]` gpt-6.3-astra, APPROVE, no findings.
 - `[opus]` Opus 5.6, APPROVE, no findings.
+
+## Content Review
+
+### Round 1 (72707d87)
+
+- `[codex]` gpt-6.1-terra. A first run stopped before the end and is not counted. Repeated in two parts, REJECT:
+  - `[FIXED]` 1 the test on the concept list of `usaco-bronze` no longer saw a change of the real list. It runs in `tests/books/` on the real one again, and so does the one of the five debug starters.
+  - `[FIXED]` 2 check 4 did not miss a half of a split test that a run left out.
+- `[opus]` Opus 5.6, APPROVE WITH NITS, 72707d87 and the fixes in fce6a40c:
+  - `[FIXED]` 1 two entries of the map would have been reported as unused; 2 a fixture from a new `conftest.py` was not noticed, and new files were not shown; 3 the numbers in `for-sep-021.md` were of another run.
+  - `[WONTFIX]` 4 some tests pass when a book's `units/` exists and is empty. They did before, git keeps no empty folder, and a missing folder fails.
+
+### Round 2 (10f1bc36): CONSENSUS
+
+- `[codex]` gpt-6.1-terra, APPROVE, both findings closed, no new ones.
+- `[opus]` Opus 5.6: the approval of round 1 stands. Its three fixed nits are changes of the comparison, the map and the list only.
