@@ -147,4 +147,12 @@ The tests are in `tests/test_guard_base.py`.
 - `[FIXED]` [opus nit] The fetch of a commit by its id has a test since 5d4c30d5: `test_the_tag_of_mains_pin_does_not_stop_the_repository`, case "gone from every branch".
 - `[FIXED]` [codex P2] Steps 4 and 9 were only tried on small trees. Both were made as real commits on a throwaway clone of py4kids, with a dummy base that holds the real shared code, and judged by the command: both pass, and the twin of step 9 that forgets a retirement is refused. py4aio's five own pull requests are compared in phase C.
 
+### Phase B, round 2 (24bac369)
+- **[opus] Opus 5.6: APPROVE WITH NITS.**
+- **[codex] gpt-6.1-terra: REJECT,** for the two findings of phase A, round 2.
+
+- `[FIXED]` [opus nit] The script's header says that each book repository tests its script against the guard at its pin. That test runs here already, on main's own guard: `test_this_repositorys_script_fits_the_guard_in_force` in `tests/test_guard_base.py`.
+- `[FIXED]` [opus nit] The header says that a version of the base may add arguments of the guard and never renames or drops one. Words only; the same test holds this repository's side.
+- The trials of steps 4 and 9 and the comparison with py4kids' merged pull requests were run again on the result.
+
 ## Post-Execution Report
