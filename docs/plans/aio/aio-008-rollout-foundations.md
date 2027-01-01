@@ -174,7 +174,10 @@ Both reviewers solved every scored item and every Try-it blind, from the student
 - Leak scan of the export: marks in 413 cells of 68 solution notebooks, none ships; 4,139 distinctive values, none stands in its own item.
 - Editions: boxes looked at in the student and teacher volumes; no line of the Try-its' solutions in the student editions or the answer key.
 - Site: 64 new keys, none lost; one Try-it and one scored item of each unit worked in a browser, one unit at 375 px; axe clean on one lesson.
-- **Not done when this was written:** py4kids' full gate, its merge, the deployment and the live checks. They are recorded in py4kids' copy.
+- **py4kids:** `scripts/ci-local.sh --all-books` at `f5b922b1` (py4aio `d1eda1bd` mirrored): **ALL GREEN**. Python tests 7,505 passed (2 skipped) and 85; site vitest 1,017, runner vitest 144; Playwright 528, offline 40, test-hooks build 10, reference solvers 5.
+  A first run stopped at step 2: a fixture had not followed the last checklist wording.
+  By hand, because the CI leaves aio content out, on `3a5f7b4d` (the same content): `browser-runs.sh --check` (790 and 25 programs run; 149 and 6 items with cases agree in both runtimes) and the six site suites of `tools/aio/tests`.
+- **Not done when this was merged:** the deployment and the live checks.
 
 **Deviations**
 

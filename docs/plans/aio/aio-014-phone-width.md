@@ -140,4 +140,7 @@ Before the review's fixes also `program-cases` 11, `sections` 18, `concept-strip
 - Three formulas in Chromium and four in WebKit do not fit a line of 223 px, such as `f(x)=\sum_k w_k\exp(-(x-c_k)^2/(2s_k^2))`. In Chromium they fit where they stand; the page test did not run in WebKit.
 - The tables on `r2-001` have columns one letter wide. That is older: `.block` has `overflow-wrap: anywhere`, and the old build measures the same.
 
-**Not run:** `ci-local.sh`, the Python site suites, the offline tests, the browser specs not named here, a real Safari, iPhone or screen reader, the deployment and the live look.
+**Full gate**, together with aio-008's site part: `scripts/ci-local.sh --all-books` at `f5b922b1` (py4aio `d1eda1bd` mirrored): **ALL GREEN**. Python tests 7,505 passed (2 skipped) and 85; site vitest 1,017, runner vitest 144; Playwright 528, offline 40, test-hooks build 10, reference solvers 5.
+A first run stopped at step 2: a fixture had not followed the last checklist wording.
+
+**Not run:** a real Safari, iPhone or screen reader, the deployment and the live look.
