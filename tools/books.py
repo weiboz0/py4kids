@@ -6,6 +6,7 @@ import fnmatch
 import importlib
 import importlib.util
 import re
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -353,30 +354,55 @@ def model_package(root: Path, model: str) -> str:
     return _model_row(root, model)["exporter"].split(".", 1)[0]
 
 
+def _places(name: str) -> list[Path]:
+    """Where the file of a module lies, or the folders of a package without one. Of a module that is
+    loaded, its own: what Python would find now may be another one. Empty when there is none."""
+    if (loaded := sys.modules.get(name)) is not None:
+        file, folders = getattr(loaded, "__file__", None), getattr(loaded, "__path__", [])
+    else:
+        try:
+            spec = importlib.util.find_spec(name)
+        except ModuleNotFoundError:  # what should be its package is a plain module
+            spec = None
+        file, folders = (spec.origin, spec.submodule_search_locations or []) if spec else (None, [])
+    return [Path(place).resolve() for place in ([file] if file else folders)]
+
+
 def model_code(root: Path, model: str, use: Literal["exporter", "cli"]) -> Callable[..., Any]:
     """What `root`'s registry names for `use`, imported only now.
 
     Its package must lie directly in `root` or in the repository that these tools come from: a fixture
     repository has a registry and no code. One that is only installed, or that an earlier call has
-    imported from another checkout, would run other code than the one that is being checked."""
+    imported from another checkout, would run other code than the one that is being checked. The same
+    holds for the module in it, loaded already or not: each is looked at before it is run."""
     name = _model_row(root, model)[use]
     where = f"FAIL: books.yaml: content_models: {model}: {use}: {name}"
     module_name, _, attribute = name.partition(":")
-    package = module_name.split(".", 1)[0]
+    package, *rest = module_name.split(".")
     homes = list(dict.fromkeys(home / package for home in (Path(root).resolve(), Path(__file__).resolve().parents[1])))
-    spec = importlib.util.find_spec(package)
-    folders = [Path(folder).resolve() for folder in (spec.submodule_search_locations or [])] if spec else []
-    if not folders:
-        raise ContentModelError(f"{where}: no package {package} is found")
-    if len(folders) > 1 or folders[0] not in homes:
-        raise ContentModelError(f"{where}: the package comes from {', '.join(map(str, folders))}, and may come "
-                                f"only from {' or '.join(map(str, homes))}")
-    try:
-        module = importlib.import_module(module_name)
-    except ModuleNotFoundError as error:
-        if error.name is None or not f"{module_name}.".startswith(f"{error.name}."):
-            raise  # the module is there, and lacks a package itself
-        raise ContentModelError(f"{where}: no module {module_name}") from error
+
+    def refuse(what: str, places: list[Path]) -> ContentModelError:
+        return ContentModelError(f"{where}: {what} comes from {', '.join(map(str, places))}, and may come only "
+                                 f"from {' or '.join(map(str, homes))}")
+
+    def look(inner: str) -> None:
+        places = _places(inner)
+        if not places:
+            raise ContentModelError(f"{where}: no {'package' if inner == package else 'module'} {inner} is found")
+        if not all(any(place.is_relative_to(home) for home in homes) for place in places):
+            raise refuse("the package" if inner == package else f"the module {inner}", places)
+
+    look(package)
+    module = importlib.import_module(package)
+    folders = [Path(folder).resolve() for folder in getattr(module, "__path__", [])]
+    if len(folders) != 1 or folders[0] not in homes:
+        raise refuse("the package", folders or _places(package))
+    homes = folders  # from here on, this package only
+    for part in rest:
+        inner = f"{module.__name__}.{part}"
+        look(inner)
+        module = importlib.import_module(inner)
+        look(inner)  # a module can put another one in its place
     found = getattr(module, attribute, None)
     if not callable(found):
         raise ContentModelError(f"{where}: {module_name} has no function {attribute}")

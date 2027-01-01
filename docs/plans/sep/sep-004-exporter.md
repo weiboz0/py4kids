@@ -124,14 +124,31 @@ All `[FIXED]` in v3.
 
 **Phase B**
 5. `Runnable` takes the book's id instead of its folder, since the flag is the book's.
-6. `runnable-counts` without `--write` compares. With it, it writes nothing while a browser run is missing or stale: such a block counts as read-only, and the numbers would be too low.
+6. `runnable-counts` without `--write` compares. With it, it writes nothing while a browser run is missing or stale: such a block counts as read-only, and the numbers would be too low. It does not say whether the rows of the test cases (`#cases`) are current: their digest is of every program of an item and its verdicts, and so takes a run of all items. The numbers of scored items and cases come from the documents; whether those rows are current is for `scripts/browser-runs.sh --check`. The command's output says so.
 7. `scripts/browser-runs.sh` fails when no book has the flag; before, it would have run with an empty name.
 8. The tests are a file of their own, `aio_tools/tests/test_runs_code.py`, in step 2 of `ci-local.sh`. They bring small runner files, so they run without `runner/`.
 
 **Phase C**
-9. Other books are followed through all three relations, also from book to book: `acsl` has `usaco-bronze` and `python-projects` in its key. That is a little more than is read, and never less.
+9. Other books are followed through all three relations, also from book to book: `acsl` has `usaco-bronze` and `python-projects` in its key. That is a little more than is read, and never less. So `acsl` is computed again after any commit in `usaco-bronze` or `python-projects` (7.5 minutes measured), on purpose.
 10. A file that may be absent, is not in HEAD and stands there all the same is one that git ignores. Nothing would show its changes, so there is no key then.
 
 ## Content Review
+
+### Round 1 (4b48e03e)
+- **[codex] gpt-6.1-terra: REJECT,** one must-fix, one should-fix, nits.
+- **[opus] Opus 5.6: APPROVE WITH NITS,** one should-fix, nits.
+- **The py4kids session: APPROVE WITH NITS,** with an audit hook that showed every committed file read by its four books under the key.
+
+Findings; the tests are in `tests/test_content_models.py` where no file is named:
+1. `[FIXED]` [codex], must-fix: `model_code` looked only at the top package's place, so a module that was loaded from elsewhere was taken. Now each module on the way is looked at, loaded or not, before it is run and after. `test_a_module_from_outside_its_package_is_refused_with_both_paths`.
+2. `[FIXED]` [opus], should-fix: a failed export without a `FAIL:` line passed and was stored. `failure_lines` gives at least one, for `site-check` and for `export`; the latter had exit 1 already, and printed an empty line. `test_a_failure_that_does_not_say_so_is_one_all_the_same`.
+3. `[WONTFIX]` [codex], should-fix: `runnable-counts --write` takes an old `#cases` row by its result. The current digest needs a run of every item with all its changed programs. The output and ruling 6 say who checks it. `test_the_command_says_what_it_does_not_look_at` in `aio_tools/tests/test_runs_code.py`.
+4. `[FIXED]` nits:
+   - a record that is no JSON or no mapping is a finding that names the file (found twice): `test_a_record_that_cannot_be_read_is_a_finding`, same file;
+   - a `report` that is no mapping: `test_a_report_that_is_no_mapping`;
+   - the other half of ruling 6, rows for nothing: `test_numbers_beside_a_row_for_nothing_are_not_written` in `test_runs_code.py`;
+   - the key takes a book's folder from the registry: `test_a_book_is_looked_for_in_its_registered_folder` in `tests/test_site_check_memory.py`;
+   - the reason given for `--no-renames`, and the comment in `ci-local.sh` on what is stored: words only, no test.
+5. `[FIXED]` [py4kids session], nit: ruling 9 says what `acsl` costs. Words only.
 
 ## Post-Execution Report

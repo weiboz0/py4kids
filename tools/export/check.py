@@ -64,7 +64,7 @@ from tools.books import (
     variant_of,
 )
 
-from .bundle import ExportError, dumps, export_book
+from .bundle import dumps, export_book, failure_lines
 from .ids import continuity_findings
 
 CACHE_VERSION = 13  # 2: the answer-model checks (plan 101 F); 3: the statement tie (plan 102);
@@ -95,7 +95,7 @@ def _git(root: Path, *args: str) -> str | None:
 
 
 def _books_read(root: Path, book: str) -> list[str]:
-    """The other books whose folders the export of `book` reads (see the module docstring)."""
+    """The ids of the other books whose folders the export of `book` reads (see the module docstring)."""
     found, left = {book}, [book]
     while left:
         current = left.pop()
@@ -125,7 +125,8 @@ def _top_names(root: Path) -> list[str] | None:
 def cache_key(root: Path, book: str) -> str | None:
     """The committed hashes of what the findings depend on (see the module docstring), or None when one
     of these paths has a change that is not committed (or there is no git)."""
-    paths = [book, *_books_read(root, book), "tools", "runner/py", "books.yaml", "uv.lock"]
+    folders = [str(book_entry(root, name).get("root", name)) for name in (book, *_books_read(root, book))]
+    paths = [*folders, "tools", "runner/py", "books.yaml", "uv.lock"]
     may_lack = ["pyproject.toml", ".python-version"]  # absent, each is in the key as absent
     names: list[str] | None = []
     if (model := content_model(root, book)) != "py4kids":
@@ -136,7 +137,7 @@ def cache_key(root: Path, book: str) -> str | None:
         # Also without `runs_code`: that they are there makes findings then.
         may_lack += ["runner/packages.json", "runner/package.json"]
         names = _top_names(root)
-    # --no-renames: of a renamed file, git would else name only the new path.
+    # With -z and --no-renames each entry is a state and one path, also when a file was renamed.
     status = _git(root, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--",
                   *paths, *may_lack, "site/ids")
     if status is None or names is None:
@@ -183,12 +184,8 @@ def _classification_findings(book: str, mode: str, report: dict) -> list[str]:
 def _compute(root: Path, book: str, out_dir: Path) -> list[str]:
     try:
         result = export_book(root, book, out_dir)
-    except ExportError as error:
-        return list(error.findings)
-    except ValueError as error:
-        lines = [line for line in str(error).splitlines() if line.strip()]
-        return [line if line.startswith("FAIL:") else f"FAIL: {book}: export: {line}"
-                for line in lines]
+    except ValueError as error:  # an `ExportError` is one
+        return failure_lines(book, error)
     report = result.report
     findings = continuity_findings(root, book, result.keys)
     findings += report["tag_findings"]

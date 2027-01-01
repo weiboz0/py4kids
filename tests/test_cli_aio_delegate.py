@@ -32,6 +32,7 @@ def test_aio_prefix_is_intercepted_before_argparse_and_passes_exit_codes(monkeyp
 
     calls = []
     fake = types.ModuleType("aio_tools.cli")
+    fake.__file__ = str(REPO / "aio_tools/cli.py")  # the registry's code must lie there
 
     def fake_main(argv):
         calls.append(argv)
@@ -50,6 +51,7 @@ def test_aio_delegate_reads_sys_argv_when_argv_is_none(monkeypatch):
 
     calls = []
     fake = types.ModuleType("aio_tools.cli")
+    fake.__file__ = str(REPO / "aio_tools/cli.py")  # the registry's code must lie there
     fake.main = lambda argv: calls.append(argv) or 0
     monkeypatch.setitem(sys.modules, "aio_tools.cli", fake)
     monkeypatch.setattr(sys, "argv", ["py4kids-tools", "aio", "--all", "prereq-check"])

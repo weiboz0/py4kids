@@ -5,6 +5,7 @@ import ast
 import json
 import re
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -72,7 +73,8 @@ def test_a_fixture_repository_takes_the_code_from_here_or_from_itself(tmp_path, 
 
 @pytest.mark.parametrize(("name", "said"), [
     ("gone_of_a_test.site:export", "no package gone_of_a_test is found"),
-    (f"{PACKAGE}.gone:export", f"no module {PACKAGE}.gone"),
+    (f"{PACKAGE}.gone:export", f"no module {PACKAGE}.gone is found"),
+    (f"{PACKAGE}.site.gone:export", f"no module {PACKAGE}.site.gone is found"),
     (f"{PACKAGE}.site:gone", f"{PACKAGE}.site has no function gone"),
     (f"{PACKAGE}.site:made", f"{PACKAGE}.site has no function made"),
 ])
@@ -102,7 +104,7 @@ def test_an_installed_package_is_refused_with_both_paths(tmp_path, monkeypatch):
     with pytest.raises(ContentModelError) as raised:
         model_code(tmp_path / "repo", "aio", "exporter")
     assert str(raised.value).endswith(
-        f"the package comes from {installed / PACKAGE}, and may come only from {tmp_path / 'repo' / PACKAGE} "
+        f"the package comes from {installed / PACKAGE / '__init__.py'}, and may come only from {tmp_path / 'repo' / PACKAGE} "
         f"or {REPO / PACKAGE}")
 
 
@@ -115,6 +117,37 @@ def test_a_second_root_does_not_get_the_first_ones_code(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(tmp_path / "two")
     with pytest.raises(ContentModelError, match=f"comes from {re.escape(str(tmp_path / 'one'))}"):
         model_code(tmp_path / "two", "aio", "exporter")
+
+
+@pytest.mark.parametrize("how", ["loaded before", "loaded, without a file", "a link", "it replaces itself"])
+def test_a_module_from_outside_its_package_is_refused_with_both_paths(tmp_path, monkeypatch, how):
+    """The package is the right one, and the module in it is not. One that is not loaded yet is not run."""
+    outside = tmp_path / "outside/site.py"
+    outside.parent.mkdir()
+    outside.write_text("raise SystemExit('it was run')\n")
+    package(tmp_path / "repo")
+    registry(tmp_path / "repo")
+    monkeypatch.syspath_prepend(tmp_path / "repo")
+    inside = tmp_path / "repo" / PACKAGE
+    fake = types.ModuleType(f"{PACKAGE}.site")
+    fake.export = lambda *_args: "the wrong code"
+    said = f"the module {PACKAGE}.site comes from {outside}, and may come only from {inside}"
+    if how == "a link":
+        (inside / "site.py").unlink()
+        (inside / "site.py").symlink_to(outside)
+    elif how == "it replaces itself":
+        (inside / "site.py").write_text(
+            f"import sys, types\nnew = types.ModuleType(__name__)\nnew.__file__ = {str(outside)!r}\n"
+            "new.export = print\nsys.modules[__name__] = new\n")
+    else:
+        monkeypatch.setitem(sys.modules, f"{PACKAGE}.site", fake)
+        if how == "loaded before":
+            fake.__file__ = str(outside)
+        else:
+            said = f"no module {PACKAGE}.site is found"
+    with pytest.raises(ContentModelError) as raised:
+        model_code(tmp_path / "repo", "aio", "exporter")
+    assert str(raised.value) == f"FAIL: books.yaml: content_models: aio: exporter: {PACKAGE}.site:export: {said}"
 
 
 def test_no_shared_tool_imports_the_ai_tools():
@@ -241,6 +274,34 @@ def test_a_failure_of_the_exporter_is_told_in_whole_lines(packaged, capsys, wher
 
     root, module = packaged(fail if where == "assembling" else made)
     assert refused(root, capsys) == lines
+
+
+@pytest.mark.parametrize(("error", "lines"), [
+    (ExportError([]), ["FAIL: demo: export: ExportError without a message"]),
+    (ExportError(["it is wrong", "", "so is this"]), ["FAIL: demo: export: it is wrong", "FAIL: demo: export: so is this"]),
+    (ExportError(["WARN: first", "FAIL: demo: then"]), ["WARN: first", "FAIL: demo: then"]),
+    (ValueError(""), ["FAIL: demo: export: ValueError without a message"]),
+    (ValueError("it is wrong"), ["FAIL: demo: export: it is wrong"]),
+], ids=["no lines", "lines without the word", "one line with it", "no text", "a text"])
+def test_a_failure_that_does_not_say_so_is_one_all_the_same(packaged, capsys, error, lines):
+    def fail(*_args):
+        raise error
+
+    root, _module = packaged(fail)
+    assert refused(root, capsys) == lines
+    assert main(["--root", str(root), "--book", "demo", "export", "--out", str(root / "build/out")]) == 1
+    assert capsys.readouterr().out.splitlines() == lines
+
+
+@pytest.mark.parametrize("report", [None, ["tag_findings"], "text"])
+def test_a_report_that_is_no_mapping(packaged, capsys, report):
+    def made(root, book):
+        export = whole(root, book)
+        export.report = report
+        return export
+
+    root, _module = packaged(made)
+    assert refused(root, capsys) == ["FAIL: demo: its exporter returns a report that is no mapping"]
 
 
 def test_the_ai_books_error_keeps_its_lines():

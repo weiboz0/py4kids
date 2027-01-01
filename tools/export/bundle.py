@@ -530,9 +530,23 @@ def export_findings(book: str, made: BookExport) -> list[str]:
     missing = [name for name in BookExport.__annotations__ if not hasattr(made, name)]
     if "guard" not in missing and not callable(getattr(made.guard, "check", None)):
         missing.append("guard.check")
-    if "report" not in missing:
-        missing += [f"report[{key!r}]" for key in REPORT_KEYS if key not in made.report]
-    return [f"FAIL: {book}: its exporter returns no {name}" for name in missing]
+    found = [f"FAIL: {book}: its exporter returns no {name}" for name in missing]
+    if "report" in missing:
+        return found
+    if not isinstance(made.report, dict):
+        return [*found, f"FAIL: {book}: its exporter returns a report that is no mapping"]
+    return found + [f"FAIL: {book}: its exporter returns no report[{key!r}]" for key in REPORT_KEYS
+                    if key not in made.report]
+
+
+def failure_lines(book: str, error: ValueError) -> list[str]:
+    """What a failed export says: always with a `FAIL:` line, by which the callers know the failure, also when
+    an exporter's error has no text or forgot the word."""
+    if isinstance(error, ExportError) and any(line.startswith("FAIL:") for line in error.findings):
+        return list(error.findings)
+    lines = error.findings if isinstance(error, ExportError) else str(error).splitlines()
+    lines = [line if line.startswith("FAIL:") else f"FAIL: {book}: export: {line}" for line in lines if line.strip()]
+    return lines or [f"FAIL: {book}: export: {type(error).__name__} without a message"]
 
 
 def _export_packaged(root: Path, book: str, model: str, out_dir: Path, release: str) -> ExportResult:

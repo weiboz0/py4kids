@@ -254,8 +254,8 @@ while read -r book flags <&3; do
     book_run "$book" variants-check
   fi
   # The learning-website export (design 012; plan 101): prints its INFO:/WARN: lines and fails on
-  # FAIL:. Its findings are cached by committed tree hashes, so the unit-test run above (which
-  # checks the same books) is not repeated on a clean tree.
+  # FAIL:. A pass is stored by committed tree hashes, so the one of the unit-test run above (which
+  # checks the same books) is not repeated on a clean tree. A failure is never stored.
   if has_flag site "$flags"; then
     book_run "$book" site-check
   fi

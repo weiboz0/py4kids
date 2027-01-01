@@ -158,6 +158,31 @@ def test_numbers_beside_a_stale_row_are_not_written(running):
     assert "no `runs_code: true`" in site_runnable.check_runnable_counts(running, BOOK, write=True).errors[0]
 
 
+def test_numbers_beside_a_row_for_nothing_are_not_written(running):
+    rows = json.loads(site_runnable.RUNS.read_text(encoding="utf-8"))
+    rows["rows"]["aio-ml/gone"] = {"digest": "1", "result": "ok"}
+    site_runnable.RUNS.write_text(json.dumps(rows), encoding="utf-8")
+    report = site_runnable.check_runnable_counts(running, BOOK, write=True)
+    assert report.errors == ["aio-ml/gone: a row in aio_tools/browser_runs.json for nothing that could run",
+                             "aio-ml: nothing is written while the browser runs are not in order"]
+    assert not site_runnable.COUNTS.exists()
+
+
+def test_the_command_says_what_it_does_not_look_at(running):
+    """An old row of an item's test cases is known only by a run of the item."""
+    for write in (True, False):
+        report = site_runnable.check_runnable_counts(running, BOOK, write=write)
+        assert report.ok and "not looked at here: scripts/browser-runs.sh --check says it" in report.notes[-1]
+
+
+@pytest.mark.parametrize("text", ["", "{", "[1]", "null", "3"])
+def test_a_record_that_cannot_be_read_is_a_finding(running, text):
+    site_runnable.COUNTS.mkdir()
+    (site_runnable.COUNTS / "aio-ml.json").write_text(text, encoding="utf-8")
+    assert findings(running) == [("FAIL: aio-ml: aio_tools/runnable_counts/aio-ml.json is no JSON mapping: run "
+                                  "`py4kids-tools aio --book aio-ml runnable-counts --write`")]
+
+
 def test_a_block_turned_off_in_the_documents_is_noticed_though_the_counters_stay(running, monkeypatch):
     site_runnable.write_counts(BOOK, AioSiteExporter(running, BOOK).export().documents)
     real = site_export._dollars

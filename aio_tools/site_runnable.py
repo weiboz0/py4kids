@@ -292,7 +292,13 @@ class Runnable:
         path = COUNTS / f"{self.book}.json"
         if not path.is_file():
             return [f"FAIL: {self.book}: no record of how much runs, {name}: run {command}"]
-        found, record = counted(documents), json.loads(path.read_text(encoding="utf-8"))
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            record = None
+        if not isinstance(record, dict):
+            return [f"FAIL: {self.book}: {name} is no JSON mapping: run {command}"]
+        found = counted(documents)
         return [f"FAIL: {self.book}: {what}: {found.get(what)} in the export, {record.get(what)} in {name}; if the "
                 f"change is meant, run {command}"
                 for what in sorted(found.keys() | record.keys()) if found.get(what) != record.get(what)]
@@ -347,6 +353,9 @@ def check_runnable_counts(repo_root: Path, book: str, write: bool = False) -> Re
         wrong += exporter.runnable.count_findings(documents)
     report.errors += [line.removeprefix("FAIL: ") for line in wrong]
     report.notes += [f"{book}: {what}: {number}" for what, number in counted(documents).items()]
+    # Their digests are of programs and verdicts that only a run of every item gives (`case_runs.py`).
+    report.notes.append(f"{book}: scored items and cases are counted in the export; whether the browser rows of the "
+                        "test cases are current is not looked at here: scripts/browser-runs.sh --check says it")
     report.ok = not report.errors
     return report
 

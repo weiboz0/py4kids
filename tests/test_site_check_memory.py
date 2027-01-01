@@ -219,10 +219,23 @@ def test_the_top_folders_names_are_in_an_ai_books_key(memory, change, committed)
     assert not memory.computes("first")  # a Python book's export does not look there
 
 
+@pytest.mark.parametrize("book", ["first", "variant"])
+def test_a_book_is_looked_for_in_its_registered_folder(memory, book):
+    """For the book itself and for one that it is a variant of."""
+    data = yaml.safe_load((memory.root / "books.yaml").read_text(encoding="utf-8"))
+    data["books"][0]["root"] = "moved"
+    put(memory.root, "books.yaml", yaml.safe_dump(data))
+    git(memory.root, "mv", "first", "moved")
+    commit(memory.root)
+    memory.warm(book)
+    put(memory.root, f"moved/{MAP}", "2\n")
+    assert memory.computes(book)
+
+
 @pytest.mark.parametrize("committed", [False, True])
 @pytest.mark.parametrize("book", ["first", "ai-one"])
 def test_a_ledger_renamed_away_refuses_the_stored_pass(memory, book, committed):
-    """Of a renamed file, git's state names only the new path unless it is told not to."""
+    """Git's state has one entry for a rename, with both paths; the key once read only the new one."""
     memory.warm(book)
     git(memory.root, "config", "status.renames", "true")
     git(memory.root, "mv", f"site/ids/{book}.json", "site/ids/old.json")
