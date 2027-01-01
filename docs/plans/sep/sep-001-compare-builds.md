@@ -157,3 +157,9 @@ All `[FIXED]` in v2.
 2. `[FIXED]` [codex] A dangling reference inside the index could be normalised away → the chain is resolved in each build first; tests. Includes [opus] nits 1 and 2 (variants, ranges, word counts, double fragments).
 3. `[FIXED]` [codex] Noise is a template with places for numbers.
 4. `[FIXED]` [opus] Nits: no intended entry for the search page; the wrapper runs from the fixed commit too; the decoder's description.
+
+### Round 4 (42ea3246, v4): CONSENSUS
+- **[codex] gpt-6.3-astra: APPROVE.** Round 3 closed, no new findings.
+- **[opus] Opus 5.6: APPROVE WITH NITS** on v3; its nits are folded in v4.
+
+**Plan gate closed.**
