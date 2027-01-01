@@ -16,9 +16,6 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = "scripts/pre-merge-guard-from-main.sh"
 GUARD_FILES = ("tools/guard.py", "tools/retired_roots.py")
-# A checkout's own guard is run as `python -m tools.guard`. Without this file its `tools` would be a
-# namespace package, and the installed package, which is this repository, would run in its place.
-PACKAGE = "tools/__init__.py"
 OLD_GUARD = 'print("pre-merge-guard: OK")\n'
 
 
@@ -97,20 +94,7 @@ def run_guard(work, env, head="HEAD"):
     )
 
 
-def run_branch_guard(work, env):
-    """Bootstrap mode: the branch's own guard (`--pr` without `--repo`), as before main had a list."""
-    write(work, {name: (REPO / name).read_text(encoding="utf-8") for name in (PACKAGE, *GUARD_FILES)})
-    return subprocess.run(
-        [sys.executable, "-m", "tools.guard", "--pr"],
-        cwd=work,
-        env=env | {"PYTHONPATH": str(work)},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-
-LIST = {"tools/retired_roots.txt": "recsys\nroar\n"}
+LIST = {"retired_roots.txt": "recsys\nroar\n"}
 
 
 def test_branch_adding_a_file_under_a_retired_root_fails(tmp_path, env):
@@ -167,7 +151,7 @@ def test_branch_list_cannot_shrink_mains_list(tmp_path, env):
         tmp_path,
         env,
         origin,
-        {"tools/retired_roots.txt": "# emptied\n", "recsys/new-file.md": "x\n"},
+        {"retired_roots.txt": "# emptied\n", "recsys/new-file.md": "x\n"},
     )
     result = run_guard(work, env)
     assert result.returncode == 1
@@ -176,12 +160,12 @@ def test_branch_list_cannot_shrink_mains_list(tmp_path, env):
 
 @pytest.mark.parametrize("branch_list", ["recsys\nroar\n", None])
 def test_branch_cannot_drop_a_retired_root_from_the_list(tmp_path, env, branch_list):
-    origin, _ = make_origin(tmp_path, env, {"tools/retired_roots.txt": "recsys\nroar\nlater\n"})
+    origin, _ = make_origin(tmp_path, env, {"retired_roots.txt": "recsys\nroar\nlater\n"})
     work = branch(tmp_path, env, origin, {"notes.md": "x\n"})
     if branch_list is None:
-        git(work, env, "rm", "-q", "tools/retired_roots.txt")
+        git(work, env, "rm", "-q", "retired_roots.txt")
     else:
-        write(work, {"tools/retired_roots.txt": branch_list})
+        write(work, {"retired_roots.txt": branch_list})
     git(work, env, "commit", "-q", "-am", "drop")
     lines = run_guard(work, env).stdout.splitlines()
     assert "FAIL: retired root dropped from the list: later" in lines
@@ -191,7 +175,7 @@ def test_branch_cannot_drop_a_retired_root_from_the_list(tmp_path, env, branch_l
 
 def test_branch_may_add_a_retired_root(tmp_path, env):
     origin, _ = make_origin(tmp_path, env, LIST)
-    work = branch(tmp_path, env, origin, {"tools/retired_roots.txt": "recsys\nroar\nnewbook\n"})
+    work = branch(tmp_path, env, origin, {"retired_roots.txt": "recsys\nroar\nnewbook\n"})
     result = run_guard(work, env)
     assert (result.returncode, result.stdout) == (0, "pre-merge-guard: OK\n"), result.stderr
 
@@ -203,21 +187,6 @@ def test_file_already_on_main_under_a_retired_root_fails(tmp_path, env):
     assert "FAIL: path under retired root: roar/left-behind.md" in result.stdout.splitlines()
 
 
-def test_bootstrap_main_without_a_list_uses_the_branch_list(tmp_path, env):
-    origin, _ = make_origin(tmp_path, env, {"notes.md": "x\n"})
-    work = branch(tmp_path, env, origin, {**LIST, "recsys/x.md": "x\n"})
-    result = run_branch_guard(work, env)
-    assert "FAIL: path under retired root: recsys/x.md" in result.stdout.splitlines()
-
-
-def test_main_and_branch_without_a_list_are_refused(tmp_path, env):
-    origin, _ = make_origin(tmp_path, env, {"notes.md": "x\n"})
-    work = branch(tmp_path, env, origin, {"recsys/x.md": "x\n"})
-    result = run_branch_guard(work, env)
-    assert result.returncode == 1
-    assert "origin/main has no retired-root list" in result.stdout
-
-
 def test_trusted_run_without_mains_list_fails(tmp_path, env):
     origin, _ = make_origin(tmp_path, env, {"notes.md": "x\n"})
     work = branch(tmp_path, env, origin, {**LIST, "notes2.md": "x\n"})
@@ -227,7 +196,7 @@ def test_trusted_run_without_mains_list_fails(tmp_path, env):
 
 
 def test_malformed_main_list_fails_closed(tmp_path, env):
-    origin, _ = make_origin(tmp_path, env, {"tools/retired_roots.txt": "recsys/\n"})
+    origin, _ = make_origin(tmp_path, env, {"retired_roots.txt": "recsys/\n"})
     work = branch(tmp_path, env, origin, {"notes.md": "x\n"})
     result = run_guard(work, env)
     assert result.returncode == 1
@@ -247,16 +216,18 @@ def test_conflicting_merge_fails(tmp_path, env):
 @pytest.mark.parametrize(
     ("args", "message"),
     [
-        (["--repo", "."], "unknown argument: --repo"),
-        (["--pr", "--repo", "."], "unknown argument: --repo"),
+        (["--repo", "."], "not understood: --repo ."),
+        (["--pr"], "not understood: --pr"),
+        (["--pr", "--repo", "."], "not understood: --pr --repo ."),
+        (["--pr", "--repo", ".", "--repo", ".", "--base", "a", "--head", "b"], "not understood"),
         (
             ["--pr", "--repo", "/nonexistent/py4kids", "--base", "a" * 40, "--head", "b" * 40],
             "no such directory: /nonexistent/py4kids",
         ),
         (["--pr", "--repo", ".", "--base", "main", "--head", "b" * 40], "not a commit id: main"),
         (["--pr", "--repo", ".", "--base", "0" * 40, "--head", "0" * 40], "not a commit id: 0000"),
-        (["--pr", "--other"], "unknown argument: --other"),
-        (["--pr", "--pr"], "unknown argument: --pr"),
+        (["--pr", "--other"], "not understood: --pr --other"),
+        (["--pr", "--pr"], "not understood: --pr --pr"),
     ],
 )
 def test_bad_arguments_exit_2(args, message):
@@ -403,28 +374,15 @@ def test_merge_step_fails_when_main_lacks_the_script(tmp_path, env):
 
 
 @pytestmark_uv
-def test_wrapper_falls_back_to_the_branch_guard_while_main_lacks_the_script(tmp_path, env):
-    # Bootstrap only (before split-002 merged): main has no trusted script, so the branch's own
-    # wrapper runs the branch's guard, with a notice.
-    origin, _ = make_origin(tmp_path, env, {SCRIPT: None})
-    files = {name: (REPO / name).read_text(encoding="utf-8") for name in (PACKAGE, *GUARD_FILES)}
-    files["scripts/pre-merge-guard.sh"] = (REPO / "scripts/pre-merge-guard.sh").read_text(encoding="utf-8")
-    work = pushed_branch(tmp_path, env, origin, {**files, **LIST, "recsys/x.md": "x\n"}, "origin/main")
-    fake_uv = tmp_path / "bin" / "uv"
-    fake_uv.parent.mkdir()
-    fake_uv.write_text('#!/bin/sh\nshift\nexec "$@"\n', encoding="utf-8")
-    fake_uv.chmod(0o755)
-    result = subprocess.run(
-        ["bash", "scripts/pre-merge-guard.sh", "--pr"],
-        cwd=work,
-        env=env | {"PATH": f"{fake_uv.parent}:{Path(sys.executable).parent}:{env['PATH']}"},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 1
-    assert "running this branch's guard" in result.stderr
-    assert "FAIL: path under retired root: recsys/x.md" in result.stdout.splitlines()
+def test_wrapper_never_falls_back_to_the_branch_guard(tmp_path, env):
+    # Main has no trusted script: nothing else may judge the merge, the branch's guard least of all.
+    origin, _ = make_origin(tmp_path, env, {SCRIPT: None, **LIST})
+    wrapper = "scripts/pre-merge-guard.sh"
+    files = {"tools/guard.py": OLD_GUARD, wrapper: (REPO / wrapper).read_text(encoding="utf-8")}
+    work = pushed_branch(tmp_path, env, origin, files, "origin/main")
+    result = run_trusted(work, env, f"bash {wrapper} --pr")
+    assert (result.returncode, result.stdout) == (1, "")
+    assert "nothing else can judge a merge" in result.stderr
 
 
 @pytestmark_uv
@@ -451,7 +409,7 @@ def test_unpublished_branch_fails_closed(tmp_path, env):
 def test_trusted_run_requires_mains_list(tmp_path, env):
     origin, _ = stale_origin(tmp_path, env)
     work = pushed_branch(tmp_path, env, origin, {"notes.md": "x\n"}, "origin/main")
-    git(work, env, "rm", "-q", "tools/retired_roots.txt")
+    git(work, env, "rm", "-q", "retired_roots.txt")
     git(work, env, "commit", "-q", "-m", "drop list")
     git(work, env, "push", "-q", "origin", "HEAD:main")
     git(work, env, "push", "-q", "origin", "HEAD:feature")
