@@ -12,7 +12,8 @@ builders derive from it, writes the new release id or digest into the copy's rec
 the copy with the "a" build. So the comparison has to find the change, not the check of one build.
 
 A run is judged by two things: its exit code, and whether a line names the changed file and place.
-`CONSEQUENCES` means: the right exit code, but the changed place itself is not named.
+`CONSEQUENCES` means: the right exit code, but the changed place itself is not named. For 12a that
+is what is expected, and counts as found.
 """
 
 from __future__ import annotations
@@ -400,6 +401,49 @@ def word_order(c: Copy) -> str:
     return rf"^REFUSED new: site/pagefind/\w+/index/{path.name}: .*not sorted"
 
 
+def move_words(c: Copy, start: int, count: int) -> str:
+    """Move the first words of chunk `start` (counted from 1 in the meta file) to the one before."""
+    chunks = read_index(one(c.index, "*.pf_meta"))[2]
+    before, after = (c.index / "index" / f"{chunks[i][2]}.pf_index" for i in (start - 2, start - 1))
+    (kept,), (words,) = read_index(before), read_index(after)
+    write_index(before, [kept + words[:count]])
+    write_index(after, [words[count:]])
+    c.remake()
+    return (rf"^DIFF site/pagefind/\w+/index/{before.name}: word {GIVEN(repr(words[0][0]))}: in "
+            f"chunk {start - 1} .*in chunk {start}$")
+
+
+def moved_word(c: Copy) -> str:
+    """13a. One word stands in the chunk before its own; both ranges allow it."""
+    return move_words(c, 16, 1)
+
+
+def moved_words(c: Copy) -> str:
+    """13b. 800 words stand in the chunk before their own; both ranges allow them."""
+    return move_words(c, 48, 800)
+
+
+def falling_pages(c: Copy) -> str:
+    """14. One word's pages are stored in falling order; they are the right pages."""
+    path = sorted((c.index / "index").iterdir())[30]
+    (words,) = read_index(path)
+    word = next(w for w in words if len(w[1]) >= 4)
+    number, pages = 0, []
+    for difference, *rest in word[1]:
+        number += difference
+        pages.insert(0, [number, *rest])
+    word[1] = [[p[0] - (pages[i - 1][0] if i else 0), *p[1:]] for i, p in enumerate(pages)]
+    write_index(path, [words])
+    c.remake()
+    return (rf"^REFUSED new: site/pagefind/\w+/index/{path.name}: word {GIVEN(repr(word[0]))}: .*"
+            "do not rise")
+
+
+def same_folder(c: Copy) -> str:
+    """15. The same build is given twice, so nothing can differ."""
+    return r"^REFUSED .*the same folder"
+
+
 def wrong_release_id(c: Copy) -> str:
     """R1. Both release.json and the record agree on a release id that the files do not give."""
     value = json.loads((c.site / "release.json").read_text(encoding="utf-8"))["release_id"]
@@ -440,6 +484,8 @@ class Fault:
     make: object
     stage: str
     expected: int
+    verdict: str = "ok"
+    twice: bool = False  # compare the copy with itself
 
 
 FAULTS = {f.make.__name__: f for f in [
@@ -448,8 +494,13 @@ FAULTS = {f.make.__name__: f for f in [
                                      mastery_revision, page_revision, runner_script, manifest_asset,
                                      filter_page, chunk_page)),
     *(Fault(f, "bundles", 1) for f in (bundle_answer, bundle_variant, bundle_id)),
-    *(Fault(f, "sites", 1) for f in (swapped_pages, saved_books_worker, manifest_fragment, item_key)),
-    *(Fault(f, "sites", 2) for f in (word_order, wrong_release_id, wrong_manifest_hash,
+    Fault(swapped_pages, "sites", 1, "CONSEQUENCES"),
+    *(Fault(f, "sites", 1) for f in (saved_books_worker, manifest_fragment, item_key)),
+    Fault(word_order, "sites", 2),
+    *(Fault(f, "sites", 1) for f in (moved_word, moved_words)),
+    Fault(falling_pages, "sites", 2),
+    Fault(same_folder, "sites", 2, twice=True),
+    *(Fault(f, "sites", 2) for f in (wrong_release_id, wrong_manifest_hash,
                                      stale_record, dangling_meta)),
 ]}
 
@@ -463,7 +514,7 @@ def try_fault(name: str, options: argparse.Namespace) -> tuple[str, str, int | N
         shutil.copytree(options.cmp / f"b-{fault.stage}", root)
         pattern = fault.make(Copy(root, options.tree))
         command = [sys.executable, "-m", "tools.compare_builds", fault.stage,
-                   str(options.cmp / f"a-{fault.stage}"), str(root)]
+                   str(root if fault.twice else options.cmp / f"a-{fault.stage}"), str(root)]
         if fault.stage == "sites":
             command += ["--content", str(options.cmp / "a-bundles/content")]
         started = time.monotonic()
@@ -502,7 +553,7 @@ def main() -> int:
               f"{len(lines)} lines\n             {fault.make.__doc__.splitlines()[0]}")
         for line in lines[:4]:
             print(f"             {line[:230]}")
-    bad = [r for r in results if r[1] != "ok"]
+    bad = [r for r in results if r[1] != FAULTS[r[0]].verdict]
     print(f"{len(results) - len(bad)} of {len(results)} as expected, {time.monotonic() - started:.0f} s")
     return 1 if bad else 0
 

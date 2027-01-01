@@ -38,6 +38,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -330,7 +331,7 @@ def read_record(root: Path, side: str, stage: str) -> dict:
         "code_commit": text(record["code_commit"], r"[0-9a-f]{40}"),
         "books_commit": text(record["books_commit"], r"[0-9a-f]{40}"),
         "release_tag": text(record["release_tag"], r"\S+"),
-        "target": record["target"] in ("production", "stand-in", "local"),
+        "target": record["target"] in ("production", "local"),
         "origins": isinstance(record["origins"], dict)
         and record["origins"].keys() == {"site", "runner"}
         and all(text(o, r"https?://[^\s/;]+") for o in record["origins"].values()),
@@ -510,8 +511,9 @@ class Language:
     filters: dict[str, tuple[str, dict[str, set[str]]]]  # name: (path, value: fragments)
     sorts: dict[str, list[str]]
     fields: list[str]
-    # word: (chunk path, hits, variant: hits); hits are fragment: (positions, meta positions)
-    words: dict[str, tuple[str, dict, dict]]
+    # word: (chunk path, the chunk's place in the meta file's list, hits, variant: hits);
+    # hits are fragment: (positions, meta positions)
+    words: dict[str, tuple[str, int, dict, dict]]
 
 
 @dataclass
@@ -635,10 +637,11 @@ def check_index(build: Build) -> Index:
         def hits(listed: list, path: str, what: str) -> dict:
             number, found = 0, {}
             for difference, positions, in_meta in listed:
+                # Pagefind's search in the browser breaks on any other order.
+                if difference < (1 if found else 0):
+                    raise Refused(f"{name}/{path}: {what}: the page numbers do not rise")
                 number += difference
                 fragment = page_at(number, path, what)
-                if fragment in found:
-                    raise Refused(f"{name}/{path}: {what}: a page stands twice")
                 found[fragment] = (positions, in_meta)
             return found
 
@@ -650,6 +653,9 @@ def check_index(build: Build) -> Index:
             if own_name != filter_name:
                 raise Refused(f"{name}/{path}: holds filter {own_name!r}, the meta file says "
                               f"{filter_name!r}")
+            for value, listed in values:
+                if any(a >= b for a, b in itertools.pairwise(listed)):
+                    raise Refused(f"{name}/{path}: value {value!r}: the page numbers do not rise")
             read = {v: set(page_list(listed, path, f"value {v!r}")) for v, listed in values}
             if len(read) != len(values):
                 raise Refused(f"{name}/{path}: a value stands twice")
@@ -657,9 +663,9 @@ def check_index(build: Build) -> Index:
 
         # Pagefind sorts the words through all chunks, however it numbers the pages. The order of a
         # word's variants does follow the page numbers, so variants are compared by name only.
-        words_read: dict[str, tuple[str, dict, dict]] = {}
+        words_read: dict[str, tuple[str, int, dict, dict]] = {}
         before = ""
-        for first, last, file in chunks:
+        for place, (first, last, file) in enumerate(chunks, 1):
             path = need(f"{folder}/index/{file}.pf_index", meta_path)
             derived.add(path)
             (entries,) = decode(path, CHUNK_SHAPE)
@@ -677,7 +683,7 @@ def check_index(build: Build) -> Index:
                 read = {v: hits(h, path, f"word {word!r}, variant {v!r}") for v, h in variants}
                 if len(read) != len(variants):
                     raise Refused(f"{name}/{path}: word {word!r}: a variant stands twice")
-                words_read[word] = (path, hits(listed, path, f"word {word!r}"), read)
+                words_read[word] = (path, place, hits(listed, path, f"word {word!r}"), read)
 
         out[language] = Language(
             meta_path, {p[0]: p[1] for p in pages}, [(c[0], c[1]) for c in chunks], read_filters,
@@ -688,45 +694,6 @@ def check_index(build: Build) -> Index:
         raise Refused(*(f"{name}/{p}: in the index folder, but no index file names it"
                         for p in unnamed))
     return Index(folder, plain, derived, entry_path, entry, out, urls)
-
-
-def swapped_pages(one: Language, two: Language) -> tuple[str, str] | None:
-    """Two pages whose exchange in `two` would make all its filters, sort keys and words equal."""
-    pairs = [(values, two.filters[key][1]) for key, (_path, values) in one.filters.items()
-             if key in two.filters]
-    pairs += [({key: pages}, {key: two.sorts[key]}) for key, pages in one.sorts.items()
-              if key in two.sorts]
-    for word, (_path, hits, variants) in one.words.items():
-        if word in two.words:
-            pairs.append(({"": hits, **variants}, {"": two.words[word][1], **two.words[word][2]}))
-    changed = [(a, b) for a, b in pairs if a != b]
-    touched: set[str] = set()
-    for a, b in changed:
-        if a.keys() != b.keys():
-            return None
-        for key, pages in a.items():
-            if isinstance(pages, list):
-                touched |= {f for x in zip(pages, b[key], strict=False) if x[0] != x[1] for f in x}
-            elif isinstance(pages, set):
-                touched |= pages ^ b[key]
-            else:
-                touched |= {f for f in pages.keys() | b[key].keys()
-                            if pages.get(f) != b[key].get(f)}
-        if len(touched) > 2:
-            return None
-    if len(touched) != 2:
-        return None
-    first, second = sorted(touched)
-    other = {first: second, second: first}
-
-    def exchanged(pages):
-        if isinstance(pages, dict):
-            return {other.get(f, f): hit for f, hit in pages.items()}
-        return type(pages)(other.get(f, f) for f in pages)
-
-    if all(a == {key: exchanged(pages) for key, pages in b.items()} for a, b in changed):
-        return first, second
-    return None
 
 
 def compare_index(report: Report, old: Build, new: Build) -> int:
@@ -785,9 +752,6 @@ def compare_index(report: Report, old: Build, new: Build) -> int:
                 report.diff(meta, f"{page(fragment)} only in {side}")
             elif counts[0] != counts[1]:
                 report.diff(meta, f"{page(fragment)}: word count old {counts[0]}, new {counts[1]}")
-        if swapped := swapped_pages(one, two):
-            report.diff(meta, f"{page(swapped[0])} and {page(swapped[1])} have changed places: with "
-                              "the two exchanged, all filters and words are equal")
         for what, x, y in (("chunk ranges", one.ranges, two.ranges),
                            ("meta fields", one.fields, two.fields)):
             for place, message in json_differences(json.loads(json.dumps(x)),
@@ -809,10 +773,15 @@ def compare_index(report: Report, old: Build, new: Build) -> int:
             return f"site/{(two.words.get(word) or one.words[word])[0]}"
 
         for word in compare_names(chunk_file, "word", one.words, two.words):
-            (_path, hits, variants), (path, hits2, variants2) = one.words[word], two.words[word]
+            _path, place, hits, variants = one.words[word]
+            path, place2, hits2, variants2 = two.words[word]
+            file = f"site/{path}"
+            # The ranges of two chunks can both allow a word, but the browser may read only one.
+            if place != place2:
+                report.diff(file, f"word {word!r}: in chunk {place2} of the meta file's list, in "
+                                  f"old in chunk {place}")
             if hits == hits2 and variants == variants2:
                 continue
-            file = f"site/{path}"
             compare_hits(file, f"word {word!r}", hits, hits2)
             what = f"word {word!r}, variant"
             for variant in compare_names(file, what, variants, variants2):
@@ -1225,8 +1194,14 @@ def compare_noisy_entry(report: Report, path: str, before: bytes, after: bytes,
     return used
 
 
+def note_code(report: Report, old: Build, new: Build) -> None:
+    if old.record["code_commit"] == new.record["code_commit"]:
+        report.notes.append(f"both builds are of the same code, {old.record['code_commit']}")
+
+
 def compare_bundles(old: Build, new: Build, noise_list: Path | None) -> Report:
     report = Report()
+    note_code(report, old, new)
     for build in (old, new):
         statuses = Counter(str(run.get("status")) if isinstance(run, dict) else "unknown"
                            for runs in build.record["notebook_runs"].values() for run in runs)
@@ -1283,6 +1258,7 @@ def compare_bundles(old: Build, new: Build, noise_list: Path | None) -> Report:
 
 def compare_sites(old: Build, new: Build, intended_list: Path | None) -> Report:
     report = Report()
+    note_code(report, old, new)
     for build in (old, new):
         report.notes.append(f"{build.side}: code {build.record['code_commit']}; release "
                             f"{build.record['release_id']}")
@@ -1362,6 +1338,8 @@ def compare_sites(old: Build, new: Build, intended_list: Path | None) -> Report:
 
 def run(arguments: argparse.Namespace) -> int:
     stage = arguments.stage
+    if arguments.old.resolve() == arguments.new.resolve():
+        raise Refused(f"old and new are the same folder: {arguments.old.resolve()}")
     builds, problems = [], []
     for side in ("old", "new"):
         try:

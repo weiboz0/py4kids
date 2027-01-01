@@ -16,15 +16,38 @@ TAG = "pdfs-2026-12-10"
 BUNDLES = ("--stage", "bundles", "--tag", TAG)
 
 
+def git(folder: Path, *command: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@example.org", *command],
+        check=True, capture_output=True, text=True).stdout.strip()
+
+
+def commit(folder: Path, file: str, text: str) -> str:
+    """Write a file and commit it; returns the commit."""
+    path = folder / file
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    git(folder, "add", ".")
+    git(folder, "commit", "-qm", file)
+    return git(folder, "rev-parse", "HEAD")
+
+
 @pytest.fixture
-def tree(tmp_path: Path) -> Path:
-    """A git worktree with one commit; no build could run in it."""
-    path = tmp_path / "tree"
+def main_checkout(tmp_path: Path) -> Path:
+    """A repository's own checkout, with one commit."""
+    path = tmp_path / "main"
     path.mkdir()
-    (path / "books.yaml").write_text("books: []\n", encoding="utf-8")
-    for command in (["init", "-q"], ["add", "."],
-                    ["-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "t"]):
-        subprocess.run(["git", "-C", str(path), *command], check=True)
+    git(path, "init", "-q")
+    (path / ".gitignore").write_text("build/\ndist/\n", encoding="utf-8")
+    commit(path, "books.yaml", "books: []\n")
+    return path
+
+
+@pytest.fixture
+def tree(main_checkout: Path, tmp_path: Path) -> Path:
+    """A linked worktree; no build could run in it."""
+    path = tmp_path / "tree"
+    git(main_checkout, "worktree", "add", "-q", "--detach", str(path))
     return path
 
 
@@ -49,6 +72,7 @@ def helper(*arguments, cwd: Path) -> subprocess.CompletedProcess:
     ("--stage", "sites", "--content", ".", "--books-commit", "0" * 40),
     (*BUNDLES, "--content", "."),
     (*BUNDLES, "--target", "staging"),
+    (*BUNDLES, "--target", "stand-in"),
     (*BUNDLES, "--jobs", "0"),
     (*BUNDLES, "--deploy", "yes"),
 ])
@@ -117,6 +141,55 @@ def test_a_changed_or_untracked_file_stops_the_build(tree, tmp_path):
     assert not (tree / "build").exists() and not (tmp_path / "out").exists()
 
 
+def test_an_untracked_file_is_seen_whatever_git_is_set_to(tree, tmp_path):
+    git(tree, "config", "status.showUntrackedFiles", "no")
+    (tree / "new.txt").write_text("x", encoding="utf-8")
+    code, message = build(*BUNDLES, tree, tmp_path / "out")
+    assert code == 1 and "uncommitted changes before the build" in message and "new.txt" in message
+
+
+def test_a_main_checkout_is_refused_and_keeps_its_files(main_checkout, tmp_path):
+    """Its dists may be a release that waits for its deploy."""
+    files = [main_checkout / p for p in ("site/dist/index.html", "runner/dist/index.html",
+                                         "build/compare/acsl.log")]
+    for path in files:
+        path.parent.mkdir(parents=True)
+        path.write_text("mine", encoding="utf-8")
+    code, message = build(*BUNDLES, main_checkout, tmp_path / "new" / "out")
+    assert code == 2 and "git worktree add" in message
+    assert [path.read_text(encoding="utf-8") for path in files] == ["mine"] * 3
+    assert not (tmp_path / "new").exists()
+
+
+@pytest.fixture
+def tools(tmp_path) -> dict[str, str]:
+    """`uv run` as this test's own Python, and stand-ins for the version checks of node and pnpm."""
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    for name, script in {
+        "uv": f'shift 2; [[ "$1" != python ]] || shift; exec "{sys.executable}" "$@"',
+        "node": 'case "$*" in *resolveOrigins*) echo "{}" ;; *) echo v24.21.0 ;; esac',
+        "pnpm": "echo 12.10.1",
+    }.items():
+        (folder / name).write_text(f"#!/usr/bin/env bash\n{script}\n", encoding="utf-8")
+        (folder / name).chmod(0o755)
+    return {"PATH": f"{folder}:{os.environ['PATH']}"}
+
+
+def test_the_books_must_be_those_of_the_books_commit(tree, tmp_path, tools):
+    commit(tree, "books.yaml", "books: [{id: one, root: first, site: true}]\n")
+    books = commit(tree, "first/unit.md", "text")
+    commit(tree, "site/code.ts", "code")
+    _code, message = build(*BUNDLES, "--books-commit", books, tree, tmp_path / "out", **tools)
+    assert "are not those of" not in message and "one (" in message  # it went on to the export
+    commit(tree, "first/unit.md", "other text")
+    code, message = build(*BUNDLES, "--books-commit", books, tree, tmp_path / "out", **tools)
+    assert code == 1 and f"the book folders of {tree} are not those of {books}" in message
+    code, message = build(*BUNDLES, "--books-commit", "0" * 40, tree, tmp_path / "out", **tools)
+    assert code == 1 and f"no commit {'0' * 40}" in message
+    assert not (tmp_path / "out").exists()
+
+
 def test_a_missing_or_linked_content_folder_is_refused(tree, tmp_path):
     (tmp_path / "link").symlink_to(tree)
     for content in ("nowhere", "link"):
@@ -143,6 +216,14 @@ def test_an_export_without_the_runs_list_fails(tmp_path):
                            ("json", "json has no list RUNS")):
         done = helper("export", "acsl", TAG, module, "runs.json", cwd=tmp_path)
         assert done.returncode == 1 and reason in done.stderr
+    assert not (tmp_path / "runs.json").exists()
+
+
+def test_an_export_by_the_code_of_another_tree_fails(tmp_path):
+    done = helper("export", "acsl", TAG, "tools.aio.site_outputs", "runs.json", cwd=tmp_path)
+    assert done.returncode == 1
+    assert "tools.aio.site_outputs comes from" in done.stderr
+    assert f"not from the tree {tmp_path.resolve()}" in done.stderr
     assert not (tmp_path / "runs.json").exists()
 
 

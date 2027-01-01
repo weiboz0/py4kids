@@ -17,12 +17,14 @@
 #                     both builds the same C. TREE's book folders must be those of C.
 #   --content DIR     sites: OUT/content of a "bundles" build; the record beside it gives the tag,
 #                     the books and the books' commit, and must fit the folder
-#   --target T        production (default), stand-in or local; the last two are the local origins
+#   --target T        production (default) or local: the pair of origins in deploy/origins.json
 #   --jobs N          bundles: books exported at once (default 3; each one starts up to 8 processes)
 #   --runs-module M   bundles: the module that holds RUNS (default tools.aio.site_outputs)
 #
-# TREE is a worktree that is set up: `uv sync` with the books' dependency groups, `pnpm install` in
-# site/ and runner/, the AI books' reference caches, build/pyodide-packages. It must have no
+# TREE is a linked worktree (git worktree add), never a main checkout: a release may wait in the
+# dists of that one for its deploy. TREE is set up: `uv sync` with the books' dependency groups,
+# `pnpm install` in site/ and runner/, the AI books' reference caches, build/pyodide-packages. It
+# must have no
 # uncommitted change, before and after. Its generated folders (site/content, site/variant-text,
 # both dists, Astro's and Vite's caches) are replaced: do not use a tree that someone works in.
 # Nothing is deployed, and only TREE, OUT and temporary files are written. OUT must not exist; it
@@ -53,7 +55,7 @@ done
 [[ $# -eq 2 ]] || usage
 case "$target" in
   production) PY4KIDS_TARGET=production ;;
-  stand-in|local) PY4KIDS_TARGET=local ;;
+  local) PY4KIDS_TARGET=local ;;
   *) usage ;;
 esac
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || usage
@@ -81,6 +83,8 @@ export PY4KIDS_TARGET ASTRO_TELEMETRY_DISABLED=1
 [[ -d "$1" ]] || refuse "no tree $1"
 tree="$(cd "$1" && pwd -P)"
 [[ "$(git -C "$tree" rev-parse --show-toplevel 2>/dev/null)" == "$tree" ]] || refuse "$tree is not the top of a git worktree"
+dirs="$(git -C "$tree" rev-parse --path-format=absolute --git-dir --git-common-dir)" || refuse "no git folder of $tree"
+[[ "$(sed -n 1p <<< "$dirs")" != "$(sed -n 2p <<< "$dirs")" ]] || refuse "$tree is a main checkout, whose site/dist, runner/dist and build/compare a build would replace; make a linked worktree for it (git worktree add --detach DIR COMMIT)"
 [[ ! -e "$2" && ! -L "$2" ]] || refuse "$2 exists"
 mkdir -p "$(dirname "$2")"
 out="$(cd "$(dirname "$2")" && pwd -P)/$(basename "$2")"
@@ -91,7 +95,7 @@ part="$out.part"
 cd "$tree"
 clean() {
   local status
-  status="$(git status --porcelain)" || die "git status failed"
+  status="$(git status --porcelain --untracked-files=normal)" || die "git status failed"
   [[ -z "$status" ]] || die "$tree has uncommitted changes $1 the build:"$'\n'"$status"
 }
 clean before

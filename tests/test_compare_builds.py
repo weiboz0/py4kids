@@ -44,6 +44,13 @@ def write(path: Path, data: bytes | str) -> None:
     path.write_bytes(data.encode() if isinstance(data, str) else data)
 
 
+def twin(root: Path) -> Path:
+    """The same build in another folder: the program refuses one folder given twice."""
+    out = root.with_name(root.name + "-twin")
+    shutil.copytree(root, out)
+    return out
+
+
 def files_of(root: Path) -> list[str]:
     return sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
 
@@ -367,8 +374,8 @@ def test_equal_bundles(made, build, compare):
 
 
 @pytest.mark.parametrize(("one", "two"), ["aa", "ab", "ac", "bc"])
-def test_equal_websites_around_each_index(made, compare, one, two):
-    code, lines = compare(made[one], made[two])
+def test_equal_websites_around_each_index(made, build, compare, one, two):
+    code, lines = compare(made[one], build(two))
     assert (code, [x for x in lines if x.startswith(("DIFF", "REFUSED"))]) == (0, [])
     assert "compared search index: 14 files" in lines
     assert "compared offline manifests: 2 files" in lines
@@ -575,6 +582,7 @@ def test_finds_a_page_moved_to_another_book(made, build, compare, old):
     def move(value):
         lists = dict(value[1])
         lists["Python Book"].append(lists["AI Book"].pop())
+        lists["Python Book"].sort()
 
     file = edit_index(new, "filter/*", move, find_index(new, "filter/*", lambda v: v[0] == "book"))
     finish(new)
@@ -697,30 +705,67 @@ def test_refuses_words_in_another_order(made, build, compare):
     file = edit_index(new, "index/*", lambda v: v[0].reverse(), chunk_with(new, "tensor"))
     finish(new)
     refused(compare(made["a"], new), f"new: {in_index(new, file)}", "not sorted")
-    refused(compare(new, new), f"old: {in_index(new, file)}", "not sorted")
+    refused(compare(twin(new), new), f"old: {in_index(new, file)}", "not sorted")
 
 
-@pytest.mark.parametrize("old", "ac")
-def test_names_two_pages_that_changed_places(made, build, compare, old):
-    new = build("b")
+def move_word(root: Path) -> str:
+    """Move the first chunk's last word to the front of the second; returns the second's path.
 
-    def swap(meta):
-        meta[1][0], meta[1][2] = meta[1][2], meta[1][0]
+    The range of the second chunk is given a lower start, as Pagefind's short range ends often
+    leave room for a word of the next chunk.
+    """
+    moved = []
 
-    file = edit_index(new, "*.pf_meta", swap)
+    def take(chunk):
+        moved.append(chunk[0].pop())
+
+    meta = cb.decode_cbor(cb.unpack(next(index_folder(root).glob("*.pf_meta")).read_bytes()))
+    edit_index(root, f"index/{meta[2][0][2]}.pf_index", take)
+    return edit_index(root, f"index/{meta[2][1][2]}.pf_index",
+                      lambda chunk: chunk[0].insert(0, moved[0]))
+
+
+def test_finds_a_word_in_another_chunk(made, build, compare):
+    """The word keeps its pages and lies in both ranges, but the browser may read one chunk only."""
+    old, new = build("a"), build("b")
+    for root in (old, new):
+        edit_index(root, "*.pf_meta", lambda meta: meta[2][1].__setitem__(0, "a"))
+        finish(root)
+    assert compare(old, new)[0] == 0
+    file = move_word(new)
     finish(new)
-    result = compare(made[old], new)
-    assert in_index(new, file) in differing(result)
-    first = next(line for line in result[1] if line.startswith("DIFF"))
-    assert first.startswith(f"DIFF {in_index(new, file)}: page ")
-    assert "have changed places" in first
+    result = compare(old, new)
+    assert differing(result) == {in_index(new, file)}
+    assert has(result, "word 'appl'", "chunk 2", "chunk 1")
+
+
+@pytest.mark.parametrize(("pattern", "wanted", "change", "place"), [
+    ("index/*", lambda v: "tensor" in words(v),
+     lambda v: words(v)["tensor"].__setitem__(1, [[1, [-25, 1], []], [-1, [-25, 1], []]]),
+     "word 'tensor'"),
+    ("index/*", lambda v: "tensor" in words(v),
+     lambda v: words(v)["tensor"].__setitem__(1, [[1, [-25, 1], []], [0, [-25, 1], []]]),
+     "word 'tensor'"),
+    ("index/*", lambda v: "cafe" in words(v),
+     lambda v: words(v)["cafe"][2][0].__setitem__(1, [[1, [-25, 1], []], [-1, [-25, 1], []]]),
+     "word 'cafe', variant 'café'"),
+    ("filter/*", lambda v: v[0] == "book", lambda v: v[1][0][1].reverse(), "value "),
+])
+def test_refuses_page_numbers_that_do_not_rise(made, build, compare, pattern, wanted, change,
+                                               place):
+    """The pages are right, but the browser's search stops with an error."""
+    new = build("b")
+    file = edit_index(new, pattern, change, find_index(new, pattern, wanted))
+    finish(new)
+    refused(compare(made["a"], new), in_index(new, file), place, "do not rise")
 
 
 @pytest.mark.parametrize(("pattern", "change", "message"), [
     ("filter/*", lambda v: v[1][0][1].append(4), "page number 4 of 4"),
     ("index/*", lambda v: v[0][0][1].append([9, [-25, 1], []]), "of 4"),
-    ("index/*", lambda v: v[0][0][1].append([0, [-25, 1], []]), "stands twice"),
+    ("index/*", lambda v: v[0][0][1].append([0, [-25, 1], []]), "do not rise"),
     ("*.pf_meta", lambda v: v[4][0][1].append(-1), "page number -1 of 4"),
+    ("*.pf_meta", lambda v: v[4][0][1].append(0), "a page stands twice"),
     ("*.pf_meta", lambda v: v[1].append(v[1][0]), "page_count"),
     ("*.pf_meta", lambda v: v[1].__setitem__(1, v[1][0]), "fragment"),
     ("*.pf_meta", lambda v: v.append([]), "not the known structure"),
@@ -871,7 +916,7 @@ def test_refuses_each_wrong_derived_value(made, build, compare, spoil, parts):
     new = build("b")
     spoil(new)
     refused(compare(made["a"], new), "new: ", *parts)
-    refused(compare(new, new), "old: ", *parts)
+    refused(compare(twin(new), new), "old: ", *parts)
 
 
 # --- 5. noise -----------------------------------------------------------------------------------
@@ -1058,7 +1103,7 @@ def test_refuses_a_malformed_list(made, compare, entries):
 
 
 @pytest.mark.parametrize(("key", "value"), [
-    ("release_tag", "pdfs-2"), ("target", "stand-in"),
+    ("release_tag", "pdfs-2"), ("target", "local"),
     ("origins", {"site": SITE, "runner": "https://other.example.org"}),
     ("origins", {"site": "https://other.example.org", "runner": RUNNER}),
     ("books", BOOKS[::-1]), ("books", BOOKS[:1]), ("books_commit", "3" * 40),
@@ -1103,6 +1148,29 @@ def test_refuses_an_unknown_record(made, build, compare, change):
     new = build("a")
     edit_json(new / cb.RECORD, change)
     refused(compare(made["a"], new), "new: build-record.json")
+
+
+@pytest.mark.parametrize("name", ["bundles", "a"])
+def test_refuses_one_build_given_twice(made, build, compare, tmp_path, name):
+    (tmp_path / "elsewhere").mkdir()
+    for again in (made[name], tmp_path / "elsewhere" / ".." / build(name).name):
+        refused(compare(again.resolve(), again), "the same folder")
+
+
+@pytest.mark.parametrize("name", ["bundles", "a"])
+def test_says_when_both_builds_are_of_the_same_code(made, build, compare, name):
+    new = build(name)
+    line = f"note: both builds are of the same code, {'1' * 40}"
+    assert line in compare(made[name], new)[1]
+    edit_json(new / cb.RECORD, lambda r: r.update(code_commit="4" * 40))
+    code, lines = compare(made[name], new)
+    assert code == 0 and not any("the same code" in x for x in lines)
+
+
+def test_refuses_an_unknown_target(made, build, compare):
+    new = build("a")
+    edit_json(new / cb.RECORD, lambda r: r.update(target="stand-in"))
+    refused(compare(made["a"], new), "new: build-record.json: target: bad value")
 
 
 def test_refuses_other_content_than_the_builds(made, build, compare):

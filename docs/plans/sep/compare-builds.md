@@ -6,7 +6,8 @@ Nothing here deploys anything.
 
 ## 1. Make the folders
 
-Make two worktrees in folders with different names: one at the old commit, one at the new commit.
+Make two linked worktrees (`git worktree add --detach`) in folders with different names: one at the old commit, one at the new commit.
+The wrapper refuses a main checkout, because a release may wait there for its deploy.
 The books must be the same in both: the program refuses two records with different book commits.
 While books and code share a repository, give both bundle builds the same `--books-commit`, the full SHA of the old commit.
 The wrapper stops if a book folder of the tree is not the one of that commit.
@@ -42,6 +43,8 @@ On this machine, two at once took 6 minutes for the bundles and 42 seconds for t
 If the module that holds `RUNS` has a new name, give it with `--runs-module`.
 
 Exit code 0 means the same, 1 means differences, and 2 means refused.
+If both builds are of the same code commit, a line says so: then the run shows only that builds repeat.
+The program refuses one folder given twice.
 A refusal is not an answer: a build or a list is wrong, and it must be put right first.
 
 ## 3. The two lists
@@ -94,8 +97,8 @@ The 119 were equal because both trees had the same copied results, so this does 
 
 `sep-001-faults/make_faults.py` puts faults in on purpose, and `sep-001-faults/results.txt` holds what the program said.
 
-- The words of the search index must be sorted, or the build is refused.
+- The words of the search index must be sorted and their page numbers must rise, or the build is refused.
+  A word in another chunk than before is a difference.
   The order of a word's accented variants is not compared, because it changes with the page numbers between two right builds.
-- If two pages change places in the index's page list, one line names the two pages, and many lines about words and filter values follow from it.
-  If more than two pages change places, only those many lines appear.
+- If many words and filter values differ and all the lines name the same few pages, look at the index's page list: those pages have probably changed places in it.
 - If an id is lost from a ledger, every later line of the ledger is reported too: read the line with the lowest number.

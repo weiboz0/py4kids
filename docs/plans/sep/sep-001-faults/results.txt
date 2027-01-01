@@ -1,25 +1,25 @@
-ok           control: expected 0, got 0, 10.8 s, 1 lines
+ok           control: expected 0, got 0, 10.7 s, 1 lines
              No fault: making the dependent values again changes nothing, and the builds are the same.
              the same (5046 files compared)
-ok           check_file: expected 1, got 1, 10.8 s, 1 lines
+ok           check_file: expected 1, got 1, 10.4 s, 1 lines
              1. The answer hash in one check file of an ACSL exercise.
              DIFF site/acsl/unit-01-computer-number-systems/practice/check/exercise-14.json: /hash: character 71: old "56536198fbe56c6a470e4", new "56536198fbe56c6a470e0"
-ok           deleted_page: expected 1, got 1, 10.9 s, 2 lines
+ok           deleted_page: expected 1, got 1, 10.6 s, 2 lines
              2. A book's reference page is gone.
              DIFF site/acsl/reference/index.html: only in old
              DIFF site/_offline/acsl.0a38b61d49a48ab1.json: lists /acsl/reference/ only in old
-ok           added_page: expected 1, got 1, 10.7 s, 2 lines
+ok           added_page: expected 1, got 1, 10.3 s, 2 lines
              3. A second copy of the reference page at a new address.
              DIFF site/acsl/reference-2/index.html: only in new
              DIFF site/_offline/acsl.5733ad88cf7668fa.json: lists /acsl/reference-2/ only in new
-ok           changed_word: expected 1, got 1, 11.3 s, 2 lines
+ok           changed_word: expected 1, got 1, 10.4 s, 2 lines
              4. One word of a lesson's text.
              DIFF site/acsl/unit-01-computer-number-systems/index.html: line 4, byte 16132: old "laims theirs is the biggest.</p>\n<div class=\"table-wrap\"><ta", new "laims theirs is the smallest.</p>\n<div class=\"table-wrap\"><t"
              DIFF site/_offline/acsl.16f8a373db404c55.json: /acsl/unit-01-computer-number-systems/: old 71343 bytes, new 71344
-ok           mastery_revision: expected 1, got 1, 10.8 s, 1 lines
+ok           mastery_revision: expected 1, got 1, 10.6 s, 1 lines
              5. One item's revision in the progress map of usaco-bronze.
              DIFF site/usaco-bronze/mastery.json: /items/usaco-bronze~1unit-05-searching-complete-search~1exercises~1u05e0010/revision: character 71: old "07b5808f0ff29002b5d4c", new "07b5808f0ff29002b5d40"
-ok           page_revision: expected 1, got 1, 10.5 s, 1 lines
+ok           page_revision: expected 1, got 1, 10.6 s, 1 lines
              6. One data-revision in a practice page, and nowhere else.
              DIFF site/acsl/unit-01-computer-number-systems/practice/index.html: line 18, byte 20096: old "bfc6a41a670d396385e18\" data-event-kind=\"exercise\" data-varia", new "bfc6a41a670d396385e10\" data-event-kind=\"exercise\" data-varia"
 ok           runner_script: expected 1, got 1, 10.6 s, 3 lines
@@ -27,62 +27,77 @@ ok           runner_script: expected 1, got 1, 10.6 s, 3 lines
              DIFF runner/assets/worker-59adbac8962e.js: line 4802, byte 223774: old "n\"&&J(t.job)};})();\n", new "n\"&&J(t.job)};})();\n/* x */\n"
              DIFF runner/release.json: /shell/bytes: old 250065, new 250073
              DIFF runner/release.json: /shell/files/1/bytes: old 223773, new 223781
-ok           manifest_asset: expected 1, got 1, 11.0 s, 1 lines
+ok           manifest_asset: expected 1, got 1, 10.2 s, 1 lines
              8. A script that the pages load is missing from one book's download list.
              DIFF site/_offline/python-concepts.dacb70776bd7cd12.json: lists /_astro/ProgressIsland.astro_astro_type_script_index_0_lang.Cw2R_rhZ.js only in old
-ok           filter_page: expected 1, got 1, 10.6 s, 2 lines
+ok           filter_page: expected 1, got 1, 9.9 s, 2 lines
              9. A page of ACSL stands under USACO Bronze in the search filter.
              DIFF site/pagefind/c645388c1d/filter/en_3c1cf81.pf_filter: filter 'book', value 'Contest Python: ACSL': page en_ea796a6 (/acsl/checkpoint-02-contest-2-practice/) only in old
              DIFF site/pagefind/c645388c1d/filter/en_3c1cf81.pf_filter: filter 'book', value 'Contest Python: USACO Bronze': page en_ea796a6 (/acsl/checkpoint-02-contest-2-practice/) only in new
-ok           chunk_page: expected 1, got 1, 11.1 s, 1 lines
+ok           chunk_page: expected 1, got 1, 9.1 s, 1 lines
              10. A word of the search index lost one of its pages.
              DIFF site/pagefind/a5612becc3/index/en_86b1597.pf_index: word 'throughout': page en_eb32c5e (/aio-ml/07-C2-linear-models/practice/) only in old
-ok           bundle_answer: expected 1, got 1, 0.9 s, 2 lines
+ok           bundle_answer: expected 1, got 1, 0.8 s, 2 lines
              11a. Stage "bundles": the answer hash of one exercise.
              DIFF content/acsl/entries/unit-01-computer-number-systems.json: /items/0/check/hash: character 71: old "c67ae358cd6a444889f48", new "c67ae358cd6a444889f40"
              DIFF content/acsl/book.json: /release/content_hash: old "sha256:fff848ec921a584259dd5e1e145f81025488841d", new "sha256:ecf283646928b46aaf033d73daa941c48da10cbf"
-ok           bundle_variant: expected 1, got 1, 0.8 s, 2 lines
+ok           bundle_variant: expected 1, got 1, 0.7 s, 2 lines
              11b. Stage "bundles": one number in the text of one variant.
              DIFF content/acsl/entries/unit-01-computer-number-systems.json: /items/0/variants/0/statement_md: old "What is 11110₂ in base 10?\n", new "What is 11010₂ in base 10?\n"
              DIFF content/acsl/book.json: /release/content_hash: old "sha256:fff848ec921a584259dd5e1e145f81025488841d", new "sha256:842cc215d07875e0eb727b3d223467f4cdb8050a"
-ok           bundle_id: expected 1, got 1, 1.0 s, 21 lines
+ok           bundle_id: expected 1, got 1, 0.6 s, 21 lines
              11c. Stage "bundles": one key is lost from the id ledger.
              DIFF ids/acsl.json: /200: character 49: old "-systems/lesson/l-011", new "-systems/lesson/l-012"
              DIFF ids/acsl.json: /: old has 1370 values, new has 1369
              DIFF ids/acsl.json: /201: character 49: old "-systems/lesson/l-012", new "-systems/lesson/l-013"
              DIFF ids/acsl.json: /202: character 49: old "-systems/lesson/l-013", new "-systems/lesson/l-014"
-ok           swapped_pages: expected 1, got 1, 11.2 s, 1451 lines
+CONSEQUENCES swapped_pages: expected 1, got 1, 9.6 s, 1450 lines
              12a. Two pages change places in the index's page list: search results open the wrong page.
-             DIFF site/pagefind/8169b0fdeb/pagefind.en_913f6aee5c.pf_meta: page en_1bf7fb6 (/aio-ml/14-F7-kernels-convex-optimization/practice/) and page en_478a794 (/acsl/checkpoint-04-contest-4-practice/) have changed places: with the two ex
              DIFF site/pagefind/8169b0fdeb/filter/en_3c1cf81.pf_filter: filter 'book', value 'Contest Python: ACSL': page en_1bf7fb6 (/aio-ml/14-F7-kernels-convex-optimization/practice/) only in new
              DIFF site/pagefind/8169b0fdeb/filter/en_3c1cf81.pf_filter: filter 'book', value 'Contest Python: ACSL': page en_478a794 (/acsl/checkpoint-04-contest-4-practice/) only in old
              DIFF site/pagefind/8169b0fdeb/filter/en_3c1cf81.pf_filter: filter 'book', value 'Machine Learning for the AI Olympiad': page en_1bf7fb6 (/aio-ml/14-F7-kernels-convex-optimization/practice/) only in old
-ok           saved_books_worker: expected 1, got 1, 10.9 s, 1 lines
+             DIFF site/pagefind/8169b0fdeb/filter/en_3c1cf81.pf_filter: filter 'book', value 'Machine Learning for the AI Olympiad': page en_478a794 (/acsl/checkpoint-04-contest-4-practice/) only in new
+ok           saved_books_worker: expected 1, got 1, 10.4 s, 1 lines
              12b. The site's service worker looks for saved books under another name.
              DIFF site/sw.js: line 1, byte 73: old "=\"packages2-\",Se=\"book-\",Pe=\"shell-\",Re=\"pyodide-\",S=/^[0-9a", new "=\"packages2-\",Se=\"bock-\",Pe=\"shell-\",Re=\"pyodide-\",S=/^[0-9a"
-ok           manifest_fragment: expected 1, got 1, 11.1 s, 1 lines
+ok           manifest_fragment: expected 1, got 1, 10.3 s, 1 lines
              12c. A saved book lacks the search entry of one of its own pages.
              DIFF site/_offline/aio-ml.3f939302d7e924f8.json: lists /pagefind/<index>/fragment/en_12bfe1f.pf_fragment only in old
-ok           item_key: expected 1, got 1, 11.3 s, 2 lines
+ok           item_key: expected 1, got 1, 10.4 s, 2 lines
              12d. One exercise's key in its page: a student's stored progress is no longer found.
              DIFF site/acsl/unit-01-computer-number-systems/practice/index.html: line 41, byte 45831: old "tems/exercises/e-066\" data-check-kind=\"answer\" data-check-hr", new "tems/exercises/e-066x\" data-check-kind=\"answer\" data-check-h"
              DIFF site/_offline/acsl.136c4ac0f6ddd5e8.json: /acsl/unit-01-computer-number-systems/practice/: old 71561 bytes, new 71562
-ok           word_order: expected 2, got 2, 9.9 s, 1 lines
+ok           word_order: expected 2, got 2, 9.5 s, 1 lines
              12e. The words of one index chunk stand in reverse order; nothing else differs.
              REFUSED new: site/pagefind/8061ddecba/index/en_86b1597.pf_index: word 'topvari' stands after 'torch': the words are not sorted
-ok           wrong_release_id: expected 2, got 2, 10.8 s, 3 lines
+ok           moved_word: expected 1, got 1, 10.4 s, 1 lines
+             13a. One word stands in the chunk before its own; both ranges allow it.
+             DIFF site/pagefind/fc99eeb5f9/index/en_49d5ee6.pf_index: word 'c0': in chunk 15 of the meta file's list, in old in chunk 16
+ok           moved_words: expected 1, got 1, 10.8 s, 21 lines
+             13b. 800 words stand in the chunk before their own; both ranges allow them.
+             DIFF site/pagefind/36bc56c7b0/index/en_c3d111d.pf_index: word 'print0': in chunk 47 of the meta file's list, in old in chunk 48
+             DIFF site/pagefind/36bc56c7b0/index/en_c3d111d.pf_index: word 'print1': in chunk 47 of the meta file's list, in old in chunk 48
+             DIFF site/pagefind/36bc56c7b0/index/en_c3d111d.pf_index: word 'print10': in chunk 47 of the meta file's list, in old in chunk 48
+             DIFF site/pagefind/36bc56c7b0/index/en_c3d111d.pf_index: word 'print12': in chunk 47 of the meta file's list, in old in chunk 48
+ok           falling_pages: expected 2, got 2, 9.5 s, 1 lines
+             14. One word's pages are stored in falling order; they are the right pages.
+             REFUSED new: site/pagefind/292e39f003/index/en_86b1597.pf_index: word 'throughout': the page numbers do not rise
+ok           same_folder: expected 2, got 2, 0.1 s, 1 lines
+             15. The same build is given twice, so nothing can differ.
+             REFUSED old and new are the same folder: /dev/shm/sep1-faults/same_folder
+ok           wrong_release_id: expected 2, got 2, 10.6 s, 3 lines
              R1. Both release.json and the record agree on a release id that the files do not give.
              REFUSED new: build-record.json: release_id: f3f60f7b8b7d0bd607c207cec0b435b0d6b970ff03fb5c430cbde956b38902a0, the files give f3f60f7b8b7d0bd607c207cec0b435b0d6b970ff03fb5c430cbde956b38902ac
              REFUSED new: site/release.json: /release_id: character 64: the file "b5c430cbde956b38902a0", the computation "b5c430cbde956b38902ac"
              REFUSED new: runner/release.json: /release_id: character 64: the file "b5c430cbde956b38902a0", the computation "b5c430cbde956b38902ac"
-ok           wrong_manifest_hash: expected 2, got 2, 10.3 s, 2 lines
+ok           wrong_manifest_hash: expected 2, got 2, 10.2 s, 2 lines
              R2. A manifest with a hash that its files do not give; name, release and record follow it.
              REFUSED new: site/_offline/usaco-bronze.0b6f93ee5e6dc72c.json: /content_hash: the file "0b6f93ee5e6dc72c757606fccf0e27ff04fb51b5", the computation "7b6f93ee5e6dc72c757606fccf0e27ff04fb51b5"
              REFUSED new: site/_offline/usaco-bronze.0b6f93ee5e6dc72c.json: must be named _offline/usaco-bronze.7b6f93ee5e6dc72c.json
-ok           stale_record: expected 2, got 2, 10.4 s, 1 lines
+ok           stale_record: expected 2, got 2, 10.1 s, 1 lines
              R3. A changed page with everything made again, but the record has the old release id.
              REFUSED new: build-record.json: release_id: f3f60f7b8b7d0bd607c207cec0b435b0d6b970ff03fb5c430cbde956b38902ac, the files give 08e41ec2be1e0b4c640d32b7f1f6bde74469b32484f5d52778bca6cdaf402fbd
 ok           dangling_meta: expected 2, got 2, 6.2 s, 1 lines
              R4. The index's entry file names a meta file that does not exist.
              REFUSED new: site/pagefind/319a19aaf9/pagefind-entry.json: names pagefind/319a19aaf9/pagefind.en_913f6aee50.pf_meta, which does not exist
-23 of 23 as expected, 80 s
+27 of 27 as expected, 88 s
