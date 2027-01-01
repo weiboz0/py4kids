@@ -67,7 +67,7 @@ def _git(root: Path, *args: str) -> str | None:
 
 def cache_key(root: Path, book: str) -> str | None:
     """The committed tree hashes the findings depend on, or None when a path is dirty (or no git)."""
-    # An aio book's runnable code depends on the runner's packages too (plan aio-005 Phase D).
+    # An aio book's runnable code depends on the runner's packages too (plan aio-005 Phase D),
     # and its exporter is a package of its own (plan sep-003).
     aio = ["aio_tools", "runner/packages.json", "runner/package.json"] if content_model(root, book) == "aio" else []
     paths = [book, "tools", "runner/py", "books.yaml", "uv.lock", *aio, "site/ids"]

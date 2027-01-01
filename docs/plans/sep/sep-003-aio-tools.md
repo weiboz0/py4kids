@@ -188,4 +188,9 @@ Inside the files, `tools.compare_runner_move` (630e57fc): exit 0, the five named
 ### Round 4 (c74bd4a0), after compare_runner_move was narrowed
 - **[codex] gpt-6.1-terra: APPROVE WITH NITS;** the sentence on what changes on disk names the search index, `[FIXED]`.
 
+### Phase B, round 1 (27b53e6d)
+- **[codex] gpt-6.1-terra: REJECT,** one finding, by reading. **[opus] Opus 5.6: APPROVE WITH NITS,** with its own trials in a clone. The py4kids session: no must-fix; its last word follows its trial of the Python books without the AI tools.
+- `[FIXED]` [codex must, opus nit] An untracked old `tools/aio` in a worktree was packed into a wheel built there, and `tests/test_wheel.py` stayed green. The wheel leaves that folder out. `test_what_is_left_of_the_old_folder_is_not_packed`, with its twin.
+- `[FIXED]` [opus, py4kids nit] A comment in `tools/export/check.py` in two broken halves.
+
 ## Post-Execution Report

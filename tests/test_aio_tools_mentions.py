@@ -25,6 +25,13 @@ PERMITTED = {
         "# The parity audit (plan aio-004, design 019). Reviewer's guide: tools/aio/parity_audit.py."]),
     "scripts/build-for-compare.sh": ("an older tree has the module under that name", [
         "#                     before plan sep-003's phase B has it as tools.aio.site_outputs)"]),
+    "pyproject.toml": ("what is left of the old folder is not packed", [
+        'exclude = ["aio_tools/tests", "/tools/aio/"]']),
+    "tests/test_wheel.py": ("what is left of the old folder is not packed", [
+        'OUT = \', "/tools/aio/"]\'  # the end of the wheel\'s `exclude`',
+        'old = tree / "tools/aio"',
+        'assert {name for name in names if name.startswith("tools/aio/")} == (',
+        'set() if excluded else {"tools/aio/__init__.py", "tools/aio/cases.py"})']),
     "tests/test_ci_aio.py": ("the gate may not run the package under its old name either", [
         '"uv run python -m aio_tools.cli --book x scope-check", "uv run python -m tools.aio.cli --book x scope-check",']),
     "tests/test_aio_tools_package.py": ("what is left of the old folder", [

@@ -65,7 +65,8 @@ build-backend = "hatchling.build"
 # in the wheel it has the same place beside the packages (plan sep-003).
 only-include = ["tools", "aio_tools", "runner/py/case_program.py"]
 # The imported aio test suite (design 014 D4) is repo-only; it never ships in the wheel.
-exclude = ["aio_tools/tests"]
+# Nor does what an old worktree still has of the package's former folder (plan sep-003).
+exclude = ["aio_tools/tests", "/tools/aio/"]
 
 [tool.ruff]
 target-version = "py312"
