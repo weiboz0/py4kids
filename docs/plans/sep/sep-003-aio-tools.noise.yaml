@@ -1,0 +1,33 @@
+# sep-003, phase B: both trees ran the AI notebooks again (empty build/aio-outputs).
+# Four lessons print the time that they measured themselves; everything else in them is compared.
+- file: content/aio-ml/entries/01-F1-scientific-python.json
+  pointer: /lesson/parts/1/blocks/3/output
+  template: |
+    list comprehension: <<loop>> seconds
+    whole-array math:   <<array>> seconds
+    same first five results? True
+  reason: the lesson measures its own running time
+- file: content/aio-ml/entries/04-F4-matrices.json
+  pointer: /lesson/parts/2/blocks/26/output
+  template: |
+    max |difference|: 7.105427357601002e-14
+    (AB)C: <<left>>s   A(BC): <<right>>s   speedup ~<<ratio>>x
+  reason: the lesson measures its own running time
+- file: content/aio-dl/entries/B2-024-gpu-scientific-ml-capstone.json
+  pointer: /lesson/parts/2/blocks/9/output
+  template: |
+    amp_dtype=None: logits torch.float32, loss torch.float32, weight torch.float32, grad torch.float32
+    amp_dtype=torch.bfloat16: logits torch.bfloat16, loss torch.float32, weight torch.float32, grad torch.float32
+    torch.float32: <<single>> ms for five 128x128 matmuls on this CPU
+    torch.bfloat16: <<half>> ms for five 128x128 matmuls on this CPU
+  reason: the lesson measures its own running time
+- file: content/aio-dl/entries/B2-024-gpu-scientific-ml-capstone.json
+  pointer: /lesson/parts/3/blocks/16/output
+  template: |
+    {'run': 0, 'config': 'raw', 'seed': 0, 'steps': 150, 'val_error': 0.02727, 'seconds': <<one>>}
+    {'run': 1, 'config': 'raw', 'seed': 1, 'steps': 150, 'val_error': 0.02819, 'seconds': <<two>>}
+    {'run': 2, 'config': 'log', 'seed': 0, 'steps': 150, 'val_error': 0.02749, 'seconds': <<three>>}
+    {'run': 3, 'config': 'log', 'seed': 1, 'steps': 150, 'val_error': 0.01949, 'seconds': <<four>>}
+    budget used: 600 of 1000 | means: {'raw': 0.02773, 'log': 0.02349}
+    relative reduction 15.3% -> hypothesis SUPPORTED | test calls: 0
+  reason: the lesson records the seconds of each training run
