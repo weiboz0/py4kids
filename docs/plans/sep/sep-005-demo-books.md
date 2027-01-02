@@ -1,6 +1,6 @@
 # sep-005 — Demo books for the shared code's tests
 
-**Status:** draft v1, 2027-01-02. Plan gate open.
+**Status:** draft v2, 2027-01-02, after the py4kids session's read of v1. Plan gate open.
 **Design:** 020 (weiboz0/py4aio), section 5 and step 2.
 **Repository:** py4kids, before the shared code moves to py4base.
 **Kind:** test fixtures only. No book, no exported file and no tool changes.
@@ -30,8 +30,9 @@ sep-021 changes the tests that use them. No existing test is changed or removed 
 
 **A1. Concept registry for the fixture lesson** (input 2; seven functions of `test_site_lesson.py` and `test_site_cards.py`).
 `tests/fixtures/site/units/unit-01-demo/lesson.ipynb` is a lesson file that stays as it is. Its tests take the registry of `python-projects` today.
-New: `lesson_registry.py` with the concepts that the lesson's markers and the overrides in those tests name, and the function `write_lesson_registry(root)`.
-Property: the seven functions' calls of `lesson_export` and `predict_cards` give the same blocks and cards with it as with the real registry.
+New: `lesson_registry.py` with `write_lesson_registry(root)`. It writes the registry into the demo book, copies the fixture unit into that book, and returns the unit's folder: root and entry then belong together, while today's tests pass an entry inside this repository.
+Ids `print` and `variable`; names that contain "for loops", "range" and "printing"; each with `category`, and `kind` where the real registry has one, because `scanner_profile` reads both.
+Property: `lesson_export` and `predict_cards` give the blocks and cards that the seven functions expect, and `cell_concepts` finds the loop and range ids in `for i in range(3): print(i)`.
 
 **A2. Demo registry** (input 1; the four functions of `test_books.py`, step 1 of `ci-local.sh`, and `test_the_repositorys_own_row` of sep-004).
 `demo_registry.py` with `build_registry_root(root)`: a `books.yaml` with four books and their folders.
@@ -48,37 +49,43 @@ Folders hold what step 1 and `book_roots` ask for, and no more.
 
 **The header text.** The comment at the top of `books.yaml` explains every flag, and two tests read it there.
 It goes into `tests/fixtures/site/books-header.txt`, and `build_registry_root` writes it above the demo books.
-Until the move, one test in `tests/books/` says that the header of the real `books.yaml` equals this file, so that the two cannot drift apart.
+Until the move, one test in `tests/books/` says that the header of the real `books.yaml` equals this file, so that the two cannot drift apart. Until then a new flag is documented in two places.
 In step 3 of the design the file becomes the base's documentation of the registry; that is not decided here.
 
 **A3. Single items** (inputs 9, 8 and 6 without the quick reference).
-`demo_items.py` with `add_items_unit(base)`: one unit, `unit-08-items`, whose exercises each have one property.
+`demo_items.py` with `add_items(base)`. It works on the root of `build_site_root` (flag `judge`), writes its own lines into the syllabus, and the root exports cleanly afterwards: one consumer needs the bundle and the answer model.
+It adds `unit-08-items` and `checkpoint-08-items`.
 
-| Exercise | Property |
+| Item | Property |
 |---|---|
-| free design | a task with many right outputs: self-check |
+| free design | many right outputs: self-check |
 | random | the program rolls dice: self-check |
-| fix the bug | a starter with an error, one right output |
-| worked sample | `**Expected output:**` with a fence: expected output |
-| comment-only starter | the starter is only comments: predict |
-| bare expressions | "What is the value of each line?": predict |
-| which message | "Which one message prints?": predict |
-| prints 18 | the solution prints the one token `18`, which stands in the statement too: the sentence is flagged |
-| prints words | a checkpoint question with a printed line of words: not flagged |
-| long self-check | several sentences of prose, a `**Specification:**` paragraph, a code span with two spaces inside, sentences around inline code |
-| sample after prose | the sample input's fence follows a sentence |
+| fix the bug | one right output; its text stands in the starter and not in the statement |
+| worked sample | `**Expected output:**` with a fence: stays expected output |
+| comment-only starter | the starter is only comments: predict; the canonical text has several lines, from several snippets |
+| bare values | the words of a predict question, but the program in the fence prints nothing: expected output, "the solution prints the same output on two runs"; the statement's sample fixes that output |
+| prints 18 | an **even** exercise, so that the one token `18` is a hidden canonical; it stands in the statement and is not the item's own title |
+| sample after prose | the sample input's fence follows a sentence; a program with a solver and judge files `1..N.in/.out` that fit the fixture rules; the first is the sample |
+| broken code | a statement of several sentences and no list: 2 to 6 requirements, with the note that there is no list |
+| specification | a `**Specification:**` paragraph whose sentences are the whole list of requirements |
+| code span | the first sentence has a code span with two spaces inside each end, which stay |
+| inline code, twice | code in mid-sentence; in one of the two a full stop stands inside the code span |
+| *checkpoint question 1* | "Which one message prints?": predict, and no note on a single token |
+| *checkpoint question 2* | inline code in mid-sentence |
 
 ## Phase B — lessons and turtle
 
-**B1. Lessons** (input 3). `demo_lessons.py`: `unit-09-heading-hook`, whose hook opens with a heading; `unit-10-plain-hook`, whose hook has none; the second writes and reads a file, so that the export is tried under several hash seeds. One of them has a tagged code cell and a cell with a turtle figure.
-**B2. Turtle code in files** (input 4). `unit-11-turtle`: starters and solutions stand in `assets/*.py` only; one odd exercise has a turtle solution that is released; two exercises are plans without a turtle.
+**B1. Lessons** (input 3). `demo_lessons.py`: `unit-09-heading-hook`, whose hook opens with a heading; `unit-10-plain-hook`, whose hook has none; the second writes and reads a file and has a block with `"probe": "prelude"`, so that the export is tried under several hash seeds.
+A tagged code cell and a cell with a turtle figure stand in the book of phase C, not here: their consumer writes a hidden canonical into the tag and into the figure's colour, so that book needs one.
+**B2. Turtle code in files** (input 4). `unit-11-turtle`: starters and solutions stand in `assets/*.py` only; one odd exercise has a turtle solution that is released, and its `answer_md` holds `{=latex}`, `::: {.program}` and `import turtle`; two exercises are plans without a turtle.
 
 ## Phase C — leaks
 
 `demo_leaks.py`, on the root of `build_answer_model_root`.
 
-**C1. Contest book** (inputs 5 and 6). A book with the `acsl` flag: items with divisions, `settings.acsl_divisions` with 3 and 5, a made-up season of four contests, the even short answer `5E` with "So the answer is 5E.", and an even answer that the quick reference shows too.
-**C2. Hidden code** (input 7). A checkpoint function that a lesson repeats once and an odd released answer twice, and one `.py` file that ships.
+**C1. Contest book** (inputs 5 and 6). A book with the `acsl` flag: items with divisions, `settings.acsl_divisions` with 3 and 5, a made-up season of four contests, and two hidden canonicals of **even** exercises: `5E`, with the paragraph "So the answer is 5E." in `solutions.ipynb`, and an answer that also stands in the exported quick reference.
+It has the tagged cell and the turtle figure of B1.
+**C2. Hidden code** (input 7). A checkpoint function, asked by a Question 1 with a starter, that stands exactly three times in the exported sources: once in a lesson's code block and twice in one released odd answer. One `.py` file ships. The clean bundle passes.
 
 Each property here is a leak check that must find something. So for each, the builder's test first exports the book clean, then puts the hidden text into one field, and sees the finding.
 
@@ -110,6 +117,11 @@ Revert the pull request. Nothing but tests uses the fixtures.
 Changing the tests that read real books (sep-021); browser tests and demo bundles for the site; input 10, which the tests get as literals in sep-021; the contract suite; old sources as fixtures; py4base itself.
 
 ## Plan Review
+
+### Before the gate (v1)
+The py4kids session read the code of every function on its list and agreed to names, split and header file.
+It found one wrong row (bare values are no predict item), and gaps in A1, A3, B and C: a checkpoint question, several self-check items in place of one, the even exercise, the entry inside the root, and where tag and figure must stand. All `[FIXED]` in v2.
+It needs nothing for `test_labs.py`, `test_usaco_bronze_tooling.py` and `test_real_acsl_verify_cell_in_starter_fails`.
 
 ## Content Review
 
