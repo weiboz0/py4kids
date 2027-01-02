@@ -173,6 +173,9 @@ class Fault:
     # (check, code, part of the subject) that have to be found
     expected: tuple[tuple[str, str, str], ...]
     absent: tuple[tuple[str, str, str], ...] = ()
+    # Text that the statement check has to print, as a finding or as a listed difference to read: a
+    # statement that the map lists is never a finding, and people read what it prints.
+    shown: str = ""
 
 
 FAULTS = {
@@ -199,23 +202,24 @@ FAULTS = {
                (("cases", "cases.file-not-collected", "test_acsl_eval_lisp"),
                 ("cases", "cases.case-missing", "test_acsl_eval_lisp"))),
     "7": Fault("an emptied glob", emptied_glob, (CONCEPTS,),
-               (("reads", "reads.", "test_acsl_pseudocode_only_where"),
-                ("statements", "statements.changed", "test_acsl_pseudocode_only_where"))),
+               (("reads", "reads.", "test_acsl_pseudocode_only_where"),), shown="units-*"),
     "8": Fault("a book test on the copied lexicon beside one on the real one", copied_lexicon,
                (WDTPD,),
                (("reads", "lexicon.copied", "test_units_03_and_14_have_more_words_and_signs"),),
                (("reads", "lexicon.copied", "test_the_words_and_signs_are_operators_of_the_unit"),
                 ("reads", "reads.lost", "<import>"))),
     "9": Fault("a fixture of the same name that returns something else", other_fixture, (TIMING,),
-               (("reads", "fixture.changed", "test_real_books_without_fixtures_need_no_cache"),
-                ("statements", "statements.unexplained", "real_site_bundle"))),
+               # Only the reads tell: tests/books/conftest.py is a new file, which the statement check
+               # compares with nothing.
+               (("reads", "fixture.changed", "test_real_books_without_fixtures_need_no_cache"),)),
     "10": Fault("books_with_flag sorted by the alphabet", alphabetical, (),
                 (("shared tests", "failed", "tests/test_books.py::"),)),
 }
 
 
 def check(copy: Copy, old: ct.Store, checks: list[str], files: tuple[str, ...]
-          ) -> list[tuple[str, str, str]]:
+          ) -> tuple[list[tuple[str, str, str]], str]:
+    """The findings, and everything that the statement check prints."""
     tree = ct.Tree(copy.root)
     store = ct.Store(old.out, tree, "faults")
     sort = ct.Map(copy.map_path, old.tree, tree)
@@ -226,11 +230,13 @@ def check(copy: Copy, old: ct.Store, checks: list[str], files: tuple[str, ...]
         for rel in sorted(again):
             shutil.rmtree(copy.root / "build/site-check", ignore_errors=True)
             store.record(rel)
-    found = []
+    found, printed = [], ""
     for one in checks:
         report = ct.compare(one, old, store, sort, files)
         found += [(one, code, subject) for code, subject, _ in report.fails]
-    return found
+        if one == "statements":
+            printed = "\n".join([*report.reads, *(text for _, _, text in report.fails)])
+    return found, printed
 
 
 def shared_order(copy: Copy, old: ct.Store) -> list[tuple[str, str, str]]:
@@ -258,9 +264,12 @@ def main() -> int:
     bad = 0
     files = tuple(sorted({f for fault in chosen.values() for f in fault.files}))
     if files:
-        control = check(copy, old, ["cases", "statements", "reads"], files)
+        control, printed = check(copy, old, ["cases", "statements", "reads"], files)
         print(f"control, {len(files)} files without a fault: "
               + (f"{len(control)} FINDINGS {control[:5]}" if control else "no finding"), flush=True)
+        early = [n for n, fault in chosen.items() if fault.shown and fault.shown in printed]
+        if early:  # then seeing it later would say nothing
+            raise ct.Stop(f"without a fault, the text of these is printed already: {early}")
         bad += bool(control)
     if "10" in chosen:
         control = shared_order(copy, old)
@@ -271,21 +280,24 @@ def main() -> int:
         copy.restore()
         fault.plant(copy)
         if fault.files:
-            found = check(copy, old, ["cases", "statements", "reads"], fault.files)
+            found, printed = check(copy, old, ["cases", "statements", "reads"], fault.files)
         else:
-            found = shared_order(copy, old)
+            found, printed = shared_order(copy, old), ""
 
         def hits(rule, found=found):
             return [f for f in found if f[0] == rule[0] and f[1].startswith(rule[1])
                     and rule[2] in f[2]]
 
         missed = [rule for rule in fault.expected if not hits(rule)]
+        if fault.shown and fault.shown not in printed:
+            missed.append(("statements", "printed", fault.shown))
         wrong = [rule for rule in fault.absent if hits(rule)]
         bad += bool(missed or wrong)
         print(f"fault {number}, {fault.name}: " + ("FOUND" if not missed and not wrong else
               f"NOT AS EXPECTED: missing {missed}, should not be there {wrong}")
               + "; " + ", ".join(f"{code} x{n}" for (_, code), n in sorted(
                   Counter(f[:2] for f in found).items()))
+              + (f"; the statement check prints {fault.shown}" if fault.shown and fault.shown in printed else "")
               + "; for example " + "; ".join(
                   hits(rule)[0][2] for rule in fault.expected if hits(rule)), flush=True)
     shutil.rmtree(copy.root)

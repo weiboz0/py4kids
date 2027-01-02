@@ -55,7 +55,7 @@ $PY docs/plans/sep/sep-020-sort/plant_faults.py OLD NEW --out $OUT --map map.yam
    - A replaced input is proved against the old file: same bytes, a part of it, or each text in a constant.
 4. **`outcomes`**: for the full run with and without `PY4KIDS_CI=1`, `tests/books/` alone, and the line in `build-release.sh` (read from each tree's own script): no failure, and no case that passed is skipped or not run.
 5. **`nobooks`**: in a copy without the six book folders, and again with a `books.yaml` of three other ids: only functions of `stays_real` do not pass, and all cases are collected. An entry that claims to fail there and passes is a finding.
-6. **`missing`**: without each of the four books in turn, every file in `tests/books/` that read the book fails, nothing new is skipped, and a test that read the book and passes without it needs a reason.
+6. **`missing`**: without each of the four books in turn, every file in `tests/books/` that read the book fails, nothing new is skipped, and a test that read the book and passes without it needs a reason. A file of which every test that opened the book has a reason may pass as a whole.
 
 ## Limits
 

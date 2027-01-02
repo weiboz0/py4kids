@@ -1212,6 +1212,12 @@ def check_missing(old: Store, new: Store, sort: Map, only: list[str], report: Re
         quiet = 0
         for rel in sorted(readers):
             ends = Counter(end for i, end in data["outcomes"].items() if i.startswith(rel + "::"))
+            # Who opens the book there: with a reason for each, `missing.passes` has judged them. What
+            # the import opens has no test that could give one.
+            openers = {who for who, paths in records[rel]["reads"].items()
+                       if any(p.startswith(prefix) for p in paths)}
+            if openers <= set(sort.passes_without.get(book) or {}):
+                continue
             if rel not in broken and not ends["failed"] + ends["error"]:
                 report.fail("missing.silent", f"{book}: {rel}", f"reads the book and does not fail "
                             f"without it: {dict(ends)}")

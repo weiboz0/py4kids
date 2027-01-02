@@ -147,3 +147,30 @@ One PR, two commits that can be read apart: the moves (phase A), then the inputs
 
 - `[codex]` gpt-6.1-terra, APPROVE, both findings closed, no new ones.
 - `[opus]` Opus 5.6: the approval of round 1 stands. Its three fixed nits are changes of the comparison, the map and the list only.
+
+## Post-Execution Report
+
+**Done (2027-01-01).** The Python tests stand in `tests/` (they need no book) and `tests/books/` (they read the four books). One line outside `tests/` and `docs/` changed: `scripts/build-release.sh` also names the site tests in `tests/books/`.
+
+| | before | now |
+|---|---|---|
+| cases | 7,735 | 7,780 |
+| test functions | 2,229 | 2,245 |
+| asserts reached | 570,305 | 573,494 |
+| full run | 7,735 passed | 7,780 passed |
+| with `PY4KIDS_CI=1` | 7,733 passed, 2 skipped | 7,778 passed, 2 skipped |
+| `tests/books/` alone | | 3,481 passed |
+| the line of `build-release.sh` | 789 passed | 791 passed |
+
+**The six checks** (`sep-020-sort/README.md`) all say "the same". 63 statements differ and are listed with a reason.
+
+- **Without the six book folders,** 4,253 of the 4,299 shared cases pass; with a registry of other ids, 4,249. The rest, 37 and 41 functions, is the list for sep-021 (`for-sep-021.md`).
+- **With one book missing,** 87 (`python-projects`), 48 (`python-concepts`), 41 (`usaco-bronze`) and 106 (`acsl`, 7 of them errors) cases of `tests/books/` fail; 1, 2, 0 and 20 files do not import. Nothing is skipped.
+
+**Found by check 6, after the code gate.** Nine findings, none of them a test that hides a missing book: the search for old book names has fewer files then, and two tests of `python-projects` read the concept names of the contest books beside it. They have their reasons in the map. The check had no way to accept a whole file whose every reader has a reason; now it has. What a file opens while it is imported still cannot be excused.
+
+**The faults put in on purpose** are all found. For two of them the program expected one more sign than there can be: a statement that the map lists is printed for reading and is no finding (the emptied glob), and the new `tests/books/conftest.py` has no old file to be compared with (the other fixture). The reads found both. The program now expects the printed text for the first and only the reads for the second.
+
+**A limit to remember:** a later change of a listed statement is no finding of check 2. People have to read what it prints.
+
+**As planned,** the comparison stays in `docs/plans/sep/sep-020-sort/`, outside `tools/`, and is not part of `ci-local.sh`: it compares with the tree of 3089254d only.

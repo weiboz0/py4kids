@@ -863,6 +863,8 @@ stays_real:
   - other-registry
 passes_without:
   python-projects:
+    tests/books/test_book_ids_books.py::test_no_old_book_ids_or_names_in_live_files: looks for old names in every
+      live file; a missing book only means fewer files
     tests/books/test_publication_regression.py::test_output_matches_the_baseline: one case for each book; the cases
       of the other books pass
     tests/books/test_site_answer_model_books.py::test_every_real_string_field_is_counted_or_tied: one case for each
@@ -892,6 +894,8 @@ passes_without:
     tests/books/test_tools_books.py::test_real_book_passes_each_check: five of the 24 checks are off for python-projects
       or find no notebook
   python-concepts:
+    tests/books/test_book_ids_books.py::test_no_old_book_ids_or_names_in_live_files: looks for old names in every
+      live file; a missing book only means fewer files
     tests/books/test_books_books.py::test_slide_tags_only_on_lesson_cells: says which lessons have slide tags; this
       book has none
     tests/books/test_publication_regression.py::test_output_matches_the_baseline: one case for each book; the cases
@@ -923,6 +927,10 @@ passes_without:
     tests/books/test_tools_books.py::test_real_book_passes_each_check: checks python-projects; the concept names
       of this book are read beside it
   usaco-bronze:
+    tests/books/test_book_ids_books.py::test_no_old_book_ids_or_names_in_live_files: looks for old names in every
+      live file; a missing book only means fewer files
+    tests/books/test_concept_scan_books.py::test_real_book_has_no_used_but_unlisted_concepts: checks python-projects;
+      the concept names of this book are read beside it
     tests/books/test_publication_regression.py::test_output_matches_the_baseline: one case for each book; the cases
       of the other books pass
     tests/books/test_site_answer_model_books.py::test_every_real_string_field_is_counted_or_tied: one case for each
@@ -952,6 +960,10 @@ passes_without:
     tests/books/test_tools_books.py::test_real_book_passes_each_check: checks python-projects; the concept names
       of this book are read beside it
   acsl:
+    tests/books/test_book_ids_books.py::test_no_old_book_ids_or_names_in_live_files: looks for old names in every
+      live file; a missing book only means fewer files
+    tests/books/test_concept_scan_books.py::test_real_book_has_no_used_but_unlisted_concepts: checks python-projects;
+      the concept names of this book are read beside it
     tests/books/test_books_books.py::test_slide_tags_only_on_lesson_cells: says which lessons have slide tags; this
       book has none
     tests/books/test_site_answer_model_books.py::test_every_real_string_field_is_counted_or_tied: one case for each
