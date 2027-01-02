@@ -224,6 +224,8 @@ for (const book of [...Object.keys(BOOKS), ...Object.keys(AIO_BOOKS)]) {
     await holder.scrollIntoViewIfNeeded();
     await holder.locator('[data-lesson-run]').click();
     await expect(holder.locator('[data-run-output] .io-output code')).toHaveText(lesson.block.output!.replace(/\n$/, ''), { timeout: 90_000 });
+    // The page shows the output first and stores the run after it: leaving at once could cut that off.
+    await expect.poll(async () => ((await stores(page)).events ?? []).filter((e) => e.kind === 'lesson-run' && e.item_key === lesson.block.key).length).toBe(1);
 
     // ... one exercise of each check kind the book has ...
     const verdicts: string[] = [];
