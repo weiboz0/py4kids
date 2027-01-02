@@ -1,6 +1,6 @@
 # sep-005 — Demo books for the shared code's tests
 
-**Status:** draft v2, 2027-01-02, after the py4kids session's read of v1. Plan gate open.
+**Status:** draft v3, 2027-01-02. Plan gate open.
 **Design:** 020 (weiboz0/py4aio), section 5 and step 2.
 **Repository:** py4kids, before the shared code moves to py4base.
 **Kind:** test fixtures only. No book, no exported file and no tool changes.
@@ -19,75 +19,82 @@ sep-021 changes the tests that use them. No existing test is changed or removed 
 
 ## Rules for the fixtures
 
-1. **Made by code** in `tests/fixtures/site/`, into a temporary folder, as the present builders do. No notebook or PDF in the repository.
-2. **What exists stays byte for byte.** `demo_book.py`, `cases_book.py`, `stdin_cases_book.py` and `variants_book.py` are pinned by many tests. New content comes from new functions in new files; each adds entries to a root that an old builder made, or makes a root of its own. Shared helpers (`md`, `code`, `write_nb`, `write`, `git_add`) are imported.
-3. **Original texts.** Nothing is copied from a real book, and no olympiad or contest problem is used.
-4. **The wanted property is tested at the builder:** `tests/test_demo_books.py` names, for each input, the property and the consumer. So a later edit that loses it fails there, with a name, and not in some distant test.
-5. **No import of `aio_tools`,** and no id of a real book.
-6. Nothing here needs the `aio` dependency group, a network or a browser.
+1. **Made by code** in `tests/fixtures/site/`, into a temporary folder, as the present builders do. No notebook or PDF is added to the repository.
+2. **The old builders stay byte for byte:** `demo_book.py`, `cases_book.py`, `stdin_cases_book.py`, `variants_book.py`. New content comes from new files that import their helpers. One thing moves: the made-up package of `tests/test_content_models.py` and its clean-up go into `demo_registry.py` and are imported from there.
+3. **Adders append.** `add_…(base)` takes the book folder of a root, adds its entries, **appends** its own lines to the syllabus, adds to the timing cache what its solvers need, keeps the old entry, and stages everything. So adders can be combined in any order; one test builds them all into one root.
+4. **Three kinds of root.** *Export roots* (phases A3, B and C) export without FAIL and without WARN. The *lesson root* (A1) never does: two of its cells fail on purpose. The *registry root* (A2) has registry and folders only and is never exported.
+5. **Original texts.** Nothing is copied from a real book, a contest or an olympiad. The hidden answers in them are made up for the test. The new files are in the scan for secrets, student data and past-paper text that design 020 has before publication.
+6. **The consumer's own assertion** is repeated at the builder, in `tests/test_demo_books.py`, by calling the same function in the same way. So a later edit that loses the property fails there, with a name.
+7. **No import of `aio_tools`,** and no id of a real book. The header text of A2 names both; it is a text only.
+8. Nothing needs the `aio` dependency group, a network or a browser.
 
 ## Phase A — what sep-021 needs to begin
 
-**A1. Concept registry for the fixture lesson** (input 2; seven functions of `test_site_lesson.py` and `test_site_cards.py`).
-`tests/fixtures/site/units/unit-01-demo/lesson.ipynb` is a lesson file that stays as it is. Its tests take the registry of `python-projects` today.
-New: `lesson_registry.py` with `write_lesson_registry(root)`. It writes the registry into the demo book, copies the fixture unit into that book, and returns the unit's folder: root and entry then belong together, while today's tests pass an entry inside this repository.
-Ids `print` and `variable`; names that contain "for loops", "range" and "printing"; each with `category`, and `kind` where the real registry has one, because `scanner_profile` reads both.
-Property: `lesson_export` and `predict_cards` give the blocks and cards that the seven functions expect, and `cell_concepts` finds the loop and range ids in `for i in range(3): print(i)`.
+**A1. Lesson root** (input 2; seven functions of `test_site_lesson.py` and `test_site_cards.py`).
+`lesson_root.py` with `build_lesson_root(root)`, which returns the unit's folder.
+It is a root of its own, with a one-book registry, the concepts of `demo_book.CONCEPTS`, and a copy of `tests/fixtures/site/units/unit-01-demo`, staged.
+No new concept registry is needed: the seven functions pass with `demo_book.CONCEPTS` in place of the one of `python-projects` (tried in the review).
+Asserted: `cell_concepts` finds `for-loop`, `range-function` and `print` in `for i in range(3): print(i)`.
 
-**A2. Demo registry** (input 1; the four functions of `test_books.py`, step 1 of `ci-local.sh`, and `test_the_repositorys_own_row` of sep-004).
-`demo_registry.py` with `build_registry_root(root)`: a `books.yaml` with four books and their folders.
+**A2. Registry root** (input 1; the four functions of `test_books.py`, step 1 of `ci-local.sh`, `test_the_repositorys_own_row`).
+`demo_registry.py` with `build_registry_root(root)`: a `books.yaml` with four books, and their folders.
 
-| Id | Model | Flags | For |
-|---|---|---|---|
-| `demo-first` | py4kids | `publication`, `site`, `patterns` | owner of concepts that others qualify |
-| `demo-contest` | py4kids | `judge`, `acsl`, `site`, `test_cases`; depends on `demo-first` | qualified ids, contest flags |
-| `demo-aio-one` | aio, round 1 | `publication`, `site`, `runs_code`, `test_cases` | an AI book is no owner of py4kids concepts |
-| `demo-aio-two` | aio, round 2, depends on `demo-aio-one` | the same | two AI books, one on the other |
+| Id | Model | Keys |
+|---|---|---|
+| `demo-first` | py4kids | `publication`, `site`, `patterns`; the owner of concepts that others qualify |
+| `demo-contest` | py4kids | `judge`, `acsl`, `site`, `test_cases`; depends on `demo-first` |
+| `demo-aio-one` | aio | `aio_round: 1`, `dependency_group: aio`, `publication`, `site`, `runs_code`, `test_cases` |
+| `demo-aio-two` | aio | the same with `aio_round: 2`; depends on `demo-aio-one` |
 
-The row `content_models: aio` names a made-up package that the builder writes into the root, as `tests/test_content_models.py` does. That test file's helper moves into the builder's file and is imported from there.
-Folders hold what step 1 and `book_roots` ask for, and no more.
+The row `content_models: aio` names the made-up package, which the builder writes into the root.
+Asserted, each by itself: the registry script of step 1 accepts the file; the check after it, that an AI book has the group `aio`, accepts it too, and refuses it without that key; qualified ids know `demo-first` and refuse an AI book; `publication_config_errors` names the two AI books; the row's two names load and can be called. What comes later in step 1, the mirror check, is not covered.
+`build-book.sh` works in the folder above its own and starts `.venv/bin/python` there. So its test runs in a registry root that also has a copy of the script and a link to this repository's `.venv`; asserted are exit 2 and the sentence that an AI book is not published here, not just any refusal. Two helpers of two lines; sep-021 uses them.
 
-**The header text.** The comment at the top of `books.yaml` explains every flag, and two tests read it there.
-It goes into `tests/fixtures/site/books-header.txt`, and `build_registry_root` writes it above the demo books.
-Until the move, one test in `tests/books/` says that the header of the real `books.yaml` equals this file, so that the two cannot drift apart. Until then a new flag is documented in two places.
-In step 3 of the design the file becomes the base's documentation of the registry; that is not decided here.
+**The header text.** The comment in `books.yaml` explains every flag, and two tests read it there.
+It goes into `tests/fixtures/site/books-header.txt`: all comment lines between `books_version:` and the first key after it. `build_registry_root` writes them at the same place.
+Until the move, a test in `tests/books/` says that the real header equals this file. Until then a new flag is documented in two places.
+What the file becomes in the base is decided there.
 
 **A3. Single items** (inputs 9, 8 and 6 without the quick reference).
-`demo_items.py` with `add_items(base)`. It works on the root of `build_site_root` (flag `judge`), writes its own lines into the syllabus, and the root exports cleanly afterwards: one consumer needs the bundle and the answer model.
-It adds `unit-08-items` and `checkpoint-08-items`.
+`demo_items.py` with `add_items(base)`, on `build_site_root`. It adds `unit-08-items` and `checkpoint-08-items`.
 
 | Item | Property |
 |---|---|
-| free design | many right outputs: self-check |
-| random | the program rolls dice: self-check |
-| fix the bug | one right output; its text stands in the starter and not in the statement |
+| free design; dice | each prints the same on two runs (the dice program calls `random.seed`), the output stands neither in statement nor starter, no asserts: self-check, and the reason ends in "output not fixed by the statement" |
+| fix the bug | expected output; its text stands in the starter and not in the statement |
 | worked sample | `**Expected output:**` with a fence: stays expected output |
-| comment-only starter | the starter is only comments: predict; the canonical text has several lines, from several snippets |
-| bare values | the words of a predict question, but the program in the fence prints nothing: expected output, "the solution prints the same output on two runs"; the statement's sample fixes that output |
-| prints 18 | an **even** exercise, so that the one token `18` is a hidden canonical; it stands in the statement and is not the item's own title |
-| sample after prose | the sample input's fence follows a sentence; a program with a solver and judge files `1..N.in/.out` that fit the fixture rules; the first is the sample |
-| broken code | a statement of several sentences and no list: 2 to 6 requirements, with the note that there is no list |
+| comment-only starter | predict; all snippets stand in **one** fence, because only the first is run; the canonical text has several lines |
+| bare values | the words of a predict question, but the fenced program prints nothing: expected output, "the solution prints the same output on two runs"; the statement's sample fixes that output |
+| prints 18 | an **even** exercise, so `18` is a hidden canonical; it stands in the statement, and `check_notes` says so; the item's own title is not `18` |
+| sample after prose | the sample input's fence follows a sentence; a solver with **11** different pairs in canonical form, the first of them the sample; no findings on their shape, none over budget |
+| broken code | several sentences, no list: 2 to 6 requirements, with the note that there is no list |
 | specification | a `**Specification:**` paragraph whose sentences are the whole list of requirements |
-| code span | the first sentence has a code span with two spaces inside each end, which stay |
-| inline code, twice | code in mid-sentence; in one of the two a full stop stands inside the code span |
-| *checkpoint question 1* | "Which one message prints?": predict, and no note on a single token |
-| *checkpoint question 2* | inline code in mid-sentence |
+| code span | the first sentence has a code span that holds a quoted string with two spaces inside each end. The quotes matter: a span loses one space at each end otherwise |
+| inline code, twice | code in mid-sentence, with a full stop inside the span both times |
+| *checkpoint question 1* | "Which one message prints?": predict. Its solution has code that runs by itself and prints words, and `check_notes(…, "expected-output")` has no note on a single token |
+| *checkpoint question 2* | inline code in mid-sentence, with a question mark inside the span |
 
 ## Phase B — lessons and turtle
 
-**B1. Lessons** (input 3). `demo_lessons.py`: `unit-09-heading-hook`, whose hook opens with a heading; `unit-10-plain-hook`, whose hook has none; the second writes and reads a file and has a block with `"probe": "prelude"`, so that the export is tried under several hash seeds.
-A tagged code cell and a cell with a turtle figure stand in the book of phase C, not here: their consumer writes a hidden canonical into the tag and into the figure's colour, so that book needs one.
-**B2. Turtle code in files** (input 4). `unit-11-turtle`: starters and solutions stand in `assets/*.py` only; one odd exercise has a turtle solution that is released, and its `answer_md` holds `{=latex}`, `::: {.program}` and `import turtle`; two exercises are plans without a turtle.
+Both on `build_site_root`. Every new unit has a small valid `exercises.ipynb`, because the answer model reads the statements of each entry in the syllabus.
+
+**B1. Lessons** (input 3). `add_lessons(base)`: `unit-09-heading-hook`, whose hook opens with a heading, and `unit-10-plain-hook`, whose hook has none. The second writes and reads a file and has a block with `"probe": "prelude"`.
+**B2. Turtle code in files** (input 4). `add_turtle(base)`, with starters and solutions in `assets/*.py` only:
+- `unit-11-turtle`, where every item uses the turtle. One has the import only in the starter and one only in the solution, so that each way of finding it can break by itself.
+- `unit-12-plans`, with one turtle item and two plans without.
+- One odd turtle exercise of unit 11 is released. It has its numbered group in `solutions.ipynb` and its `solutions_exN.py`, and its `answer_md` holds `{=latex}`, `::: {.program}` and `import turtle`.
 
 ## Phase C — leaks
 
-`demo_leaks.py`, on the root of `build_answer_model_root`.
+`demo_leaks.py`, on `build_answer_model_root`.
 
-**C1. Contest book** (inputs 5 and 6). A book with the `acsl` flag: items with divisions, `settings.acsl_divisions` with 3 and 5, a made-up season of four contests, and two hidden canonicals of **even** exercises: `5E`, with the paragraph "So the answer is 5E." in `solutions.ipynb`, and an answer that also stands in the exported quick reference.
-It has the tagged cell and the turtle figure of B1.
-**C2. Hidden code** (input 7). A checkpoint function, asked by a Question 1 with a starter, that stands exactly three times in the exported sources: once in a lesson's code block and twice in one released odd answer. One `.py` file ships. The clean bundle passes.
+**C1. Contest book** (inputs 5 and 6). `add_contest(root)` gives `demo` the flag `acsl` and a made-up `season.yaml`: source and date made up, contest 0 "Foundations", contests 1 to 4 each with units, and a `ladder` of two **names**, `junior` and `senior`. (The numbers 3 and 5 in sep-020's list are numbers of inputs, not divisions.)
+Asserted first: `load_season` has no findings, and the exported book has `acsl_divisions` and items with a division from their `_Division: …_` lines. A season with a fault loses these without a word.
+Two hidden canonicals of **even** exercises: `5E`, with the paragraph "So the answer is 5E." in `solutions.ipynb`, and an answer that also stands in the exported quick reference.
+A lesson cell with a tag, and one marked `no-exec` with a turtle figure, for the tests that write a canonical into the tag and into the figure's colour.
 
-Each property here is a leak check that must find something. So for each, the builder's test first exports the book clean, then puts the hidden text into one field, and sees the finding.
+**C2. Hidden code** (input 7). `add_hidden_code(root)`: a checkpoint function of **at least 30 tokens** after `_strip_shipped`; a shorter one is not looked for inside other text. It stands exactly three times in the exported sources: once in a lesson's code block, twice in one released odd answer. It belongs to a question other than Question 1, which has the starter that one test writes into. One `.py` file ships.
+Asserted: the clean bundle passes with three; then each of the four changes that the consumers make is found with the exact sentence "4 occurrence(s), 3 in exported sources": a second copy in the block; one in another field; the block's copy taken out and two put into a starter; the same with the shipped file.
 
 ## What this plan settles among the rows left to it
 
@@ -97,16 +104,18 @@ Each property here is a leak check that must find something. So for each, the bu
 - **`test_content_models.py::test_the_repositorys_own_row`:** it reads the real registry, so it goes to `tests/books/`; the demo registry of A2 gives the base its own.
 - **A demo AI book with scored items** (input 11) is not made here: `site/test/fixtures/aio-cases` needs real items of `aio_tools`, and who makes it is decided with the contract suite.
 
+- **The rule "Python books' bundles have no AI fields"** (`test_py4kids_bundles_emit_no_aio_fields`) has its only test in `tests/books/` now. The root of `build_site_root` is enough for a shared one; sep-021 writes it.
+- **Registry tests that are newer than sep-020's list:** `test_ci_aio.py` (the package's tests behind the website) and `test_cli_aio_delegate.py` (the real row) read `aio_tools` and its row by sep-004. They are tests of the repository that has the package. sep-021 gives them their place.
+
 ## Verification (named)
 
-- `tests/test_demo_books.py`: each property of the tables above. For each, a twin takes the property away in the built folder, and the check of the property fails.
-- **Exports:** every demo root with `site: true` passes `site-check`'s rules, except where a finding is the purpose. Two exports of one root are equal, also under two hash seeds.
-- **Without books:** `tests/test_demo_books.py` passes in a clone without the six book folders and with the demo registry as `books.yaml`.
-- **The real calls:** for each function of `for-sep-021.md` with a demo input, its code is run once by hand with the demo input in place of the book. The list of results stands in the report. This shows that the input is enough before sep-021 begins.
-- **Nothing old changed:** the files of the present builders are the same bytes, apart from the helper that moves out of `test_content_models.py`; no test id disappears.
-- `scripts/ci-local.sh --all-books` once, after phase C. Phases A and B may be used by sep-021 from the branch before that.
-
-No unit or mock test of a book ships, so there is no content verification phase.
+- **`tests/test_demo_books.py`:** the assertions above, each with the consumer's own call. Where a property is a rule that can be lost in silence, a twin takes just this property away and expects the exact other result (another kind, reason, note or count), never just "some failure". Models are made anew and the exporter's caches cleared between the two.
+  Silent are: the seed, the single fence, the quotes in the code span, 30 tokens, the ladder's names, the import in only one place, the group of an AI book.
+- **Exports:** each export root by itself and all adders of A3 and B together: no FAIL, no WARN, and every new entry and item key is in the bundle, compared with a written list. Two exports of one root are equal, also under two hash seeds.
+- **The real calls, at the end of each phase** and before sep-021 uses it: a script in the scratch folder runs each function of `for-sep-021.md`, with every parameter, with the demo input in place of the book. The table of cases and outcomes goes into the report. A skipped case counts as a failure.
+- **Without books and history:** `tests/test_demo_books.py` passes in a shallow clone without the six book folders.
+- **Nothing old changed:** the four old builders are the same bytes, and no test id is lost or newly skipped.
+- `scripts/ci-local.sh --all-books` once, after phase C. sep-021 may start from the branch after phase A.
 
 ## Way back
 
@@ -114,6 +123,7 @@ Revert the pull request. Nothing but tests uses the fixtures.
 
 ## Out of scope
 
+A content verification phase: this plan is tooling only, no unit, checkpoint or mock test of a book ships.
 Changing the tests that read real books (sep-021); browser tests and demo bundles for the site; input 10, which the tests get as literals in sep-021; the contract suite; old sources as fixtures; py4base itself.
 
 ## Plan Review
@@ -122,6 +132,13 @@ Changing the tests that read real books (sep-021); browser tests and demo bundle
 The py4kids session read the code of every function on its list and agreed to names, split and header file.
 It found one wrong row (bare values are no predict item), and gaps in A1, A3, B and C: a checkpoint question, several self-check items in place of one, the even exercise, the entry inside the root, and where tag and figure must stand. All `[FIXED]` in v2.
 It needs nothing for `test_labs.py`, `test_usaco_bronze_tooling.py` and `test_real_acsl_verify_cell_in_starter_fails`.
+
+### Round 1 (c0c6afc7, v2)
+- **[codex] gpt-6.3-astra: REJECT,** seven must-fix, four should-fix, two nits.
+- **[opus] Opus 5.6: REJECT,** six must-fix, nine should-fix, three nits, with trial roots built from the plan.
+
+All `[FIXED]` in v3. Found by both: registry books cannot be exported; the group `aio` was missing; the divisions were a misread list; the dice program must be seeded; only the first fence runs; the lesson root cannot export cleanly; a new solver needs its timing; hidden code needs 30 tokens; `build-book.sh` works in its own folder; each consumer's own assertion belongs into the builder's test, in each phase.
+Changed on Opus's trial: no new concept registry. On Codex's reading: a unit in which every item uses the turtle, `exercises.ipynb` for the new units, the sep-004 tests that are newer than the list.
 
 ## Content Review
 
