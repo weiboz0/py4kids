@@ -155,3 +155,11 @@ Findings; the tests are in `tests/test_content_models.py` where no file is named
 - **[codex] gpt-6.1-terra: APPROVE;** the `[WONTFIX]` is accepted.
 
 ## Post-Execution Report
+
+**Done (2027-01-02):** phases A to C as planned. Both gates are closed.
+sep-003 B and sep-020 are merged in (`cc5bb299`); three lines on the new flag moved with their two tests to `tests/books/`. The py4kids session read that merge and approved it.
+
+- **Comparison with sep-003 B** (`760c4ced`; later commits of it change texts only), empty output stores on both sides.
+  Bundles: exit 0 with sep-003's list of measured times, 1,558 files. Without the list only those four outputs differ, and the two content hashes that follow from them.
+  Sites and runner, both built from one content folder: exit 0 with no list, 5,046 files.
+- **Records of the browser's Python:** `scripts/browser-runs.sh --check` exit 0; `aio-ml` 790 of 790 programs and 149 of 149 items with cases, `aio-dl` 25 of 25 and 6 of 6.
