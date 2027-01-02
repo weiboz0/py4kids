@@ -1,21 +1,14 @@
 """Netlist fences: the wiring of a circuit as slots (design 018 D2 v15; plan sav-003 Part 3)."""
 
-from pathlib import Path
-
 import pytest
 from variants_helpers import build, family, only
+from variants_lexicon import copied_lexicon
 
 from tools.variants import netlists
-from tools.variants.build import short_answers
-from tools.variants.markdown import Statement
-from tools.variants.spec import Lexicon, load_lexicon
+from tools.variants.spec import Lexicon
 
-ROOT = Path(__file__).resolve().parents[1]
 UNIT_13 = "unit-13-digital-electronics"
-LEXICON = load_lexicon(ROOT / "acsl/variants", [
-    path.name for path in (ROOT / "acsl/units").iterdir()])[0].for_unit(UNIT_13)
-REGISTERED = ("e-002", "e-004", "e-006", "e-008", "e-014", "e-026", "e-028", "e-030", "e-032",
-              "e-034", "e-042", "u13t01")
+LEXICON = copied_lexicon().for_unit(UNIT_13)
 LINES = "INPUTS A B C D\np = NOR(A, B)\nq = AND(p, C)\nout = OR(q, D)"
 FENCE = f"```text\n{LINES}\n```"
 
@@ -58,14 +51,6 @@ SHUFFLE = ("dict(zip('abcd', draw.pick([a + b + c + d for a in 'ABCD' for b in '
 
 
 # --- the grammar --------------------------------------------------------------------------------------
-
-
-def test_every_registered_fence_of_unit_13_is_a_netlist():
-    items, _ids = short_answers(ROOT, "acsl", ROOT / "acsl/units" / UNIT_13)
-    assert len(items) == 18
-    for name in REGISTERED:
-        fence, = Statement(items[name].statement_md).fences
-        assert netlists.grammar_problems(fence.content) == [], name
 
 
 @pytest.mark.parametrize(("lines", "problem"), [

@@ -3,12 +3,12 @@
 from pathlib import Path
 
 import nbformat
-from publication_helpers import python_concepts_config
 
 from tools import publish, publish_audit
 
 # The python-concepts index names (its publication.yaml `index_names`).
-NAMES = python_concepts_config().index_names
+NAMES = frozenset({'print', 'input', 'range', 'len', 'str', 'int', 'float', 'append', 'split', 'open',
+                   'sorted', 'sum'})
 
 
 def test_check_lines_preserve_order_blank_lines_and_nested_asserts():
@@ -102,18 +102,6 @@ def test_answer_labels_and_asset_number_boundary(tmp_path):
     assert result.index('Check:') < result.index('print(open')
     assert 'solutions_ex1_square.py' in result
     assert 'solutions_ex10.py' not in result
-
-
-def test_real_problem_11_check_precedes_output_file_read():
-    entry = Path('python-concepts/projects/project-01-algorithm-challenge')
-    key = publish.answer_key(entry, 'project', [{'number': 11, 'title': ''}])
-    assert key.index('Check: `running_totals_to_file("p11_in.txt", "p11_out.txt")`') < key.index(
-        'with open("p11_out.txt", "r") as f:')
-
-
-def test_real_u06_exercise_one_asset_does_not_include_exercise_ten():
-    entry = Path('python-concepts/units/unit-06-turtle-geometry')
-    assert [path.name for path in publish.solution_assets(entry, 1)] == ['solutions_ex1.py']
 
 
 def test_student_phrase_and_panel_audits():
@@ -344,20 +332,6 @@ def test_index_headword_can_be_suppressed_and_hyphenated_words_do_not_match():
     assert indexed.count(r'\index{') == 3
 
 
-def test_python_concepts_glossary_keys_are_precise_and_every_term_has_a_unit():
-    source = (Path(__file__).resolve().parents[1] / 'python-concepts' / 'back-matter' / 'glossary.md').read_text(
-        encoding='utf-8')
-    terms = publish.glossary_entries(source)
-    units = publish.glossary_units(source)
-    assert set(units) == {term for term, _, _ in terms}
-    assert units['Break and continue'] == 4
-    generic = {'find', 'choice', 'remove', 'pop', 'counter', 'total', 'program', 'search', 'map',
-               'list', 'class', 'range', 'method', 'name', 'string', 'insert', 'sort', 'self'}
-    prose_keys = {key.casefold() for _, _, aliases in terms for key in aliases
-                  if not key.startswith(('`', '-'))}
-    assert not prose_keys & generic
-
-
 def test_python_name_units_prefer_glossary_keys_then_first_lesson_use():
     glossary = [('Built-in function', 'builtin-functions', ['len', 'min']),
                 ('List changes', 'list-append', ['`.append`']),
@@ -390,13 +364,3 @@ def test_python_name_mentioned_before_it_is_taught_is_not_indexed():
         r'FAIL: index before taught in unit 3: Python names!sum@\texttt{sum}',
         r'FAIL: index before taught in unit 3: Python names!open@\texttt{open}']
     assert publish_audit.index_source_findings(late, [], 10, {}, name_units) == []
-
-
-def test_python_concepts_python_names_wait_for_their_teaching_unit():
-    book = Path(__file__).resolve().parents[1] / 'python-concepts'
-    source = (book / 'back-matter' / 'glossary.md').read_text(encoding='utf-8')
-    glossary = publish.glossary_entries(source)
-    units = publish.python_name_units(glossary, publish.glossary_units(source), publish.lesson_code(book), NAMES)
-    names = NAMES - {term.casefold() for term, _, _ in glossary}
-    assert names <= set(units)
-    assert units['sorted'] > 3

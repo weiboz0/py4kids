@@ -5,9 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from tools.books import PublicationConfig, publication_config
-
-REPO = Path(__file__).resolve().parents[1]
+from tools.books import PublicationConfig
 
 MINIMAL_CONFIG = """\
 setup:
@@ -37,7 +35,3 @@ def fixture_config(**changes) -> PublicationConfig:
               'project_headers': {}, 'lesson_heading': r'^## Lesson\b', 'index_names': frozenset()}
     values.update(changes)
     return PublicationConfig(**values)
-
-
-def python_concepts_config() -> PublicationConfig:
-    return publication_config(REPO, 'python-concepts')

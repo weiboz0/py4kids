@@ -36,7 +36,7 @@ from tools.export import answers
 from tools.export.answer_model import AnswerModel
 from tools.export.bundle import dumps, export_book, schema_findings
 from tools.export.classify import item_kind, propose_kind
-from tools.export.items import entry_items, export_item, tryit_items
+from tools.export.items import entry_items, export_item
 from tools.export.normalise import case_hash, normalise
 from tools.export.timing import CACHE_DIR, cache_path
 from tools.judge import _output_lines, judge_findings, outputs_match
@@ -53,6 +53,7 @@ def _load(name: str):
 
 
 stdin_book = _load("stdin_cases_book")
+lines_texts = _load("lines_texts")
 case_norm = load_case_norm()
 BOOK = "demo"
 UNIT = "unit-05-stdin"
@@ -890,14 +891,8 @@ def test_short_answer_default_needs_the_test_cases_flag_and_a_unit(book, tmp_pat
     assert item.concepts == []
 
 
-def test_python_concepts_has_no_short_answer_for_the_default_to_touch():
-    for path in sorted((ROOT / "python-concepts" / "units").glob("*/exercises.ipynb")):
-        for cell in nbformat.read(path, as_version=4).cells:
-            tags = cell.metadata.get("tags", [])
-            assert "short-answer" not in tags and "check-answer" not in tags, path
-
-
 # --- the lines mode is the judge (the equivalence corpus) ---------------------------------------
+# `tests/books/test_site_stdin_cases_books.py` runs the same comparison on every real ACSL output.
 
 
 def _mutations(text: str) -> list[str]:
@@ -917,7 +912,7 @@ def _mutations(text: str) -> list[str]:
 
 
 def _equivalence_corpus() -> list[str]:
-    texts = [p.read_text(encoding="utf-8") for p in sorted(ROOT.glob("acsl/*/*/assets/*/*.out"))]
+    texts = lines_texts.texts()
     texts += [stdin_book.sum_output(t) for t in stdin_book.SUM_INPUTS]
     texts += [stdin_book.echo_output(t) for t in stdin_book.ECHO_INPUTS]
     return texts
@@ -982,31 +977,6 @@ def test_fixture_books_export_byte_identical_to_schema_2_2_0(tmp_path):
         digests = {p.relative_to(bundle).as_posix(): hashlib.sha256(_normalised(p)).hexdigest()
                    for p in sorted(bundle.rglob("*")) if p.is_file()}
         assert digests == base[label], label
-
-
-@pytest.mark.slow
-def test_python_concepts_case_hashes_and_cases_check_are_unchanged():
-    """Every python-concepts case hash, of an exercise or a Try-it, re-derives to its value under
-    the tools on `main` before this plan (schema 3.0.0; stdin semantics and the lines mode change
-    none of them), and cases-check still finds nothing."""
-    pinned = json.loads((ROOT / "tests" / "data" / "python-concepts-case-hashes.json").read_text())
-    derived: dict[str, list[str]] = {}
-    for unit in sorted((ROOT / "python-concepts" / "units").glob("unit-*")):
-        if not (unit / "cases.yaml").is_file():
-            continue
-        for item in [*entry_items(ROOT, "python-concepts", unit, "unit"),
-                     *tryit_items(ROOT, "python-concepts", unit)]:
-            entry = answers.case_entry(ROOT, "python-concepts", item)
-            if entry is None:
-                continue
-            kind = item_kind(ROOT, "python-concepts", item)[0]
-            check = {}
-            if kind in ("answer", "predict", "expected-output"):
-                fmt, _ = answers.answer_format(item, answers.canonical_text(item, kind))
-                check = {"answer_format": fmt}
-            derived[item.key] = [c["hash"] for c in answers.case_export(item, entry, check).cases]
-    assert derived == pinned["cases"]
-    assert cases_findings(ROOT, "python-concepts") == []
 
 
 # --- Ten cases is a minimum (plan acsl-cases-002) ---------------------------------------------

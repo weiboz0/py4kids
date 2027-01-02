@@ -6,7 +6,7 @@ from pathlib import Path
 
 import nbformat
 import pytest
-from publication_helpers import python_concepts_config, write_publication_config
+from publication_helpers import write_publication_config
 
 from tools import cli, publish, publish_audit
 from tools.publish import (
@@ -81,17 +81,6 @@ def test_bad_edition_markers_fail(text, message):
         filter_edition_blocks(text, 'student')
 
 
-def test_real_how_to_use_filters_for_every_edition():
-    source = (REPO / 'python-concepts' / 'front-matter' / 'how-to-use.md').read_text(encoding='utf-8')
-    texts = {edition: filter_edition_blocks(source, edition) for edition in EDITIONS}
-    assert all('<!--' not in text for text in texts.values())
-    full_starter = '- **Starter:** A beginning for your exercise program'
-    assert full_starter not in texts['student-print'] and 'exercises notebook' in texts['student-print']
-    assert full_starter in texts['student'] and full_starter in texts['teacher']
-    assert 'Answers to Selected Exercises' not in texts['student-print']
-    assert "Teacher's Edition" not in texts['student-print'] + texts['student']
-
-
 # --- the print Starter rule -----------------------------------------------------------------
 
 def test_redundant_starter_rule():
@@ -159,16 +148,6 @@ def test_print_audit_sentinels_catch_drift(tmp_path):
     omitted_printed = full.replace('Answer on page', 'See page')
     assert publish_audit.starter_panel_findings('u1', omitted_printed, starters)
     assert publish_audit.print_equivalence_findings('u1', full, omitted_printed, starters)
-
-
-def test_real_unit1_exercise20_broken_program_stays_in_print():
-    entry = REPO / 'python-concepts' / 'units' / 'unit-01-output-and-variables'
-    body, inventory, _ = render_items(entry / 'exercises.ipynb', 'unit', 'student-print', entry, entry.name)
-    kinds = {record['id']: record['kind'] for record in inventory}
-    assert kinds['057d796ebeff'] == 'starter'
-    assert python_concepts_config().print_required_starters <= set(kinds)
-    assert 'print("Room: + room_name)' in body
-    assert list(kinds.values()).count('starter-omitted') > 20
 
 
 # --- whole-edition builds -------------------------------------------------------------------
