@@ -178,3 +178,14 @@ One PR, two commits that can be read apart: the moves (phase A), then the inputs
 **A limit to remember:** a later change of a listed statement is no finding of check 2. People have to read what it prints.
 
 **As planned,** the comparison stays in `docs/plans/sep/sep-020-sort/`, outside `tools/`, and is not part of `ci-local.sh`: it compares with the tree of 3089254d only.
+
+### The full CI, on the tree with sep-002 B and sep-003 A
+
+`main` at 7ed7c61d was merged in without a conflict (72d3eb07).
+The six checks above ran on the branch before that merge; they compare with the tree of 3089254d, so they were not repeated on the merged tree.
+`bash scripts/ci-local.sh --all-books` on 72d3eb07, 2027-01-01 21:46 to 2027-01-02 00:31: ALL GREEN.
+
+- Python: 8,017 passed and 2 skipped (the real books' notebooks, which `PY4KIDS_CI=1` leaves to step 3), then 1,694 and 31 passed.
+- Site: 1,017 and 144 unit tests, 528, 40, 10 and 5 browser tests, and solver parity with 1,682 cases and 0 mismatches.
+
+Of the tests that came with the merge, one borrows from the real books: `test_ci_aio.py::test_a_failing_mirror_check_ends_the_gate_before_step_2`, already in `for-sep-021.md`.
