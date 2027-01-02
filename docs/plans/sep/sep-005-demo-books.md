@@ -89,7 +89,7 @@ Both on `build_site_root`. Every new unit has a small valid `exercises.ipynb`, b
 `demo_leaks.py`, on `build_answer_model_root`.
 
 **C1. Contest book** (inputs 5 and 6). `add_contest(root)` gives `demo` the flag `acsl` and a made-up `season.yaml`: source and date made up, contest 0 "Foundations", contests 1 to 4 each with units, and a `ladder` of two **names**, `junior` and `senior`. (The numbers 3 and 5 in sep-020's list are numbers of inputs, not divisions.)
-Asserted first: `load_season` has no findings, and the exported book has `acsl_divisions` and items with a division from their `_Division: …_` lines. A season with a fault loses these without a word.
+Asserted first: `load_season` has no findings, and the exported book has `acsl_divisions` and items with a division from their `_Division: …_` lines. The export of a season with a fault loses the list without a word; only `site-check` then complains, about the items and not about the season.
 Two hidden canonicals of **even** exercises: `5E`, with the paragraph "So the answer is 5E." in `solutions.ipynb`, and an answer that also stands in the exported quick reference.
 A lesson cell with a tag, and one marked `no-exec` with a turtle figure, for the tests that write a canonical into the tag and into the figure's colour.
 
