@@ -2,7 +2,8 @@
 
 `add_items(base)` adds `unit-08-items` and `checkpoint-08-items` to the book folder `base` of a root of
 `demo_book.build_site_root` (or one made from it). It appends to the syllabus and to the timing cache, so
-other adders may run before or after it. `add_entries` and `add_timing` are there for them too.
+other adders may run before or after it. `add_entries`, `add_timing` and `write_manifest` are there for
+them too.
 
 Each item has one property, and a constant with the last part of its key. In the unit:
 
@@ -136,6 +137,12 @@ def add_entries(base: Path, *entries: tuple[str, str]) -> None:
     path.write_text(text + "".join(rows), encoding="utf-8")
 
 
+def write_manifest(entry: Path, requires: str, introduces: str = "") -> None:
+    """The manifest of a unit or checkpoint; the concepts are comma-separated ids."""
+    write(entry / "manifest.yaml", f"id: {entry.name}\nkind: {entry.name.split('-')[0]}\nconcepts:\n"
+          f"  introduces: [{introduces}]\n  requires: [{requires}]\n  practices: []\n")
+
+
 def add_timing(base: Path, entry_dir: Path, number: int, cell_id: str, cpu_ms: int = 100) -> None:
     """Add the solver of a unit's exercise and its fixtures to the timing cache, which keeps the others."""
     from tools.export.answers import solver_fingerprint
@@ -155,8 +162,7 @@ def add_timing(base: Path, entry_dir: Path, number: int, cell_id: str, cpu_ms: i
 
 def _unit(base: Path) -> None:
     entry = base / "units" / UNIT
-    write(entry / "manifest.yaml", f"id: {UNIT}\nkind: unit\nconcepts:\n  introduces: [input]\n"
-          "  requires: [print, variable, for-loop, range-function]\n  practices: []\n")
+    write_manifest(entry, "print, variable, for-loop, range-function", introduces="input")
     statements, solutions = [md("u8e00", "# Single Items")], [md("u8s00", "# Single Items: Solutions")]
     for number, (title, statement, starter, solution) in EXERCISES.items():
         statements += [md(f"u8e{number:02d}", f"## Exercise {number}\n\n### {title}\n\n{statement}"),
@@ -173,8 +179,7 @@ def _unit(base: Path) -> None:
 
 def _checkpoint(base: Path) -> None:
     entry = base / "checkpoints" / CHECKPOINT
-    write(entry / "manifest.yaml", f"id: {CHECKPOINT}\nkind: checkpoint\nconcepts:\n  introduces: []\n"
-          "  requires: [print, input, variable]\n  practices: []\n")
+    write_manifest(entry, "print, input, variable")
     program = ('water = 40\n\nif water > 80:\n    print("Very full")\nelif water > 20:\n    print("Half full")\n'
                'else:\n    print("Nearly empty")')
     write_nb(entry / "checkpoint.ipynb", [

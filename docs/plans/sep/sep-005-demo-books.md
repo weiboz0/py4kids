@@ -82,7 +82,7 @@ Both on `build_site_root`. Every new unit has a small valid `exercises.ipynb`, b
 **B2. Turtle code in files** (input 4). `add_turtle(base)`, with starters and solutions in `assets/*.py` only:
 - `unit-11-turtle`, where every item uses the turtle. One has the import only in the starter and one only in the solution, so that each way of finding it can break by itself.
 - `unit-12-plans`, with one turtle item and two plans without.
-- One odd turtle exercise of unit 11 is released. It has its numbered group in `solutions.ipynb` and its `solutions_exN.py`, and its `answer_md` holds `{=latex}`, `::: {.program}` and `import turtle`.
+- One odd turtle exercise of unit 11 is released. It has its numbered group in `solutions.ipynb` and its `solutions_exN.py`, and its `answer_md` holds `{=latex}`, `tikzpicture`, `::: {.program}` and `import turtle`.
 
 ## Phase C — leaks
 
@@ -114,7 +114,7 @@ Asserted: the clean bundle passes with three; then each of the four changes that
   Silent are: the seed, the single fence, the quotes in the code span, 30 tokens, the ladder's names, the import in only one place, the group of an AI book.
 - **Exports:** each export root by itself, and all adders of A3, B and C together on `build_answer_model_root`: no FAIL, no WARN, and every entry and item key, inherited ones too, is in the bundle, compared with a written list. Two exports of one root are equal, also under two hash seeds.
 - **The real calls, at the end of each phase** and before sep-021 uses it: a script in the scratch folder runs each function of `for-sep-021.md` whose demo input exists by then, with every parameter, with that input in place of the book. Functions that this plan gives no input (the section above, and those that need the `aio` group) are listed apart, with their place. The table of cases and outcomes goes into the report. Among the assigned cases a skipped one counts as a failure.
-- **Without books and history:** `tests/test_demo_books.py` passes in a shallow clone, set up with `uv sync`, without the six book folders and with a `books.yaml` that has none of the real ids.
+- **Without books and history:** `tests/test_demo_books.py` passes in a shallow clone, set up with `uv sync`, without the six book folders and with a `books.yaml` that has none of the real ids. Both changes are committed there first, so that code that reads the committed tree sees no book either.
 - **Nothing old changed:** the four old builders are the same bytes, and no test id is lost or newly skipped.
 - `scripts/ci-local.sh --all-books` once, after phase C. sep-021 may start from the branch after phase A.
 

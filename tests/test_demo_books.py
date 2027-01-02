@@ -16,10 +16,23 @@ from pathlib import Path
 
 import nbformat
 import pytest
+import site_consumer
 import yaml
 from test_books import FLAGS, _step1_registry_script
+from test_site_answer_model import (
+    _first_where,
+    append_to_file,
+    append_to_statement,
+    edit_block,
+    edit_item,
+    entry_path,
+    fails,
+    set_pointer,
+)
 
+from tools.acsl import load_season
 from tools.books import (
+    book_path,
     model_code,
     model_package,
     publication_config_errors,
@@ -27,14 +40,22 @@ from tools.books import (
 )
 from tools.cases import fixture_entry, load_case_norm
 from tools.export import answers
-from tools.export.answer_model import AnswerModel
-from tools.export.bundle import dumps
+from tools.export.answer_model import (
+    LONG_STREAM,
+    AnswerModel,
+    _StreamIndex,
+    _tokens,
+    load_bundle,
+    tied,
+)
+from tools.export.bundle import dumps, export_book
 from tools.export.cards import predict_cards
-from tools.export.check import site_check_findings
 from tools.export.classify import PREDICT, propose_kind
 from tools.export.concepts import book_registry, cell_concepts
-from tools.export.items import entry_content
+from tools.export.ids import item_key
+from tools.export.items import entry_content, entry_items
 from tools.export.lesson import lesson_export
+from tools.publish import markdown_blocks
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -48,6 +69,124 @@ def _load(name: str):
 
 demo_book, lesson_root = _load("demo_book"), _load("lesson_root")
 demo_registry, demo_items = _load("demo_registry"), _load("demo_items")
+demo_lessons, demo_turtle, demo_leaks = _load("demo_lessons"), _load("demo_turtle"), _load("demo_leaks")
+
+
+# --- the export roots ------------------------------------------------------------------------------
+
+SITE_ITEMS = {
+    "unit-01-demo": ["exercises/u1e01", "exercises/u1e03", "exercises/u1e05", "exercises/u1e07", "exercises/u1e09",
+                     "exercises/u1e11", "exercises/u1e14"],
+    "unit-02-more": ["exercises/u2e01", "exercises/u2e03", "exercises/u2e05", "exercises/u2e07", "exercises/u2e09",
+                     "exercises/u2e11"],
+    "checkpoint-01-demo": ["checkpoint/c1c01", "checkpoint/c1c02"],
+    "project-01-demo": ["brief/p1b02", "brief/p1b05"],
+    "project-02-demo": ["brief/p2b01", "brief/p2b03"],
+}
+MODEL_ITEMS = SITE_ITEMS | {
+    "unit-03-leaks": ["exercises/u3e01", "exercises/u3e02", "exercises/u3e03", "exercises/u3e04", "exercises/u3e05",
+                      "exercises/u3e06", "exercises/u3e08", "exercises/u3e09", "exercises/u3e10", "exercises/u3e11",
+                      "exercises/u3e13"],
+}
+# adder -> (what it does to a root, the items of its entries)
+ADDERS = {
+    "items": (lambda root: demo_items.add_items(root / "demo"), {
+        "unit-08-items": ["exercises/u8e01", "exercises/u8e02", "exercises/u8e03", "exercises/u8e04",
+                          "exercises/u8e05", "exercises/u8e06", "exercises/u8e07", "exercises/u8e08",
+                          "exercises/u8e09", "exercises/u8e10", "exercises/u8e11", "exercises/u8e12",
+                          "exercises/u8e13"],
+        "checkpoint-08-items": ["checkpoint/c8c01", "checkpoint/c8c02"]}),
+    "lessons": (lambda root: demo_lessons.add_lessons(root / "demo"), {
+        "unit-09-heading-hook": ["exercises/u9e01"], "unit-10-plain-hook": ["exercises/u10e01"]}),
+    "turtle": (lambda root: demo_turtle.add_turtle(root / "demo"), {
+        "unit-11-turtle": ["exercises/u11e01", "exercises/u11e02"],
+        "unit-12-plans": ["exercises/u12e01", "exercises/u12e02", "exercises/u12e03"]}),
+    "contest": (demo_leaks.add_contest, {
+        "unit-13-contest": ["exercises/u13e01", "exercises/u13e02", "exercises/u13e03", "exercises/u13e04"]}),
+    "hidden code": (demo_leaks.add_hidden_code, {
+        "unit-14-steps": ["exercises/u14e01"], "checkpoint-14-steps": ["checkpoint/c14c01", "checkpoint/c14c03"]}),
+}
+SITE, MODEL = (demo_book.build_site_root, SITE_ITEMS), (demo_book.build_answer_model_root, MODEL_ITEMS)
+# root -> (the builder it starts from with its items, the adders in their order)
+ROOTS = {"items": (SITE, ["items"]), "lessons": (SITE, ["lessons"]), "turtle": (SITE, ["turtle"]),
+         "contest": (MODEL, ["contest"]), "hidden code": (MODEL, ["hidden code"]),
+         "all": (MODEL, list(ADDERS)), "all, in reverse": (MODEL, list(reversed(ADDERS)))}
+
+
+def build(name: str, folder: Path) -> Path:
+    (builder, _items), adders = ROOTS[name]
+    root = builder(folder / "root")
+    for adder in adders:
+        ADDERS[adder][0](root)
+    answers.clear_caches()
+    return root
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    """`built(name)`: that root, built once. No test changes it."""
+    made = {}
+
+    def get(name: str) -> Path:
+        if name not in made:
+            made[name] = build(name, tmp_path_factory.mktemp("built"))
+        return made[name]
+    return get
+
+
+CHECK = ("import json, sys\nfrom pathlib import Path\nfrom tools.export.check import site_check_findings\n"
+         "print(json.dumps(site_check_findings(Path(sys.argv[1]), 'demo')))\n")
+EXPORT = ("import sys\nfrom pathlib import Path\nfrom tools.export.bundle import export_book\n"
+          "export_book(Path(sys.argv[1]), 'demo', Path(sys.argv[2]))\n")
+
+
+def python(program: str, seed: str, *args, cwd: Path = REPO) -> str:
+    return subprocess.run([sys.executable, "-c", program, *map(str, args)], cwd=cwd, check=True, text=True,
+                          env={**os.environ, "PYTHONHASHSEED": seed}, capture_output=True).stdout
+
+
+@pytest.fixture(scope="module")
+def checked(built):
+    """`checked(name)`: what `site-check` says of that root, and the bundle that it wrote."""
+    made = {}
+
+    def get(name: str) -> tuple[list[str], Path]:
+        if name not in made:
+            root = built(name)
+            made[name] = json.loads(python(CHECK, "1", root)), root / "build/site-check/demo"
+        return made[name]
+    return get
+
+
+def tree(folder: Path) -> dict[str, bytes]:
+    return {path.relative_to(folder).as_posix(): path.read_bytes()
+            for path in sorted(folder.rglob("*")) if path.is_file()}
+
+
+def item_keys(bundle: Path) -> dict[str, list[str]]:
+    """Each entry of a written bundle, in order, with the keys of its items."""
+    book = json.loads((bundle / "book.json").read_text(encoding="utf-8"))
+    return {entry["id"]: [item["key"].removeprefix(f"demo/{entry['id']}/") for item in
+                          json.loads((bundle / entry["file"]).read_text(encoding="utf-8"))["items"]]
+            for entry in book["entries"]}
+
+
+@pytest.mark.parametrize("name", ROOTS)
+def test_the_root_exports_cleanly_with_every_entry_and_item(checked, name):
+    findings, bundle = checked(name)
+    assert [line for line in findings if not line.startswith("INFO:")] == []
+    (_builder, expected), adders = ROOTS[name]
+    for adder in adders:
+        expected = expected | ADDERS[adder][1]
+    keys = item_keys(bundle)
+    assert keys == expected and list(keys) == list(expected)
+
+
+@pytest.mark.parametrize("name", ROOTS)
+def test_two_exports_under_two_hash_seeds_are_equal(built, checked, tmp_path, name):
+    python(EXPORT, "2", built(name), tmp_path / "second")
+    first = tree(checked(name)[1])
+    assert len(first) > 7 and first == tree(tmp_path / "second")
 
 
 # --- A1: the lesson root -------------------------------------------------------------------------
@@ -181,10 +320,8 @@ def items_of(root: Path) -> dict:
 
 
 @pytest.fixture(scope="module")
-def items_root(tmp_path_factory):
-    root = demo_book.build_site_root(tmp_path_factory.mktemp("items") / "root")
-    demo_items.add_items(root / "demo")
-    return root
+def items_root(built):
+    return built("items")
 
 
 @pytest.fixture(scope="module")
@@ -196,8 +333,7 @@ def items(items_root):
 def without(tmp_path):
     """`without(notebook, cell id, old, new)`: the items of a new root in which one cell is changed."""
     def make(notebook: str, cell_id: str, old: str, new: str):
-        root = demo_book.build_site_root(tmp_path / "root")
-        demo_items.add_items(root / "demo")
+        root = build("items", tmp_path)
         path = root / "demo" / "units" / demo_items.UNIT / f"{notebook}.ipynb"
         data = nbformat.read(path, as_version=4)
         [cell] = [cell for cell in data.cells if cell.id == cell_id]
@@ -329,50 +465,9 @@ def test_without_its_quotes_the_code_span_loses_a_space_at_each_end(without):
     assert requirements[0] == "Store  blue kite  in a variable."
 
 
-# --- the exports -----------------------------------------------------------------------------------
-
-SITE_ITEMS = {
-    "unit-01-demo": ["exercises/u1e01", "exercises/u1e03", "exercises/u1e05", "exercises/u1e07", "exercises/u1e09",
-                     "exercises/u1e11", "exercises/u1e14"],
-    "unit-02-more": ["exercises/u2e01", "exercises/u2e03", "exercises/u2e05", "exercises/u2e07", "exercises/u2e09",
-                     "exercises/u2e11"],
-    "checkpoint-01-demo": ["checkpoint/c1c01", "checkpoint/c1c02"],
-    "project-01-demo": ["brief/p1b02", "brief/p1b05"],
-    "project-02-demo": ["brief/p2b01", "brief/p2b03"],
-}
-ADDED_ITEMS = {
-    "unit-08-items": ["exercises/u8e01", "exercises/u8e02", "exercises/u8e03", "exercises/u8e04", "exercises/u8e05",
-                      "exercises/u8e06", "exercises/u8e07", "exercises/u8e08", "exercises/u8e09", "exercises/u8e10",
-                      "exercises/u8e11", "exercises/u8e12", "exercises/u8e13"],
-    "checkpoint-08-items": ["checkpoint/c8c01", "checkpoint/c8c02"],
-}
-
-
-def item_keys(bundle: Path) -> dict[str, list[str]]:
-    """Each entry of a written bundle, in order, with the keys of its items."""
-    book = json.loads((bundle / "book.json").read_text(encoding="utf-8"))
-    return {entry["id"]: [item["key"].removeprefix(f"demo/{entry['id']}/") for item in
-                          json.loads((bundle / entry["file"]).read_text(encoding="utf-8"))["items"]]
-            for entry in book["entries"]}
-
-
-@pytest.fixture(scope="module")
-def checked(items_root):
-    """What `site-check` says of the items root, and the bundle that it wrote."""
-    answers.clear_caches()
-    return site_check_findings(items_root, "demo"), items_root / "build/site-check/demo"
-
-
-def test_the_items_root_exports_without_fail_or_warn(checked):
-    findings, bundle = checked
-    assert [line for line in findings if not line.startswith("INFO:")] == []
-    keys = item_keys(bundle)
-    assert keys == SITE_ITEMS | ADDED_ITEMS and list(keys) == [*SITE_ITEMS, *ADDED_ITEMS]
-
-
 def test_a_title_may_not_be_the_hidden_18_of_its_statement(items_root, checked, tmp_path):
     copy = tmp_path / "bundle"
-    shutil.copytree(checked[1], copy)
+    shutil.copytree(checked("items")[1], copy)
     path = copy / "entries" / f"{demo_items.UNIT}.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     [item] = [item for item in data["items"] if item["key"].endswith(f"/{demo_items.PRINTS_18}")]
@@ -382,16 +477,225 @@ def test_a_title_may_not_be_the_hidden_18_of_its_statement(items_root, checked, 
         f"FAIL: {item['key']}: title is not the item's heading text"]
 
 
-EXPORT = ("import sys\nfrom pathlib import Path\nfrom tools.export.bundle import export_book\n"
-          "export_book(Path(sys.argv[1]), 'demo', Path(sys.argv[2]))\n")
+# --- B1: lessons -----------------------------------------------------------------------------------
 
 
-def test_two_exports_under_two_hash_seeds_are_equal(items_root, tmp_path):
-    trees = []
-    for seed in ("1", "2"):
-        out = tmp_path / seed
-        subprocess.run([sys.executable, "-c", EXPORT, str(items_root), str(out)], cwd=REPO,
-                       env={**os.environ, "PYTHONHASHSEED": seed}, capture_output=True, text=True, check=True)
-        trees.append({path.relative_to(out).as_posix(): path.read_bytes()
-                      for path in sorted(out.rglob("*")) if path.is_file()})
-    assert trees[0] == trees[1] and "files/unit-08-items/fixtures/ex7/11.out" in trees[0]
+@pytest.mark.parametrize("entry", [demo_lessons.HEADING_HOOK, demo_lessons.PLAIN_HOOK])
+def test_how_the_lessons_open(built, entry):
+    root = built("lessons")
+    entry_dir = book_path(root, "demo") / "units" / entry
+    cell0 = nbformat.read(entry_dir / "lesson.ipynb", as_version=4).cells[0]
+    lesson = lesson_export(root, "demo", entry_dir, probe=False)
+    title, _, hook = cell0.source.partition("\n\n")
+    assert lesson.title == title.removeprefix("# ")
+    assert not any(title in block.get("md", "") for block in lesson.blocks)
+    assert [block["md"] for block in lesson.blocks if block["type"] == "opener"] == [hook]
+    assert lesson.blocks[0]["key"] == item_key("demo", entry, "lesson", cell0.id) and lesson.blocks[0]["md"] == hook
+    if entry == demo_lessons.HEADING_HOOK:
+        assert re.match(r"#{2,6} ", hook)
+    else:
+        assert re.search(r"(?m)^#{2,6} ", hook) is None
+        panel = re.search(r"::: \{\.opener\}\n(.*?)\n:::\n", markdown_blocks(cell0.source, first=True), re.DOTALL)
+        assert panel[1] == hook
+
+
+LESSON = ("import json, sys\nfrom pathlib import Path\nfrom tools.export.lesson import lesson_export\n"
+          "lesson = lesson_export(Path('.'), sys.argv[1], Path(sys.argv[2]))\n"
+          "print(json.dumps([lesson.title, lesson.blocks], sort_keys=True))\n")
+
+
+def test_the_lesson_that_reads_its_file_needs_a_prelude(built):
+    runs = [python(LESSON, seed, "demo", f"demo/units/{demo_lessons.PLAIN_HOOK}", cwd=built("lessons"))
+            for seed in ("1", "2")]
+    assert runs[0] == runs[1]
+    key = f"demo/{demo_lessons.PLAIN_HOOK}/lesson"
+    blocks = {block["key"]: block for block in json.loads(runs[0])[1]}
+    assert (blocks[f"{key}/l10c2"]["probe"], blocks[f"{key}/l10c2"]["prelude"]) == ("prelude", [f"{key}/l10c1"])
+
+
+# --- B2: turtle code in files ------------------------------------------------------------------------
+
+
+def turtle_flags(root: Path, entry: str) -> dict[int, bool]:
+    answers.clear_caches()
+    items = entry_items(root, "demo", root / "demo" / "units" / entry, "unit")
+    return {item.number: answers.item_uses_turtle(item) for item in items}
+
+
+def test_the_turtle_is_found_in_files_only(built):
+    root = built("turtle")
+    assert turtle_flags(root, demo_turtle.TURTLE) == {1: True, 2: True}
+    assert turtle_flags(root, demo_turtle.PLANS) == {1: True, 2: False, 3: False}
+    for entry in (demo_turtle.TURTLE, demo_turtle.PLANS):
+        for path in (root / "demo" / "units" / entry).glob("*.ipynb"):
+            assert "import turtle" not in path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(("name", "flags"), [
+    ("solutions_ex1.py", {1: False, 2: True}), (demo_turtle.SPIRAL_START, {1: True, 2: False})])
+def test_without_its_one_import_the_exercise_has_no_turtle(tmp_path, name, flags):
+    root = build("turtle", tmp_path)
+    path = root / "demo" / "units" / demo_turtle.TURTLE / "assets" / name
+    text = path.read_text(encoding="utf-8")
+    assert text.count("import turtle\n") == 1
+    path.write_text(text.replace("import turtle\n", ""), encoding="utf-8")
+    assert turtle_flags(root, demo_turtle.TURTLE) == flags
+
+
+def test_the_released_turtle_answer_has_its_drawing(checked):
+    entry = json.loads((checked("turtle")[1] / f"entries/{demo_turtle.TURTLE}.json").read_text(encoding="utf-8"))
+    [item] = [item for item in entry["items"] if item["answer_visibility"] == "after-attempt"]
+    assert item["number"] == 1
+    for part in ("{=latex}", "tikzpicture", "::: {.program}", "import turtle"):
+        assert part in item["answer_md"], part
+    rendered = site_consumer.markdown(item["answer_md"])
+    assert not any(part in rendered for part in ("{=latex}", "tikzpicture", ":::"))
+    assert all(part in rendered for part in ('<div class="program">', '<pre class="python answer-code">', "import turtle"))
+
+
+# --- C: leaks --------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def leak(built, checked, tmp_path):
+    """`leak(name, edit)`: the failures of a copy of that root's bundle after `edit(copy)`, by a new model."""
+    def find(name: str, edit) -> list[str]:
+        copy = tmp_path / "bundle"
+        shutil.copytree(checked(name)[1], copy)
+        edit(copy)
+        answers.clear_caches()
+        return fails(AnswerModel(built(name), "demo"), copy)
+    return find
+
+
+def test_the_season_and_its_divisions_are_exported(built, checked):
+    season, findings = load_season(built("contest"), "demo")
+    assert findings == [] and [contest["contest"] for contest in season["contests"]] == [0, 1, 2, 3, 4]
+    bundle = checked("contest")[1]
+    assert json.loads((bundle / "book.json").read_text())["settings"]["acsl_divisions"] == ["junior", "senior"]
+    assert [item["division"] for item in json.loads(entry_path(bundle, demo_leaks.CONTEST).read_text())["items"]] == [
+        ["junior"], ["junior"], ["senior"], ["senior"]]
+
+
+def test_with_numbers_for_its_ladder_the_export_loses_the_divisions_in_silence(tmp_path):
+    root = build("contest", tmp_path)
+    path = root / "demo" / "curriculum" / "season.yaml"
+    text = path.read_text(encoding="utf-8")
+    assert text.count(demo_leaks.LADDER_LINE) == 1
+    path.write_text(text.replace(demo_leaks.LADDER_LINE, "ladder: [3, 5]\n"), encoding="utf-8")
+    export_book(root, "demo", tmp_path / "bundle")  # no error
+    assert json.loads((tmp_path / "bundle" / "book.json").read_text())["settings"] == {"lesson_heading": ""}
+    assert load_season(root, "demo") == (
+        None, ["FAIL: demo/season.yaml: divisions and ladder must be lists of names"])
+
+
+@pytest.mark.parametrize(("pattern", "message"), [
+    (r"entries/.*:lesson/blocks/#/figure/#/color", "turtle figure differs"),
+    (r"entries/.*:lesson/blocks/#/tags/#", "tag"),
+    (r"entries/.*:items/#/division/#", "division"),
+    (r"book\.json:settings/acsl_divisions/#", "settings"),
+])
+def test_a_canonical_in_a_field_that_is_not_counted(built, leak, pattern, message):
+    model = AnswerModel(built("contest"), "demo")
+    canonical = next(text for _kind, text, _case in model.canonicals.values() if text.strip())
+    found = leak("contest", lambda copy: set_pointer(copy, _first_where(copy, pattern), canonical.strip()))
+    assert any(message in line for line in found), found
+
+
+def test_the_hidden_answers_of_the_contest_unit(built, checked):
+    canonicals = AnswerModel(built("contest"), "demo").canonicals
+    key = f"demo/{demo_leaks.CONTEST}/exercises"
+    assert canonicals[f"{key}/{demo_leaks.BASE_16}"][1] == "5E"
+    assert canonicals[f"{key}/{demo_leaks.LAST_DIGIT}"][1] == demo_leaks.REFERENCE_ANSWER
+    items = json.loads(entry_path(checked("contest")[1], demo_leaks.CONTEST).read_text())["items"]
+    assert {item["key"] for item in items if item["answer_visibility"] == "none"} == {
+        f"{key}/{demo_leaks.BASE_16}", f"{key}/{demo_leaks.LAST_DIGIT}"}
+    assert demo_leaks.REFERENCE_ANSWER in json.loads((checked("contest")[1] / "book.json").read_text())["reference_md"]
+
+
+@pytest.mark.parametrize(("text", "cell", "prose"), [
+    (demo_leaks.BASE_16_PROSE, demo_leaks.BASE_16, True), ("5E", demo_leaks.BASE_16, False),
+    (f"Try `{demo_leaks.REFERENCE_ANSWER}`.", demo_leaks.LAST_DIGIT, False)])
+def test_a_hidden_answer_in_a_statement(leak, text, cell, prose):
+    unit = demo_leaks.CONTEST
+    found = leak("contest", lambda copy: append_to_statement(copy, unit, "Exercise 2", text))
+    answer = [line for line in found if line.startswith(f"FAIL: demo: demo/{unit}/exercises/{cell}: hidden answer text leaked")]
+    paragraph = [line for line in found if f"{unit}/solutions.ipynb#" in line and "solution prose leaked" in line]
+    assert (len(answer), len(paragraph), len(found)) == (1, int(prose), 1 + prose), found
+
+
+def hidden_function(model: AnswerModel):
+    """The hidden solution, and what of it the model looks for."""
+    [hidden] = [source for source in model.hidden_code if source.origin.endswith(f"#{demo_leaks.HIDDEN_CELL}")]
+    return hidden, model._strip_shipped(hidden.text)
+
+
+def test_the_hidden_function_stands_three_times_in_the_exported_sources(built, checked):
+    model = AnswerModel(built("hidden code"), "demo")
+    hidden, body = hidden_function(model)
+    assert hidden.entry == demo_leaks.CODE_CHECKPOINT and hidden.item == "Question 2"
+    stream = _tokens(body)
+    assert body.strip() == demo_leaks.FUNCTION and len(stream) >= LONG_STREAM == 30
+    bundle = load_bundle(checked("hidden code")[1])
+    index, unit = _StreamIndex([stream]), f"demo/units/{demo_leaks.CODE_UNIT}"
+    counts = {source.origin: index.text_occurrences(source.text)[0] for source in model.baseline(bundle)}
+    assert {origin: n for origin, n in counts.items() if n} == {
+        f"{unit}/lesson.ipynb#{demo_leaks.CODE_BLOCK}": 1,
+        f"{unit}/solutions.ipynb#answer:demo/{demo_leaks.CODE_UNIT}/exercises/u14e01": 2}
+    shipped = {string.where: index.text_occurrences(string.value)[0] for string in bundle.strings if not tied(string)}
+    assert sorted(n for n in shipped.values() if n) == [1, 2]
+    assert [path for path in bundle.files if path.endswith(".py")] == [SHIPPED_FILE]
+
+
+SHIPPED_FILE = "files/unit-01-demo/assets/count_helper.py"
+BLOCK = f"entries/{demo_leaks.CODE_UNIT}.json:lesson/blocks/1/code"
+ANSWER = f"entries/{demo_leaks.CODE_UNIT}.json:items/0/answer_md"
+STARTER = f"entries/{demo_leaks.CODE_CHECKPOINT}.json:items/0/starter"
+
+
+def add_to_block(copy: Path, body: str) -> None:
+    edit_block(copy, demo_leaks.CODE_UNIT, f"demo/{demo_leaks.CODE_UNIT}/lesson/{demo_leaks.CODE_BLOCK}",
+               lambda block: block.update(code=block["code"] + "\n\n" + body))
+
+
+def empty_block(copy: Path) -> None:
+    edit_block(copy, demo_leaks.CODE_UNIT, f"demo/{demo_leaks.CODE_UNIT}/lesson/{demo_leaks.CODE_BLOCK}",
+               lambda block: block.update(code="print('moved')\n"))
+
+
+def add_to_starter(copy: Path, body: str) -> None:
+    edit_item(copy, demo_leaks.CODE_CHECKPOINT, "Question 1",
+              lambda item: item.update(starter=item["starter"] + "\n\n" + body))
+
+
+@pytest.mark.parametrize(("moved", "add", "times", "places"), [
+    (False, add_to_block, 1, {BLOCK, ANSWER}),
+    (False, add_to_starter, 1, {BLOCK, STARTER, ANSWER}),
+    (True, add_to_starter, 2, {STARTER, ANSWER}),
+    (True, lambda copy, body: append_to_file(copy, SHIPPED_FILE, body), 2, {SHIPPED_FILE, ANSWER}),
+], ids=["a second copy in the block", "one in a starter", "the block's and one more in a starter",
+        "the block's and one more in a file"])
+def test_a_fourth_copy_of_the_hidden_function_is_found(built, leak, moved, add, times, places):
+    hidden, body = hidden_function(AnswerModel(built("hidden code"), "demo"))
+
+    def edit(copy: Path) -> None:
+        if moved:
+            empty_block(copy)
+        add(copy, "\n\n".join([body] * times))
+
+    found = leak("hidden code", edit)
+    end = f" (4 occurrence(s), 3 in exported sources) (from {hidden.origin})"
+    leaks = [line for line in found if "solution code leaked into " in line]
+    assert leaks and all(line.endswith(end) for line in leaks), found
+    assert {line.removesuffix(end).split("leaked into ")[1] for line in leaks} == places
+
+
+def test_a_shorter_function_is_not_looked_for_inside_other_text(tmp_path, monkeypatch):
+    monkeypatch.setattr(demo_leaks, "FUNCTION", "def longest_word(words):\n    return max(words, key=len)")
+    root, bundle = build("hidden code", tmp_path), tmp_path / "bundle"
+    export_book(root, "demo", bundle)
+    model = AnswerModel(root, "demo")
+    _hidden, body = hidden_function(model)
+    assert len(_tokens(body)) < LONG_STREAM
+    add_to_block(bundle, body)
+    assert fails(model, bundle) == []
