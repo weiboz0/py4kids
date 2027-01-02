@@ -207,3 +207,38 @@ Without an input from this plan:
 - No test id of 8,269 is lost, and 27 are new. The four old builders are the same bytes.
 - The items root exports without FAIL and WARN. So does `add_items` on `build_answer_model_root`, tried by hand; the test of all adders together comes with phase C.
 - Not run: `ci-local.sh`, which comes once after phase C, and the full test suite.
+
+### Phases B and C
+
+Shipped: `demo_lessons.py` (`add_lessons`), `demo_turtle.py` (`add_turtle`), `demo_leaks.py` (`add_contest`, `add_hidden_code`).
+`add_lessons` and `add_turtle` take the book folder, as `add_items` does; the two of `demo_leaks.py` take the root.
+`test_demo_books.py` has 61 cases now. Its export tests run over seven roots: each adder by itself, and all five in two orders.
+So phase A's two export tests of the items root are cases of these.
+
+**The real calls,** made as in phase A, each on the root of its own adder and again on the root with all adders:
+
+| Consumer | Function | Input | Cases | Own root | Root of all |
+|---|---|---|---|---|---|
+| `test_site_lesson.py` | `test_lesson_opener_real` | B1 | 2 | 2 passed | 2 passed |
+| `test_site_lesson.py` | `test_lesson_deterministic_across_hashseed` | B1 | 1 | 1 passed | 1 passed |
+| `test_site_answers.py` | `test_turtle_flag_from_assets_real` | B2 | 1 | 1 passed | 1 passed |
+| `test_site_consumer.py` | `test_odd_turtle_answer_md_renders` | B2 | 1 | 1 passed | 1 passed |
+| `test_site_answer_model.py` | `test_real_hidden_canonical_in_uncounted_field_fails` | C1 | 4 | 4 passed | 4 passed |
+| `test_site_answer_model.py` | `test_real_acsl_injected_quick_reference_answer_fails` | C1 | 1 | 1 passed | 1 passed |
+| `test_site_answer_model.py` | `test_real_acsl_injected_5e_fails` | C1 | 2 | 2 passed | 2 passed |
+| `test_site_answer_model.py` | `test_real_visible_hidden_code_is_counted_not_dropped` | C2 | 1 | 1 passed | 1 passed |
+| `test_site_answer_model.py` | `test_real_hidden_code_counts_occurrences_in_one_field` | C2 | 1 | 1 passed | 1 passed |
+| `test_site_answer_model.py` | `test_real_hidden_code_extra_copy_in_the_same_field_fails` | C2 | 1 | 1 passed | 1 passed |
+| `test_site_answer_model.py` | `test_real_hidden_code_extra_copy_in_one_copied_file_fails` | C2 | 1 | 1 passed | 1 passed |
+
+16 cases on two roots, 32 passed, none skipped. Every input satisfies its consumer.
+
+**The silent loss of C1** is smaller than the plan says.
+With the ladder `[3, 5]` the export gives no error and has no `acsl_divisions`, but the items keep their divisions.
+`site-check` then names each of these items ("is not on the season ladder"), and does not name the season as the cause.
+
+**Checks.**
+- `test_demo_books.py`: 61 passed in 49 s; most of it is the fourteen exports, each in a process of its own.
+- The same 61 pass in a shallow clone after `uv sync`, in which the removal of the six book folders and a `books.yaml` of one other id are committed.
+- No test id is lost: 8,269 before this plan, 8,331 now. The four old builders are the same bytes.
+- Not run: `ci-local.sh --all-books`, which is still to come, and the full test suite.
