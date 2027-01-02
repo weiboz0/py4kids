@@ -150,3 +150,60 @@ The remaining notes are in the text: the second shared rule, more tests that nee
 ## Content Review
 
 ## Post-Execution Report
+
+### Phase A
+
+Shipped: `lesson_root.py`, `demo_registry.py` with `books-header.txt`, `demo_items.py`, `tests/test_demo_books.py` (26 cases) and `tests/books/test_demo_books_books.py` (1 case).
+The made-up package is in `demo_registry.py` as `write_model_row`, `write_package` and `forget_package`; `test_content_models.py` takes it from there.
+The two helpers for `build-book.sh` are `copy_build_script` and `link_venv`.
+`demo_items.py` has a constant for each item's key, and two helpers for the other adders, `add_entries` (syllabus) and `add_timing` (timing cache).
+
+**The real calls.** A script outside the repository copied each test file and ran the functions below by pytest.
+Within a function it replaced only ids, paths, item numbers and the texts that the function quotes from a real book; it set the module's root to the demo root.
+No assertion was changed, and no case was skipped.
+
+| Consumer | Function | Input | Cases | Outcome |
+|---|---|---|---|---|
+| `test_site_lesson.py` | `test_blocks_types_and_keys` | A1 | 1 | 1 passed |
+| `test_site_lesson.py` | `test_fixture_blocks_validate` | A1 | 1 | 1 passed |
+| `test_site_lesson.py` | `test_unknown_route_fails` | A1 | 1 | 1 passed |
+| `test_site_lesson.py` | `test_concept_override_unregistered_fails` | A1 | 1 | 1 passed |
+| `test_site_lesson.py` | `test_cell_concepts` | A1 | 1 | 1 passed |
+| `test_site_cards.py` | `test_predict_cards` | A1 | 1 | 1 passed |
+| `test_site_cards.py` | `test_keys_unique_across_kinds` | A1 | 1 | 1 passed |
+| `test_books.py` | `test_aio_books_are_not_py4kids_concept_owners_or_publications` | A2 | 1 | 1 passed |
+| `test_books.py` | `test_py4kids_build_book_refuses_an_aio_publication_book_before_rendering` | A2 | 1 | 1 passed |
+| `test_books.py` | `test_registry_documents_every_flag` | A2 | 1 | 1 passed |
+| `test_books.py` | `test_dependency_group_is_a_string_not_a_flag` | A2 | 1 | 1 passed |
+| `test_content_models.py` | `test_the_repositorys_own_row` | A2 | 1 | 1 passed |
+| `test_site_classify.py` | `test_expected_output_real_free_design_items_are_self_check` | A3 | 1 | 1 passed |
+| `test_site_classify.py` | `test_expected_output_real_fix_the_bug_item_stays` | A3 | 1 | 1 passed |
+| `test_site_classify.py` | `test_expected_output_real_worked_sample_item_stays` | A3 | 1 | 1 passed |
+| `test_site_classify.py` | `test_real_predict_with_comment_only_starter` | A3 | 1 | 1 passed |
+| `test_site_classify.py` | `test_real_predict_the_values_statement` | A3 | 1 | 1 passed |
+| `test_site_classify.py` | `test_predict_which_message_prints_real` | A3 | 1 | 1 passed |
+| `test_site_answers.py` | `test_self_check_requirements_real_broken_code` | A3 | 1 | 1 passed |
+| `test_site_answers.py` | `test_self_check_requirements_real_specification` | A3 | 1 | 1 passed |
+| `test_site_answers.py` | `test_plain_keeps_inline_code_verbatim` | A3 | 1 | 1 passed |
+| `test_site_answers.py` | `test_derived_checklists_keep_whole_sentences` | A3 | 3 | 3 passed |
+| `test_site_answers.py` | `test_single_token_numeric_expected_output_is_flagged` | A3 | 1 | 1 passed |
+| `test_site_answers.py` | `test_real_sample_after_prose` | A3 | 1 | 1 passed |
+| `test_site_answer_model.py` | `test_real_item_title_must_equal_exported_heading` | A3 | 1 | 1 passed |
+| `ci-local.sh`, step 1 | the registry script, and the check of an AI book's group | A2 | 1 | 1 passed |
+
+28 cases, 28 passed. Every input satisfies its consumer.
+
+Not among them, because their input comes in a later phase:
+- B: `test_lesson_opener_real`, `test_lesson_deterministic_across_hashseed`, `test_turtle_flag_from_assets_real`, `test_odd_turtle_answer_md_renders`.
+- C: the other functions of `test_site_answer_model.py` that read a real bundle, apart from `test_real_acsl_verify_cell_in_starter_fails`.
+
+Without an input from this plan:
+- `test_real_acsl_verify_cell_in_starter_fails`, `test_labs.py` and `test_usaco_bronze_tooling.py` need nothing new (see "Before the gate").
+- `test_ci_aio.py`, `test_aio_cases_fixture.py`, `test_site_schema.py` and the newer registry tests: see "What this plan settles".
+- `test_runner_programs.py` needs the group `aio`, and no book.
+
+**Checks.**
+- `ruff`: clean. `test_demo_books.py`: 26 passed in 11 s, also in a shallow clone after `uv sync`, without the six book folders and with a `books.yaml` of one other id.
+- No test id of 8,269 is lost, and 27 are new. The four old builders are the same bytes.
+- The items root exports without FAIL and WARN. So does `add_items` on `build_answer_model_root`, tried by hand; the test of all adders together comes with phase C.
+- Not run: `ci-local.sh`, which comes once after phase C, and the full test suite.
