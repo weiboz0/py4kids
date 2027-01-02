@@ -225,6 +225,11 @@ On `e3d39cc4` (main with sep-002 A merged in), besides the comparison above:
 Main with sep-020 is merged in (`760c4ced`): both conflicts were test groups that sep-020 had moved to `tests/books/`; the py4kids session read the merge and approved it.
 
 - **Comparison of main (`64739b0c`) and B (`760c4ced`),** both with an empty output cache: 119 notebooks ran and were stored in each tree, 18 run every time.
-  Bundles: exit 0 with `sep-003-aio-tools.noise.yaml`, 1,558 files. The list excuses ten numbers, in four outputs in which a lesson prints times that it measured itself.
+  Bundles: exit 0 with `sep-003-aio-tools.noise.yaml`, 1,558 files. The list excuses eleven numbers, in four outputs of three lessons that print times which they measured themselves.
   Sites and runner, both built from the old bundles: exit 0 with no list, 5,046 files.
   With the old module name the build of B is refused.
+  The py4kids session read the three outputs and the list, and accepted them.
+- **Records of the browser's Python:** `scripts/browser-runs.sh --check` exit 0, no stale row; `aio-ml` 149 of 149 items with cases, `aio-dl` 6 of 6.
+- **Full gate:** `scripts/ci-local.sh --all-books` at `6cb1d313` **ALL GREEN** in about 2 h 40 min: 8,065 (2 skipped), 1,695 and 31 tests, notebooks, editions, the site's 1,017 and the runner's 144 tests, 528 + 40 + 10 browser tests, and the 1,682 solver cases with no mismatch.
+  Later commits change texts only: this report, the header of the list of times, and the sentences of the rule files with the test that lists them.
+- **Not deployed.** The built site is the same as before.
