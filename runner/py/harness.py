@@ -672,12 +672,10 @@ def _finite(*values) -> bool:
 
 def _library(name: str, *needs: str):
     """The module ``name`` that lies beside this one, after the ones that it imports, loaded once. The
-    worker takes this folder off ``sys.path``; in the repository ``case_program`` is in tools/aio."""
+    worker takes this folder off ``sys.path``."""
     for each in (*needs, name):
         if each not in _LIBRARY:
-            here = os.path.dirname(os.path.abspath(__file__))
-            folders = (here, os.path.join(here, "..", "..", "tools", "aio"))
-            path = next(path for folder in folders if os.path.isfile(path := os.path.join(folder, f"{each}.py")))
+            path = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"{each}.py")
             spec = importlib.util.spec_from_file_location(each, path)
             module = importlib.util.module_from_spec(spec)
             sys.modules[each] = module

@@ -1053,7 +1053,7 @@
     },
     "program_case": {
       "type": "object",
-      "description": "Version 5: one input set of a program item (tools/aio/case_program.py; design 019 D3). It is run once for all its parts.",
+      "description": "Version 5: one input set of a program item (runner/py/case_program.py; design 019 D3). It is run once for all its parts.",
       "properties": {
         "set": {
           "type": "integer",

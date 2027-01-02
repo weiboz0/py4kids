@@ -7,6 +7,8 @@ when the change touches it:
 - any change under `tools/` or `scripts/`, or to `books.yaml`, `pyproject.toml` or `uv.lock` (the
   toolchain's dependencies), renders every publication book
   (the publisher imports `tools/books.py`, the turtle modules and other tools);
+  `runner/py/case_program.py`, the grader of program answers, keeps the routing that it had under
+  `tools/aio/` (plan sep-003);
 - `--all-books` renders every publication book (required before a release);
 - when the change set cannot be computed (no `origin/main`, not a git checkout), every book renders.
 
@@ -34,7 +36,7 @@ import yaml
 
 BASE = 'origin/main'
 SHARED_DIRS = ('tools/', 'scripts/')
-SHARED_FILES = ('books.yaml', 'pyproject.toml', 'uv.lock')
+SHARED_FILES = ('books.yaml', 'pyproject.toml', 'uv.lock', 'runner/py/case_program.py')
 SITE_DIRS = ('site/', 'runner/', *SHARED_DIRS)
 BROWSER_DIRS = ('tools/aio/', 'runner/', 'deploy/')
 BROWSER_FILES = ('books.yaml', 'scripts/browser-runs.sh')
@@ -80,8 +82,7 @@ def decide(book_root: str, changed: list[str], all_books: bool = False) -> tuple
     own = [path for path in changed if path.startswith(prefix)]
     if own:
         return True, f'book changed: {_examples(own)}'
-    return False, (f'no change under {prefix}, tools/, scripts/, books.yaml, '
-                   f'pyproject.toml or uv.lock '
+    return False, (f'no change under {prefix}, tools/, scripts/, or to {", ".join(SHARED_FILES)} '
                    f'since {BASE} (run ci-local.sh --all-books to render it)')
 
 
