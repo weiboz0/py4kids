@@ -138,3 +138,43 @@ New lessons, exercises, units, projects or checkpoints; the PDF release and the 
 2. `[FIXED]` The keyboard test checks a single stop only backwards. Nice to Have. → Response: it now checks forwards too.
 
 ## Post-Execution Report
+
+**Shipped (2027-01-01).**
+All four phases, as planned:
+
+- **Print:** listings in exercise items keep their indentation in every edition (`tools/publish.py`).
+  In python-concepts Unit 13, `area`, `volume` and `increment` are back inside their classes; this was read in the built student, student-print and teacher PDFs.
+- **Content:** input formats for eight usaco-bronze Unit 12 exercises, answer hints for four acsl items, and four `ERRATA.md` notes.
+- **Editor:** a long program's editor is a keyboard stop that axe accepts. Keyboard scrolling already worked before.
+- **Leftovers:** the six `book1/` files are gone and `TODO.md` is current.
+
+**Verification.**
+
+| Check | Result |
+|---|---|
+| Print tests | 7 failed before the fix; afterwards both publication test files pass (51) |
+| Editor tests | the 5 axe tests failed on the old editor; all 8 pass on the new one |
+| Export before and after (acsl, usaco-bronze) | only the 12 intended items differ; 4 check revisions change; variant questions and answers are the same |
+| Nonzero-root probe | 25 fixtures probed, 0 wrong; 9 single-node fixtures skipped |
+| Python tests | 7908 passed, 2 skipped; the second group, 85 passed |
+| Notebooks, curriculum checks, PDFs and audits of all books | pass; one soft warning, a student-print edition of 439 pages against a target of 400 |
+| Site and runner unit tests | 1017 and 144 passed |
+| Browser tests, with Lighthouse | 532 passed, 2 skipped |
+| Offline site, then its hook tests | 40 passed, 9 skipped; 10 passed |
+| Reference solvers in the browser | 5 passed |
+| Pre-merge guard | OK |
+
+**Deviations.**
+
+- **`ci-local.sh --all-books` was not green in one run.**
+  At `8bc9b171` it passed steps 1 to 5 and the site's unit tests, then stopped in step 6 with 4 browser tests failed, 4 not run and 524 passed.
+  The failures were `isolation.spec.ts:75`, `:288` and `:314` (the last two with service workers on) and `math-split.spec.ts:132`.
+  They failed again when run alone on the system's Chromium 134, and passed on the same build with Chromium 153, the version that the locked Playwright installs.
+  The rest of the script then ran on Chromium 153 at the same commit, with the script's own commands: the whole `e2e`, `e2e:solvers` and the guard, all passing.
+  A machine without Playwright's browser needs `pnpm -C site exec playwright install chromium` first.
+- The content gate closed before the browser tests and the full CI ran. Nothing but this report changed after CI.
+
+**Follow-ups.**
+Those listed under `## Follow-ups`.
+In addition, `chromiumPath()` silently falls back to any system Chromium, however old; a version check would report this at once.
+The PDF release and the site deploy are separate steps.
