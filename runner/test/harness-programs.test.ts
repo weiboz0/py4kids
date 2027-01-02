@@ -123,7 +123,7 @@ describe('program checks with the real packages', () => {
   });
 
   it('writes the golden values as CPython does', () => {
-    py.FS.writeFile('/vectors.json', readFileSync(join(ROOT, 'tools', 'aio', 'tests', 'fixtures', 'case_program_vectors.json'), 'utf-8'));
+    py.FS.writeFile('/vectors.json', readFileSync(join(import.meta.dirname, 'fixtures', 'case_program_vectors.json'), 'utf-8'));
     const bad = py.runPython(`
 import json, sys
 from fractions import Fraction

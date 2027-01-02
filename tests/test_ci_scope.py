@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from tools import ci_scope
+from tools.aio import ci_scope as aio_scope
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -233,3 +234,79 @@ def test_browser_runs_scope_is_the_aio_books_their_tools_and_the_runner(repo, ca
         assert ci_scope.decide_browser_runs(['beta'], [path])[0] is True, path
     assert ci_scope.main(['--browser-runs', '--repo', str(repo)]) == 0
     assert capsys.readouterr().out.startswith('skip: no change under tools/aio/, runner/, deploy/, beta/')
+
+
+# --- plan sep-003: the grader moved to runner/py/ and keeps its routing ------------------------
+
+# One changed file -> what ci-local runs: a Python book's editions, the site, the two-runtime run;
+# and by the AI scope tool, the AI books' editions and their notebooks.
+STAGES = {
+    'runner/py/case_program.py': (True, True, True, 'full', 'full'),
+    'tools/aio/case_program.py': (True, True, True, 'full', 'full'),  # its place before, now the loading file
+    'tools/aio/parity_audit.py': (True, True, True, 'full', 'full'),
+    'tools/aio/browser_runs.json': (True, True, True, 'full', 'full'),
+    'runner/py/harness.py': (False, True, True, 'full', 'full'),
+    'runner/src/worker.ts': (False, True, True, 'none', 'none'),
+    'docs/d.md': (False, False, False, 'none', 'none'),
+}
+
+
+@pytest.fixture
+def staged_repo(repo):
+    """A Python book and an aio book on the site, and every file of the table."""
+    (repo / 'books.yaml').write_text(
+        'books:\n- {id: alpha, root: alpha, site: true}\n'
+        '- {id: beta, root: beta, site: true, content_model: aio}\n', encoding='utf-8')
+    for path in STAGES:
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text('x\n', encoding='utf-8')
+    _git(repo, 'add', '.')
+    _git(repo, 'commit', '-q', '-m', 'base')
+    _git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+    return repo
+
+
+def stages(repo):
+    changed, base = aio_scope.change_set(repo)
+    assert base is not None
+    editions = aio_scope.route_books([aio_scope.BookInfo('beta', 'beta', (), ())], changed)
+    notebooks = aio_scope.route_exec([('beta', 'beta')], changed)
+    return (ci_scope.scope(repo, 'alpha')[0], ci_scope.site_scope(repo)[0],
+            ci_scope.browser_runs_scope(repo)[0], editions['beta'].mode, notebooks['beta'].mode)
+
+
+def change(repo, path, how):
+    if how == 'untracked':  # the base does not have it
+        _git(repo, 'rm', '-q', path)
+        _git(repo, 'commit', '-q', '-m', 'without')
+        _git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    (repo / path).write_text('y\n', encoding='utf-8')
+    if how == 'committed':
+        _git(repo, 'commit', '-q', '-am', 'change')
+
+
+@pytest.mark.parametrize('how', ['committed', 'uncommitted', 'untracked'])
+@pytest.mark.parametrize('path', STAGES)
+def test_one_changed_file_asks_for_its_stages(staged_repo, path, how):
+    assert stages(staged_repo) == (False, False, False, 'none', 'none')
+    change(staged_repo, path, how)
+    assert stages(staged_repo) == STAGES[path]
+
+
+@pytest.mark.parametrize('module, name, line, stage', [
+    (ci_scope, 'SHARED_FILES', 'runner/py/case_program.py', 0),
+    (ci_scope, 'SITE_DIRS', 'runner/', 1),
+    (ci_scope, 'BROWSER_DIRS', 'runner/', 2),
+    (aio_scope, 'GLOBAL_PREFIXES', 'runner/py/', 3),
+    (aio_scope, 'EXEC_GLOBAL_PREFIXES', 'runner/py/', 4),
+], ids=['editions', 'site', 'browser runs', 'aio editions', 'aio notebooks'])
+def test_without_its_line_the_graders_stage_is_missed(staged_repo, monkeypatch, module, name, line, stage):
+    """Each line is what routes its stage: the table above fails at that place without it."""
+    change(staged_repo, 'runner/py/case_program.py', 'committed')
+    lines = getattr(module, name)
+    assert line in lines
+    monkeypatch.setattr(module, name, tuple(one for one in lines if one != line))
+    wrong = [number for number, (found, wanted) in enumerate(
+        zip(stages(staged_repo), STAGES['runner/py/case_program.py'], strict=True)) if found != wanted]
+    assert wrong == [stage]

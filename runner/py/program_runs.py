@@ -1,7 +1,7 @@
 """Program checks in the runner's worker (plan aio-006 Phase A2; design 019 D3, D11).
 
 ``run`` answers a ``cases`` check that carries ``program``. What a program case means, how its values
-are written and what a student is told are in ``case_program`` (``tools/aio/case_program.py``), the
+are written and what a student is told are in ``case_program`` (``runner/py/case_program.py``), the
 same file that the exporter runs. This module is its ``Hooks`` in the worker: streams, folders, the
 state of the process, and the handing over of each outcome.
 

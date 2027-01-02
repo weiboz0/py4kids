@@ -1,8 +1,9 @@
 """The AI Olympiad books here must equal the ones that weiboz0/py4aio verified (plan ci-003).
 
-This repository keeps a copy of those books and of their tools, because the website is built from
-it. Their content is checked in py4aio alone, so a branch that changes the copy must name a commit
-of py4aio, and its whole copy must equal that commit's.
+This repository keeps a copy of those books, because the website is built from it. Their content is
+checked in py4aio alone, so a branch that changes the copy must name a commit of py4aio, and all its
+book folders must equal that commit's. The books' tools are not compared: each repository has its
+own (plan sep-003).
 
     uv run python -m tools.aio_mirror [--all]
 
@@ -24,27 +25,6 @@ from pathlib import Path
 import yaml
 
 BASE = "origin/main"
-TOOL_ROOTS = ("scripts/aio", "tools/aio")
-# This repository's own files in those folders: the website's side of the books with its tests, and
-# the tests that read each repository's own gate. py4aio's copies may differ. Some exist only here,
-# where the site and the Python runner are: which code runs in it, and the results (plan aio-005), and
-# the items' test cases in the bundle and in both runtimes (plan aio-006).
-OWN = (
-    "tools/aio/browser_runs.json",
-    "tools/aio/case_runs.py",
-    "tools/aio/site_cases.py",
-    "tools/aio/site_export.py",
-    "tools/aio/site_outputs.py",
-    "tools/aio/site_runnable.py",
-    "tools/aio/tests/test_case_runs.py",
-    "tools/aio/tests/test_site_cases.py",
-    "tools/aio/tests/test_site_export.py",
-    "tools/aio/tests/test_site_outputs.py",
-    "tools/aio/tests/test_site_runnable.py",
-    "tools/aio/tests/ci_local_text.py",
-    "tools/aio/tests/test_integration.py",
-    "tools/aio/tests/test_r2_001_checks.py",
-)
 SHA = re.compile(r"[0-9a-f]{40}")
 SHOWN = 10
 
@@ -78,18 +58,17 @@ def common_folder(repo: Path) -> Path:
 
 
 def mirrored_roots(repo: Path) -> list[str]:
-    """The folders of the registered aio books, and their tools."""
+    """The folders of the registered aio books."""
     books = yaml.safe_load((repo / "books.yaml").read_text(encoding="utf-8"))["books"]
     roots = [book["root"] for book in books if book.get("content_model") == "aio"]
     if not roots:
         raise MirrorError("books.yaml registers no book with content_model: aio")
-    return [*roots, *TOOL_ROOTS]
+    return roots
 
 
 def mirrored(roots: list[str]) -> list[str]:
-    """git's path arguments for the mirrored tree: the folders without this repository's own files."""
-    return ["--", *(f":(top,literal){root}" for root in roots),
-            *(f":(top,exclude,literal){path}" for path in OWN)]
+    """git's path arguments for the mirrored tree."""
+    return ["--", *(f":(top,literal){root}" for root in roots)]
 
 
 def differs(repo: Path, *args: str) -> bool:
@@ -116,8 +95,7 @@ def touched(repo: Path, base: str, paths: list[str]) -> bool:
 def entries(repo: Path, commit: str, roots: list[str]) -> dict[bytes, bytes]:
     """Path -> mode, kind and blob of every mirrored file of a commit."""
     listed = git(repo, "ls-tree", "-r", "-z", "--full-tree", commit, "--", *roots).stdout
-    found = dict(reversed(row.split(b"\t", 1)) for row in listed.split(b"\0") if row)
-    return {path: entry for path, entry in found.items() if path.decode(errors="replace") not in OWN}
+    return dict(reversed(row.split(b"\t", 1)) for row in listed.split(b"\0") if row)
 
 
 def verified_commit(repo: Path) -> tuple[Path, str]:
@@ -160,9 +138,7 @@ def check(repo: Path, everything: bool = False) -> str:
     left = pending(repo, paths)
     changed = touched(repo, base, paths)
     if not changed and not everything:
-        own = [path for path in OWN if touched(repo, base, ["--", f":(top,literal){path}"])]
-        note = f"; changed here, and py4aio holds a copy: {', '.join(own)}" if own else ""
-        return f"no mirrored file changed since {BASE} {main}{note}"
+        return f"no mirrored file changed since {BASE} {main}"
     if left:
         raise MirrorError(f"the mirrored files have {', '.join(left)}; commit them first, because "
                           "HEAD is what is compared and pushed")
