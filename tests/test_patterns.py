@@ -8,7 +8,6 @@ from tools.patterns import pattern_marker_findings, technique_spiral_findings
 from tools.patterns_doc import generate_patterns_document, patterns_doc_findings
 from tools.patterns_doc import main as patterns_doc_main
 
-REPO = Path(__file__).resolve().parents[1]
 PATTERN = "scan-pattern"
 BASE = "base-concept"
 
@@ -688,9 +687,3 @@ def test_patterns_doc_rejects_enabling_concept_introduced_after_home(pattern_roo
     findings = patterns_doc_findings(pattern_root, "python-projects")
 
     assert any("not introduced by its home" in finding for finding in findings)
-
-
-def test_real_book_pattern_checks_pass_on_real_book():
-    assert pattern_marker_findings(REPO, "python-projects") == []
-    assert technique_spiral_findings(REPO, "python-projects") == []
-    assert patterns_doc_findings(REPO, "python-projects") == []

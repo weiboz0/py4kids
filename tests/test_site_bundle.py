@@ -12,7 +12,6 @@ import nbformat
 import pytest
 from jsonschema import Draft202012Validator
 
-from tools.books import books_with_flag
 from tools.export import answers
 from tools.export import bundle as bundle_module
 from tools.export.bundle import ExportError, export_book
@@ -488,11 +487,3 @@ def test_non_site_book_is_refused(tmp_path):
     (root / "books.yaml").write_text((root / "books.yaml").read_text().replace("  site: true\n", ""))
     with pytest.raises(ValueError, match="demo is not a site book"):
         export_book(root, "demo", tmp_path / "out")
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize("book", ["python-projects", "python-concepts", "usaco-bronze", "acsl"])
-def test_site_check_real_books(book):
-    assert book in books_with_flag(ROOT, "site")
-    findings = site_check_findings(ROOT, book)
-    assert not [f for f in findings if f.startswith("FAIL:")], findings

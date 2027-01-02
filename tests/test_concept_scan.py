@@ -7,8 +7,6 @@ import yaml
 
 from tools.concept_scan import concept_scan_findings, detect, scanner_profile
 
-REPO = Path(__file__).resolve().parents[1]
-
 
 def test_class_body_method_is_not_def_function():
     used, _ = detect(ast.parse("class Pet:\n    def feed(self):\n        pass\n"))
@@ -35,10 +33,6 @@ def test_f_string_literal_text_is_string_literal():
 
     assert "f-string" in used
     assert "string-literal" in used
-
-
-def test_real_book_has_no_used_but_unlisted_concepts():
-    assert concept_scan_findings(REPO, "python-projects") == []
 
 
 def test_unlisted_concept_produces_one_finding(tmp_path):
@@ -288,17 +282,25 @@ def test_python_projects_profile_set_remove_falls_back_to_list_append():
     assert "remove" not in unknown
 
 
+# Four entries of the concept list of usaco-bronze.
+CONCEPTS = [
+    {"id": "set-literal", "name": "Set literals", "category": "data-structures",
+     "kind": "feature"},
+    {"id": "set-ops", "name": "Set operations (add/discard, union/intersection)",
+     "category": "data-structures", "kind": "feature"},
+    {"id": "str-split", "name": "Splitting strings", "category": "io", "kind": "feature"},
+    {"id": "deque", "name": "Double-ended queue (deque)", "category": "data-structures",
+     "kind": "feature"},
+]
+
+
 def test_real_usaco_bronze_profile_remove_never_emits_list_append():
     """usaco-bronze's own catalog does not register string-methods, so the Python-book list-mutation
     widening must not fire there — even though set-ops makes `remove` a taught method."""
     import ast as _ast
-    from pathlib import Path as _Path
-
-    import yaml as _yaml
 
     from tools import concept_scan as _cs
-    root = _Path(__file__).resolve().parents[1]
-    concepts = _yaml.safe_load((root / "usaco-bronze/curriculum/concepts.yaml").read_text())["concepts"]
+    concepts = CONCEPTS
     profile = _cs.scanner_profile(concepts)
     registered = {c["id"] for c in concepts}
     for source, want_set_ops in [

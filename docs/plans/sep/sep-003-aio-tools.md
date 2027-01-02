@@ -218,3 +218,18 @@ On `e3d39cc4` (main with sep-002 A merged in), besides the comparison above:
 - **Full gate:** `scripts/ci-local.sh` at `ac2dab7f`, with sep-002 B merged in, **ALL GREEN** in 3 h 15 min: 7,971, 1,694 and 31 tests, notebooks, editions, the site's 1,017 and the runner's 144 tests, 528 + 40 + 10 browser tests, and the 1,682 solver cases with no mismatch. Later commits change only this report.
 - **Two runs failed before it,** neither on this phase's code: a browser test that left its page too early (ruling 6), and the offline suite, whose fixed ports another user's run of the same tests had taken. The third run used ports of its own (`PY4KIDS_SITE_ORIGIN`, `PY4KIDS_RUNNER_ORIGIN`).
 - **Not deployed.** Students notice nothing until the next release; then a saved book fetches the runner's files again.
+
+### Phase B (2027-01-02)
+
+**Done:** the AI tools are the package `aio_tools`. Code gate closed: Codex, Opus and the py4kids session.
+Main with sep-020 is merged in (`760c4ced`): both conflicts were test groups that sep-020 had moved to `tests/books/`; the py4kids session read the merge and approved it.
+
+- **Comparison of main (`64739b0c`) and B (`760c4ced`),** both with an empty output cache: 119 notebooks ran and were stored in each tree, 18 run every time.
+  Bundles: exit 0 with `sep-003-aio-tools.noise.yaml`, 1,558 files. The list excuses eleven numbers, in four outputs of three lessons that print times which they measured themselves.
+  Sites and runner, both built from the old bundles: exit 0 with no list, 5,046 files.
+  With the old module name the build of B is refused.
+  The py4kids session read the three outputs and the list, and accepted them.
+- **Records of the browser's Python:** `scripts/browser-runs.sh --check` exit 0, no stale row; `aio-ml` 149 of 149 items with cases, `aio-dl` 6 of 6.
+- **Full gate:** `scripts/ci-local.sh --all-books` at `6cb1d313` **ALL GREEN** in about 2 h 40 min: 8,065 (2 skipped), 1,695 and 31 tests, notebooks, editions, the site's 1,017 and the runner's 144 tests, 528 + 40 + 10 browser tests, and the 1,682 solver cases with no mismatch.
+  Later commits change texts only: this report, the header of the list of times, and the sentences of the rule files with the test that lists them.
+- **Not deployed.** The built site is the same as before.

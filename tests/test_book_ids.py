@@ -45,11 +45,6 @@ AIO_EXEMPT_RULES = frozenset({"book name"})
 AIO_TOOL_DIRS = ("aio_tools/", "scripts/aio/")
 
 
-def _book_roots() -> tuple[str, ...]:
-    registry = yaml.safe_load((REPO / "books.yaml").read_text(encoding="utf-8"))
-    return tuple(book["root"] + "/" for book in registry["books"])
-
-
 def _aio_roots() -> tuple[str, ...]:
     registry = yaml.safe_load((REPO / "books.yaml").read_text(encoding="utf-8"))
     return tuple(
@@ -65,15 +60,16 @@ def _repo_files() -> list[str]:
     return [path for path in listed if (REPO / path).is_file()]
 
 
-def live_files() -> list[str]:
-    roots = _book_roots()
+def live_files(folders: tuple[str, ...] = LIVE_DIRS, files: tuple[str, ...] = ()) -> list[str]:
+    """The tracked live files under `folders`, and `files`. The book folders are scanned by
+    `tests/books/test_book_ids_books.py`."""
     selected = []
     for path in _repo_files():
         if path.startswith(HISTORICAL_PREFIXES) or path.rsplit("/", 1)[-1] == "ERRATA.md":
             continue
         if (REPO / path).resolve() == THIS_FILE:
             continue  # this test's own patterns
-        if path.startswith(LIVE_DIRS + roots) or path in LIVE_FILES:
+        if path.startswith(folders) or path in files:
             selected.append(path)
     return selected
 
@@ -111,7 +107,7 @@ def findings_for(label: str, text: str, aio_roots: tuple[str, ...] | None = None
 def test_no_old_book_ids_or_names_in_live_files():
     findings = []
     aio_roots = _aio_roots()
-    for path in live_files():
+    for path in live_files(files=LIVE_FILES):
         text = _text(path)
         if text is not None:
             findings.extend(findings_for(path, text, aio_roots))
@@ -120,18 +116,15 @@ def test_no_old_book_ids_or_names_in_live_files():
 
 
 def test_live_file_set_covers_every_scope():
-    files = set(live_files())
+    files = set(live_files(files=LIVE_FILES))
     for required in ("books.yaml", ".gitignore", "output/README.md", "TODO.md",
                      "scripts/ci-local.sh", "tools/publish.py", "tests/test_books.py"):
         assert required in files
-    for root in _book_roots():
-        assert any(path.startswith(root) for path in files), root
     assert not any(path.startswith(HISTORICAL_PREFIXES) for path in files)
     assert not any(path.endswith("/ERRATA.md") or path == "ERRATA.md" for path in files)
     assert "tests/test_book_ids.py" not in files
-    # the imported aio books and their tooling are scanned (design 014; LIVE_DIRS covers the tools)
-    assert _aio_roots() == ("aio-ml/", "aio-dl/")
-    for prefix in (*_aio_roots(), *AIO_TOOL_DIRS):
+    # the aio books' tooling is scanned (design 014; LIVE_DIRS covers the tools)
+    for prefix in AIO_TOOL_DIRS:
         assert any(path.startswith(prefix) for path in files), prefix
 
 

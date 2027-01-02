@@ -170,13 +170,6 @@ def test_two_exports_are_byte_identical(root, tmp_path):
     assert first and first == second
 
 
-@pytest.mark.slow
-def test_two_acsl_exports_are_byte_identical(tmp_path):
-    first, second = exported_twice(REPO, "acsl", tmp_path)
-    assert len(first) > 1 and [name for name in {**first, **second}
-                               if first.get(name) != second.get(name)] == []
-
-
 # --- the schema -----------------------------------------------------------------------------------
 
 
