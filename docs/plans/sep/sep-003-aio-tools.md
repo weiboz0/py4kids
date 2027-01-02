@@ -130,7 +130,7 @@ Phase A, 2027-01-01: where the plan was wrong or silent, and what was decided.
 6. **A test of the site that could leave too early.** The full run at `2b307168` failed in one browser test, `offline.spec.ts` for `aio-ml`: the record of the lesson's run was missing.
    The page shows a program's output first and stores the run after it (`site/src/scripts/lesson-run.ts`, unchanged here); the test went to the next page as soon as it saw the output.
    Tried on the same build: a page that is left at the very moment of the output lost 1 record of 5; one that is left after the record is there, none of 5.
-   The test now waits for the record, as its other steps do for theirs. No limit raised, no retry. Not repaired: the page itself, where a reader would have to leave within that moment and would lose one mark "has run".
+   The test now waits for the record, as its other steps do for theirs. No limit raised, no retry. Not repaired: the page itself. A reader who leaves while the record is being written can lose one mark "has run".
 
 ## Content Review
 
