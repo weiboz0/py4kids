@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -19,20 +20,21 @@ CODE = re.sub(r" \\\n\s+", " ", CODE)  # a command over several lines is one
 
 # Every command of the gate that runs aio code. A plan that adds one names it here.
 PERMITTED = [
-    ("uv run --group aio pytest -q tools/aio/tests/test_site_export.py "
-     "tools/aio/tests/test_site_outputs.py tools/aio/tests/test_case_program.py "
-     "tools/aio/tests/test_case_runs.py tools/aio/tests/test_cases.py "
-     "tools/aio/tests/test_site_cases.py tools/aio/tests/test_site_runnable.py "
-     "tools/aio/tests/test_ci_scope.py tools/aio/tests/test_site_tryits.py "
-     "tools/aio/tests/test_tryits.py tools/aio/tests/test_parity_audit.py "
-     "tools/aio/tests/test_books.py tools/aio/tests/test_model.py "
-     "tools/aio/tests/test_answerkey.py tools/aio/tests/test_publish.py"),
+    ("uv run --group aio pytest -q aio_tools/tests/test_site_export.py "
+     "aio_tools/tests/test_site_outputs.py aio_tools/tests/test_case_program.py "
+     "aio_tools/tests/test_case_runs.py aio_tools/tests/test_cases.py "
+     "aio_tools/tests/test_site_cases.py aio_tools/tests/test_site_runnable.py "
+     "aio_tools/tests/test_ci_scope.py aio_tools/tests/test_site_tryits.py "
+     "aio_tools/tests/test_tryits.py aio_tools/tests/test_parity_audit.py "
+     "aio_tools/tests/test_books.py aio_tools/tests/test_model.py "
+     "aio_tools/tests/test_answerkey.py aio_tools/tests/test_publish.py"),
     "uv run --group aio pytest -q tests/test_aio_cases_fixture.py tests/test_runner_programs.py",
 ]
-# What step 2 must run of tools/aio/tests, by itself and not read from the command above: the website's
+LINT = "uv run ruff check tools/ aio_tools/ tests/ scripts/ runner/py"  # reads that code, and does not run it
+# What step 2 must run of aio_tools/tests, by itself and not read from the command above: the website's
 # export, and the code that grades students and builds their bundles (plan sep-003). Nothing compares
 # these tools with py4aio's.
-AIO_TESTS = "tools/aio/tests"
+AIO_TESTS = "aio_tools/tests"
 NEEDED = ["test_site_export", "test_site_outputs", "test_case_program", "test_case_runs", "test_cases",
           "test_site_cases", "test_site_runnable", "test_ci_scope", "test_site_tryits", "test_tryits",
           "test_parity_audit"]
@@ -52,13 +54,38 @@ def step(number: int) -> str:
     return re.split(r'\nstep "\d/7', after)[0]
 
 
-def test_only_the_permitted_aio_commands_are_left():
-    rest = CODE
-    for command in PERMITTED:
+def unpermitted(code: str) -> list[str]:
+    """Every mention of the AI tools outside the permitted commands, under the package's name or its old one."""
+    rest = code
+    for command in (*PERMITTED, LINT):
         assert rest.count(command) == 1, command
         rest = rest.replace(command, "")
-    found = re.findall(r"tools\.aio\b(?!_)|tools/aio/|scripts/aio|py4kids-tools aio|--group aio", rest)
-    assert found == []
+    return re.findall(r"aio_tools\b|tools[./]aio\b|scripts/aio|py4kids-tools aio|--group aio", rest)
+
+
+def test_only_the_permitted_aio_commands_are_left():
+    assert unpermitted(CODE) == []
+
+
+@pytest.mark.parametrize("command", [
+    "uv run python -m aio_tools.cli --book x scope-check", "uv run python -m tools.aio.cli --book x scope-check",
+    "uv run pytest -q aio_tools/tests/test_scope.py", "uv run py4kids-tools aio --book x scope-check"])
+def test_a_command_of_the_ai_tools_in_the_gate_is_noticed(command):
+    assert len(unpermitted(f"{CODE}\n{command}\n")) == 1
+
+
+def unlinted(step_1: str) -> list[str]:
+    """The packages of this repository that ruff does not read in step 1."""
+    command, = re.findall(r"^uv run ruff check (.*)$", step_1, re.MULTILINE)
+    wheel = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["hatch"]["build"]["targets"]["wheel"]
+    packages = [name for name in wheel["only-include"] if (REPO / name).is_dir()]
+    assert packages == ["tools", "aio_tools"]
+    return [name for name in packages if f"{name}/" not in command.split()]
+
+
+def test_step_1_lints_every_package():
+    assert unlinted(step(1)) == []
+    assert unlinted(step(1).replace(" aio_tools/", "", 1)) == ["aio_tools"]
 
 
 def run_by(step_2: str) -> set[str]:
@@ -84,8 +111,8 @@ def test_a_file_taken_out_of_step_2_is_missed(name):
 
 
 def imports(module: str) -> set[str]:
-    """The modules of tools/aio that one of them imports, also inside a function."""
-    path = REPO / "tools/aio" / f"{module.replace('.', '/')}.py"
+    """The modules of aio_tools that one of them imports, also inside a function."""
+    path = REPO / "aio_tools" / f"{module.replace('.', '/')}.py"
     names = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
@@ -97,8 +124,8 @@ def imports(module: str) -> set[str]:
         elif isinstance(node, ast.Call):
             called = getattr(node.func, "attr", getattr(node.func, "id", ""))
             assert called not in ("import_module", "__import__"), f"{path}: an import by name, which this reading does not follow"
-    found = {name.removeprefix("tools.aio.") for name in names if name.startswith("tools.aio.")}
-    return {name for name in found if (REPO / "tools/aio" / f"{name.replace('.', '/')}.py").is_file()}
+    found = {name.removeprefix("aio_tools.") for name in names if name.startswith("aio_tools.")}
+    return {name for name in found if (REPO / "aio_tools" / f"{name.replace('.', '/')}.py").is_file()}
 
 
 def used() -> set[str]:
@@ -119,23 +146,23 @@ def untested(step_2: str) -> set[str]:
 def test_the_exporter_and_the_browser_runs_start_from_the_named_modules():
     shared = [*(REPO / "tools/export").glob("*.py"), REPO / "scripts/browser-runs.sh"]
     named = {name for path in shared
-             for name in re.findall(r"tools\.aio(?:\.| import )(\w+)", path.read_text(encoding="utf-8"))}
+             for name in re.findall(r"aio_tools(?:\.| import )(\w+)", path.read_text(encoding="utf-8"))}
     assert named and named <= set(USED_BY_THE_WEBSITE)
 
 
 def test_the_packages_of_the_ai_tools_import_nothing_by_themselves():
     """`imports` reads modules, not the `__init__.py` of their packages."""
-    for path in (REPO / "tools/aio").rglob("__init__.py"):
+    for path in (REPO / "aio_tools").rglob("__init__.py"):
         nodes = ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         assert not any(isinstance(node, ast.Import | ast.ImportFrom | ast.Call) for node in nodes), path
 
 
-@pytest.mark.parametrize("line", ['importlib.import_module("tools.aio.x")', '__import__("tools.aio.x")',
-                                  'import_module("tools.aio.x")', "from . import x",
-                                  'from importlib import import_module as load; load("tools.aio.x")'])
+@pytest.mark.parametrize("line", ['importlib.import_module("aio_tools.x")', '__import__("aio_tools.x")',
+                                  'import_module("aio_tools.x")', "from . import x",
+                                  'from importlib import import_module as load; load("aio_tools.x")'])
 def test_an_import_that_cannot_be_followed_is_refused(line, tmp_path, monkeypatch):
-    (tmp_path / "tools/aio").mkdir(parents=True)
-    (tmp_path / "tools/aio/new.py").write_text(f"def later():\n    {line}\n", encoding="utf-8")
+    (tmp_path / "aio_tools").mkdir(parents=True)
+    (tmp_path / "aio_tools/new.py").write_text(f"def later():\n    {line}\n", encoding="utf-8")
     monkeypatch.setitem(globals(), "REPO", tmp_path)
     with pytest.raises(AssertionError, match="does not follow"):
         imports("new")
@@ -186,7 +213,7 @@ def test_step_1_names_each_aio_book_from_the_registry_and_checks_its_copy():
 
 
 @pytest.mark.parametrize("name", [
-    "AIO_IDS", "AIO_ROUNDS", "AIO_ROOTS", "AIO_EXEC", "ROUND", "aio_tools", "aio_registry_records",
+    "AIO_IDS", "AIO_ROUNDS", "AIO_ROOTS", "AIO_EXEC", "ROUND", "aio_tools()", "aio_tools --book", "aio_registry_records",
     "run_solution_notebook", "aio_edition_routes", "all_books", "registry_probe", "solution_probe",
     "repo_root=$(pwd",
 ])

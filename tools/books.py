@@ -459,7 +459,7 @@ def _parse_publication_config(root: Path, book: str) -> tuple[PublicationConfig 
     path = base / PUBLICATION_CONFIG
     where = f"{book}/{PUBLICATION_CONFIG}"
     if content_model(root, book) != "py4kids":
-        # An aio book's publication.yaml is usaaio's schema, published by tools/aio (design 014).
+        # An aio book's publication.yaml is usaaio's schema, published by aio_tools (design 014).
         model = content_model(root, book)
         return None, [f"{where}: a content_model {model} book is not py4kids-published (design 014)"]
     if not path.is_file():

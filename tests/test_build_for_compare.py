@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -226,10 +228,18 @@ def test_an_export_without_the_runs_list_fails(tmp_path):
     assert not (tmp_path / "runs.json").exists()
 
 
+def test_the_default_module_of_the_wrapper_holds_the_list():
+    """A later name of the module is its default; an older tree is built with the name that it has."""
+    text = (SCRIPTS / "build-for-compare.sh").read_text(encoding="utf-8")
+    default, = re.findall(r"runs_module=(\S+)$", text, re.MULTILINE)
+    assert isinstance(importlib.import_module(default).RUNS, list)
+    assert f"(default {default}" in text
+
+
 def test_an_export_by_the_code_of_another_tree_fails(tmp_path):
-    done = helper("export", "acsl", TAG, "tools.aio.site_outputs", "runs.json", cwd=tmp_path)
+    done = helper("export", "acsl", TAG, "aio_tools.site_outputs", "runs.json", cwd=tmp_path)
     assert done.returncode == 1
-    assert "tools.aio.site_outputs comes from" in done.stderr
+    assert "aio_tools.site_outputs comes from" in done.stderr
     assert f"not from the tree {tmp_path.resolve()}" in done.stderr
     assert not (tmp_path / "runs.json").exists()
 

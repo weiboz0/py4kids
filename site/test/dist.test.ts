@@ -63,8 +63,8 @@ describe.skipIf(!built)('site/dist', () => {
     }
   });
 
-  it('ships no digest of tools/aio/browser_runs.json, which is of hidden solutions too', () => {
-    const { rows } = JSON.parse(readFileSync(join(repoRoot(), 'tools', 'aio', 'browser_runs.json'), 'utf-8')) as { rows: Record<string, { digest: string }> };
+  it('ships no digest of aio_tools/browser_runs.json, which is of hidden solutions too', () => {
+    const { rows } = JSON.parse(readFileSync(join(repoRoot(), 'aio_tools', 'browser_runs.json'), 'utf-8')) as { rows: Record<string, { digest: string }> };
     const digests = new Set(Object.values(rows).map((r) => r.digest));
     expect(digests.size).toBeGreaterThan(0);
     const texts = [...all, ...files(CONTENT)].filter((f) => /\.(html|js|json|css|txt)$/.test(f));

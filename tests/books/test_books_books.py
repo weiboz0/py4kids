@@ -157,7 +157,7 @@ def test_acsl_season_map_records_source_and_contests():
 
 def test_book_roots_have_required_layout():
     # projects/ + checkpoints/ are the py4kids layout; an aio book has units/ + mocktests/ instead
-    # (design 014 D1), and its required-root-files list is tools/aio's (aio-001 Phase D).
+    # (design 014 D1), and its required-root-files list is aio_tools's (aio-001 Phase D).
     for book in load_catalog()["books"]:
         root = REPO / book["root"]
         model = book.get("content_model", "py4kids")

@@ -22,7 +22,7 @@ this order:
 9. `WARN:` per over-budget fixture item, per unmatched sample, per probe `mismatch`.
 
 Only `FAIL:` lines fail. The findings are cached in `build/site-check/<book>/findings.json`, keyed
-by the committed git tree hashes of `<book>/`, `tools/`, `runner/py/` (the case module
+by the committed git tree hashes of `<book>/`, `tools/`, for an aio book `aio_tools/`, `runner/py/` (the case module
 `case_norm.py` and `fake_turtle.py`, which the case observations run), `books.yaml`,
 `uv.lock` and `site/ids/<book>*`; the cache is read and written only when `git status --porcelain`
 shows those paths clean.
@@ -67,8 +67,9 @@ def _git(root: Path, *args: str) -> str | None:
 
 def cache_key(root: Path, book: str) -> str | None:
     """The committed tree hashes the findings depend on, or None when a path is dirty (or no git)."""
-    # An aio book's runnable code depends on the runner's packages too (plan aio-005 Phase D).
-    aio = ["runner/packages.json", "runner/package.json"] if content_model(root, book) == "aio" else []
+    # An aio book's runnable code depends on the runner's packages too (plan aio-005 Phase D),
+    # and its exporter is a package of its own (plan sep-003).
+    aio = ["aio_tools", "runner/packages.json", "runner/package.json"] if content_model(root, book) == "aio" else []
     paths = [book, "tools", "runner/py", "books.yaml", "uv.lock", *aio, "site/ids"]
     status = _git(root, "status", "--porcelain", "--untracked-files=all", "--", *paths)
     if status is None:

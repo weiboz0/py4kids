@@ -211,7 +211,7 @@ def test_py4kids_build_book_refuses_an_aio_publication_book_before_rendering():
     import subprocess
 
     # Plan aio-002 A.4: with `publication: true` an aio book passes the flag gate, so the
-    # py4kids publisher must stop at its publication.yaml check; tools/aio/ publishes it.
+    # py4kids publisher must stop at its publication.yaml check; aio_tools/ publishes it.
     result = subprocess.run(["bash", "scripts/build-book.sh", "--book", "aio-ml"], cwd=REPO,
                             capture_output=True, text=True, check=False, timeout=60)
     assert result.returncode == 2

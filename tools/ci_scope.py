@@ -4,21 +4,22 @@ A publication book's four editions take minutes each to render, so ci-local rend
 when the change touches it:
 - the book renders when `git diff origin/main...HEAD` plus the uncommitted changes (staged,
   unstaged and untracked) touch its root, which includes its `publication.yaml`;
-- any change under `tools/` or `scripts/`, or to `books.yaml`, `pyproject.toml` or `uv.lock` (the
+- any change under `tools/`, `aio_tools/` or `scripts/`, or to `books.yaml`, `pyproject.toml` or `uv.lock` (the
   toolchain's dependencies), renders every publication book
-  (the publisher imports `tools/books.py`, the turtle modules and other tools);
-  `runner/py/case_program.py`, the grader of program answers, keeps the routing that it had under
-  `tools/aio/` (plan sep-003);
+  (the publisher imports `tools/books.py`, the turtle modules and other tools; the AI books' tools keep
+  the routing that they had under `tools/`);
+  `runner/py/case_program.py`, the grader of program answers, keeps the routing that it had
+  there too (plan sep-003);
 - `--all-books` renders every publication book (required before a release);
 - when the change set cannot be computed (no `origin/main`, not a git checkout), every book renders.
 
 `--site` (plan 103 Phase A) scopes the learning-website build the same way: it renders when the
-change touches `site/`, `runner/`, `tools/`, `scripts/`, `books.yaml`, `.nvmrc`, `pyproject.toml`, `uv.lock`,
+change touches `site/`, `runner/`, `tools/`, `aio_tools/`, `scripts/`, `books.yaml`, `.nvmrc`, `pyproject.toml`, `uv.lock`,
 or the root of any book whose `books.yaml` entry has `site: true` (the site keys on that flag, never
 on a book id).
 
 `--browser-runs` (plan aio-005) scopes the two-runtime run of the aio books' code
-(`scripts/browser-runs.sh --check`): it runs when the change touches `tools/aio/`, `runner/` (its
+(`scripts/browser-runs.sh --check`): it runs when the change touches `aio_tools/`, `runner/` (its
 packages and harness included), `deploy/` (which package files a set needs), the run's own script, `books.yaml` or the root of an `aio` book with
 `site: true`.
 
@@ -35,10 +36,10 @@ from pathlib import Path
 import yaml
 
 BASE = 'origin/main'
-SHARED_DIRS = ('tools/', 'scripts/')
+SHARED_DIRS = ('tools/', 'aio_tools/', 'scripts/')
 SHARED_FILES = ('books.yaml', 'pyproject.toml', 'uv.lock', 'runner/py/case_program.py')
 SITE_DIRS = ('site/', 'runner/', *SHARED_DIRS)
-BROWSER_DIRS = ('tools/aio/', 'runner/', 'deploy/')
+BROWSER_DIRS = ('aio_tools/', 'runner/', 'deploy/')
 BROWSER_FILES = ('books.yaml', 'scripts/browser-runs.sh')
 SITE_FILES = ('books.yaml', '.nvmrc', 'pyproject.toml', 'uv.lock')
 
@@ -82,7 +83,7 @@ def decide(book_root: str, changed: list[str], all_books: bool = False) -> tuple
     own = [path for path in changed if path.startswith(prefix)]
     if own:
         return True, f'book changed: {_examples(own)}'
-    return False, (f'no change under {prefix}, tools/, scripts/, or to {", ".join(SHARED_FILES)} '
+    return False, (f'no change under {prefix}, {", ".join(SHARED_DIRS)}, or to {", ".join(SHARED_FILES)} '
                    f'since {BASE} (run ci-local.sh --all-books to render it)')
 
 
@@ -98,7 +99,7 @@ def decide_site(roots: list[str], changed: list[str], all_books: bool = False) -
     if own:
         return True, f'site book changed: {_examples(own)}'
     books = ', '.join(prefixes) or 'none'
-    return False, ('no change under site/, runner/, tools/, scripts/, books.yaml, .nvmrc, pyproject.toml, '
+    return False, ('no change under site/, runner/, tools/, aio_tools/, scripts/, books.yaml, .nvmrc, pyproject.toml, '
                    f'uv.lock or a site book ({books}) since {BASE}')
 
 

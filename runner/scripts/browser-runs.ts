@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The browser-verified run (plan aio-005 Phases D and F; tools/aio/site_runnable.py writes its
+ * The browser-verified run (plan aio-005 Phases D and F; aio_tools/site_runnable.py writes its
  * jobs): every candidate lesson block and item solution of an aio book under Node with the runner's
  * own Pyodide, packages and harness.
  *
@@ -15,7 +15,7 @@
  *   reverse and alone, then each again after all the others. A difference fails the run, naming
  *   the items only.
  *
- * `--write` writes the rows of tools/aio/browser_runs.json (key, digest, result); `--check` compares
+ * `--write` writes the rows of aio_tools/browser_runs.json (key, digest, result); `--check` compares
  * with them, writes nothing and fails on a difference (scripts/browser-runs.sh runs both). With `--write`, or
  * `--report`, it leaves a report beside the job file for review: the failures, and the blocks whose output or image count differs from the
  * notebook's stored one. An item's row and report line say `ok` or `failed`, never why.
@@ -243,7 +243,7 @@ async function main(write: boolean, wantsReport: boolean, path: string): Promise
   const sorted = Object.fromEntries(Object.entries(all).sort(([a], [b]) => (a < b ? -1 : 1)));
   // One row per line, so that a change reads well in review.
   const text = Object.entries(sorted).map(([key, row]) => `  ${JSON.stringify(key)}: ${JSON.stringify({ digest: row.digest, result: row.result })}`);
-  if (write) writeFileSync(jobs.rows, `{"comment": "Written by runner/scripts/browser-runs.ts; see tools/aio/site_runnable.py.",\n "rows": {\n${text.join(',\n')}\n}}\n`);
+  if (write) writeFileSync(jobs.rows, `{"comment": "Written by runner/scripts/browser-runs.ts; see aio_tools/site_runnable.py.",\n "rows": {\n${text.join(',\n')}\n}}\n`);
   const ok = Object.values(rows).filter((r) => r.result === 'ok').length;
   const summary = `${jobs.book}: ${ok} of ${Object.keys(rows).length} ok; ${differs.length} blocks differ from the stored output; slowest ${(slowest / 1000).toFixed(1)} s`;
   console.log(summary);
@@ -254,7 +254,7 @@ async function main(write: boolean, wantsReport: boolean, path: string): Promise
   const say = (row: Row | undefined) => row?.result ?? 'no row';
   for (const key of changed) {
     const stale = mine[key] && rows[key] && mine[key].digest !== rows[key].digest ? ', for code that has changed' : '';
-    console.error(`FAIL: ${key}: ${say(rows[key])} here, ${say(mine[key])} in tools/aio/browser_runs.json${stale}`);
+    console.error(`FAIL: ${key}: ${say(rows[key])} here, ${say(mine[key])} in aio_tools/browser_runs.json${stale}`);
   }
   console.error('If that is meant: scripts/browser-runs.sh --write, then read the report');
   return false;

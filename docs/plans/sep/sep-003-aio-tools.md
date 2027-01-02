@@ -63,6 +63,9 @@ D comes after the last roll-out. A branch that is still open then is merged with
 
 `AGENTS.md` of both repositories names `tools/aio/`: in py4kids the sentence on the AI laws' checks, in py4aio the structure paragraph and the list of shared paths. The owner approved py4aio's change with design 020; the exact words are shown before D merges. py4kids' sentence is shown to the owner by the py4kids session. Until then a note in the plan says that the old name means the new folder.
 
+**The note:** since phase B, `tools/aio/` in `AGENTS.md`, in `docs/architecture/decisions.md` (D-006), in the designs and in older plans means the folder `aio_tools/`.
+The records of the past keep the old words.
+
 ## Tests
 
 - No code, test or script names `tools/aio` or `tools.aio` except the listed texts (a test with that list).
@@ -132,6 +135,13 @@ Phase A, 2027-01-01: where the plan was wrong or silent, and what was decided.
    Tried on the same build: a page that is left at the very moment of the output lost 1 record of 5; one that is left after the record is there, none of 5.
    The test now waits for the record, as its other steps do for theirs. No limit raised, no retry. Not repaired: the page itself. A reader who leaves while the record is being written can lose one mark "has run".
 
+Phase B, 2027-01-01:
+
+6. **More places than the table has.** `aio_tools/checks/api_comments.py` lists the repository's own packages, which are no library to comment; the new name was missing there, silently. `tests/test_ci_aio.py` forbade the word `aio_tools` in `ci-local.sh`, because a shell function had that name once; it forbids the function now. `site/test/dist.test.ts` builds the path of the records from parts.
+7. **The first lines of the audit tables** stand in the code too, and `--write` would have changed both books. The code keeps the old line, and a test compares it with the books.
+8. **A Python book's cached pass** no longer depends on the AI tools, as the table says: its export does not import them. Its editions and the site are still built after such a change, as before.
+9. **What is left of an old folder.** Caches, a file of someone's or the whole old package in `tools/aio/` are never imported: no code names the old package, and a test tries all three.
+
 ## Content Review
 
 ### Round 1 (c4cea584)
@@ -182,6 +192,15 @@ Inside the files, `tools.compare_runner_move` (630e57fc): exit 0, the five named
 ### Round 4 (c74bd4a0), after compare_runner_move was narrowed
 - **[codex] gpt-6.1-terra: APPROVE WITH NITS;** the sentence on what changes on disk names the search index, `[FIXED]`.
 
+### Phase B, round 1 (27b53e6d)
+- **[codex] gpt-6.1-terra: REJECT,** one finding, by reading. **[opus] Opus 5.6: APPROVE WITH NITS,** with its own trials in a clone. The py4kids session: no must-fix; its last word follows its trial of the Python books without the AI tools.
+- `[FIXED]` [codex must, opus nit] An untracked old `tools/aio` in a worktree was packed into a wheel built there, and `tests/test_wheel.py` stayed green. The wheel leaves that folder out. `test_what_is_left_of_the_old_folder_is_not_packed`, with its twin.
+- `[FIXED]` [opus, py4kids nit] A comment in `tools/export/check.py` in two broken halves.
+
+### Phase B, round 2 (1035f874)
+- **[codex] gpt-6.1-terra: APPROVE,** no findings; its blocker of round 1 is closed. Opus approved in round 1, and the repair is what its two nits asked for.
+- **The py4kids session: APPROVE,** the code by reading. It ran `site-check` of the four Python books in a copy of 27b53e6d without `aio_tools/` and `scripts/aio/` and with the import blocked: no FAIL in any, and the package was never loaded (ruling 8). CONSENSUS.
+
 ## Post-Execution Report
 
 ### Phase A (2027-01-01)
@@ -199,3 +218,18 @@ On `e3d39cc4` (main with sep-002 A merged in), besides the comparison above:
 - **Full gate:** `scripts/ci-local.sh` at `ac2dab7f`, with sep-002 B merged in, **ALL GREEN** in 3 h 15 min: 7,971, 1,694 and 31 tests, notebooks, editions, the site's 1,017 and the runner's 144 tests, 528 + 40 + 10 browser tests, and the 1,682 solver cases with no mismatch. Later commits change only this report.
 - **Two runs failed before it,** neither on this phase's code: a browser test that left its page too early (ruling 6), and the offline suite, whose fixed ports another user's run of the same tests had taken. The third run used ports of its own (`PY4KIDS_SITE_ORIGIN`, `PY4KIDS_RUNNER_ORIGIN`).
 - **Not deployed.** Students notice nothing until the next release; then a saved book fetches the runner's files again.
+
+### Phase B (2027-01-02)
+
+**Done:** the AI tools are the package `aio_tools`. Code gate closed: Codex, Opus and the py4kids session.
+Main with sep-020 is merged in (`760c4ced`): both conflicts were test groups that sep-020 had moved to `tests/books/`; the py4kids session read the merge and approved it.
+
+- **Comparison of main (`64739b0c`) and B (`760c4ced`),** both with an empty output cache: 119 notebooks ran and were stored in each tree, 18 run every time.
+  Bundles: exit 0 with `sep-003-aio-tools.noise.yaml`, 1,558 files. The list excuses eleven numbers, in four outputs of three lessons that print times which they measured themselves.
+  Sites and runner, both built from the old bundles: exit 0 with no list, 5,046 files.
+  With the old module name the build of B is refused.
+  The py4kids session read the three outputs and the list, and accepted them.
+- **Records of the browser's Python:** `scripts/browser-runs.sh --check` exit 0, no stale row; `aio-ml` 149 of 149 items with cases, `aio-dl` 6 of 6.
+- **Full gate:** `scripts/ci-local.sh --all-books` at `6cb1d313` **ALL GREEN** in about 2 h 40 min: 8,065 (2 skipped), 1,695 and 31 tests, notebooks, editions, the site's 1,017 and the runner's 144 tests, 528 + 40 + 10 browser tests, and the 1,682 solver cases with no mismatch.
+  Later commits change texts only: this report, the header of the list of times, and the sentences of the rule files with the test that lists them.
+- **Not deployed.** The built site is the same as before.

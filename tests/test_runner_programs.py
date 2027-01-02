@@ -1,6 +1,6 @@
 """Program checks in the runner's harness, under CPython (plan aio-006 Phase A2).
 
-What a program case means is tested with ``case_program`` (tools/aio/tests/test_case_program.py); here,
+What a program case means is tested with ``case_program`` (aio_tools/tests/test_case_program.py); here,
 what ``runner/py/program_runs.py`` adds: streaming, streams, folders, the process between runs, a
 timeout or a Stop midway, and what the reply says when nothing was run. What needs the real packages
 runs in Pyodide: runner/test/harness-programs.test.ts.

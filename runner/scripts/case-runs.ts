@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * The two-runtime run of the aio items' test cases (plan aio-006 Phase E; tools/aio/case_runs.py writes
+ * The two-runtime run of the aio items' test cases (plan aio-006 Phase E; aio_tools/case_runs.py writes
  * its jobs and says what is in them): every program under Node with the runner's own Pyodide, packages
  * and harness. An item is `ok` when each case of each program has the verdict that it has in CPython, in the same words,
  * and its reference passes with its sets in order, in reverse and each alone.
  *
- * `--write` writes the items' rows (`<key>#cases`) into tools/aio/browser_runs.json; `--check` compares with
+ * `--write` writes the items' rows (`<key>#cases`) into aio_tools/browser_runs.json; `--check` compares with
  * them and changes nothing. Both fail when an item is not `ok`. The report beside the job file (with `--write` or
  * `--report`) says
  * which program and which cases; it may name an authored mistake, so it stays in build/.
@@ -163,7 +163,7 @@ async function main(write: boolean, wantsReport: boolean, path: string): Promise
   if (wantsReport) console.log(`report: ${out}`);
   for (const key of failed) console.error(`FAIL: ${key}: a program's verdicts differ from CPython's`);
   const stale = write ? [] : [...new Set([...Object.keys(mine), ...Object.keys(rows)])].filter((key) => mine[key]?.digest !== rows[key]?.digest || mine[key]?.result !== rows[key]?.result);
-  for (const key of stale) console.error(`FAIL: ${key}: its row in tools/aio/browser_runs.json is ${mine[key] ? 'stale' : 'missing'}`);
+  for (const key of stale) console.error(`FAIL: ${key}: its row in aio_tools/browser_runs.json is ${mine[key] ? 'stale' : 'missing'}`);
   return failed.length === 0 && stale.length === 0;
 }
 

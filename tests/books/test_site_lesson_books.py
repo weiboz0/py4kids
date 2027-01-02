@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def py4kids_site_books() -> list[str]:
-    """The py4kids-model site books; an aio book's lessons are exported by tools/aio (design 014 D7)."""
+    """The py4kids-model site books; an aio book's lessons are exported by aio_tools (design 014 D7)."""
     return [book for book in books_with_flag(ROOT, "site") if book in py4kids_books(ROOT)]
 
 
