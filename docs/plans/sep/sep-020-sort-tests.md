@@ -148,9 +148,13 @@ One PR, two commits that can be read apart: the moves (phase A), then the inputs
 - `[codex]` gpt-6.1-terra, APPROVE, both findings closed, no new ones.
 - `[opus]` Opus 5.6: the approval of round 1 stands. Its three fixed nits are changes of the comparison, the map and the list only.
 
+### After the last checks (16a9cbc7)
+
+- `[codex]` gpt-6.1-terra on the change of the comparison, the map and the report, APPROVE WITH NITS: `[FIXED]` the report said that the shared tests need no book, while 41 functions still do.
+
 ## Post-Execution Report
 
-**Done (2027-01-01).** The Python tests stand in `tests/` (they need no book) and `tests/books/` (they read the four books). One line outside `tests/` and `docs/` changed: `scripts/build-release.sh` also names the site tests in `tests/books/`.
+**Done (2027-01-01).** The Python tests that are about the four books stand in `tests/books/`, the shared ones in `tests/`. Of the shared ones, 41 functions still borrow something from a real book or from the real registry; they wait for the demo books (sep-021). One line outside `tests/` and `docs/` changed: `scripts/build-release.sh` also names the site tests in `tests/books/`.
 
 | | before | now |
 |---|---|---|
