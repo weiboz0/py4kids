@@ -130,6 +130,10 @@ Phase A, 2027-01-01: where the plan was wrong or silent, and what was decided.
 5. **The script that looks inside renamed files** refuses (exit 2) an old build without the named edits, and a file whose name does not fit its content.
    In its lines, `old` is the old text after the named changes.
    Whoever changes those lines of `harness.py` or `program_runs.py` again in A also changes the script's list. Accepted.
+6. **A test of the site that could leave too early.** The full run at `2b307168` failed in one browser test, `offline.spec.ts` for `aio-ml`: the record of the lesson's run was missing.
+   The page shows a program's output first and stores the run after it (`site/src/scripts/lesson-run.ts`, unchanged here); the test went to the next page as soon as it saw the output.
+   Tried on the same build: a page that is left at the very moment of the output lost 1 record of 5; one that is left after the record is there, none of 5.
+   The test now waits for the record, as its other steps do for theirs. No limit raised, no retry. Not repaired: the page itself. A reader who leaves while the record is being written can lose one mark "has run".
 
 Phase B, 2027-01-01:
 
@@ -198,3 +202,19 @@ Inside the files, `tools.compare_runner_move` (630e57fc): exit 0, the five named
 - **The py4kids session: APPROVE,** the code by reading. It ran `site-check` of the four Python books in a copy of 27b53e6d without `aio_tools/` and `scripts/aio/` and with the import blocked: no FAIL in any, and the package was never loaded (ruling 8). CONSENSUS.
 
 ## Post-Execution Report
+
+### Phase A (2027-01-01)
+
+**Done:** the grader is `runner/py/case_program.py`, `tools/aio/case_program.py` loads it, both scope tools route it, the mirror check compares the two book folders only, and step 2 runs the tests of the code that grades students. Code gate closed: Codex, Opus and the py4kids session.
+
+On `e3d39cc4` (main with sep-002 A merged in), besides the comparison above:
+- **Records of the browser's Python:** `scripts/browser-runs.sh --check` exit 0, no stale row. `aio-ml` 790 of 790 programs and 149 of 149 items with cases, `aio-dl` 25 of 25 and 6 of 6.
+- **The six AI site suites** are `test_site_export`, `test_site_outputs`, `test_site_runnable`, `test_site_cases`, `test_case_runs` and `test_site_tryits` of `tools/aio/tests`: 246 passed, and `tests/test_aio_cases_fixture.py` 1. Since ruling 4 step 2 runs them too. The browser suites of the AI books: 117 passed, 2 skipped (they only make pictures).
+- **Old pages, new runner.** The builds of the comparison are for the production addresses and cannot be served in a test, so release 0769661c was built again for local ones.
+  - The update itself, old site and old runner saved, then the new runner: `update.spec.ts` 5 and, with hooks, 5 passed. It uses Python books only.
+  - The whole offline suite on old pages and the new runner stamped as one release, which no student has: 40 and 10 passed.
+  - A trial that is not in the repository: `aio-ml` saved under 0769661c, only the new runner installed, servers stopped, tabs closed and opened again. The new worker graded a Try-it (10 of 10; a wrong program 5 of 10) and the Set B item F1-p03 (10 of 10; an empty one 0). Nothing came from the network; the four update checks of the pages failed, as they should. `aio-dl` was not tried on this path.
+
+- **Full gate:** `scripts/ci-local.sh` at `ac2dab7f`, with sep-002 B merged in, **ALL GREEN** in 3 h 15 min: 7,971, 1,694 and 31 tests, notebooks, editions, the site's 1,017 and the runner's 144 tests, 528 + 40 + 10 browser tests, and the 1,682 solver cases with no mismatch. Later commits change only this report.
+- **Two runs failed before it,** neither on this phase's code: a browser test that left its page too early (ruling 6), and the offline suite, whose fixed ports another user's run of the same tests had taken. The third run used ports of its own (`PY4KIDS_SITE_ORIGIN`, `PY4KIDS_RUNNER_ORIGIN`).
+- **Not deployed.** Students notice nothing until the next release; then a saved book fetches the runner's files again.
