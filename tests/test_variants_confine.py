@@ -56,7 +56,7 @@ def test_a_verifier_cannot_be_imported(tmp_path):
     for name in ("tools.variants.draw", "nbformat"):
         problem = only(build(tmp_path, family(SAMPLE, FLIP, top=f"import {name}"))[1])
         assert problem.startswith("the generator failed: ModuleNotFoundError")
-    verify = ROOT / "acsl/units/unit-05-bit-string-flicking/assets/verify"
+    verify = ROOT / "tests/fixtures/variants/verify"
     top = f"import sys\nsys.path.insert(0, {str(verify)!r})\nimport bsf_eval\n"
     problems = build(tmp_path, family(SAMPLE, FLIP, top=top))[1]
     assert problems[0].startswith("the generator is confined and may not use os.listdir on "

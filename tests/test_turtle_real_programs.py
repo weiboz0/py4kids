@@ -1,5 +1,4 @@
 """Plan 088 turtle input, parity, and publication contracts."""
-from pathlib import Path
 
 import nbformat
 import pytest
@@ -129,11 +128,6 @@ def test_publication_audit_requires_real_drawing(tmp_path):
     assert _turtle_drawing_findings(unit, key, 'teacher') == []
     assert any('Exercise 1 real-program drawing' in finding for finding in
                _turtle_drawing_findings(unit, key.replace('Drawing for the sample input: 10', ''), 'teacher'))
-
-
-def test_python_concepts_21_rows():
-    root = Path(__file__).resolve().parents[1]
-    assert turtle_real_findings(root, 'python-concepts') == []
 
 
 def test_parity_tolerance_is_absolute():
