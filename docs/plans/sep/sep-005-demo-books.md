@@ -1,6 +1,6 @@
 # sep-005 — Demo books for the shared code's tests
 
-**Status:** draft v3, 2027-01-02. Plan gate open.
+**Status:** plan gate closed on v3, 2027-01-02; its last notes are folded in.
 **Design:** 020 (weiboz0/py4aio), section 5 and step 2.
 **Repository:** py4kids, before the shared code moves to py4base.
 **Kind:** test fixtures only. No book, no exported file and no tool changes.
@@ -21,7 +21,7 @@ sep-021 changes the tests that use them. No existing test is changed or removed 
 
 1. **Made by code** in `tests/fixtures/site/`, into a temporary folder, as the present builders do. No notebook or PDF is added to the repository.
 2. **The old builders stay byte for byte:** `demo_book.py`, `cases_book.py`, `stdin_cases_book.py`, `variants_book.py`. New content comes from new files that import their helpers. One thing moves: the made-up package of `tests/test_content_models.py` and its clean-up go into `demo_registry.py` and are imported from there.
-3. **Adders append.** `add_…(base)` takes the book folder of a root, adds its entries, **appends** its own lines to the syllabus, adds to the timing cache what its solvers need, keeps the old entry, and stages everything. So adders can be combined in any order; one test builds them all into one root.
+3. **Adders append.** `add_…(base)` takes the book folder of a root, adds its entries, **appends** its own lines to the syllabus, adds to the timing cache what its solvers need, keeps the old entry, and stages everything. So adders can be combined in any order; one test builds all of A3, B and C into one root, which starts from `build_answer_model_root`.
 4. **Three kinds of root.** *Export roots* (phases A3, B and C) export without FAIL and without WARN. The *lesson root* (A1) never does: two of its cells fail on purpose. The *registry root* (A2) has registry and folders only and is never exported.
 5. **Original texts.** Nothing is copied from a real book, a contest or an olympiad. The hidden answers in them are made up for the test. The new files are in the scan for secrets, student data and past-paper text that design 020 has before publication.
 6. **The consumer's own assertion** is repeated at the builder, in `tests/test_demo_books.py`, by calling the same function in the same way. So a later edit that loses the property fails there, with a name.
@@ -47,7 +47,7 @@ Asserted: `cell_concepts` finds `for-loop`, `range-function` and `print` in `for
 | `demo-aio-two` | aio | the same with `aio_round: 2`; depends on `demo-aio-one` |
 
 The row `content_models: aio` names the made-up package, which the builder writes into the root.
-Asserted, each by itself: the registry script of step 1 accepts the file; the check after it, that an AI book has the group `aio`, accepts it too, and refuses it without that key; qualified ids know `demo-first` and refuse an AI book; `publication_config_errors` names the two AI books; the row's two names load and can be called. What comes later in step 1, the mirror check, is not covered.
+Asserted, each by itself: the registry script of step 1 accepts the file; the check after it, that an AI book has the group `aio`, accepts it too, and refuses it without that key; qualified ids know `demo-first` and refuse an AI book; `publication_config_errors` names the two AI books; the row's two names load, with the root on `sys.path`, and are callable (they are not called: the made-up exporter makes nothing). What comes later in step 1, the mirror check, is not covered.
 `build-book.sh` works in the folder above its own and starts `.venv/bin/python` there. So its test runs in a registry root that also has a copy of the script and a link to this repository's `.venv`; asserted are exit 2 and the sentence that an AI book is not published here, not just any refusal. Two helpers of two lines; sep-021 uses them.
 
 **The header text.** The comment in `books.yaml` explains every flag, and two tests read it there.
@@ -105,15 +105,16 @@ Asserted: the clean bundle passes with three; then each of the four changes that
 - **A demo AI book with scored items** (input 11) is not made here: `site/test/fixtures/aio-cases` needs real items of `aio_tools`, and who makes it is decided with the contract suite.
 
 - **The rule "Python books' bundles have no AI fields"** (`test_py4kids_bundles_emit_no_aio_fields`) has its only test in `tests/books/` now. The root of `build_site_root` is enough for a shared one; sep-021 writes it.
-- **Registry tests that are newer than sep-020's list:** `test_ci_aio.py` (the package's tests behind the website) and `test_cli_aio_delegate.py` (the real row) read `aio_tools` and its row by sep-004. They are tests of the repository that has the package. sep-021 gives them their place.
+- **The rule "card and block keys are unique across all kinds":** its second half, with glossary cards, items, intro, outro and interludes, is only in `tests/books/` now. The root of `build_site_root` serves it too; sep-021 writes it.
+- **Registry tests that are newer than sep-020's list:** `test_ci_aio.py` (the package's tests behind the website) and `test_cli_aio_delegate.py` (the real row) read `aio_tools` and its row by sep-004. So do two functions of `test_content_models.py` (`test_a_fixture_repository_takes_the_code_from_here_or_from_itself`, `test_the_ai_books_error_keeps_its_lines`), and `test_ci_scope.py` and `test_wheel.py` import the package. They are tests of the repository that has it. sep-021 searches for `aio_tools` and gives each its place.
 
 ## Verification (named)
 
 - **`tests/test_demo_books.py`:** the assertions above, each with the consumer's own call. Where a property is a rule that can be lost in silence, a twin takes just this property away and expects the exact other result (another kind, reason, note or count), never just "some failure". Models are made anew and the exporter's caches cleared between the two.
   Silent are: the seed, the single fence, the quotes in the code span, 30 tokens, the ladder's names, the import in only one place, the group of an AI book.
-- **Exports:** each export root by itself and all adders of A3 and B together: no FAIL, no WARN, and every new entry and item key is in the bundle, compared with a written list. Two exports of one root are equal, also under two hash seeds.
-- **The real calls, at the end of each phase** and before sep-021 uses it: a script in the scratch folder runs each function of `for-sep-021.md`, with every parameter, with the demo input in place of the book. The table of cases and outcomes goes into the report. A skipped case counts as a failure.
-- **Without books and history:** `tests/test_demo_books.py` passes in a shallow clone without the six book folders.
+- **Exports:** each export root by itself, and all adders of A3, B and C together on `build_answer_model_root`: no FAIL, no WARN, and every entry and item key, inherited ones too, is in the bundle, compared with a written list. Two exports of one root are equal, also under two hash seeds.
+- **The real calls, at the end of each phase** and before sep-021 uses it: a script in the scratch folder runs each function of `for-sep-021.md` whose demo input exists by then, with every parameter, with that input in place of the book. Functions that this plan gives no input (the section above, and those that need the `aio` group) are listed apart, with their place. The table of cases and outcomes goes into the report. Among the assigned cases a skipped one counts as a failure.
+- **Without books and history:** `tests/test_demo_books.py` passes in a shallow clone, set up with `uv sync`, without the six book folders and with a `books.yaml` that has none of the real ids.
 - **Nothing old changed:** the four old builders are the same bytes, and no test id is lost or newly skipped.
 - `scripts/ci-local.sh --all-books` once, after phase C. sep-021 may start from the branch after phase A.
 
@@ -139,6 +140,12 @@ It needs nothing for `test_labs.py`, `test_usaco_bronze_tooling.py` and `test_re
 
 All `[FIXED]` in v3. Found by both: registry books cannot be exported; the group `aio` was missing; the divisions were a misread list; the dice program must be seeded; only the first fence runs; the lesson root cannot export cleanly; a new solver needs its timing; hidden code needs 30 tokens; `build-book.sh` works in its own folder; each consumer's own assertion belongs into the builder's test, in each phase.
 Changed on Opus's trial: no new concept registry. On Codex's reading: a unit in which every item uses the turtle, `exercises.ipynb` for the new units, the sep-004 tests that are newer than the list.
+
+### Round 2 (055a4813, v3): CONSENSUS
+- **[codex] gpt-6.3-astra: APPROVE WITH NITS.** All must-fix closed.
+- **[opus] Opus 5.6: APPROVE WITH NITS.** All 18 closed, most by trial: C1, C2, both lesson and turtle units and the `build-book.sh` helper were built and behave as the plan says.
+
+The remaining notes are in the text: the second shared rule, more tests that need `aio_tools`, which calls are run by hand, the clone's registry, and one root for all adders.
 
 ## Content Review
 
