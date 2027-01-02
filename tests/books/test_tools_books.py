@@ -51,7 +51,7 @@ def test_ci_local_names_no_registered_book():
     # teaching_markers and try_its_complete legal there) names flags, not books.
     unflagged = (
         text.replace('("judge", "patterns", "acsl", "labs", "answer_variants")', "")
-        .replace('"acsl", "site", "labs", "teaching_markers", "test_cases", "try_its_complete", '
+        .replace('"acsl", "site", "runs_code", "labs", "teaching_markers", "test_cases", "try_its_complete", '
                  '"answer_variants")', ")").replace("has_flag acsl", "").replace("acsl-check", "")
         .replace("recsys/projects/bookrec", "").replace("recsys/data", "")
         .replace("roar/projects/racekit", "").replace("roar/data", "").replace("roar/tests", "")

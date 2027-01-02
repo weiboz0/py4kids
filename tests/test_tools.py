@@ -1577,7 +1577,7 @@ def test_ci_local_reads_books_from_registry():
     008), and every flag-gated check hangs off its flag."""
     text = (REPO / "scripts/ci-local.sh").read_text(encoding="utf-8")
     assert 'yaml.safe_load(open("books.yaml"' in text
-    assert ('("publication", "judge", "patterns", "acsl", "site", "labs", "teaching_markers", '
+    assert ('("publication", "judge", "patterns", "acsl", "site", "runs_code", "labs", "teaching_markers", '
             '"test_cases", "try_its_complete", "answer_variants")') in text
     for flag, gated in (
         ("acsl", ("acsl-check",)),
