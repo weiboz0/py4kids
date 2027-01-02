@@ -1,0 +1,81 @@
+# Book registry (design 008). Each id is also the book's folder (root) and the
+# stem of its PDF file names (output/<id>/<id>-<edition>.pdf).
+# Student-facing pages name a book by its title, never by its id.
+# `number` is a series ordinal only; it drives no tooling.
+#
+# Feature flags (booleans; absent means false). Tools key on these flags,
+# never on book ids:
+#   publication: the book-publication pipeline (publish, publish-audit, the
+#                edition PDFs and the per-book cover/front matter).
+#                An `aio` book is published by aio_tools/ from its usaaio-schema
+#                publication.yaml (design 014 D6), never by the py4kids publisher.
+#   judge:       stdin `.py` solvers and the subprocess judge (the contest
+#                source policy and the solution-notebook judge harness).
+#   patterns:    the pattern checks (patterns.yaml, patterns doc) AND the
+#                coverage-map v2 / markdown concept scan. Do not set it on a
+#                new book unless both apply.
+#   acsl:        the ACSL season structure (design 009): the `acsl:` manifest block,
+#                curriculum/season.yaml and the acsl-check.
+#   site:        the learning-website export (design 012): export, classify and site-check.
+#                An `aio` book is exported by the exporter in `content_models` (design 014 D7).
+#   runs_code:   the code of an `aio` book runs on its pages (plan sep-004). Its export then fails
+#                without the runner (runner/packages.json, runner/package.json), and how much runs
+#                is on record (aio_tools/runnable_counts/<id>.json). Without the flag its pages are
+#                read-only. Only for an `aio` book: a Python book's code runs without it.
+#   labs:        real-simulator labs (design 013 §7.2): the `lab:` manifest key, a unit's
+#                labs/real-sim.ipynb, curriculum/labs.yaml and the lab-check.
+#   teaching_markers: lesson.ipynb `teaches: [concept-id, ...]` cell markers (design 015 D4):
+#                each `introduces:` id is marked once on its teaching section's heading cell,
+#                enforced by teaching-check. On an `aio` book each `concepts_taught` id is marked in
+#                the ordered lesson, where the audit table says (`py4kids-tools aio teaching-check`,
+#                aio_tools/teaching.py; design 019 D7).
+#   test_cases:  ten test cases per exercise (design 015 D1-D3), enforced by cases-check.
+#                In an `aio` book (plan aio-006) the units that have a cases.yaml, checked by
+#                `py4kids-tools aio cases-check`. In a book without `judge`, a unit's cases.yaml
+#                holds them: the reference solution must pass the eight case rules and
+#                completeness. In a `judge` book, the judge fixtures are the only case store
+#                of the exercises: a unit listed in curriculum/fixture-cases.yaml has at least
+#                ten `.in`/`.out` pairs per program exercise, exported as hashed
+#                `stdin-cases` items, and unlisted units and checkpoints keep today's judge
+#                contract and `fixtures` export (plan acsl-cases-001). A unit's cases.yaml there
+#                holds only `try-its:` (its Try-its; `complete:` or `exercises:` fails, and so
+#                does a checkpoint's cases.yaml): a stdin Try-it of any concept exports as
+#                `stdin-cases`, and `check: answer` is a short-answer Try-it (plan
+#                acsl-tryit-001). Short answers stay single-check; a unit short answer with
+#                no detected concepts is attributed to its unit's `introduces:` (else its
+#                book-owned `practices:`) unless its heading cell's `concepts:` metadata
+#                overrides it.
+#   try_its_complete: book-wide Try-it completeness (plan tryit-004): every unit's every
+#                `introduces:` id has its Try-it, including a unit with no cases.yaml, whatever
+#                a unit's `try-its-complete` key says; enforced by cases-check. Requires
+#                test_cases and teaching_markers. On an `aio` book, teaching-check enforces it.
+#   answer_variants: generated variants of a unit's short answers (design 018): the unit's
+#                variants.yaml and the book's variants/ generators, enforced by variants-check.
+#                Either one in a book without the flag fails ci-local step 1. Not allowed on an
+#                `aio` book.
+#
+# `dependency_group` (string, not a boolean flag): the name of the `pyproject.toml`
+# [dependency-groups] entry a book's heavy commands must run under (design 011 §7). When set,
+# ci-local.sh runs that book's routed test/exec commands via `uv run --group <name>`; when
+# absent, the book runs group-free. It is read in ci-local step 1 as a SEPARATE line from the
+# boolean feature flags above (it is a value, not a flag), so tools still key on flags, never ids.
+#
+# `content_model` (string, not a boolean flag; design 014 D1): `py4kids` (the default when
+# absent) or `aio`. An `aio` book is an imported usaaio olympiad book (design 014): it follows
+# the aio-book law, whose checks run in weiboz0/py4aio (plan ci-003), and every py4kids tool
+# that walks all registered books filters to `content_model: py4kids`. The `judge`, `patterns`, `acsl` and
+# `labs` flags are rejected on an `aio` book. It is read in ci-local step 1 as a SEPARATE line,
+# like `dependency_group`.
+#
+# `content_models` (top level; plan sep-004): where the code of a model lies that is a package of its
+# own, as `package.module:name`: `exporter` makes a book's website bundle, `cli` is `py4kids-tools aio`.
+# It makes no new model. The package lies in this repository's top folder, or in the one that the
+# shared tools come from. Without its row an `aio` book is an error, never a Python book.
+#
+# `aio_round` (integer; design 014 D1): the olympiad round an `aio` book serves (1 or 2). It is
+# required on every `aio` book and rejected on any other; the `aio_tools/` catalog adapter maps
+# usaaio's book `number` onto it (py4kids `number` stays a series ordinal).
+#
+# `peers` (design 008 D3 / 009 D5): books that may each introduce the same concept id, with
+# identical concepts.yaml entries. It must be symmetric; neither peer may require an id
+# only the other introduces.

@@ -2,6 +2,7 @@
 may name, what an exporter must return, and that each of its failures is one for `site-check` too."""
 
 import ast
+import importlib.util
 import json
 import re
 import sys
@@ -19,40 +20,18 @@ from tools.export.bundle import REPORT_KEYS, Assembly, BookExport, ExportError, 
 from tools.export.timing import TimingCache
 
 REPO = Path(__file__).resolve().parents[1]
-PACKAGE = "models_of_a_test"
-CODE = '''
-from tools.export.bundle import ExportError
-
-made = None
-class OwnError(ExportError):
-    """As `AioExportError`: no `__init__`."""
-def export(root, book):
-    return made(root, book)
-def main(argv):
-    return argv
-'''
-
-
-def registry(root: Path, exporter: str = f"{PACKAGE}.site:export", cli: str = f"{PACKAGE}.site:main") -> None:
-    path = root / "books.yaml"
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else {"books_version": 2, "books": []}
-    data["content_models"] = {"aio": {"exporter": exporter, "cli": cli}}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(yaml.safe_dump(data), encoding="utf-8")
-
-
-def package(folder: Path, code: str = CODE) -> None:
-    (folder / PACKAGE).mkdir(parents=True)
-    (folder / PACKAGE / "__init__.py").write_text("")
-    (folder / PACKAGE / "site.py").write_text(code)
+_spec = importlib.util.spec_from_file_location("site_demo_registry", REPO / "tests/fixtures/site/demo_registry.py")
+demo_registry = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(demo_registry)
+PACKAGE = demo_registry.PACKAGE
+registry, package = demo_registry.write_model_row, demo_registry.write_package
 
 
 @pytest.fixture(autouse=True)
 def forgotten():
     """Each test imports its package anew."""
     yield
-    for name in [name for name in sys.modules if name.split(".")[0] == PACKAGE]:
-        del sys.modules[name]
+    demo_registry.forget_package()
 
 
 # --- which code is run -----------------------------------------------------------------------------
