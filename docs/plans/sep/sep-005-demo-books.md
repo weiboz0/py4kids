@@ -98,10 +98,10 @@ Asserted: the clean bundle passes with three; then each of the four changes that
 
 ## What this plan settles among the rows left to it
 
-- **`test_ci_aio.py::test_a_failing_mirror_check_ends_the_gate_before_step_2`:** it tests the mirror of the AI books, which ends with step 9. It stays a test of py4kids and moves to `tests/books/` in sep-021.
+- **`test_ci_aio.py::test_a_failing_mirror_check_ends_the_gate_before_step_2`:** it tests the mirror of the AI books, which ends with step 9. It stays a test of py4kids. sep-021 moves its whole file to `tests/aio/`, the new folder for tests that need `aio_tools/` or the copy of the AI books.
 - **`test_aio_cases_fixture.py`:** it compares a fixture with the real AI books. It goes with these books to py4aio; the fixture stays with the site. Until step 9 it stays where it is.
 - **`test_site_schema.py::test_entry_ids_accept_aio_and_py4kids`:** the 27 folder names stay as literals. They are names, no books, and the pattern must go on accepting them.
-- **`test_content_models.py::test_the_repositorys_own_row`:** it reads the real registry, so it goes to `tests/books/`; the demo registry of A2 gives the base its own.
+- **`test_content_models.py::test_the_repositorys_own_row`:** it names the real package, so it goes to `tests/aio/`; the demo registry of A2 gives the base its own.
 - **A demo AI book with scored items** (input 11) is not made here: `site/test/fixtures/aio-cases` needs real items of `aio_tools`, and who makes it is decided with the contract suite.
 
 - **The rule "Python books' bundles have no AI fields"** (`test_py4kids_bundles_emit_no_aio_fields`) has its only test in `tests/books/` now. The root of `build_site_root` is enough for a shared one; sep-021 writes it.
