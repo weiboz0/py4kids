@@ -195,3 +195,7 @@ On `e3d39cc4` (main with sep-002 A merged in), besides the comparison above:
   - The update itself, old site and old runner saved, then the new runner: `update.spec.ts` 5 and, with hooks, 5 passed. It uses Python books only.
   - The whole offline suite on old pages and the new runner stamped as one release, which no student has: 40 and 10 passed.
   - A trial that is not in the repository: `aio-ml` saved under 0769661c, only the new runner installed, servers stopped, tabs closed and opened again. The new worker graded a Try-it (10 of 10; a wrong program 5 of 10) and the Set B item F1-p03 (10 of 10; an empty one 0). Nothing came from the network; the four update checks of the pages failed, as they should. `aio-dl` was not tried on this path.
+
+- **Full gate:** `scripts/ci-local.sh` at `ac2dab7f`, with sep-002 B merged in, **ALL GREEN** in 3 h 15 min: 7,971, 1,694 and 31 tests, notebooks, editions, the site's 1,017 and the runner's 144 tests, 528 + 40 + 10 browser tests, and the 1,682 solver cases with no mismatch. Later commits change only this report.
+- **Two runs failed before it,** neither on this phase's code: a browser test that left its page too early (ruling 6), and the offline suite, whose fixed ports another user's run of the same tests had taken. The third run used ports of its own (`PY4KIDS_SITE_ORIGIN`, `PY4KIDS_RUNNER_ORIGIN`).
+- **Not deployed.** Students notice nothing until the next release; then a saved book fetches the runner's files again.
